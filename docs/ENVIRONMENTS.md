@@ -2,6 +2,23 @@
 
 ## Current state
 
+### Lookups wave 2 (games, podcasts, Last.fm) on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `9980c55`, release `2026-11-14.1`. The branch includes `codex/emoji-artwork-packs`, `codex/weekly-review-study-citations` and `codex/note-history-portability`.
+
+Changes (docs/LOOKUP.md):
+- **Games:** RAWG, with your own key. Tag `#GameSearch` or the Games recipe.
+- **Podcasts:** Apple Podcasts search (no key) by default. Podcast Index is optional, with your own key and secret; each request is signed on the device. Tag `#PodcastSearch` or the Podcasts recipe.
+- **Albums:** Last.fm, with your own key, as a second source that adds listener counts and tags.
+- **Settings → Connections:** a new "Games, podcasts and music" section, with the same key-storage choices as movie keys.
+
+Web only. No Worker or D1 changes.
+
+Checks, all run locally:
+- Unit tests: 835 passed.
+- Browser scripts on desktop and phone: lookups (now including games with a RAWG key, Apple podcasts, and Podcast Index connect, switch and match), MovieSearch and collection toolbar passed.
+- Live APIs: Apple podcast search answered from this sandbox with browser CORS headers. RAWG and Last.fm send CORS headers, but each needs a real key to try. Podcast Index refused this sandbox, so it is unverified from a browser.
+
 ### Lookups for TV, books, albums, anime and manga on web staging — 28 November 2026
 
 Web staging runs branch `ccr-641b18bf-2fe80f`, commit `90535ea7ab22aac4043ce20628e3d9dd89c7bfde`, release `2026-11-14.1`. The branch includes `codex/emoji-artwork-packs` and `codex/weekly-review-study-citations`.
