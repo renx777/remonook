@@ -43,7 +43,7 @@ test('shared widget controller loads, creates once, completes, reopens, refreshe
   failCreate='network';await act(async()=>document.querySelector('form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));await wait(()=>document.querySelector('[role="alert"]')?.textContent.includes('may already'));assert.ok(document.querySelector('.google-tasks-add button').disabled);assert.equal(document.querySelector('[aria-label="New Google task"]').value,'Keep this draft');
   Object.defineProperty(navigator,'onLine',{value:false,configurable:true});await act(async()=>window.dispatchEvent(new window.Event('offline')));assert.ok(document.querySelector('[aria-label="New Google task"]').disabled);
   Object.defineProperty(navigator,'onLine',{value:true,configurable:true});await act(async()=>window.dispatchEvent(new window.Event('online')));
-  window.confirm=()=>true;await click('.google-tasks-connection button');await wait(()=>document.querySelector('.google-tasks-widget .google-tasks-connection'));assert.equal(document.querySelector('.google-tasks-items'),null);
+  await click('.google-tasks-connection button');await wait(()=>document.querySelector('.rn-confirm .danger'));assert.match(document.querySelector('.rn-confirm').textContent,/Disconnect Google Tasks\?/);await click('.rn-confirm .danger');await wait(()=>document.querySelector('.google-tasks-widget .google-tasks-connection'));assert.equal(document.querySelector('.google-tasks-items'),null);
  }finally{globalThis.fetch=realFetch;await act(async()=>root.unmount());}
 });
 test('blocked popups and unconfigured connections give useful messages without requesting extra permissions',async()=>{

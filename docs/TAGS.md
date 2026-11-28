@@ -30,6 +30,20 @@ Design canvas: https://claude.ai/artifact/CWzDJ2JxgvbNXSvVM6dBFy (private to the
 - On leaving a bullet: `#today`/`#tomorrow` become its date; `#review` makes it a flashcard (kind QUESTION).
 - Tag page for a question tag lists open questions with "Make flashcards".
 
+## System and pinned tags in the # menu (shipped)
+
+Typing `#` in a bullet opens the tag menu:
+- **Just `#`:** pinned tags first (alphabetical), then up to four recently used tags, then system tags you have not used yet. At most 8 rows.
+- **After letters:** exact match, then prefix, then sub-tag prefix, then "contains". Within a level, pinned tags come first, then your used tags, then system tags.
+- **System tags** (`SYSTEM_TAGS` in `src/tags.mjs`) carry a "System" badge and a one-line description. They insert in their proper form, e.g. `#MovieSearch`. The list:
+  - `#views`, `#traits`, `#review`, `#today`, `#tomorrow`, `#pin`;
+  - the styling tags `#todo`, `#done`, `#imp`, `#later`, `#private`, `#highlight`, `#idea`, `#question`, `#quote`;
+  - the lookup tags `#MovieSearch` … `#PodcastSearch`.
+- **Pinned tags** use the existing `pinned` tag setting (synced in `web.tags`): the same pin puts a tag at the top of the sidebar and of the menu. Pin or unpin from the pin button on each row, from tag settings, or with "Pin #name for later" for a tag that is not in any note yet. System tags have no pin; your pinned list stays yours.
+- **Settings → Appearance → "Suggest system tags"** hides system rows on this device. Tags already in your notes are still suggested.
+
+Tests: `tests/tag-menu.test.mjs`.
+
 ## Possible follow-ups
 
 - A Dashboard widget for `#pin` bullets.

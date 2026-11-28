@@ -67,3 +67,14 @@ The mockups and the reasoning are on the design canvas "RemoNook planning UX rev
 - **Bookmarks:** sort and tags in a sheet.
 - **Canvas and Mindmaps:** plain titles.
 - **Empty states:** one style everywhere.
+
+## Dialogs (November 2026)
+
+One look for every confirm and action dialog (`src/design-tokens.css`, "Dialogs"):
+- **Text:** title 17px semibold; message 14px.
+- **Buttons:** 36px tall at 14px. Cancel is quiet; primary is filled with the text colour; destructive is filled `--danger` (one red everywhere).
+- **Phones:** the two choices sit side by side at equal width.
+- **Labels:** short, e.g. "Empty Trash", "Disconnect", "Delete".
+- **`confirmAction()`** (`src/confirm-action.ts`) replaces `window.confirm`. It uses the same look, resolves true or false, and puts focus on Cancel for destructive choices so Enter never deletes by accident. Used for: disconnecting AI apps and Google Tasks, ending a break early, deleting a canvas, new local MCP token, unpairing a device.
+- **Feature dialogs** with their own button rows (Bookmarks, Workspaces, Study Desk library, tag removal) take the same sizes and red.
+

@@ -4,6 +4,7 @@ import { desktopInvoke } from './desktop';
 import { localAccess, setLocalAccess, localActivity, type LocalAccess } from './local-mcp';
 import { LocalSyncSettings } from './LocalSyncSettings';
 import './ai-apps.css';
+import {confirmAction} from './confirm-action';
 
 type View = { keepInTray: boolean; quickCapture: boolean; launchAtLogin: boolean; shortcut: string };
 type Mcp = { on: boolean; url: string | null; token: string | null; command: string };
@@ -57,7 +58,7 @@ export function DesktopSettings() {
       <fieldset><legend>What they can do</legend>{ACCESS.map(([id, label, hint]) => <label key={id} className="ai-apps-access"><input type="radio" name="local-ai-access" checked={access === id} onChange={() => { setAccess(id); setLocalAccess(id); }} /><span><strong>{label}</strong><small>{hint}</small></span></label>)}</fieldset>
       <p>Add RemoNook to your AI app:</p>
       {configs.map(([label, text]) => <details key={label} open={label === 'Claude Desktop'}><summary>{label}</summary><pre>{text}</pre><button type="button" onClick={() => copy(label, text)}>{copied === label ? 'Copied' : 'Copy'}</button></details>)}
-      <p className="ai-apps-note">Apps started with <code>--mcp</code> open RemoNook in the tray if it is closed. The HTTP address needs the token above; keep it private. <button type="button" disabled={busy} onClick={() => { if (window.confirm('Disconnect every app that uses the HTTP token? Apps set up with --mcp keep working.')) void setServer(true, true); }}>New token</button></p>
+      <p className="ai-apps-note">Apps started with <code>--mcp</code> open RemoNook in the tray if it is closed. The HTTP address needs the token above; keep it private. <button type="button" disabled={busy} onClick={async () => { if (await confirmAction({ title: 'Make a new token?', message: 'Every app that uses the HTTP token is disconnected. Apps set up with --mcp keep working.', confirm: 'New token', danger: true })) void setServer(true, true); }}>New token</button></p>
     </>}
     <h4>Recent changes by AI apps on this computer</h4>
     {!activity.length ? <p className="ai-apps-muted">Nothing yet.</p> : <ul className="ai-apps-activity">{activity.slice(0, 20).map((a, i) => <li key={i}><span>{a.summary}</span><small>{a.workspace} · {when(a.at)}</small></li>)}</ul>}

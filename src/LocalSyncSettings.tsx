@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { desktopInvoke, desktopListen } from './desktop';
 import { localSyncStatus, onLocalSyncChange } from './local-sync';
 import { localWorkspaces } from './workspaces';
+import {confirmAction} from './confirm-action';
 
 type Status = Awaited<ReturnType<typeof localSyncStatus>>;
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -46,7 +47,7 @@ export function LocalSyncSettings() {
       <h4>Paired devices</h4>
       {!status.peers.length ? <p className="ai-apps-muted">None yet. Pair one below.</p>
         : <ul className="ai-apps-list">{status.peers.map(p => <li key={p.id}><span><strong>{p.name}</strong><small>{p.online ? '● Connected' : 'Not on this network right now'}</small></span>
-          <button type="button" disabled={busy} onClick={() => { if (window.confirm(`Stop syncing with ${p.name}? Notes already synced stay on both devices.`)) void act(() => desktopInvoke('local_sync_unpair', { id: p.id })); }}>Remove</button></li>)}</ul>}
+          <button type="button" disabled={busy} onClick={async () => { if (await confirmAction({ title: `Stop syncing with ${p.name}?`, message: 'Notes already synced stay on both devices.', confirm: 'Remove', danger: true })) void act(() => desktopInvoke('local_sync_unpair', { id: p.id })); }}>Remove</button></li>)}</ul>}
       <h4>Pair a device</h4>
       {pairing ? <form className="local-sync-pair" onSubmit={e => { e.preventDefault(); void act(async () => { await desktopInvoke('local_sync_pair_finish', { session: pairing.session, code }); setPairing(null); setCode(''); }); }}>
           <p>A 6-digit code is now showing on <strong>{pairing.name}</strong> (in a window on top, and in its Settings → Desktop, or This device on a phone). Type it here.</p>

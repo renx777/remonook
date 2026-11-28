@@ -15,7 +15,7 @@
 .backlinks-panel small,.connection-results small { color:var(--muted);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%; }
 .connection-dialog input { width:100%; }
 .connection-results { max-height:330px;overflow:auto;margin-top:10px; }
-.connection-picker { width:min(330px,calc(100vw - 16px)); }
+.connection-picker, .connection-picker.slash-menu { width:min(330px,calc(100vw - 16px)); }
 .connection-picker button span { overflow:hidden;text-overflow:ellipsis; }
 @media(max-width:760px){.backlinks-panel{margin:4px 16px 10px;}}
 .outline-row.is-mirror .bullet-outer-circle { stroke:var(--accent);stroke-width:1.2; }

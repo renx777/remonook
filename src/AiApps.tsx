@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import type {User} from 'firebase/auth';
 import {CLOUD_API} from './cloud-config';
 import './ai-apps.css';
+import {confirmAction} from './confirm-action';
 
 type Token={id:string;name:string;scopes:string[];created_at:number;last_used_at:number|null;kind?:'oauth'|'token'};
 type Activity={id:string;tool:string;summary:string;created_at:number;app:string|null};
@@ -51,7 +52,7 @@ export function AiApps({user}:{user:User|null}){
       <button type="submit" className="primary" disabled={busy||!name.trim()}>{busy?'Connecting…':'Connect an app'}</button>
     </form>}
     <h4>Connected apps</h4>
-    {tokens===null?<p className="ai-apps-muted">Loading…</p>:!tokens.length?<p className="ai-apps-muted">No apps connected yet.</p>:<ul className="ai-apps-list">{tokens.map(t=><li key={t.id}><span><strong>{t.name}</strong><small>{t.kind==='oauth'?'Signed in':'Access token'} · {accessLabel(t.scopes)} · last used {when(t.last_used_at)}</small></span><button type="button" onClick={async()=>{if(!window.confirm(`Disconnect ${t.name}? It will stop working immediately.`))return;try{await request('/mcp/tokens/'+t.id,{method:'DELETE'});await load();}catch(err){setError(err instanceof Error?err.message:String(err));}}}>Disconnect</button></li>)}</ul>}
+    {tokens===null?<p className="ai-apps-muted">Loading…</p>:!tokens.length?<p className="ai-apps-muted">No apps connected yet.</p>:<ul className="ai-apps-list">{tokens.map(t=><li key={t.id}><span><strong>{t.name}</strong><small>{t.kind==='oauth'?'Signed in':'Access token'} · {accessLabel(t.scopes)} · last used {when(t.last_used_at)}</small></span><button type="button" onClick={async()=>{if(!await confirmAction({title:`Disconnect ${t.name}?`,message:'It will stop working immediately.',confirm:'Disconnect',danger:true}))return;try{await request('/mcp/tokens/'+t.id,{method:'DELETE'});await load();}catch(err){setError(err instanceof Error?err.message:String(err));}}}>Disconnect</button></li>)}</ul>}
     <h4>Recent changes by AI apps</h4>
     {!activity.length?<p className="ai-apps-muted">Nothing yet.</p>:<ul className="ai-apps-activity">{activity.slice(0,20).map(a=><li key={a.id}><span>{a.summary}</span><small>{a.app||'Disconnected app'} · {when(a.created_at)}</small></li>)}</ul>}
     <p className="ai-apps-note">To undo a change, use Trash for deleted notes, or edit the note. Every AI change is checked the same way as an edit from your devices.</p>

@@ -8,6 +8,7 @@ import { runningBreak, todayStats, dayBaseline, endTimer, breakExtras } from './
 import { updateWidget, dashboard } from './dashboard.mjs';
 import { isDesktop, desktopInvoke } from './desktop';
 import './break-overlay.css';
+import {confirmAction} from './confirm-action';
 
 /** The break's end time, shared with the desktop quick capture window (a separate window that has
  no notes loaded) through storage, so it can refuse to open during a break. */
@@ -45,8 +46,8 @@ export function BreakOverlay({ doc, storageKey, disabled, onChange }: { doc: Wor
   const canSkip = brk?.widget.settings?.breakSkip !== false;
   const left = brk ? Math.max(0, Math.ceil((brk.endsAt - now) / 1000)) : 0;
   const back = brk ? new Date(brk.endsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
-  const endEarly = () => {
-    if (!brk || disabled || !canSkip || !window.confirm('End the break early and go back to work?')) return;
+  const endEarly = async () => {
+    if (!brk || disabled || !canSkip || !await confirmAction({ title: 'End the break early?', message: 'You go back to work now.', confirm: 'End break' })) return;
     const t = brk.widget.timer;
     // Ending it now: the break's time is up, which hands the timer back to focus.
     onChange(d => endTimer(updateWidget(d, brk.widget.id, { timer: { ...t, endsAt: Date.now() - 1 } }), brk.widget.id));
