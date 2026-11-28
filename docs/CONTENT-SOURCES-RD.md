@@ -1,6 +1,6 @@
 # R&D: Lookup sources beyond movies
 
-November 2026. Status: Wave 1 is built (TV, books, albums, anime and manga; see docs/LOOKUP.md). Waves 2 and 3 are research.
+November 2026. Status: Waves 1 and 2 are built (see docs/LOOKUP.md). Wave 3 is research. Podcasts use Apple Podcasts search (keyless, browser-direct, checked November 2026) as the default, with Podcast Index as the keyed option.
 
 The aim is one "Lookup" feature with the same Add, Update and Match buttons, review screen, key handling and trait mapping as MovieSearch. Behind it sit interchangeable sources, one per content type.
 

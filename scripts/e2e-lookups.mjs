@@ -12,19 +12,31 @@ const ALBUMS={'b1392450-e666-3926-a536-22c65f834433':{id:'b1392450-e666-3926-a53
  'f5093c06-23e3-404f-aeaa-40f72885ee3a':{id:'f5093c06-23e3-404f-aeaa-40f72885ee3a',title:'In Rainbows',score:100,'first-release-date':'2007-10-10','primary-type':'Album','artist-credit':[{name:'Radiohead'}],genres:[{name:'art rock',count:5}]}};
 const ANIME=[{id:154587,title:{romaji:'Sousou no Frieren',english:'Frieren: Beyond Journey’s End',native:'葬送のフリーレン'},synonyms:[],startDate:{year:2023},coverImage:{large:'https://s4.anilist.co/f.jpg'},format:'TV',status:'FINISHED',episodes:28,genres:['Fantasy'],averageScore:90,popularity:5,siteUrl:'https://anilist.co/anime/154587',studios:{nodes:[{name:'MADHOUSE'}]},staff:{edges:[]}},
  {id:16498,title:{romaji:'Shingeki no Kyojin',english:'Attack on Titan',native:'進撃の巨人'},synonyms:[],startDate:{year:2013},coverImage:{large:'https://s4.anilist.co/a.jpg'},format:'TV',status:'FINISHED',episodes:25,genres:['Action'],averageScore:85,popularity:9,siteUrl:'https://anilist.co/anime/16498',studios:{nodes:[{name:'Wit Studio'}]},staff:{edges:[]}}];
+const GAMES={hades:{id:274755,slug:'hades',name:'Hades',released:'2020-09-17',background_image:'https://media.rawg.io/h.jpg',added:9,metacritic:93,playtime:17,rating:4.4,parent_platforms:[{platform:{name:'PC'}},{platform:{name:'Nintendo'}}],genres:[{name:'Action'}],developers:[{name:'Supergiant Games'}],publishers:[{name:'Supergiant Games'}]},
+ 'portal-2':{id:4200,slug:'portal-2',name:'Portal 2',released:'2011-04-18',background_image:'https://media.rawg.io/p.jpg',added:9,metacritic:95,playtime:11,rating:4.6,parent_platforms:[{platform:{name:'PC'}}],genres:[{name:'Puzzle'}],developers:[{name:'Valve Software'}],publishers:[{name:'Valve'}]}};
+const PODS=[{collectionId:152249110,collectionName:'Radiolab',artistName:'WNYC Studios',collectionViewUrl:'https://podcasts.apple.com/us/podcast/radiolab/id152249110?uo=4',feedUrl:'https://feeds.simplecast.com/EmVW7VGp',releaseDate:'2026-11-27T15:00:00Z',trackCount:877,artworkUrl100:'https://is1-ssl.mzstatic.com/100.jpg',artworkUrl600:'https://is1-ssl.mzstatic.com/600.jpg',genres:['Science','Podcasts']},
+ {collectionId:1028908750,collectionName:'Hidden Brain',artistName:'Hidden Brain, Shankar Vedantam',collectionViewUrl:'https://podcasts.apple.com/us/podcast/hidden-brain/id1028908750?uo=4',feedUrl:'https://feeds.simplecast.com/kwWc0lhf',releaseDate:'2026-11-24T08:00:00Z',trackCount:450,artworkUrl100:'https://is1-ssl.mzstatic.com/hb.jpg',genres:['Social Sciences','Podcasts']}];
+const PI=[{id:9,title:'Hidden Brain',author:'Shankar Vedantam',artwork:'https://pi.example/hb.jpg',url:'https://feeds.simplecast.com/kwWc0lhf',episodeCount:452,newestItemPubdate:1764000000,categories:{'1':'Science'}}];
 const has=(q,t)=>t.toLowerCase().includes(String(q||'').toLowerCase());
 async function mock(page){
- await page.route(/^https:\/\/(static\.tvmaze\.com|covers\.openlibrary\.org|coverartarchive\.org|s4\.anilist\.co)\//,r=>r.fulfill({status:404,body:''}));
+ await page.route(/^https:\/\/(static\.tvmaze\.com|covers\.openlibrary\.org|coverartarchive\.org|s4\.anilist\.co|media\.rawg\.io|is1-ssl\.mzstatic\.com|pi\.example)\//,r=>r.fulfill({status:404,body:''}));
  await page.route('https://api.tvmaze.com/**',r=>{const u=new URL(r.request().url());if(u.pathname==='/search/shows')return r.fulfill({json:Object.values(SHOWS).filter(s=>has(u.searchParams.get('q'),s.name)).map(show=>({score:1,show}))});return r.fulfill({json:SHOWS[u.pathname.split('/')[2]]});});
  await page.route('https://openlibrary.org/search.json**',r=>{const q=new URL(r.request().url()).searchParams.get('q')||'';const key=q.match(/key:"([^"]+)"/)?.[1];return r.fulfill({json:{docs:BOOKS.filter(b=>key?b.key===key:has(q,b.title))}});});
  await page.route('https://musicbrainz.org/ws/2/**',r=>{const u=new URL(r.request().url()),id=u.pathname.split('/')[4];if(id)return r.fulfill({json:ALBUMS[id]});const q=(u.searchParams.get('query')||'').match(/releasegroup:"([^"]+)"/)?.[1]||u.searchParams.get('query');return r.fulfill({json:{'release-groups':Object.values(ALBUMS).filter(a=>has(q,a.title)||has(a.title,q))}});});
  await page.route('https://graphql.anilist.co/**',r=>{const b=r.request().postDataJSON();if(b.variables.id)return r.fulfill({json:{data:{Media:ANIME.find(a=>a.id===b.variables.id)}}});return r.fulfill({json:{data:{Page:{media:ANIME.filter(a=>has(b.variables.q,a.title.english)||has(b.variables.q,a.title.romaji))}}}});});
+ await page.route('https://api.rawg.io/api/**',r=>{const u=new URL(r.request().url());if(u.searchParams.get('key')!=='rawg-test-key')return r.fulfill({status:401,json:{error:'bad key'}});
+  if(u.pathname==='/api/games')return r.fulfill({json:{results:Object.values(GAMES).filter(g=>has(u.searchParams.get('search'),g.name))}});return r.fulfill({json:GAMES[u.pathname.split('/')[3]]});});
+ await page.route('https://itunes.apple.com/**',r=>{const u=new URL(r.request().url());if(u.pathname==='/lookup')return r.fulfill({json:{results:PODS.filter(p=>String(p.collectionId)===u.searchParams.get('id'))}});return r.fulfill({json:{results:PODS.filter(p=>has(u.searchParams.get('term'),p.collectionName))}});});
+ await page.route('https://api.podcastindex.org/**',r=>{const h=r.request().headers();if(h['x-auth-key']!=='pi-key'||!/^[0-9a-f]{40}$/.test(h.authorization||''))return r.fulfill({status:401,body:''});
+  const u=new URL(r.request().url());if(u.pathname.endsWith('/byfeedid'))return r.fulfill({json:{feed:PI.find(f=>String(f.id)===u.searchParams.get('id'))}});return r.fulfill({json:{feeds:PI.filter(f=>has(u.searchParams.get('q'),f.title))}});});
 }
 const CASES=[
  {id:'tv',title:'Shows #TVSearch',item:'Severance',source:'TVmaze',nouns:'shows',noun:'show',add:'Add show',search:'Search shows',query:'Breaking',pick:'Add Breaking Bad 2008',expect:['Creator: Dan Erickson','Seasons: 2','TVmaze: https://www.tvmaze.com/shows/44933/severance','Breaking Bad','Network: AMC']},
  {id:'books',title:'Reading',recipe:'book',item:'Dune',source:'Open Library',nouns:'books',noun:'book',add:'Add book',search:'Search books',query:'Hobbit',pick:'Add The Hobbit 1937',expect:['Author: Frank Herbert','Pages: 604','Open Library: https://openlibrary.org/works/OL893414W','The Hobbit','Genre: Fantasy']},
  {id:'music',title:'Albums #MusicSearch',item:'OK Computer',source:'MusicBrainz',nouns:'albums',noun:'album',add:'Add album',search:'Search albums',query:'In Rainbows',pick:'Add In Rainbows 2007',expect:['Artist: Radiohead','Year: 1997','Cover: https://coverartarchive.org/release-group/b1392450-e666-3926-a536-22c65f834433/front-500','In Rainbows']},
  {id:'anime',title:'Watching #AnimeSearch',item:'Sousou no Frieren',source:'AniList',nouns:'anime',noun:'anime',add:'Add anime',search:'Search anime',query:'Titan',pick:'Add Attack on Titan 2013',expect:['Studio: MADHOUSE','Episodes: 28','AniList: https://anilist.co/anime/154587','Attack on Titan','Studio: Wit Studio']},
+ {id:'games',title:'Backlog #GameSearch',item:'Portal 2',source:'RAWG',noun:'game',add:'Add game',search:'Search games',query:'Hades',pick:'Add Hades 2020',connect:{name:'RAWG',key:'rawg-test-key'},expect:['Developer: Valve Software','Metacritic: 95','Playtime: 11 hours','RAWG: https://rawg.io/games/portal-2','Hades','Platforms: PC, Nintendo']},
+ {id:'pods',title:'Listening',recipe:'podcast',item:'Radiolab',source:'Apple Podcasts',noun:'podcast',add:'Add podcast',search:'Search podcasts',query:'Hidden',pick:'Add Hidden Brain',podcastIndex:true,expect:['Host: WNYC Studios','Episodes: 877','Apple Podcasts: https://podcasts.apple.com/us/podcast/radiolab/id152249110','Hidden Brain','Podcast Index: https://podcastindex.org/podcast/9']},
 ];
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
 try{for(const mobile of [false,true]){
@@ -36,6 +48,9 @@ try{for(const mobile of [false,true]){
    // The books collection gets its kind from the Book shelf recipe instead of a tag.
    if(c.recipe)d=setTraitView(d,c.id,{recipe:c.recipe});await data.save(await data.load(),d,'isolated lookup fixture');},c);
   await page.reload();await page.locator('.outline-scroll').waitFor();
+  const connectKey=async(name,key,secret)=>{await page.evaluate(()=>window.dispatchEvent(new CustomEvent('remo-open-settings',{detail:'connections'})));const row=page.getByRole('group',{name:name+' connection'});
+   await page.getByLabel(name+' key',{exact:true}).fill(key);if(secret)await page.getByLabel(name+' secret',{exact:true}).fill(secret);await row.getByRole('button',{name:'Connect',exact:true}).click();await row.getByText(/Connected · remembered on this device/).waitFor();await page.keyboard.press('Escape');};
+  if(c.connect)await connectKey(c.connect.name,c.connect.key);
   await page.locator(`[data-node-id="${c.id}"] [aria-label="Zoom into bullet"]`).first().click();
   await page.getByRole('button',{name:'Update from '+c.source}).click();await page.getByRole('button',{name:`Check 1 ${c.noun}`}).click();
   await page.getByRole('button',{name:`Apply to 1 ${c.noun}`}).click();await page.getByText(`Updated 1 ${c.noun}`).waitFor();await page.keyboard.press('Escape');
@@ -43,9 +58,18 @@ try{for(const mobile of [false,true]){
   assert.ok(await page.getByText(c.source).count(),'credit shown');
   // Without a TMDB key, TVmaze is the only TV source, so no source switch is shown.
   assert.equal(await page.locator('.movie-source').count(),0);await page.keyboard.press('Escape');
+  // Podcast Index as a second source: key and secret in Settings, then a switch in the sheet; requests are signed.
+  if(c.podcastIndex){await connectKey('Podcast Index','pi-key','pi-secret');
+   await page.getByRole('button',{name:c.add}).click();await page.getByRole('group',{name:'Podcast source'}).getByRole('button',{name:'Podcast Index'}).click();
+   await page.getByLabel(c.search).fill('Hidden');await page.getByRole('button',{name:'Remove Hidden Brain from the list'}).or(page.getByText('In list')).first().waitFor();
+   await page.keyboard.press('Escape');await page.locator('[data-node-id="pods-1"]').waitFor().catch(()=>{});
+   // Match the newly added note against Podcast Index.
+   await page.evaluate(fixture);const added=await page.evaluate(async()=>{await new Promise(r=>setTimeout(r,50));return (await globalThis.fixture.data.load()).tables.bullets.find(n=>n.text==='Hidden Brain')?.id;});
+   await page.locator(`[data-node-id="${added}"] [aria-label="Zoom into bullet"]`).first().click();await page.getByRole('button',{name:'Match on Podcast Index'}).click();
+   await page.getByRole('button',{name:'Choose'}).first().click();await page.getByRole('button',{name:/^Apply \d+ changes?$/}).click();await page.getByRole('button',{name:'Match on Podcast Index'}).waitFor();}
   await page.evaluate(fixture);const doc=await page.evaluate(async()=>globalThis.fixture.data.load());const texts=doc.tables.bullets.map(n=>n.text);
   for(const t of c.expect)assert.ok(texts.includes(t),`${c.id}: missing ${t}`);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no page overflow');assert.deepEqual(errors,[]);await context.close();
  }
- console.log(`Lookups ${mobile?'phone':'desktop'}: TV, books (recipe), albums and anime update and add without a key passed`);
+ console.log(`Lookups ${mobile?'phone':'desktop'}: TV, books (recipe), albums, anime, games (RAWG key), podcasts (Apple, then Podcast Index) passed`);
 }}finally{await browser.close();}

@@ -2,7 +2,7 @@ import {type ReactNode,useContext,useEffect,useMemo,useRef,useState} from 'react
 import {NoteMetadataContext} from './NoteMetadataContext';
 import {Sheet} from './Sheet';
 import {Icon} from './icons';
-import {Clapperboard,Tv,BookOpen,Disc3,Sparkles,BookMarked} from 'lucide-react';
+import {Clapperboard,Tv,BookOpen,Disc3,Sparkles,BookMarked,Gamepad2,Podcast} from 'lucide-react';
 import {traitView} from './traits-block.mjs';
 import {movieQuery,movieTargets,bestMatch,normTitle,applyMoviePlans} from './movie-search.mjs';
 import {KINDS,sourcesFor,lookupKind,kindFromRecipe,planTraits,createLookupNote,savedLookupId,defaultFieldIds} from './lookup-sources.mjs';
@@ -17,8 +17,8 @@ type Source={id:string;name:string;kind:Kind;key:MovieProvider|null;credit:strin
 type Item={id:string;title:string;year:string;poster:string;url?:string;subtitle?:string;popularity?:number;[k:string]:any};
 type Change={key:string;before:string;after:string};
 type Row={id:string;text:string;status:'checking'|'exact'|'likely'|'ambiguous'|'none'|'current'|'error';item?:Item;candidates?:Item[];changes?:Change[];error?:string};
-const ICON:Record<Kind,typeof Clapperboard>={movie:Clapperboard,tv:Tv,book:BookOpen,album:Disc3,anime:Sparkles,manga:BookMarked};
-const EMOJI:Record<Kind,string>={movie:'🎬',tv:'📺',book:'📘',album:'💿',anime:'✨',manga:'📖'};
+const ICON:Record<Kind,typeof Clapperboard>={movie:Clapperboard,tv:Tv,book:BookOpen,album:Disc3,anime:Sparkles,manga:BookMarked,game:Gamepad2,podcast:Podcast};
+const EMOJI:Record<Kind,string>={movie:'🎬',tv:'📺',book:'📘',album:'💿',anime:'✨',manga:'📖',game:'🎮',podcast:'🎙️'};
 const cap=(s:string)=>s[0].toUpperCase()+s.slice(1);
 const count=(n:number,k:Kind)=>`${n} ${n===1?KINDS[k].noun:KINDS[k].nouns}`;
 const keyFor=(s:Source)=>s.key?movieKey(s.key):'';
@@ -41,15 +41,19 @@ const saveFieldPrefs=(kind:Kind,v:string[])=>write(FIELD_PREF(kind),JSON.stringi
 
 function Thumb({src,size=40,kind}:{src?:string;size?:number;kind:Kind}){
  // Not every item has a cover (the Cover Art Archive often has none): fall back to the kind's emoji.
- const [failed,setFailed]=useState(''),h=kind==='album'?size:size*1.5;
- return src&&failed!==src?<img className="movie-thumb" style={{width:size,height:h}} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(src)}/>:<span className="movie-thumb is-empty" style={{width:size,height:h}} aria-hidden="true">{EMOJI[kind]}</span>;
+ // Albums and podcasts have square art, games wide screenshots, the rest portrait posters.
+ const [failed,setFailed]=useState(''),w=kind==='game'?size*1.5:size,h=kind==='album'||kind==='podcast'?size:kind==='game'?size:size*1.5;
+ return src&&failed!==src?<img className="movie-thumb" style={{width:w,height:h}} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(src)}/>:<span className="movie-thumb is-empty" style={{width:w,height:h}} aria-hidden="true">{EMOJI[kind]}</span>;
 }
-function ConnectFirst(){return <div className="rn-empty movie-connect"><h3>Connect a movie database</h3><p>Add your free TMDB key once in Settings → Connections. It stays on this device.</p><button className="movie-btn primary" onClick={openConnections}>Open Connections</button></div>;}
+// Only kinds whose every source needs a key (movies, games) can reach this.
+const NEEDS:Partial<Record<Kind,{title:string;text:string}>>={movie:{title:'Connect a movie database',text:'Add your free TMDB key once in Settings → Connections. It stays on this device.'},game:{title:'Connect RAWG for games',text:'Add your free RAWG key once in Settings → Connections. It stays on this device.'}};
+function ConnectFirst({kind}:{kind:Kind}){const n=NEEDS[kind]||NEEDS.movie!;return <div className="rn-empty movie-connect"><h3>{n.title}</h3><p>{n.text}</p><button className="movie-btn primary" onClick={openConnections}>Open Connections</button></div>;}
 function FieldChips({kind,source,fields,onChange}:{kind:Kind;source:Source;fields:string[];onChange:(v:string[])=>void}){
  const shown=source.fields.filter(f=>fields.includes(f.id)).length;
  return <details className="movie-fields"><summary>Traits to fill <span>{shown} of {source.fields.length}</span></summary><div className="rn-sheet-row">{source.fields.map(f=><button key={f.id} type="button" className="rn-fchip" title={f.label} aria-pressed={fields.includes(f.id)} onClick={()=>{const next=fields.includes(f.id)?fields.filter(x=>x!==f.id):[...fields,f.id];onChange(next);saveFieldPrefs(kind,next);}}>{f.id==='url'?'Link':f.trait}</button>)}</div></details>;
 }
 const changeLine=(source:Source)=>(c:Change)=><li key={c.key}><b>{c.key}</b>{c.before?<><s>{c.before.length>40?c.before.slice(0,40)+'…':c.before}</s> → </>:' '}<span>{/^https:/.test(c.after)&&c.key!==source.idTrait?'new image':c.after}</span></li>;
+const label=(m:Item)=>[m.title,m.year].filter(Boolean).join(' ');
 const meta=(m:Item)=>[m.year||'Year unknown',m.subtitle].filter(Boolean).join(' · ');
 
 /**
@@ -71,21 +75,21 @@ export function MovieSearch({id,compact=false}:{id:string;compact?:boolean}){
  if(!kind)return null;
  const k=KINDS[kind],children=movieTargets(ctx.doc,id).length,off=!!ctx.disabled||!ctx.save;
  // Keyless sources always work; TMDB and OMDb need a connected key.
- const usable=(sourcesFor(kind) as Source[]).filter(s=>!s.key||keys.connected.includes(s.key));
+ const usable=(sourcesFor(kind) as Source[]).filter(s=>!s.key||keys.keyed.includes(s.key));
  const stored=kind==='movie'?usable.find(s=>s.key===keys.provider)?.id:read(SOURCE_PREF(kind));
  const source=usable.find(s=>s.id===picked)||usable.find(s=>s.id===stored)||usable[0]||null;
  const choose=(s:Source)=>{setPicked(s.id);if(kind!=='movie')write(SOURCE_PREF(kind),s.id);};
- const name=source?.name||'TMDB',KindIcon=ICON[kind];
+ const name=source?.name||(kind==='game'?'RAWG':'TMDB'),KindIcon=ICON[kind];
  // More than one usable source: a quick switch at the top of each sheet. The movie default lives in Settings.
  const switcher=usable.length>1&&source?<div className="rn-seg movie-source" role="group" aria-label={kind==='movie'?'Movie database':`${cap(k.noun)} source`}>{usable.map(s=><button type="button" key={s.id} aria-pressed={source.id===s.id} onClick={()=>choose(s)}>{s.name}</button>)}</div>:null;
  const close=()=>{setSheet(null);if(kind==='movie')setPicked(null);};
- const body=(el:ReactNode)=>source?<>{switcher}{el}</>:<ConnectFirst/>;
+ const body=(el:ReactNode)=>source?<>{switcher}{el}</>:<ConnectFirst kind={kind}/>;
  return <section className={compact?"movie-bar is-compact":"movie-bar"} aria-label={`${cap(k.noun)} lookups`}>
   {collection?<>
    <button className="movie-btn movie-add" aria-label={k.add} title={`${k.add} from search`} disabled={off} onClick={e=>{anchor.current=e.currentTarget;setSheet('add');}}>{compact?<KindIcon size={15}/>:<Icon name="plus" size={15}/>}<span>{k.add}</span></button>
    <button className="movie-btn movie-update" title={`Update from ${name}`} disabled={off||!children} onClick={e=>{anchor.current=e.currentTarget;setSheet('update');}}><Icon name="refresh" size={15}/>{compact?<span className="sr-only">Update from {name}</span>:<>Update from {name}</>}</button>
   </>:<button className="movie-btn" disabled={off} onClick={e=>{anchor.current=e.currentTarget;setSheet('match');}}><Icon name="search" size={15}/>Match on {name}</button>}
-  {!source&&!compact&&<button className="movie-link" onClick={openConnections}>Connect a movie database</button>}
+  {!source&&!compact&&<button className="movie-link" onClick={openConnections}>{(NEEDS[kind]||NEEDS.movie!).title}</button>}
   {sheet==='add'&&<Sheet wide anchor={anchor.current} label={k.add} onClose={close}><div className="movie-sheet">{body(<AddItem key={source?.id} id={id} kind={kind} source={source!}/>)}</div></Sheet>}
   {sheet==='update'&&<Sheet wide anchor={anchor.current} label={`Update ${k.nouns}`} onClose={close}><div className="movie-sheet">{body(<UpdateItems key={source?.id} id={id} kind={kind} source={source!} onDone={()=>setSheet(null)}/>)}</div></Sheet>}
   {sheet==='match'&&<Sheet wide anchor={anchor.current} label={`Match ${k.noun}`} onClose={close}><div className="movie-sheet">{body(<MatchItem key={source?.id} id={id} kind={kind} source={source!} onDone={()=>setSheet(null)}/>)}</div></Sheet>}
@@ -114,7 +118,7 @@ function AddItem({id,kind,source}:{id:string;kind:Kind;source:Source}){
   {(searchError||error)&&<p role="alert" className="movie-error">{error||searchError}</p>}
   <ul className="movie-results" aria-busy={busy}>{results.map(m=>{const state=added[m.id],noteId=state?.startsWith('added:')?state.slice(6):existing.get(normTitle(m.title)+'|'+m.year)||existing.get(normTitle(m.title)+'|')||'',have=!!noteId&&!state;
    return <li key={m.id}><Thumb kind={kind} src={m.poster}/><span className="movie-result-text"><b>{m.title}</b><small>{meta(m)}</small></span>
-    {state?.startsWith('added')||have?<span className="movie-added">{state?<span className="movie-done">✓ Added</span>:<span className="movie-muted">In list</span>}{ctx.trash&&noteId&&<button className="movie-link" disabled={ctx.disabled} aria-label={`Remove ${m.title} ${m.year} from the list`} onClick={()=>remove(noteId,m.id)}>Remove</button>}</span>:<button className="movie-btn" disabled={!!state||ctx.disabled} aria-label={`Add ${m.title} ${m.year}`} onClick={()=>void add(m)}>{state?'Adding…':'Add'}</button>}</li>;})}</ul>
+    {state?.startsWith('added')||have?<span className="movie-added">{state?<span className="movie-done">✓ Added</span>:<span className="movie-muted">In list</span>}{ctx.trash&&noteId&&<button className="movie-link" disabled={ctx.disabled} aria-label={`Remove ${label(m)} from the list`} onClick={()=>remove(noteId,m.id)}>Remove</button>}</span>:<button className="movie-btn" disabled={!!state||ctx.disabled} aria-label={`Add ${label(m)}`} onClick={()=>void add(m)}>{state?'Adding…':'Add'}</button>}</li>;})}</ul>
   {busy&&!results.length&&<p className="movie-muted">Searching…</p>}
   <p className="movie-muted movie-credit">{source.credit}</p>
  </>;

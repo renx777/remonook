@@ -5,7 +5,7 @@
 // A field: {id, trait, label, prop}. Preferences store field ids, so they carry across sources.
 import {noteTrait,setNoteTrait,newCollectionItem,isTraitsBlock} from './traits-block.mjs';
 import {withNodes} from './workspace-nodes.mjs';
-import {getJson,searchMovies,movieDetails,movieSearchEnabled} from './movie-search.mjs';
+import {getJson,searchMovies,movieDetails,movieSearchEnabled,testMovieKey} from './movie-search.mjs';
 
 export const KINDS={
  movie:{noun:'movie',nouns:'movies',add:'Add movie',tag:'moviesearch',recipe:'movie',placeholder:'Title, e.g. Alien'},
@@ -14,6 +14,8 @@ export const KINDS={
  album:{noun:'album',nouns:'albums',add:'Add album',tag:'musicsearch',recipe:'album',placeholder:'Album, e.g. OK Computer'},
  anime:{noun:'anime',nouns:'anime',add:'Add anime',tag:'animesearch',recipe:'anime',placeholder:'Title, e.g. Frieren'},
  manga:{noun:'manga',nouns:'manga',add:'Add manga',tag:'mangasearch',recipe:'manga',placeholder:'Title, e.g. Berserk'},
+ game:{noun:'game',nouns:'games',add:'Add game',tag:'gamesearch',recipe:'game',placeholder:'Title, e.g. Hades'},
+ podcast:{noun:'podcast',nouns:'podcasts',add:'Add podcast',tag:'podcastsearch',recipe:'podcast',placeholder:'Name, e.g. Radiolab'},
 };
 /** Which lookup a note's text turns on: #MovieSearch, #TVSearch, #BookSearch, #MusicSearch, #AnimeSearch or #MangaSearch. */
 export function kindFromTags(text){const t=String(text||'').toLowerCase();for(const [kind,k] of Object.entries(KINDS))if(new RegExp(`(?:^|\\s)#${k.tag}(?=$|\\s|[.,!?])`).test(t))return kind;return null;}
@@ -22,13 +24,15 @@ export const kindFromRecipe=r=>Object.entries(KINDS).find(([,k])=>k.recipe===r)?
 // Polite pacing per host: Open Library and MusicBrainz ask for about one request a second.
 const lanes=new Map();
 function paced(host,gap){const prev=lanes.get(host)||Promise.resolve();let release;const next=new Promise(r=>release=r);lanes.set(host,prev.then(()=>next));return prev.then(()=>()=>setTimeout(release,gap));}
-async function getPublic(url,{signal,gap=0,retries=2,method='GET',body}={}){
+async function getPublic(url,{signal,gap=0,retries=2,method='GET',body,headers={},keyed=''}={}){
  const u=new URL(url);let done=gap?await paced(u.host,gap):()=>{};
  try{
   for(let attempt=0;;attempt++){
-   let r;try{r=await fetch(u,{signal,method,body,redirect:'follow',credentials:'omit',referrerPolicy:'no-referrer',headers:body?{'content-type':'application/json',accept:'application/json'}:{accept:'application/json'}});}
+   let r;try{r=await fetch(u,{signal,method,body,redirect:'follow',credentials:'omit',referrerPolicy:'no-referrer',headers:{...(body?{'content-type':'application/json'}:{}),accept:'application/json',...headers}});}
    catch(e){if(e.name==='AbortError')throw e;throw Error('Could not reach '+u.host+'. Check your connection.');}
    if((r.status===503||r.status===429)&&attempt<retries){await new Promise(res=>setTimeout(res,1200*(attempt+1)));continue;}
+   // Keyed sources: a refused key stops an update run (the review screen looks for "rejected").
+   if(keyed&&(r.status===401||r.status===403))throw Error(keyed+' rejected the key. Check it in Settings → Connections.');
    if(!r.ok)throw Error(r.status===404?'Not found.':r.status===429||r.status===503?u.host+' is busy. Try again in a minute.':u.host+' request failed.');
    return await r.json();
   }
@@ -108,7 +112,82 @@ const anilist=(kind)=>({id:'anilist-'+kind,name:'AniList',kind,key:null,idTrait:
  fields:kind==='anime'?[F('poster','Cover','Cover image'),F('year','Year'),F('studio','Studio'),F('format','Format','TV, movie or OVA'),F('episodes','Episodes'),F('genres','Genre','Genres'),F('status','Status','Airing status'),F('rating','AniList score','Provider score (out of 10)'),F('url','AniList','Link to the page')]
   :[F('poster','Cover','Cover image'),F('year','Year'),F('author','Author','Story and art'),F('format','Format','Manga, novel or one-shot'),F('chapters','Chapters'),F('volumes','Volumes'),F('genres','Genre','Genres'),F('status','Status','Publishing status'),F('rating','AniList score','Provider score (out of 10)'),F('url','AniList','Link to the page')]});
 
-export const SOURCES=[tmdbMovie,omdbMovie,tmdbTv,tvmaze,openLibrary,musicBrainz,anilist('anime'),anilist('manga')];
+// ── Games: RAWG (your key, sent as a query parameter) ──
+const rawgUrl=(path,key,params={})=>{const u=new URL('https://api.rawg.io/api/'+path);u.searchParams.set('key',String(key||'').trim());for(const [k,v] of Object.entries(params))if(v)u.searchParams.set(k,v);return u.href;};
+const rawg={id:'rawg',name:'RAWG',kind:'game',key:'rawg',idTrait:'RAWG',credit:'Data from RAWG (rawg.io).',
+ link:slug=>'https://rawg.io/games/'+slug,idFromLink:v=>v.match(/rawg\.io\/games\/([\w-]+)/)?.[1]||'',
+ async search(q,y,key,signal){if(!q.trim())return [];const d=await getPublic(rawgUrl('games',key,{search:q,page_size:'10',search_precise:'true',dates:y?`${y}-01-01,${y}-12-31`:''}),{signal,keyed:'RAWG'});
+  return (d.results||[]).map(m=>({id:s(m.slug)||String(m.id),title:s(m.name),year:year(m.released),poster:s(m.background_image),subtitle:list((m.parent_platforms||[]).map(p=>p.platform?.name),3),popularity:Number(m.added)||0}));},
+ async details(id,key,signal){if(!/^[\w-]+$/.test(id))throw Error('Not a RAWG game id.');const m=await getPublic(rawgUrl('games/'+id,key),{signal,keyed:'RAWG'});
+  return {id:s(m.slug)||String(m.id),title:s(m.name),year:year(m.released),poster:s(m.background_image),developer:list((m.developers||[]).map(x=>x.name),2),publisher:list((m.publishers||[]).map(x=>x.name),2),
+   platforms:list((m.parent_platforms||[]).map(p=>p.platform?.name),5),genres:list((m.genres||[]).map(g=>g.name)),metacritic:m.metacritic?String(m.metacritic):'',playtime:m.playtime?m.playtime+(m.playtime===1?' hour':' hours'):'',
+   rating:m.rating?String(m.rating):'',url:'https://rawg.io/games/'+(s(m.slug)||m.id)};},
+ fields:[F('poster','Cover','Cover image'),F('year','Year','Release year'),F('developer','Developer'),F('publisher','Publisher'),F('platforms','Platforms'),F('genres','Genre','Genres'),F('metacritic','Metacritic'),F('playtime','Playtime','Average playtime'),F('rating','RAWG rating','Provider rating (out of 5)'),F('url','RAWG','Link to the page')]};
+
+// ── Podcasts: Apple Podcasts search (no key) and Podcast Index (your key and secret) ──
+const appleLink=v=>s(v).replace(/\?.*$/,'');
+const appleRecord=m=>({id:String(m.collectionId),title:s(m.collectionName),year:'',poster:s(m.artworkUrl600||m.artworkUrl100),host:s(m.artistName),genres:list((m.genres||[]).filter(g=>g!=='Podcasts')),
+ episodes:m.trackCount?String(m.trackCount):'',latest:s(m.releaseDate).slice(0,10),feed:s(m.feedUrl),url:appleLink(m.collectionViewUrl)||'https://podcasts.apple.com/podcast/id'+m.collectionId});
+const PODCAST_FIELDS=(linkTrait)=>[F('poster','Cover','Artwork'),F('host','Host','Host or publisher'),F('genres','Genre','Categories'),F('episodes','Episodes'),F('latest','Latest episode','Date of the newest episode'),F('feed','Feed','RSS feed address'),F('url',linkTrait,'Link to the page')];
+const applePodcasts={id:'apple-podcasts',name:'Apple Podcasts',kind:'podcast',key:null,idTrait:'Apple Podcasts',credit:'Data from the Apple Podcasts search API.',
+ link:id=>'https://podcasts.apple.com/podcast/id'+id,idFromLink:v=>v.match(/podcasts\.apple\.com\/.*\bid(\d+)/)?.[1]||'',
+ // Apple allows about 20 searches a minute per address, so requests are spaced out.
+ async search(q,y,key,signal){if(!q.trim())return [];const d=await getPublic('https://itunes.apple.com/search?media=podcast&entity=podcast&limit=10&term='+encodeURIComponent(q),{signal,gap:3000});
+  return (d.results||[]).map(m=>{const r=appleRecord(m);return {id:r.id,title:r.title,year:'',poster:s(m.artworkUrl100)||r.poster,subtitle:r.host,popularity:0};});},
+ async details(id,key,signal){if(!/^\d+$/.test(id))throw Error('Not an Apple Podcasts id.');const d=await getPublic('https://itunes.apple.com/lookup?entity=podcast&id='+id,{signal,gap:3000});
+  if(!d.results?.length)throw Error('That podcast was not found.');return appleRecord(d.results[0]);},
+ fields:PODCAST_FIELDS('Apple Podcasts')};
+/** Podcast Index signs each request: SHA-1 of key + secret + the current Unix time. The key is stored as "key:secret". */
+export async function podcastIndexHeaders(stored,now=Date.now()){
+ const [key,secret]=String(stored||'').trim().split(':');if(!key||!secret)throw Error('Podcast Index needs both the API key and the secret.');
+ const date=String(Math.floor(now/1000)),hash=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(key+secret+date));
+ return {'X-Auth-Key':key,'X-Auth-Date':date,Authorization:[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('')};
+}
+const piRecord=f=>({id:String(f.id),title:s(f.title),year:'',poster:s(f.artwork||f.image),host:s(f.author||f.ownerName),genres:list(Object.values(f.categories||{})),episodes:f.episodeCount?String(f.episodeCount):'',
+ latest:f.newestItemPubdate?new Date(f.newestItemPubdate*1000).toISOString().slice(0,10):'',feed:s(f.url),url:'https://podcastindex.org/podcast/'+f.id});
+const podcastIndex={id:'podcastindex',name:'Podcast Index',kind:'podcast',key:'podcastindex',idTrait:'Podcast Index',credit:'Data from Podcast Index (podcastindex.org).',
+ link:id=>'https://podcastindex.org/podcast/'+id,idFromLink:v=>v.match(/podcastindex\.org\/podcast\/(\d+)/)?.[1]||'',
+ async search(q,y,key,signal){if(!q.trim())return [];const d=await getPublic('https://api.podcastindex.org/api/1.0/search/byterm?max=10&q='+encodeURIComponent(q),{signal,headers:await podcastIndexHeaders(key),keyed:'Podcast Index'});
+  return (d.feeds||[]).map(f=>{const r=piRecord(f);return {id:r.id,title:r.title,year:'',poster:r.poster,subtitle:r.host,popularity:0};});},
+ async details(id,key,signal){if(!/^\d+$/.test(id))throw Error('Not a Podcast Index id.');const d=await getPublic('https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id='+id,{signal,headers:await podcastIndexHeaders(key),keyed:'Podcast Index'});
+  if(!d.feed?.id)throw Error('That podcast was not found.');return piRecord(d.feed);},
+ fields:PODCAST_FIELDS('Podcast Index')};
+
+// ── Music extras: Last.fm (your key) adds listener counts and community tags ──
+const LASTFM_BLANK=/2a96cbd8b46e442fc41c2b86b821562f/;
+const fmImage=imgs=>{const a=(Array.isArray(imgs)?imgs:[]).filter(i=>s(i['#text'])&&!LASTFM_BLANK.test(i['#text']));return s((a.find(i=>i.size==='mega')||a.find(i=>i.size==='extralarge')||a[a.length-1]||{})['#text']);};
+// An album is "artist/album", each part URI-encoded, matching the page address last.fm/music/Artist/Album.
+const fmId=(artist,album)=>encodeURIComponent(artist)+'/'+encodeURIComponent(album);
+const fmPart=v=>{try{return decodeURIComponent(v.replace(/\+/g,' '));}catch{return '';}};
+async function lastfm(params,key,signal){
+ const u=new URL('https://ws.audioscrobbler.com/2.0/');for(const [k,v] of Object.entries({...params,api_key:String(key||'').trim(),format:'json'}))u.searchParams.set(k,v);
+ const d=await getPublic(u.href,{signal,gap:250,keyed:'Last.fm'});
+ if(d.error)throw Error(d.error===10||d.error===26?'Last.fm rejected the key. Check it in Settings → Connections.':d.error===29?'Last.fm rate limit reached. Try again in a minute.':d.error===6?'Not found on Last.fm.':s(d.message)||'Last.fm request failed.');
+ return d;
+}
+const lastFm={id:'lastfm',name:'Last.fm',kind:'album',key:'lastfm',idTrait:'Last.fm',credit:'Data from Last.fm.',
+ link:id=>'https://www.last.fm/music/'+id.split('/').map(p=>encodeURIComponent(decodeURIComponent(p)).replace(/%20/g,'+')).join('/'),
+ idFromLink:v=>{const m=v.match(/last\.fm\/(?:[a-z]{2}\/)?music\/([^/?#]+)\/([^/?#]+)/);if(!m||m[2]==='_')return '';const a=fmPart(m[1]),b=fmPart(m[2]);return a&&b?fmId(a,b):'';},
+ async search(q,y,key,signal){if(!q.trim())return [];const d=await lastfm({method:'album.search',album:q,limit:'10'},key,signal);
+  return (d.results?.albummatches?.album||[]).map(a=>({id:fmId(s(a.artist),s(a.name)),title:s(a.name),year:'',poster:fmImage(a.image),subtitle:s(a.artist),popularity:0}));},
+ async details(id,key,signal){const [a,b]=String(id).split('/').map(p=>{try{return decodeURIComponent(p);}catch{return '';}});if(!a||!b)throw Error('Not a Last.fm album.');
+  const d=await lastfm({method:'album.getinfo',artist:a,album:b,autocorrect:'1'},key,signal),m=d.album||{};
+  const tags=(Array.isArray(m.tags?.tag)?m.tags.tag:m.tags?.tag?[m.tags.tag]:[]).map(t=>s(t.name).toLowerCase()).filter(t=>t&&!/^\d{2,4}s?$|albums? i own|favou?rite/.test(t));
+  return {id:fmId(s(m.artist)||a,s(m.name)||b),title:s(m.name)||b,year:'',poster:fmImage(m.image),artist:s(m.artist)||a,genres:list(tags),listeners:m.listeners?Number(m.listeners).toLocaleString('en-US'):'',url:s(m.url)};},
+ fields:[F('poster','Cover','Cover art'),F('artist','Artist'),F('genres','Genre','Top tags'),F('listeners','Last.fm listeners','Listener count'),F('url','Last.fm','Link to the page')]};
+
+/** Checks a key with one small request before it is saved. */
+export async function testProviderKey(provider,key,signal){
+ if(!String(key||'').trim())throw Error('Paste a key first.');
+ if(provider==='tmdb'||provider==='omdb')return testMovieKey(provider,key,signal);
+ if(provider==='rawg')await rawg.search('portal','',key,signal);
+ else if(provider==='podcastindex')await podcastIndex.search('radiolab','',key,signal);
+ else if(provider==='lastfm')await lastFm.search('ok computer','',key,signal);
+ else throw Error('Unknown provider.');
+ return true;
+}
+
+export const SOURCES=[tmdbMovie,omdbMovie,tmdbTv,tvmaze,openLibrary,musicBrainz,lastFm,anilist('anime'),anilist('manga'),rawg,applePodcasts,podcastIndex];
 export const sourcesFor=kind=>SOURCES.filter(x=>x.kind===kind);
 export const sourceById=id=>SOURCES.find(x=>x.id===id)||null;
 

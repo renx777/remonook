@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {empty} from './.build/data.mjs';import {bullet} from '../src/domain.mjs';import {noteTrait} from '../src/traits-block.mjs';
-import {sourceById,sourcesFor,kindFromTags,kindFromRecipe,lookupKind,planTraits,createLookupNote,savedLookupId} from '../src/lookup-sources.mjs';
+import {sourceById,sourcesFor,kindFromTags,kindFromRecipe,lookupKind,planTraits,createLookupNote,savedLookupId,podcastIndexHeaders,testProviderKey} from '../src/lookup-sources.mjs';
+import {createHash} from 'node:crypto';
 import {bestMatch} from '../src/movie-search.mjs';
 // Response shapes recorded from the live APIs (November 2026).
 const LIVE={
@@ -64,4 +65,48 @@ test('plan, create and saved id work the same for every source',()=>{
  const only=planTraits(d,'a',tv,rec,['year','seasons']);assert.deepEqual(only.map(c=>c.key),['Year','Seasons']);
  let n=0;const c=createLookupNote(d,'s',tv,rec,undefined,()=>'n'+(n++));assert.equal(c.doc.tables.bullets.find(b=>b.id===c.id).text,'Severance');
  assert.equal(noteTrait(c.doc,c.id,'Seasons'),'2');assert.equal(savedLookupId(c.doc,c.id,tv),'44933');
+});
+
+// ── Wave 2 ──
+const RAWG_GAME={id:3328,slug:'the-witcher-3-wild-hunt',name:'The Witcher 3: Wild Hunt',released:'2015-05-18',background_image:'https://media.rawg.io/w3.jpg',added:20000,metacritic:92,playtime:46,rating:4.65,
+ parent_platforms:[{platform:{name:'PC'}},{platform:{name:'PlayStation'}},{platform:{name:'Xbox'}}],genres:[{name:'Action'},{name:'RPG'}],developers:[{name:'CD PROJEKT RED'}],publishers:[{name:'CD PROJEKT RED'}]};
+test('RAWG: the key rides in the query, details fill game Traits, a refused key stops',async()=>{
+ const g=sourceById('rawg');
+ await withFetch(u=>{assert.equal(u.searchParams.get('key'),'rawg-key');return json(u.pathname==='/api/games'?{results:[RAWG_GAME]}:RAWG_GAME);},async()=>{
+  const [r]=await g.search('witcher 3','2015','rawg-key');assert.deepEqual([r.id,r.year,r.subtitle],['the-witcher-3-wild-hunt','2015','PC, PlayStation, Xbox']);
+  const d=await g.details(r.id,'rawg-key');assert.deepEqual([d.developer,d.metacritic,d.playtime,d.platforms],['CD PROJEKT RED','92','46 hours','PC, PlayStation, Xbox']);
+  assert.equal(g.idFromLink(d.url),'the-witcher-3-wild-hunt');
+ });
+ await withFetch(()=>new Response('{"error":"bad key"}',{status:401}),()=>assert.rejects(testProviderKey('rawg','bad'),/RAWG rejected the key/));
+});
+
+test('Podcasts: Apple needs no key; Podcast Index signs each request with SHA-1',async()=>{
+ const apple=sourceById('apple-podcasts');
+ const pod={collectionId:152249110,collectionName:'Radiolab',artistName:'WNYC Studios',collectionViewUrl:'https://podcasts.apple.com/us/podcast/radiolab/id152249110?uo=4',feedUrl:'https://feeds.simplecast.com/EmVW7VGp',releaseDate:'2026-11-27T15:00:00Z',trackCount:877,artworkUrl600:'https://is1-ssl.mzstatic.com/600.jpg',genres:['Natural Sciences','Podcasts','Science']};
+ await withFetch(u=>json({resultCount:1,results:[pod]}),async()=>{
+  const d=await apple.details('152249110');assert.deepEqual([d.host,d.genres,d.episodes,d.latest,d.url],['WNYC Studios','Natural Sciences, Science','877','2026-11-27','https://podcasts.apple.com/us/podcast/radiolab/id152249110']);
+  assert.equal(apple.idFromLink(d.url),'152249110');
+ });
+ const h=await podcastIndexHeaders('KEY:SECRET',1700000000123);
+ assert.deepEqual([h['X-Auth-Key'],h['X-Auth-Date'],h.Authorization],['KEY','1700000000',createHash('sha1').update('KEYSECRET1700000000').digest('hex')]);
+ await assert.rejects(podcastIndexHeaders('only-key'),/key and the secret/);
+ const pi=sourceById('podcastindex');
+ await withFetch((u,o)=>{assert.equal(o.headers['X-Auth-Key'],'KEY');return json({feeds:[{id:41504,title:'Radiolab',author:'WNYC Studios',artwork:'https://a.jpg',url:'https://feeds.example/rl',episodeCount:877,newestItemPubdate:1764255600,categories:{'67':'Science','78':'Documentary'}}]});},async()=>{
+  const [r]=await pi.search('radiolab','','KEY:SECRET');assert.deepEqual([r.id,r.subtitle],['41504','WNYC Studios']);
+ });
+ assert.deepEqual(sourcesFor('podcast').map(x=>x.id),['apple-podcasts','podcastindex'],'the keyless source comes first');
+});
+
+test('Last.fm: album ids follow the page address; tags skip years and personal lists',async()=>{
+ const fm=sourceById('lastfm');
+ assert.equal(fm.idFromLink('https://www.last.fm/music/Simon+%26+Garfunkel/Bridge+over+Troubled+Water'),'Simon%20%26%20Garfunkel/Bridge%20over%20Troubled%20Water');
+ assert.equal(fm.link(fm.idFromLink('https://www.last.fm/music/Simon+%26+Garfunkel/Bridge+over+Troubled+Water')),'https://www.last.fm/music/Simon+%26+Garfunkel/Bridge+over+Troubled+Water');
+ const album={name:'OK Computer',artist:'Radiohead',url:'https://www.last.fm/music/Radiohead/OK+Computer',listeners:'2311000',image:[{'#text':'https://lastfm.freetls.fastly.net/i/u/300x300/ok.png',size:'extralarge'}],tags:{tag:[{name:'alternative'},{name:'albums I own'},{name:'90s'},{name:'Rock'}]}};
+ await withFetch(u=>{assert.equal(u.searchParams.get('api_key'),'fm-key');return json(u.searchParams.get('method')==='album.getinfo'?{album}:{results:{albummatches:{album:[{name:'OK Computer',artist:'Radiohead',image:[{'#text':'https://lastfm.freetls.fastly.net/i/u/300x300/2a96cbd8b46e442fc41c2b86b821562f.png',size:'extralarge'}]}]}}});},async()=>{
+  const [r]=await fm.search('ok computer','','fm-key');assert.equal(r.poster,'','the blank star image is no cover');
+  const d=await fm.details(r.id,'fm-key');assert.deepEqual([d.artist,d.genres,d.listeners],['Radiohead','alternative, rock','2,311,000']);
+ });
+ await withFetch(()=>json({error:10,message:'Invalid API key'}),()=>assert.rejects(fm.search('x','','bad'),/Last.fm rejected the key/));
+ assert.deepEqual(sourcesFor('album').map(x=>x.id),['musicbrainz','lastfm']);
+ assert.equal(kindFromTags('Backlog #GameSearch'),'game');assert.equal(kindFromRecipe('podcast'),'podcast');
 });
