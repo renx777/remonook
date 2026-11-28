@@ -1,6 +1,6 @@
 # R&D: Lookup sources beyond movies
 
-November 2026. Status: research list; only TMDB and OMDb are built (docs/MOVIE-SEARCH.md).
+November 2026. Status: Wave 1 is built (TV, books, albums, anime and manga; see docs/LOOKUP.md). Waves 2 and 3 are research.
 
 The aim is one "Lookup" feature with the same Add, Update and Match buttons, review screen, key handling and trait mapping as MovieSearch. Behind it sit interchangeable sources, one per content type.
 

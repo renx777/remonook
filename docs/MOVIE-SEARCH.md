@@ -2,6 +2,8 @@
 
 Fill movie notes from TMDB or OMDb, and add new movies by searching.
 
+The same sheets also work for TV, books, albums, anime and manga: see docs/LOOKUP.md.
+
 ## Connect once
 
 Open **Settings → Connections → Movies** and paste a key:

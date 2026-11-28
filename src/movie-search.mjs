@@ -73,7 +73,7 @@ export function planMovieTraits(doc,noteId,provider,movie,fields=DEFAULT_MOVIE_F
 /** Applies reviewed plans in one change. A note whose title changed since review is refused, not overwritten. */
 export function applyMoviePlans(doc,plans){
  let next=doc;
- for(const p of plans){const node=next.tables.bullets.find(n=>n.id===p.id);if(!node||node.text!==p.text)throw Error('A movie note changed while you were reviewing. Run the update again.');
+ for(const p of plans){const node=next.tables.bullets.find(n=>n.id===p.id);if(!node||node.text!==p.text)throw Error('A note changed while you were reviewing. Run the update again.');
   for(const c of p.changes)if((noteTrait(next,p.id,c.key)??'')===c.before)next=setNoteTrait(next,p.id,c.key,c.after);}
  return next;
 }

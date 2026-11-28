@@ -320,7 +320,7 @@ export function traitTotal(doc,nodes,key,op,idx=snapshotIndex(doc.tables.bullets
 }
 
 
-export const TRAIT_RECIPES={book:['Author','Status','Rating','Cover'],movie:['Director','Year','Status','Rating','Cover'],project:['Status','Due','Owner']};
+export const TRAIT_RECIPES={book:['Author','Status','Rating','Cover'],movie:['Director','Year','Status','Rating','Cover'],tv:['Year','Status','Rating','Cover'],album:['Artist','Year','Rating','Cover'],anime:['Year','Status','Rating','Cover'],manga:['Author','Status','Rating','Cover'],project:['Status','Due','Owner']};
 /** Live canonical results. Never traverses another workspace or inserts result rows. */
 export function smartMembers(doc,collection,view=traitView(doc,collection)){
  collection=ownerOf(doc,collection);
