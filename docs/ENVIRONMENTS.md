@@ -2095,6 +2095,16 @@ account ends with exactly the notes it started with. It was confirmed to fail on
 9. If a material problem appears, republish the recorded previous Sites version (frontend only). Leave Workers and D1 unchanged.
 10. Record the Sites version, commit, date, URLs, checks and matching Worker version under "Current state" through a pull request.
 
+### Production sync server (separately authorized)
+
+Run **CI** (`.github/workflows/ci.yml`) from `main` with **sync_production** checked. The `sync-production` job waits for approval in the GitHub `production` environment, then:
+1. checks the live `remo-sync` bindings, D1/R2 ids, Durable Object migration tag, variables (digest) and secret names against `cloud/config.json`, and stops on any difference;
+2. prints a D1 Time Travel restore point for `remo-sync`;
+3. applies `cloud/mcp-oauth.sql` only if `mcp_tokens` lacks its columns (other migrations are not run automatically; `cloud/ai-testing-quota.sql` is staging-only);
+4. dry-runs, deploys with `keep_vars`, and verifies that bindings, variables, secrets, schedules and feature switches are unchanged and that `/health` reports the new capabilities.
+
+It needs the repository or environment secret `CLOUDFLARE_SYNC_PRODUCTION_API_TOKEN` (Workers Scripts: Edit and D1: Edit on account `e9a5c70b…`). Roll back with `wrangler rollback` for `remo-sync`, or restore D1 to the printed bookmark.
+
 If deploying this repository's sync Worker (separately authorized), use `cloud/config.json` intentionally: it identifies the existing production resources. Compare it with the live Worker bindings before deploying, and verify `/health` afterwards. Do not assume a frontend rollback undoes database writes or migrations.
 
 ## Cloud-first storage and legacy folder migration

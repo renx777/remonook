@@ -9,6 +9,10 @@ on:
         description: Deploy the tested sync server to staging only
         type: boolean
         default: false
+      sync_production:
+        description: Deploy the tested sync server to production (main only; owner approval in the production environment)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -66,3 +70,51 @@ jobs:
         run: npx wrangler deploy --config cloud/config.staging.local.json --message "Staging release from $GITHUB_SHA"
       - name: Verify bindings variables secrets and health
         run: node scripts/staging-sync-config.mjs verify
+
+  # Production sync server. Separately owner-authorized per release (AGENTS.md); runs only from main,
+  # waits for approval in the GitHub "production" environment, and records a D1 restore point first.
+  sync-production:
+    if: github.event_name == 'workflow_dispatch' && inputs.sync_production && github.ref == 'refs/heads/main'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SYNC_PRODUCTION_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: e9a5c70b0fbe2e2d493fc21de0bbb40f
+      WRANGLER_LOG_PATH: /tmp/remonook-sync-wrangler.log
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Require the production sync deployment token
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Add CLOUDFLARE_SYNC_PRODUCTION_API_TOKEN (Workers Scripts: Edit and D1: Edit for remo-sync). The frontend token cannot deploy this Worker."
+            exit 1
+          fi
+      - name: Check live production configuration against cloud/config.json
+        run: node scripts/production-sync-config.mjs prepare
+      - name: Record a D1 Time Travel restore point
+        run: npx wrangler d1 time-travel info remo-sync --config cloud/config.production.local.json
+      - name: Apply the AI app sign-in migration only if it is missing
+        run: |
+          cols=$(npx wrangler d1 execute remo-sync --remote --json --config cloud/config.production.local.json --command "SELECT name FROM pragma_table_info('mcp_tokens')")
+          if echo "$cols" | grep -q '"expires_at"' && echo "$cols" | grep -q '"grant_id"'; then
+            echo "mcp-oauth columns present; no migration needed."
+          else
+            echo "Applying additive cloud/mcp-oauth.sql"
+            npx wrangler d1 execute remo-sync --remote --yes --config cloud/config.production.local.json --file cloud/mcp-oauth.sql
+          fi
+      - name: Validate production server package
+        run: npx wrangler deploy --config cloud/config.production.local.json --dry-run --outdir /tmp/remonook-sync-package
+      - name: Deploy production sync server
+        run: npx wrangler deploy --config cloud/config.production.local.json --message "Production release from $GITHUB_SHA"
+      - name: Verify bindings, variables, secrets, schedules and health
+        run: node scripts/production-sync-config.mjs verify
