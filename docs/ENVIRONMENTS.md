@@ -2,6 +2,846 @@
 
 ## Current state
 
+### Episode and track lists on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `e379bad`, release `2026-11-14.1`. The branch includes all current `codex/*` branches.
+
+Changes (docs/LOOKUP.md, "Episode and track lists"):
+- **Opt-in lists:** TV, anime, podcasts and albums can add their episodes or tracks as checkboxes. Turn it on per kind in the Add, Update and Match sheets.
+- **Layout:** a TV show gets Season bullets under the note, with episodes inside. Other kinds get Episodes, Tracks or Disc containers.
+- **Counts:** a Watched (TV, anime) or Listened (podcasts, albums) Trait counts ticked items. Ticking anywhere recounts it in the same undo step.
+- **Refreshing** appends only missing items and keeps ticks and notes.
+- **Not tasks:** list checkboxes stay off the Tasks page, calendar, reminders and break suggestions.
+
+Web only. No Worker or D1 changes.
+
+Checks, all run locally:
+- Unit tests: 841 passed.
+- Browser scripts on desktop and phone: lookups (TV with the episode list, plus ticking an episode updates Watched), MovieSearch, collection toolbar and Tasks passed.
+- Live APIs from this sandbox: TVmaze, AniList and Apple episode lists worked. The MusicBrainz track list is unverified because this sandbox's IP is blocked.
+
+### Lookups wave 2 (games, podcasts, Last.fm) on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `9980c55`, release `2026-11-14.1`. The branch includes `codex/emoji-artwork-packs`, `codex/weekly-review-study-citations` and `codex/note-history-portability`.
+
+Changes (docs/LOOKUP.md):
+- **Games:** RAWG, with your own key. Tag `#GameSearch` or the Games recipe.
+- **Podcasts:** Apple Podcasts search (no key) by default. Podcast Index is optional, with your own key and secret; each request is signed on the device. Tag `#PodcastSearch` or the Podcasts recipe.
+- **Albums:** Last.fm, with your own key, as a second source that adds listener counts and tags.
+- **Settings → Connections:** a new "Games, podcasts and music" section, with the same key-storage choices as movie keys.
+
+Web only. No Worker or D1 changes.
+
+Checks, all run locally:
+- Unit tests: 835 passed.
+- Browser scripts on desktop and phone: lookups (now including games with a RAWG key, Apple podcasts, and Podcast Index connect, switch and match), MovieSearch and collection toolbar passed.
+- Live APIs: Apple podcast search answered from this sandbox with browser CORS headers. RAWG and Last.fm send CORS headers, but each needs a real key to try. Podcast Index refused this sandbox, so it is unverified from a browser.
+
+### Lookups for TV, books, albums, anime and manga on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `90535ea7ab22aac4043ce20628e3d9dd89c7bfde`, release `2026-11-14.1`. The branch includes `codex/emoji-artwork-packs` and `codex/weekly-review-study-citations`.
+
+Changes (docs/LOOKUP.md):
+- **New lookup kinds:** TV (TMDB or TVmaze), books (Open Library), albums (MusicBrainz + Cover Art Archive), anime and manga (AniList). Only TMDB needs a key.
+- **How a collection gets them:** `#TVSearch`, `#BookSearch`, `#MusicSearch`, `#AnimeSearch` and `#MangaSearch` tags, or the new TV shows, Albums, Anime and Manga recipes. Book shelf collections get them too.
+- **Sheets:** the Add, Update and Match sheets are shared by every kind.
+- **Wide popovers:** they open to the right of buttons on the left.
+- **Missing covers:** fall back to a placeholder.
+
+Web only. No Worker or D1 changes.
+
+Checks, all run locally:
+- Unit tests: 832 passed.
+- Browser scripts on desktop and phone: lookups (mocked TVmaze, Open Library, MusicBrainz, AniList), MovieSearch and collection toolbar passed.
+- Live APIs from this sandbox: TVmaze, Open Library and AniList worked. MusicBrainz refused this sandbox's shared IP; check it from a real browser.
+
+### Remove and Trash for movies on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `c4fa4c85fcad1295660d8f25615829097fbef261`, release `2026-11-14.1`. The branch includes `codex/emoji-artwork-packs`.
+
+Changes:
+- **Add movie sheet:** Remove, for mistaken adds and movies already in the list.
+- **Grid, List and Table:** a Trash button on each item, with an Undo toast.
+
+Web only.
+
+Checks, all run locally:
+- Unit tests: 826 passed.
+- Browser scripts on desktop and phone: MovieSearch, collection toolbar (Trash and Undo), link collections, Smart Collections and collection scroll passed.
+
+### TMDB/OMDb choice on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `f5621e944eb18ae4008542d4871ad6d979bbe394`, release `2026-11-14.1`.
+
+The branch includes `codex/emoji-artwork-packs` (`1069710`), which was on staging before this deploy, so its Twemoji/OpenMoji artwork stays live. An earlier deploy of `e7102cb` was cancelled before it went live, so it never replaced Codex's build.
+
+Changes:
+- "Use for movies" default in Settings → Connections → Movies.
+- A TMDB | OMDb switch in the Add movie, Update and Match sheets.
+
+Web only.
+
+Checks, all run locally on the merged commit:
+- Unit tests: 826 passed.
+- MovieSearch browser script (both providers connected, OMDb default, per-sheet switch) passed on desktop and phone.
+
+### Twemoji and OpenMoji on web staging — 28 November 2026
+
+Owner-approved web staging runs `codex/emoji-artwork-packs` at
+`0104c4eebc816c83d2e1ee5967b033861713f429`, release `2026-11-14.1`,
+confirmed by staging-source.json. PR
+[#124](https://github.com/renx777/remonook/pull/124) targets the preceding
+`ccr-641b18bf-2fe80f` branch and retains its collection toolbar, MovieSearch,
+infinite scroll and prior Phase 0–6 work.
+
+- Full and inline emoji pickers offer 3,944 Twemoji and 3,963 OpenMoji static
+  SVG choices alongside Noto/Fluent. The collection preference stays on this
+  device for new insertions; existing artwork and Unicode text are preserved.
+- Selected artwork is fetched from pinned paths, checked against Git blobs,
+  validated and saved before insertion. Static previews do not load animations.
+  Saved SVGs are reused offline. Attribution/license metadata travels inside
+  each primary file through existing sync, backups, history and portable exports.
+- [CI](https://github.com/renx777/remonook/actions/runs/46152654148) passed the
+  build and all **825 tests**. Final local staging build/full suite also passed.
+  Development and packaged desktop/light and phone/dark checks passed both
+  pickers, preferences, insertion, reload, offline reuse, undo and Grid rendering.
+  Live pinned source downloads and their CORS headers were verified separately.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46153783169)
+  completed successfully. Frontend Worker version:
+  `05dca457-7751-40ba-b3c2-96b5d52aa440`. All **22 signed-in sync checks passed**,
+  preserving this run's **4,240 of 4,240 baseline notes** through cleanup.
+  This does not explain or resolve the historical baseline discrepancies.
+- All hosted acceptance steps passed: collections, Inbox, Tasks, Calendar,
+  Smart Collections, Grid/Calendar controls, History/portability, Library,
+  weekly review/goals/citations and the new emoji checks on desktop and phone.
+  Independent hosted emoji checks also passed; that local browser required a
+  test-only HTTPS interception exception.
+- Backend health remains healthy: syncProtocol 3, workdaysSchema 2,
+  attachmentRecovery 1, aiAssist 1, aiEnabled true, bookmarkReader 1 and
+  googleTasksConfigured true. No backend deployment or migration was needed.
+- No production, main merge or native release. Older app builds need an update
+  to render the new static styles; generic records/attachments remain compatible.
+  Physical/native gates remain separate. See
+  [EMOJI-COLLECTIONS.md](EMOJI-COLLECTIONS.md) and the PR screenshots.
+  This release-record commit changes documentation only; deployed app source
+  remains the exact tested commit above.
+
+
+### Infinite scroll and smoother collections on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `6d5d5c44ac074d21c8cc081ef33efe7756061918`, release `2026-11-14.1`.
+
+Changes:
+- Collections, Tasks and Inbox load more items as you scroll.
+- Cards are memoized, so loading more draws only the new ones.
+- Off-screen cards skip layout and paint (`content-visibility`).
+- Images decode asynchronously.
+- TMDB and IMDb posters load at the size the card needs (`srcset`).
+
+Web only.
+
+Checks, all run locally:
+- Unit tests: 820 passed.
+- Browser scripts: collection scroll (230 movies, about 17 ms per frame, no frames over 50 ms), collection toolbar, Tasks, Inbox and Smart Collections passed on desktop and phone.
+
+### Search focus and Outline toolbar on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `4695dabb749a0b46b69d05cac7b5e64672005c5b`, release `2026-11-14.1`.
+
+Changes:
+- Bordered search fields show a single focus ring.
+- The Outline layout of a `#views` note uses the same toolbar as Grid, List and Table.
+- Sources and History sit on one line in every layout.
+
+Web only. Checks run locally: collection, views and Smart Collections tests (15 passed); views/tags, collection toolbar and MovieSearch browser scripts passed. This deploy was not re-checked on staging after it went live.
+
+### Collections toolbar revamp on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `1487495be7182cb56f7d3c1009ee6eaddf02f842`, release `2026-11-14.1`.
+
+Changes (docs/TRAITS.md, docs/MOVIE-SEARCH.md):
+- One-row collection toolbar: Find in list, Sort chip, Filter badge, icon Group/Properties/Configure, and the layout switch and movie actions moved into the bar.
+- Sort by Date created and Last edited, with a direction switch.
+- Movie keys can be kept on this device, synced to all devices (`web.providerKeys`, left out of backups), or kept until reload.
+
+Web only: no Worker, migration, native or production change.
+
+Checks:
+- Unit tests: 820 passed locally.
+- Run locally, desktop and phone: collection toolbar, MovieSearch (mocked TMDB), Smart Collections, link collections and views/tags browser scripts passed.
+- On deployed staging: Smart Collections passed on desktop and phone, and the key-location choice renders with no page errors.
+
+### MovieSearch v2 on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `b6979181f0207eb0ad3c146f0fee61ed61476b09`, release `2026-11-14.1`. The branch includes everything on `codex/weekly-review-study-citations` (`e72ef79`), so nothing from the previous staging build is lost.
+
+MovieSearch v2 (docs/MOVIE-SEARCH.md):
+- Settings → Connections → Movies, with keys remembered per device and account.
+- Add movie, Update from TMDB with a review step, and Match on TMDB.
+
+Also fixed: `tests/review-planning.test.mjs` depended on the real clock and failed after 12:00 UTC on 28 November. Its card times are now pinned.
+
+Web only: no Worker, migration, native or production change.
+
+Checks:
+- Unit tests: 818 passed locally.
+- `scripts/e2e-movie-search.mjs` (mocked TMDB) passed locally on desktop and phone.
+- On deployed staging, as a guest:
+  - Movies connection row connected (mocked TMDB), with no page errors.
+  - Tasks script passed on desktop and phone.
+
+No real TMDB key was used.
+
+### Phase 6: weekly review, study goals and citations — 28 November 2026
+
+Web staging runs branch
+`codex/weekly-review-study-citations` at
+`cfd45d9cb5b0df207a77a5c8bfa631a5e7803635`, release `2026-11-14.1`,
+confirmed by the public staging-source.json. PR
+[#123](https://github.com/renx777/remonook/pull/123) targets the preceding
+Phase 5 branch and retains the existing staging UI, MovieSearch and quota fixes.
+
+- Tasks → Weekly review projects canonical captures/tasks, recent notes and
+  actual spaced logs. Checklist/reflection drafts are device-local; explicit Save
+  creates an ordinary linked review note. Completed tasks are labelled all-time.
+- Study Desk → Study goals saves a snapshot of up to 500 new card source links,
+  target date and time budget. Forecasts respect eligibility/daily limits and use
+  observed response times or a 45-second fallback. They are lower bounds, not
+  predictions of future FSRS repeats or readiness. Suggested new-card counts are
+  advisory; Review uses the normal SPACED queue and resumes unfinished sessions.
+- Sources on a zoomed note adds bibliographic Traits under References, outside
+  answer trees. Saved reading anchors can prefill known facts; missing data stays
+  blank. Exact quotes, stale/duplicate/formatted-field guards, safe links and
+  CSL-JSON/BibTeX export are supported. No citation-style processor or lookup API.
+- Final local staging build and full suite passed: **815 tests, zero failures**.
+  [CI](https://github.com/renx777/remonook/actions/runs/46140849835) also passed all
+  **815 tests**. Sync rejection reproduction: all batches accepted. A restricted
+  sandbox run first hit existing subprocess/loopback permission failures; the
+  permitted full run resolved those execution restrictions.
+- Development, packaged and independent hosted guest checks passed on
+  desktop/light and phone/dark: drafts/reload, task state, unchanged scheduling,
+  goal creation, session resume, citation edits/export, undo/redo and overflow.
+  Local hosted checking required a test-only HTTPS interception exception.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46141129716)
+  completed successfully. Frontend Worker version:
+  `00348225-9ca1-4096-8ac1-7b47443d00c2`. All **22 signed-in sync checks passed**,
+  preserving this run's **3,576 of 3,576 baseline notes** through cleanup.
+  All hosted acceptance steps passed: collections, Inbox, Tasks, Calendar,
+  Smart Collections, Grid/Calendar controls, History/portability, Library discovery
+  and Phase 6 on both viewport/theme combinations. This does not explain or
+  resolve the historical baseline discrepancies.
+- Backend health remains healthy: syncProtocol 3, workdaysSchema 2,
+  attachmentRecovery 1, aiAssist 1, aiEnabled true, bookmarkReader 1 and
+  googleTasksConfigured true. No backend deployment or migration was needed.
+- No main merge, production or native release. Physical-device gates remain
+  separate. Saved data uses ordinary notes/Traits/links and normal undo, outbox,
+  sync and backups; drafts remain device-local. See
+  [REVIEW-GOALS-CITATIONS.md](REVIEW-GOALS-CITATIONS.md) for use and limits.
+  Screenshots: docs/screenshots/review-{weekly,goals,sources}-{desktop,phone}.png.
+  This release record changes documentation only; deployed application source
+  remains the exact commit above.
+
+
+### Phase 5: note history and portability — 28 November 2026
+
+Owner-authorized web-staging source: branch
+`codex/note-history-portability` at
+`fd424cdd7df6ba8a72a4104eadb8271505af6bf1`, release `2026-11-14.1`.
+The public staging-source.json confirms the branch/commit/release.
+PR [#122](https://github.com/renx777/remonook/pull/122) targets the previous staging
+branch, preserving MovieSearch, the UI consistency work and quota recovery.
+
+- Meaningful local edits, deletions and remote adoptions retain before/after
+  bullet revisions and media/emoji files in the same transaction as notes and
+  their existing durable outbox. History is device-local and starts with observed
+  saves; no automatic pruning or server-wide history claim.
+- History restores a new ordinary note/media copy using canonical outline
+  mutation, save, undo and sync. Current notes/files remain intact. Workspace
+  history includes deleted bullets. Separate history ZIP export/import retains
+  historical binaries independently of current attachment deletion.
+- Backups adds reviewed Markdown/OPML portability: readable files plus note/media/
+  emoji metadata, fresh imported identities, within-package link remapping,
+  retained import reports and legacy formatting. Stale destinations, partial
+  collisions, unsafe XML/ZIP, conflicting files/emoji libraries and oversized
+  note+report operations refuse before insertion.
+- [CI on the deployed commit](https://github.com/renx777/remonook/actions/runs/46111141315)
+  passed the build and all **802 tests**. Sequential local build and full suite
+  passed **801 tests** before the final legacy-formatting regression; all **10**
+  focused tests then passed. Sync rejection reproduction: all batches accepted.
+  An earlier parallel build/test attempt had three missing-dist artifact failures;
+  the sequential run resolved that verification race.
+- Local desktop/light and phone/dark browser acceptance passed revision preview,
+  copy restore/undo, reviewed import/save/report, export, reload, creation metadata
+  and overflow checks. Strict ordinary-typing proxies passed all four 1,000/
+  10,000-bullet cases. The optimized 10,000-bullet phone-emulation proxy measured
+  **13.8 ms typing p95 / 207.5 ms Enter p95**. Enter remains slower; these are
+  browser proxies, not physical-device input measurements.
+- [Staging frontend release](https://github.com/renx777/remonook/actions/runs/46111435602)
+  completed successfully. Frontend Worker version: `a6008782-cadb-428c-97b5-705109a543d5`.
+  All **22 signed-in sync checks passed**, retaining this run's **3,576** baseline
+  notes through cleanup. This does not explain or resolve earlier count findings.
+  All hosted guest acceptance passed: collections, Inbox, Tasks, Calendar planning,
+  Smart Collections, Grid/Calendar controls, History/portability and Library
+  discovery on desktop/light and phone/dark. Independent hosted Phase 5 checks
+  also passed (the local browser required a test-only HTTPS interception exception).
+  Backend health remains healthy: syncProtocol 3, workdaysSchema 2,
+  attachmentRecovery 1, aiAssist 1, aiEnabled true, bookmarkReader 1 and
+  googleTasksConfigured true. No backend was deployed.
+  Screenshots: docs/screenshots/history-portability-desktop.png and
+  docs/screenshots/history-portability-phone.png.
+- Frontend only: no backend, migration, native, production or main release.
+  Historical test-account count discrepancies remain unresolved. No claim is made
+  to reconstruct unobserved past versions. Native/physical-device gates remain
+  separate. Usage and limits: docs/HISTORY-PORTABILITY.md.
+
+
+### MovieSearch on web staging — 28 November 2026
+
+Owner requested web-staging publication of `codex/movie-search`, application
+commit `2fdd7a3ccfd76270f344a3438cbb69189f5bb19e`, release `2026-11-14.1`.
+PR [#121](https://github.com/renx777/remonook/pull/121) builds on the previous
+Grid/Calendar staging branch and retains the current UI and quota fixes.
+
+- `#MovieSearch` enables lookup on a zoomed note in outline or collection layout.
+  Users supply their own TMDB v3 or OMDb key. Account/workspace-scoped keys stay
+  in app-session memory and are never saved to notes, sync or backups.
+- Individual lookup and exact title/year matching of up to 50 direct child
+  movies prepare reviewed Poster URL changes. Ambiguous results remain unchanged.
+  Apply uses normal note persistence and undo; stale titles/posters or deleted
+  targets reject the batch without overwriting newer edits.
+- [CI](https://github.com/renx777/remonook/actions/runs/46076937369) passed the
+  build and **792 tests**. Local desktop/phone browser acceptance passed with
+  mocked TMDB responses, including individual and child-poster apply, credential
+  exclusion from notes and no horizontal overflow. No valid provider key was
+  available for live-provider verification; licensing, allowances and CORS still
+  apply. See docs/MOVIE-SEARCH.md.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46077277825)
+  published `2fdd7a3ccfd76270f344a3438cbb69189f5bb19e`; the public
+  `staging-source.json` confirms the branch, commit and release. Hosted desktop
+  and phone MovieSearch checks passed for individual and child-poster apply,
+  credential exclusion from notes and no overflow, using mocked TMDB responses.
+  This environment's browser needed its HTTPS interception certificate exception
+  for that hosted test. Real-provider key access remains unverified.
+  Backend health remains healthy with AI and Google Tasks enabled. The MovieSearch workflow subsequently completed successfully; its prior pending
+  status is superseded by that result.
+  No backend deployment, native release,
+  production change or main merge. Earlier test-account preservation discrepancies
+  are not claimed resolved by this feature.
+
+
+### Collection emoji and collapsible calendar panel — 28 November 2026
+
+Web staging runs `codex/grid-emoji-calendar` at
+`744c4bc6a5f25a93ea487100c6488d1979ef7cc2`, release `2026-11-14.1`, confirmed
+by `staging-source.json`. PR [#120](https://github.com/renx777/remonook/pull/120)
+targets the preceding staging branch so its UI and quota recovery remain intact.
+
+- Grid/poster, compact-list and table titles use the existing lazy emoji renderer
+  instead of showing stored token strings. Default child collections retain their
+  result count without the “this note’s children” source chip. Explicit workspace
+  and branch sources remain visible and editable in Configure.
+- The right Calendar panel has an accessible close control. The Agenda toggle
+  reopens it; desktop collapse preference survives reload. Mobile hidden state
+  now agrees with the toggle instead of being overridden by display:contents.
+- Local full suite: **789 passed**, staging build passed with Node's 4 GB heap.
+  Guest checks passed on development and packaged builds for desktop/light and
+  phone/dark: emoji artwork in grid/list/table, clean count, collapse/reopen,
+  keyboard, reload preference and overflow. Packaged Calendar planning acceptance
+  also passed on both viewport/theme combinations.
+- [CI](https://github.com/renx777/remonook/actions/runs/46057947594) passed.
+  [Staging frontend](https://github.com/renx777/remonook/actions/runs/46057971256)
+  completed successfully. Frontend Worker version:
+  `aaf4971a-0a5b-44a6-8302-ae9bebc1fe25`. Deployed guest checks passed for
+  collections, Inbox, Tasks, Calendar planning, Smart Collections, Grid emoji /
+  Calendar collapse, and Library discovery on desktop/light and phone/dark.
+  All **22 signed-in sync checks passed**, preserving this run's **3,575** baseline
+  notes through cleanup. This is the observed baseline for this run, not proof
+  of recovery of the earlier missing notes. CI also passed all **789 tests**.
+- Frontend only. No backend, native, production or main change. This release does
+  not resolve the historical test-account count discrepancy recorded below.
+
+
+### Attachment quota recovery on web staging — 28 November 2026
+
+Owner-approved staging release of `codex/attachment-quota-recovery`, application
+commit `4cf0435d033f9a9d447d64fa6dd4c3fc046dc91c`, release `2026-11-14.1`.
+The public `staging-source.json` confirms this source. It carries forward the
+current staging UI (`ccr-641b18bf-2fe80f` through `35115cd`, UI at `b2a8e84`)
+and the existing Phase 0–4 work. Production, main and native apps are unchanged.
+
+- The separate [backend release](https://github.com/renx777/remonook/actions/runs/46047650902)
+  deployed Worker `remo-sync-staging` from
+  `95be971e9af1bc18be2c7521f71a7bc6a8aaea33`, version
+  `dfc931b2-6269-4b24-b881-8d7f91a7344c`. Later commits change only client scope
+  guards and the signed-in acceptance script; backend source is identical.
+  Live variables, secrets, D1/R2/AI/service/DO bindings and cron schedules were
+  retained and verified. No D1 migration or new binding is required.
+- Health reports `ok: true`, `attachmentRecovery: 1`, `syncProtocol: 3`,
+  `workdaysSchema: 2`, `aiAssist: 1`, `aiEnabled: true`, `bookmarkReader: 1`,
+  `googleTasksConfigured: true` and all prior planning/reminder capabilities.
+- Unreferenced attachment allocations are retired automatically, including
+  legacy orphans. Trash, other-device references and upload leases remain
+  protected. Physical R2 originals are retained for offline/undo recovery;
+  restoring one reacquires quota. Physical garbage collection is a separate
+  policy. Active 20 MiB attachment / 100 MiB combined limits remain enforced.
+- Durable note and attachment-removal progress can pass a quota-blocked upload.
+  Original pending batches and operation identities remain intact until their
+  normal acknowledgement; progress alone never reports Synced. Account/workspace
+  guards prevent a delayed request from crossing an account switch.
+- Validation: local release build, Worker dry run and sync-rejection reproduction
+  passed; dedicated quota tests **15 passed**, React sync runtime tests **16
+  passed**. The backend release passed **788 tests**; application CI at `d2d3859`
+  passed **789 tests**. [CI on `4513ec4`](https://github.com/renx777/remonook/actions/runs/46049602199)
+  also passed **789 tests**. [CI on deployed `4cf0435`](https://github.com/renx777/remonook/actions/runs/46050624545)
+  also passed **789 tests**. Final frontend acceptance results are recorded below.
+- The [first frontend attempt](https://github.com/renx777/remonook/actions/runs/46048490422)
+  published successfully but stopped at an outdated effort-estimate selector in
+  the task-planning acceptance test. Prior sync checks and cleanup preserved all
+  **4,765** baseline test-account notes. The script now opens the current task
+  form's effort section and checks its current date/estimate controls.
+- The [second frontend attempt](https://github.com/renx777/remonook/actions/runs/46049595839)
+  passed 18 of 19 signed-in checks, including task planning and workspace isolation,
+  but the final preservation assertion reported **3,576 of 4,765** baseline notes.
+  The cause is unresolved. Diagnostic checkpoints now distinguish task planning,
+  workspace isolation and cleanup; no claim is made that the missing baseline
+  records have been recovered.
+  Subsequent acceptance views were skipped by the workflow after that failure.
+- The [final frontend release](https://github.com/renx777/remonook/actions/runs/46050616854)
+  completed successfully, frontend Worker version
+  `c592c946-1fd7-4e9f-a985-674c10e76cab`. All **22 signed-in checks passed**,
+  including the added preservation checkpoints, against the subsequent **3,576**
+  baseline notes; cleanup preserved all 3,576. This passing run does not explain
+  or resolve the prior reduction from 4,765. PR
+  [#119](https://github.com/renx777/remonook/pull/119) remains draft for that
+  unresolved preservation finding. No merge or production rollout is authorized.
+  Link collections, Inbox, Tasks, Calendar planning, Smart Collections and Library
+  discovery acceptance also passed on desktop/light and phone/dark.
+- The owner subsequently confirmed the affected account reached **Synced** after
+  the quota fix. Both-device convergence was not independently observed here. The earlier unrelated three-note discrepancy is
+  not claimed fixed by this release.
+
+
+### Consistency pass on web staging — 27 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `b2a8e8450f96666fc7186b029431b00f653863a5`, release `2026-11-14.1`.
+
+What changed (see docs/DESIGN.md):
+- Six text styles across the app.
+- Outline is an icon; Undo/Redo sit in the phone ⋯ menu.
+- Tasks: a view menu and a filter sheet replace the dropdowns.
+- Calendar: week strip on phones.
+- Study Desk: folder boxes and a stats strip; notebook covers unchanged.
+- Dashboard, Bookshelf, Bookmarks, Canvas and Mindmaps: the same header pattern.
+
+Web only: no Worker, migration, native or production change.
+
+Checks:
+- Unit tests: 769 passed. The 2 failures (app DOM integration and the bookshelf UI) were tests still using the old controls; after updating them, both files pass.
+- Staging build: clean.
+- Deployed staging, guest acceptance scripts: Tasks, Inbox, Calendar planning and Smart Collections passed on desktop (light) and phone (dark).
+- Run locally only: Library discovery and navigation passed. `e2e-view-outlines` fails at its "moved to Study Desk" toast step, and fails the same way without this change, so the failure predates it.
+
+### Design philosophy on web staging — 27 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `3e013eeb7729d6175e4e4a7bdfd26bc9b98a6506`, release `2026-11-14.1`. The branch is Codex's `codex/library-discovery` (`2a880eb`) plus one commit. That commit applies docs/DESIGN.md:
+- warm light theme and meaning-only colours;
+- Newsreader page titles;
+- natural-language quick add and Plan;
+- relative dates;
+- one-row Inbox with keys and an Undo toast;
+- timeline-first Calendar with an Anytime tray and violet reminders;
+- a Collection scope sentence.
+
+Web only: no Worker, migration, native or production change. Local checks: 771 unit tests passed, and the staging build was clean. On deployed staging, the guest acceptance scripts for Tasks, Inbox, Calendar planning and Smart Collections passed on desktop (light) and phone (dark). Library discovery passed locally.
+
+
+### Phase 4 library discovery: web staging — 27 November 2026
+
+Web staging runs `codex/library-discovery` at
+`d23c365299db81fcd4dff74ec5da971a96ad3499` (PR
+[#118](https://github.com/renx777/remonook/pull/118)), release `2026-11-14.1`.
+`staging-source.json` confirms the exact branch/commit/release. Frontend Worker
+version: `a3d7c631-8f9b-43e9-83da-0392f4adeee4`.
+
+- Search → **Search local library** indexes cached PDF pages, EPUB passages and
+  saved articles on explicit opening. An account/workspace-scoped, content-hash
+  cache reuses extracted text. Worker matching/EPUB parsing and PDF.js's parser
+  worker keep extraction away from ordinary bullet typing. Missing originals,
+  unreadable/scanned files and budgets are visible; originals are not downloaded
+  automatically and no model or paid API is used.
+- Results open the existing reader at the page/passage or an unambiguous article
+  quote. Closing cancels work; deleted sources cannot project stale results.
+  Local workspace deletion also deletes its derived index. The PDF worker URL
+  uses Vite's asset transform, verified against real development/built/hosted PDFs.
+- **Aliases** are ordinary `Aliases: ML, Machine learning` Traits, used by `[[`
+  suggestions and the note chooser. **Unlinked mentions** live in the existing
+  Connections/backlinks panel. Explicit reviewed linking rechecks passage and
+  target, preserves formatting and uses one normal saved/undoable mutation.
+  No shared-schema, protocol or server migration is required.
+- The branch started from main `6d96cf0`, then carried forward the current Phase 3
+  staging work without rewriting another branch. No other phase was advanced.
+- Release build and **764 local tests** passed. [CI](https://github.com/renx777/remonook/actions/runs/45978821551)
+  independently passed the build and all **764 tests** on the deployed commit.
+  Desktop/light and phone/dark browser acceptance passed against development,
+  built and hosted apps, including aliases, reviewed link/undo, PDF/EPUB/article
+  navigation, cache reuse, workspace isolation and overflow checks.
+- The strict typing proxy passed all four 1,000/10,000-bullet scenarios. At 10,000
+  bullets, ordinary-typing p95 was **12.1 ms desktop / 12.8 ms phone emulation**;
+  structural Enter remained **155.9 / 163.7 ms**, reported separately. All 120 new
+  bullets survived reload. These are keyboard-to-frame proxies, not physical input.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/45978818261)
+  passed every step, including **19 signed-in sync checks** retaining all **1,610**
+  earlier test-account notes after additions, new-device sign-in and cleanup.
+  Link collections, Inbox, Tasks, Calendar and Smart Collections acceptance also
+  passed. These tests use dedicated/isolated data, not the owner's devices.
+- No backend redeployment occurred. Sync Worker retains its preceding documented
+  `f7d08c05-1447-4b1e-a3c7-ad908c3aa377` release. Live health still reports
+  syncProtocol 3, workdaysSchema 2, taskPlanning/calendarPlanning/taskRecurrence/
+  calendarDaily/backgroundReminders all 1, with AI enabled, books, article capture,
+  Google Tasks and MCP available. No live bindings, secrets or settings changed.
+
+Production, main and native apps are unchanged. Real-device/native gates remain
+separate. The earlier unexplained three-note discrepancy is not claimed resolved
+or restored by these preservation checks. Usage, limits and screenshots:
+[LIBRARY-DISCOVERY.md](LIBRARY-DISCOVERY.md). A following documentation-only commit
+changes no deployed application source.
+
+
+### Phase 3 Smart Collections: web staging — 27 November 2026
+
+Web staging runs `codex/smart-collections-rollout` at
+`cc2156a8158499ff9d33d64a7d02a9abbee72067` (PR
+[#117](https://github.com/renx777/remonook/pull/117)), release `2026-11-14.1`.
+`staging-source.json` confirms the exact branch/commit/release. Frontend Worker
+version: `73f8e603-0588-4783-b6a7-fc75338e2e4c`.
+
+- Configure a `#views` collection to query Direct children, a selected note branch
+  or Current workspace. Results are original canonical notes, mirror-deduplicated,
+  with source paths and the existing Trait filters, sorting/grouping, saved views
+  and grid/list/table layouts. No result notes are copied or relocated.
+- Optional Book shelf, Movie shelf and Project recipes create ordinary Trait
+  bullets only on new notes. Both New and the empty-state button respect the
+  selected branch/recipe. Failed saves do not navigate to unsaved items.
+- Legacy settings writers that omit scope/recipe fields retain the most recent
+  explicit values for the same saved-view ID. Explicit clears remain effective,
+  all revisions stay retained, and no startup rewrite is introduced. Deleted
+  collections, missing branches and Traits sources fail closed; IDs are not
+  truncated. Scope/saved-view/filter changes immediately reset paging to 24.
+- This is the integrated rollout of PR #114's implementation, carried onto the
+  current Phase 2B calendar/push work, plus review fixes. The branch started at
+  main `6d96cf0`; no other branch was rewritten. Phase 4 has not started.
+- TypeScript/build and **755 local tests** passed before the final paging fix;
+  its focused regression passed, followed by final [CI](https://github.com/renx777/remonook/actions/runs/45974207296)
+  passing the build and all **755 tests** on the deployed source. Desktop-light
+  and phone-dark browser acceptance passed scoped queries, live filters, offline
+  original edits/undo, recipes, placement and reload without page errors/overflow.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/45974199863)
+  passed all steps, including **19 signed-in sync checks** that retained all
+  **1,610** earlier test-account notes after adds, new-device sign-in and cleanup.
+  Deployed Smart Collections, link collections, Inbox, Tasks and day-planning
+  checks passed. The preceding frontend attempt was cancelled during its build,
+  before publication, to include the paging fix.
+- No backend redeployment, SQL/protocol migration, new binding or paid API/library
+  is required. Sync Worker remains `f7d08c05-1447-4b1e-a3c7-ad908c3aa377`. Health
+  retains syncProtocol 3, workdaysSchema 2, taskPlanning/calendarPlanning/
+  taskRecurrence/calendarDaily/backgroundReminders all 1; AI enabled, books,
+  article capture, Google Tasks and MCP remain available.
+
+Production, main and native apps are unchanged. The earlier three-note discrepancy
+remains unexplained; this run's preservation results do not establish its cause
+or recovery. Physical/native gates remain separate. See
+[SMART-COLLECTIONS.md](SMART-COLLECTIONS.md) for usage and examples. A following
+release-record-only commit changes no deployed application source.
+
+
+### Phase 2B completion: web staging — 27 November 2026
+
+Web staging runs `codex/calendar-completion` at
+`dfd9747a726ca7429d49bcf8dbd64255fdcf4153` (PR
+[#116](https://github.com/renx777/remonook/pull/116)), release `2026-11-14.1`.
+`staging-source.json` confirms the branch/commit/release. The branch starts from
+main `6d96cf0` and includes the earlier editing, Inbox, Tasks, Calendar and recurring
+task staging work; Smart Collections remains separate in PR #114.
+
+- Daily Calendar reminders use additive metadata and the existing repeat enum;
+  legacy forms cannot strip daily mode, and explicit false/deletion still apply.
+- Calendar's main Day plan offers List / Timeline. Original task blocks and timed
+  reminders support pointer/touch and keyboard moves, task resizing, precise
+  forms and one-step undo/redo. Collision lanes, first-item scrolling, narrow
+  layouts and completed-reminder states use the existing theme.
+- Signed-in browsers can opt into private background Web Push using the existing
+  account Durable Object and alarms. Push credentials stay outside note sync and
+  backups. Payloads have no titles. Leases, bounded devices, encrypted requests,
+  chunked receipts, provider retries/removal, IANA/DST, zone changes, permission
+  errors, sign-out and active-worker/guard acknowledgement are covered. Provider
+  I/O is outside the note-sync queue, and alarm failures cannot block note saves.
+  No paid push API, new binding, deployment secret or global minute cron was added.
+- [Final application CI](https://github.com/renx777/remonook/actions/runs/45970603951)
+  passed **742 tests** and the build. Local build/Worker dry-run passed; the local
+  full suite passed 740 before the final targeted frontend refinements, with
+  focused and browser checks for those refinements followed by the final full CI.
+- The separate [backend workflow](https://github.com/renx777/remonook/actions/runs/45969697115)
+  passed build/full-suite, live configuration comparison, dry-run, deployment and
+  preservation checks. Sync Worker version `f7d08c05-1447-4b1e-a3c7-ad908c3aa377`
+  was deployed from `3eee9e6e0d9dc8e903f5e9b3a45ff96bc2db2c41`. The following
+  frontend-only worker-readiness fix changes no backend code. Live variables,
+  secret names, resource bindings and cron schedules were verified retained.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/45970593811)
+  passed every step. Frontend Worker version
+  `5cabfd42-5349-4187-9c61-f0aef94fbde3` published the source above. All **19**
+  signed-in sync checks passed, retaining all **1,610** earlier test-account
+  notes after each add, new-device sign-in and cleanup. Tasks, Inbox, collections
+  and the new day-planning checks passed on deployed desktop-light/phone-dark
+  browsers, including emulated touch drag, daily creation, undo/redo and reload.
+- A separate isolated Chromium run against staging displayed a synthetic push
+  notification with **zero app tabs open** and confirmed durable worker guard
+  acknowledgement. `scripts/e2e-reminder-worker.mjs` reproduces it without an
+  account, external subscription or server-note changes. This does not verify
+  external FCM/APNs/Firefox service delivery or physical OS notification behavior.
+- Health reports `syncProtocol: 3`, `workdaysSchema: 2`, `taskPlanning: 1`,
+  `calendarPlanning: 1`, `taskRecurrence: 1`, `calendarDaily: 1`,
+  `backgroundReminders: 1`, `aiEnabled: true`, `aiAssist: 1`, `aiImage: 1`,
+  `bookmarkReader: 1`, books, Google Tasks and MCP enabled.
+
+The earlier three-note discrepancy did not recur, but its original IDs/cause and
+recovery are still unconfirmed. Do not describe it as fixed or restored; retain
+strict preservation checks and review before main/production. Production, main
+and native apps are unchanged. Physical external-provider delivery and native
+notification integration remain device rollout gates. See
+[CALENDAR-PLANNING.md](CALENDAR-PLANNING.md) for usage and limits. A subsequent
+release-record/acceptance-script commit changes no deployed application source.
+
+
+### Recurring task notes: web staging — 27 November 2026
+
+Web staging runs `codex/recurring-tasks` at
+`0f37bdbfef5d65cd65f904a1bec3fe30f8b40cc7` (PR
+[#115](https://github.com/renx777/remonook/pull/115)), release `2026-11-14.1`.
+The branch starts from main `6d96cf0` and carries forward editing, Inbox, Tasks
+and Calendar planning. Smart Collections remains separate in PR #114.
+
+- Tasks → Plan adds daily/weekly/monthly/yearly Repeat. Completion keeps the source
+  note and generates one successor linked to its series context, with preserved
+  month/leap anchors and a cleared deadline.
+- Deterministic version-one creation updates prevent two offline creators from
+  duplicating initial text. Per-source receipts prevent retries or intentional
+  deletion from recreating tasks. Old-client completion is reconciled inside the
+  v3 server's ordinary incremental commit. See [RECURRING-TASKS.md](RECURRING-TASKS.md)
+  and [SYNC.md](SYNC.md). There is no SQL migration or snapshot replacement.
+- TypeScript and application build passed; the full local suite passed **726 tests**.
+  Desktop-light and phone-dark browser acceptance passed offline daily completion,
+  undo/redo and reload. The targeted model/app/SQLite-backed server suite passed
+  23 cases. [Application CI](https://github.com/renx777/remonook/actions/runs/45952403350)
+  passed for the deployed source.
+- The separately gated [backend release](https://github.com/renx777/remonook/actions/runs/45951183254)
+  passed its build/full suite, configuration comparison, dry-run, deployment and
+  post-deploy preservation checks. Worker version
+  `988a12fe-337b-4800-a667-64a6dc083498` is live on `remo-sync-staging`, deployed
+  from `29ebbeef0cfacd22c51fa0e20123503f32ad5934`. The later commit only changes
+  the browser acceptance script; backend/application code is identical.
+  Existing variables, bindings, secret names and cron schedules were retained.
+- Health reports `syncProtocol: 3`, `workdaysSchema: 2`, `taskPlanning: 1`,
+  `calendarPlanning: 1`, `taskRecurrence: 1`, `aiEnabled: true`, `aiAssist: 1`,
+  `aiImage: 1`, `bookmarkReader: 1`, book storage/reader, Google Tasks and MCP enabled.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/45952398975)
+  passed every step. Frontend Worker version
+  `a59bdfde-29b2-4c33-b1c2-7e2e72edfbf0` published the source above. All **19**
+  signed-in sync checks passed, including the additional checkpoints after each
+  test note creation. The account retained all 1,610 earlier notes after new-device
+  sign-in and fixture cleanup. Tasks/Inbox/collections acceptance passed on the
+  deployed frontend; desktop-light and phone-dark Tasks checks include daily
+  recurrence, offline completion, undo/redo and reload.
+- **Unresolved observation:** the [first frontend attempt](https://github.com/renx777/remonook/actions/runs/45951677254)
+  deployed successfully but failed two note-preservation assertions (1,613 → 1,610).
+  Its other 14 signed-in checks passed. The failure did not recur after adding
+  per-add checkpoints and ID/structure-only missing-row diagnostics; no assertion
+  was disabled. The application and backend were unchanged between attempts.
+  The original three IDs were not logged by the old test, so their cause and any
+  recovery have not been established. Do not describe this as a fixed data-loss
+  bug or infer that the earlier notes were restored. Review before main/production.
+- `staging-source.json` confirms the deployed branch/commit/release. Use that
+  source marker to identify staging; `release.json.applicationBase` is the static
+  release baseline, not the deployed commit. This corrects the earlier prepared
+  record's interpretation of `a0e324f` as a newer live release.
+
+Production, main and native apps are unchanged. Physical devices and native
+releases have not been verified. Closed-app push, daily Calendar reminder enums
+and a visual drag timeline remain pending. A subsequent documentation-only commit
+records this deployment without changing the tested application source.
+
+
+### Calendar planning increment: web staging — 26 November 2026
+
+Web staging runs `codex/calendar-planning` at
+`57df99ddda269dee73b66ad76c6e6becf0d98b9d` (PR #111), release `2026-11-14.1`.
+It carries the prior editing, Inbox and Tasks staging work forward without a main merge.
+
+- Tasks → Plan adds local start time and reserved minutes, separate from effort
+  estimates and deadlines. Calendar orders original task references by start time.
+- Recurring Calendar completion uses date-keyed booleans alongside the legacy
+  completed list. Concurrent completions retain both dates; completing the same
+  occurrence produces one next occurrence from the single series, with no note
+  generation or duplicate text. Weekly/monthly/yearly anchors are retained.
+- Explicit browser notification opt-in lives in the Calendar top bar. Delivery is
+  best effort while the app is open and visible, with device/account-local receipts,
+  permission/storage errors and focus catch-up. Scans run on timer/focus checks,
+  not on every note edit. See [CALENDAR-PLANNING.md](CALENDAR-PLANNING.md).
+- Local build/full suite passed 714 tests; final targeted tests passed 7 cases.
+  The final [application CI](https://github.com/renx777/remonook/actions/runs/45866071809)
+  passed the full **716-test** suite, including permission denial/opt-out,
+  concurrent recurrence completion, full-backup time blocks and New York DST.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/45866096460)
+  passed all 16 signed-in sync checks plus deployed desktop-light/phone-dark
+  Tasks, Inbox and collections checks. The Tasks browser test now also verifies
+  start time and block duration after offline edits and reload. The earlier
+  frontend attempt was cancelled before completing so the timer/focus performance
+  correction could be included. The published source marker matches the SHA above.
+- The separate [server deployment](https://github.com/renx777/remonook/actions/runs/45865287806)
+  passed from `c95d04f4b0d97343537913a4671e7d4836d96a4c`, Worker version
+  `573d43e9-5f67-4134-b2ce-f43a70ed0b83`. Live variables, secret names, resource
+  bindings and cron schedules were verified retained. The later frontend-only
+  correction does not change server code. No SQL migration was required.
+- Health reports syncProtocol 3, workdaysSchema 2, taskPlanning 1,
+  calendarPlanning 1, aiEnabled true, aiAssist 1 and bookmarkReader 1. Books,
+  article capture, Google Tasks and MCP remain enabled.
+
+Production and native apps are unchanged. Physical-device notification delivery
+has not been verified. Closed-app push, automatic successor task-note creation,
+new daily recurrence modes and a drag timeline are outside this increment.
+A subsequent documentation-only commit records this deployment without changing
+the application source marker. Phase 3 has not started.
+
+
+### Tasks sync-server update: staging — 26 November 2026
+
+The pending staging server update was deployed from `codex/tasks-workspace` at
+`11db9c843c4755d71f6113f31ed3d2613cc42de1` using the successful rerun of
+[CI](https://github.com/renx777/remonook/actions/runs/45846769125). Worker version
+`0d20fb0f-6e27-4da9-9451-c7e1bad7f2f7` is live. The build/full suite and staging
+configuration, package and deployment checks passed. Live bindings, variables,
+secret names, schedules and existing capabilities were verified unchanged.
+Health reports `syncProtocol: 3`, `workdaysSchema: 2`, `taskPlanning: 1`,
+`aiEnabled: true`, `aiAssist: 1`, `bookmarkReader: 1`, book storage/reader,
+Google Tasks and MCP enabled. The stricter task validation and cloud MCP planning
+controls are now live on staging. The frontend remains at `1caf95d52e3b9d4be7c5931311767da66f122466`.
+Production and native releases were not touched.
+
+### Tasks workspace: web staging — 26 November 2026
+
+Web staging runs `codex/tasks-workspace` at
+`1caf95d52e3b9d4be7c5931311767da66f122466` (PR #110), release `2026-11-14.1`.
+It includes the editing/Inbox work from PRs #108/#109 without merging to main.
+
+- Open Tasks from the sidebar, command palette or **More → Tasks** on phones.
+  Inbox, Today, Upcoming, Anytime, Someday, Waiting and Completed project the
+  original task bullets. Plans add optional scheduled dates, priority and estimates;
+  deadlines retain their meaning. Project/source filters, search and date/priority
+  sort keep the source context accessible. Calendar shows/completes those same
+  tasks, with no note copies or duplicate agenda reminders. Google Tasks is a
+  separate explicit source using the existing connection. See [TASKS.md](TASKS.md).
+- Optional fields retain legacy defaults without a startup rewrite. Planning forms
+  write dirty fields against the latest document; normal saves, undo, full backups,
+  mirror identity and the durable outbox remain authoritative. Legacy Android-format
+  export refuses to omit planning metadata.
+- TypeScript, the final production build and all **711 local tests** passed. The
+  final targeted app/model/config suite passed all 11 tests. Desktop-light and
+  phone-dark guest browsers passed offline planning, deadline/priority/estimate
+  edits, filters, completion, undo/redo, optional Google source and reload.
+- [Application CI](https://github.com/renx777/remonook/actions/runs/45847571129)
+  and [Staging frontend](https://github.com/renx777/remonook/actions/runs/45847591418)
+  passed for the deployed commit. All **16 deployed signed-in sync checks** passed,
+  including offline planning remaining pending, propagation to another device,
+  completion converging on the original, and exact cleanup preserving every earlier
+  test-account note. Deployed collection, Inbox and Tasks desktop/phone acceptance
+  checks passed. The public staging source marker matches the commit above.
+- **Sync backend unchanged:** the first server attempt received 403 because the
+  frontend token is restricted to its own Worker. The prepared separate deployment
+  now uses `CLOUDFLARE_SYNC_STAGING_API_TOKEN`; its
+  [server run](https://github.com/renx777/remonook/actions/runs/45846769125)
+  stopped before any deployment because that secret was unavailable, including
+  on retry. The owner subsequently added the secret and the rerun succeeded, as recorded above;
+  no credentials belong in source, docs or chat.
+- The existing v3 server accepts/transports the optional fields: this was verified
+  by the deployed two-device check. Stronger server field validation/recovery and
+  cloud MCP planning controls are now live following the separate
+  sync-server deployment recorded above. The frontend workflow still deploys only the
+  frontend. No migration or resource change was made.
+
+Post-release backend health remained:
+`ok: true`, `attachments: true`, `syncProtocol: 3`, `workdaysSchema: 2`,
+`authProviders: [google.com, password]`, `bookStorage: 1`, `bookReader: 1`,
+`aiAssist: 1`, `aiImage: 1`, `aiEnabled: true`, `bookmarkReader: 1`, `mcp: 1`,
+`mcpOAuth: 1`, `bookmarkCapture: true`, `googleTasksConfigured: true`.
+This health snapshot predates the subsequent server deployment recorded above.
+
+Production and native apps are unchanged. Real Android keyboard/date controls and
+owner-device task checks remain pending; automated browser clients are not a
+physical-device claim. Phase 2B has not started. This release record may be a
+later documentation-only commit than the application source marker above.
+
+
+### Inbox processing: web staging — 26 November 2026
+
+Web staging runs `codex/inbox-processing` at
+`e3112a429d62bceec3614dbbcd2a7244ff43613d` (PR #109), release `2026-11-14.1`.
+Phase 0 fixes from PR #108 are included; neither PR has been merged to main.
+
+- Inbox is available in navigation, the command palette and its ordinary outline.
+  New capture uses the normal editor. Dashboard quick capture now joins desktop,
+  widget and Android note captures in the existing canonical Inbox.
+- File moves the original branch; Link appends a reference; Make task marks the
+  original bullet; Schedule creates/reschedules one linked Calendar reminder,
+  leaving the note's deadline unchanged. Content, children, attachments and
+  provenance stay with the original. Explicit Android bookmark captures stay in
+  Bookmarks. Undo/redo and Trash use normal outline history and persistence.
+- The final build and TypeScript check passed. The full local suite passed:
+  **700 tests, zero failures**, including account isolation, pending outbox
+  preservation, stale/failed-save UI behavior and concurrent offline file/text edits.
+- [Application CI](https://github.com/renx777/remonook/actions/runs/45803482446)
+  passed. [Staging frontend](https://github.com/renx777/remonook/actions/runs/45804078739)
+  passed, including deployed sync, link collections and the new Inbox acceptance
+  check. Desktop-light and phone-dark guest contexts passed offline processing,
+  filing/link/task/reminder actions, undo/redo, Trash recovery, focus and reload.
+- The published source marker matches the commit above. See [INBOX.md](INBOX.md)
+  for the tutorial, scope and owner device checks.
+
+Native apps, production and the sync backend were not released. There is no
+schema migration. The staging workflow publishes the frontend separately from
+the sync server. Real Android share/keyboard and native device checks remain
+pending before native rollout; Phase 2 has not started.
+
+
+### Editing reliability: web staging — 26 November 2026
+
+Web staging runs `codex/editing-reliability` at
+`dc8881e6e8aac6efa9f806acd3e04b8871d60274` (PR #108), release `2026-11-14.1`.
+This is the first increment of Phase 0 in [PKM-ROADMAP.md](PKM-ROADMAP.md).
+
+- The editor mounts, selects and focuses before paint, preventing a frame without
+  an input target after switching bullets and removing delayed focus stealing.
+- Android temporary paragraph splits survive flattened React echoes until the
+  existing repair converts them to a new bullet.
+- Staging checks no longer reference removed NookTraits tests; the new editor
+  focus/composition regression is included.
+- Local TypeScript/build and all **691 tests** passed. Four isolated 1k/10k-bullet
+  browser fixtures retained 120 rapid-entered bullets exactly after reload.
+  Ordinary typing p95 was 14.5–16.3 ms on the cloud VM; Enter transitions were
+  87–167 ms, measured separately. These are not physical Android measurements.
+- [CI](https://github.com/renx777/remonook/actions/runs/45784033336) passed.
+  [Staging frontend](https://github.com/renx777/remonook/actions/runs/45784514140)
+  passed, including deployed cross-device sync and link-collection checks.
+- The published `staging-source.json` matches the commit above. Fresh guest
+  sessions on the deployed build passed rapid typing, paragraph splitting and
+  reload in desktop/light and phone-emulation/dark, without page errors. The
+  local browser needed its test-only HTTPS error override for the environment's
+  certificate trust; normal curl verification and GitHub deployment checks passed.
+
+**Pending:** real Android IME/keyboard and second-device owner verification. The
+Phase 0 device gate remains open; Phase 1 has not started. Native apps, backend
+Workers and production were not released. The frontend workflow deploys separately
+from the sync backend; this change requires no server deployment or migration.
+
+
 ### iPad fixes; native staging Android 0.1.48, Windows/macOS 0.1.36, iPad 0.1.4 — 26 November 2026
 
 PR #106 merged as `b44273168446fde9181ddfda3f74f26245a101fc`. It contains three fixes:
@@ -1255,6 +2095,16 @@ account ends with exactly the notes it started with. It was confirmed to fail on
 9. If a material problem appears, republish the recorded previous Sites version (frontend only). Leave Workers and D1 unchanged.
 10. Record the Sites version, commit, date, URLs, checks and matching Worker version under "Current state" through a pull request.
 
+### Production sync server (separately authorized)
+
+Run **CI** (`.github/workflows/ci.yml`) from `main` with **sync_production** checked. The `sync-production` job waits for approval in the GitHub `production` environment, then:
+1. checks the live `remo-sync` bindings, D1/R2 ids, Durable Object migration tag, variables (digest) and secret names against `cloud/config.json`, and stops on any difference;
+2. prints a D1 Time Travel restore point for `remo-sync`;
+3. applies `cloud/mcp-oauth.sql` only if `mcp_tokens` lacks its columns (other migrations are not run automatically; `cloud/ai-testing-quota.sql` is staging-only);
+4. dry-runs, deploys with `keep_vars`, and verifies that bindings, variables, secrets, schedules and feature switches are unchanged and that `/health` reports the new capabilities.
+
+It needs the repository or environment secret `CLOUDFLARE_SYNC_PRODUCTION_API_TOKEN` (Workers Scripts: Edit and D1: Edit on account `e9a5c70b…`). Roll back with `wrangler rollback` for `remo-sync`, or restore D1 to the printed bookmark.
+
 If deploying this repository's sync Worker (separately authorized), use `cloud/config.json` intentionally: it identifies the existing production resources. Compare it with the live Worker bindings before deploying, and verify `/health` afterwards. Do not assume a frontend rollback undoes database writes or migrations.
 
 ## Cloud-first storage and legacy folder migration
@@ -1277,8 +2127,23 @@ The working flow is local → staging → production:
    same tested branch. Keep that local config ignored; compare its bindings and
    plain variables against live staging first. Preserve secrets, enabled AI,
    Google Tasks, article capture, D1/R2 and scheduled cleanup. Verify `/health`
-   after deployment (`syncProtocol: 2`, `workdaysSchema: 2`, `aiAssist: 1`,
+   after deployment (`syncProtocol: 3`, `workdaysSchema: 2`, `aiAssist: 1`,
    `bookmarkReader: 1`, with `aiEnabled: true` while staging AI is enabled).
+   When local credentials are unavailable, manually dispatch **CI** on the tested
+   staging feature branch with `sync_staging=true`. This job uses the separate
+   GitHub secret `CLOUDFLARE_SYNC_STAGING_API_TOKEN`, scoped for `remo-sync-staging`;
+   the frontend's `CLOUDFLARE_API_TOKEN` is restricted to `remonook-staging` and
+   receives 403 on the sync Worker. Never broaden or replace that frontend token
+   to work around the separation. The server token needs Worker script/settings
+   and schedule read/write access, plus any resource-read permissions Wrangler
+   needs for the existing bindings. Its separate server job first
+   runs the build/full suite, compares the checked-in staging example with live
+   bindings and cron schedules, removes example variables and uses `keep_vars`
+   to retain live settings/secrets. It refuses unknown/mismatched resources, then
+   dry-runs, deploys **remo-sync-staging only** and verifies health, resource
+   bindings, variable digests and secret names. Nothing logs secret values or
+   commits the ignored generated local config. Review any mismatch rather than
+   bypassing it. It never deploys production or publishes a frontend.
 3. Open a PR into `main` once testing passes. CI runs Node 24, `npm ci`, a local-only build and the full tests.
 4. Merge to `main`. A push to `main` also deploys staging automatically.
 5. Release production explicitly from `main`. Before doing so, confirm `main` contains everything staging has been running, so the release and staging match.

@@ -1,3 +1,7 @@
+import {emojiFiles,portableMime,mergePortableEmojis} from './portable-emoji.mjs';
+import {historyChanges} from './note-history.mjs';
+import {attachmentReferences} from './asset-references.mjs';
+import {TASK_FIELDS} from './task-fields.mjs';
 import {localBookFiles,localBookManifest,isBookPath} from './local-books';
 import {cachedArticle,cacheArticle} from './article-cache.mjs';
 import {validateBookmarks,articleSnapshotHashes} from './bookmarks.mjs';
@@ -8,7 +12,7 @@ import {project,openShared,vector,Y,emptyShared,unpack,applyIntent} from './sync
 import {sharedSnapshotProblem} from './sync-validate.mjs';
 import {workdaysLegacyIntent,upgradeWorkdaysIntent} from '../cloud/workdays-upgrade.mjs';
 import {cloudDocument,contentKey,recoverCheckpoint,hasDeviceContent} from './cloud-model.mjs';
-import {recordLocal,initializeOutbox,stageAssets,claimOutbox,receiveOutbox,receivedProjection,adopt,mapSelection,bucketAssets,recoverRefused} from './sync-outbox-v3.mjs';
+import {recordLocal,initializeOutbox,stageAssets,claimOutbox,receiveOutbox,receivedProjection,adopt,mapSelection,bucketAssets,recoverRefused,claimQuotaProgress,receiveQuotaProgress} from './sync-outbox-v3.mjs';
 /** IndexedDB key of the sync v3 outbox. v2 metadata under 'sync-v2' is no longer used. */
 const SYNC_KEY='sync-v3';
 import {leafBucket,openBucket,projectParts,assembleParts,projectBuckets,mergeChanged} from './sync-buckets.mjs';
@@ -137,6 +141,7 @@ export function tableManifest(doc: Workspace) {
 }
 export function androidBlockers(doc: Workspace) {
   const reasons = [];
+  if(doc.tables.bullets.some(n=>TASK_FIELDS.some(key=>n[key]!=null)))reasons.push('Task planning requires a full web backup; legacy Android exports cannot retain it');
   if(doc.web.androidShareReceipts)reasons.push("Incoming share receipts require a full web backup");
   if(doc.web.widgetReviewRecoveries||doc.tables.review_logs.some(log=>log.widgetEventId))reasons.push("Widget review receipts require a full web backup");
   if(doc.web.canvases)reasons.push("Canvas boards require a full web backup");
@@ -154,7 +159,7 @@ export function androidBlockers(doc: Workspace) {
   if(Object.keys(doc.web.occlusions||{}).length)reasons.push("Image occlusion cards require a full web backup");
   if (doc.tables.bullets.some(node => /(?:^|;)\d+:\d+:MASK(?:;|$)/.test(node.formatting || ""))) reasons.push("Masked text requires a full web backup");
   if (doc.tables.bullets.some(node => /(?:^|;)\d+:\d+:ROUGH_/.test(node.formatting || ''))) reasons.push('Sketch annotations require a full web backup');
-  if (doc.tables.emojis.some(isCatalogEmoji)) reasons.push("Google Noto and Microsoft Fluent animated emojis require a full web backup");
+  if (doc.tables.emojis.some(isCatalogEmoji)) reasons.push("Catalog emojis (Google Noto, Microsoft Fluent, Twemoji and OpenMoji) require a full web backup");
   if (Object.keys(doc.web.deckDesigns || {}).length || doc.web.pinnedDecks?.length)
     reasons.push("Notebook covers and shelf preferences require a full web backup");
   if (Object.keys(doc.web.mcqs || {}).length || Object.keys(doc.web.deckTypes || {}).length || Object.keys(doc.web.mcqRuns || {}).length || doc.web.quizReactions)
@@ -312,6 +317,7 @@ export async function save(
           store.delete(k);
           changes.push({ key: k, deleted: true });
         }
+      await recordNoteHistory(tx,before,next,operation,assets);
       const { tables, ...header } = next;
       meta.put({ ...header, tableNames: Object.keys(tables) }, "workspace");
       if (assets) {
@@ -439,24 +445,8 @@ export const digest = async (bytes: ArrayBuffer) => {
   }
   return sha256Fallback(bytes);
 };
-export function references(doc: Workspace) {
-  const paths = new Set<string>();
-  for(const folder of studyFolders(doc))if(folder.image)paths.add(folder.image);
-  for (const kind of ["correct", "wrong"])
-    for (const reaction of doc.web.quizReactions?.[kind] || [])
-      if (typeof reaction.path === "string") paths.add(reaction.path);
-  for (const design of Object.values(doc.web.deckDesigns || {}) as RecordData[])
-    if (design && typeof design.image === "string" && design.image) paths.add(design.image);
-  for (const m of doc.tables.media) paths.add("media/" + m.fileName);
-  for (const e of doc.tables.emojis) {
-    for (const path of catalogAssetPaths(e)) paths.add(path);
-  }
-  for (const t of doc.tables.trash) {
-    const p = JSON.parse(t.payload);
-    for (const m of p.media || []) paths.add("media/" + m.fileName);
-  }
-  return paths;
-}
+export const references=attachmentReferences;
+
 const safe = (p: string) =>
   (/^(media|emoji)\/[A-Za-z0-9._-]+$/.test(p)||/^articles\/[a-f0-9]{64}\.json$/.test(p)||isBookPath(p)) &&
   ![".", ".."].includes(p.split("/")[1]);
@@ -501,7 +491,7 @@ export async function archive(
     tables: tableManifest(doc),
     preferences: doc.preferences,
     assets: declared,
-    ...(!android ? { web: {...doc.web,bookmarkBackupMissing:missingSnapshots,bookBackupMissing:missingBooks} } : {}),
+    ...(!android ? { web: {...doc.web,providerKeys:undefined,bookmarkBackupMissing:missingSnapshots,bookBackupMissing:missingBooks} } : {}), // synced provider keys never go into backup files
   };
   const json = JSON.stringify(manifest);
   if (new TextEncoder().encode(json).length > 64 * 1024 * 1024)
@@ -801,6 +791,14 @@ export async function syncOperation(operation:string,args:any={},account=storage
   const m=await change(claimOutbox);
   return {inflight:m.inflight,since:m.since,uploaded:m.uploaded||[],assets:m.inflight?await readIO((_m,io)=>bucketAssets(io,'L')):[]};
  }
+ if(operation==='quota-progress'){
+  const m=await change(m=>claimQuotaProgress(m,args.mode));return m.quotaProgress?.[args.mode]||null;
+ }
+ if(operation==='quota-receive'){await changeIO((m,io)=>receiveQuotaProgress(m,args.response,io,args.mode));return;}
+ if(operation==='quota-retirement'){
+  const m=await change(m=>{if(!m.retirement){const active=new Set(m.assets.map((a:any)=>a.hash)),hashes=[...new Set(m.uploaded||[])].filter(h=>!active.has(h)).sort().slice(0,2000);if(hashes.length||args.force)m.retirement={operationId:crypto.randomUUID(),hashes};}return m;});return m.retirement||null;
+ }
+ if(operation==='quota-retired'){await changeIO(async(m,io)=>{if(!m.retirement||args.response.operationId!==m.retirement.operationId)throw Error('Unexpected attachment retirement acknowledgement');await receiveOutbox(m,{...args.response,acked:undefined},io);const retired=new Set(args.response.retired||[]);m.uploaded=(m.uploaded||[]).filter((h:string)=>!retired.has(h));m.retirement=null;return m;});return;}
  if(operation==='uploaded'){await change(m=>{m.uploaded=[...new Set([...(m.uploaded||[]),args.hash])];return m;});return;}
  if(operation==='receive'){await changeIO((m,io)=>receiveOutbox(m,args.response,io));return;}
  if(operation==='since')return (await read())?.since??0;
@@ -848,4 +846,332 @@ export async function researchStore(change?: (value:ResearchState)=>ResearchStat
   if(change)value=change(value);
   store.put(value,'ai-drafts');await finished;return value;
  }finally{db.close();}
+}
+
+// Local history is committed atomically with the note records and durable outbox.
+async function recordNoteHistory(
+  tx: IDBTransaction,
+  before: Workspace | null,
+  after: Workspace,
+  operation: string,
+  files?: Map<string, Blob>,
+) {
+  const changes = historyChanges(before, after, [...(files?.keys() || [])]);
+  if (!changes.length) return;
+  const meta = tx.objectStore("meta"),
+    store = tx.objectStore("recovery"),
+    refs =
+      (await request<Record<string, string>>(meta.get("note-history-files"))) ||
+      {},
+    prior = { ...refs };
+  const paths = new Set<string>(
+    changes.flatMap((c: any) =>
+      [...c.beforeMedia, ...c.afterMedia]
+        .map((m: any) => "media/" + m.fileName)
+        .concat(
+          emojiFiles([...(c.beforeEmojis || []), ...(c.afterEmojis || [])]),
+        ),
+    ),
+  );
+  for (const path of paths) {
+    if (!refs[path]) {
+      const blob = await request<Blob>(tx.objectStore("assets").get(path));
+      if (blob) {
+        const key = uuid();
+        store.put(blob, ["history-asset", key]);
+        refs[path] = key;
+        prior[path] = key;
+      }
+    }
+    const blob = files?.get(path);
+    if (blob) {
+      const key = uuid();
+      store.put(blob, ["history-asset", key]);
+      refs[path] = key;
+    }
+  }
+  for (const c of changes) {
+    const at = Date.now(),
+      id = uuid(),
+      map = (media: any[], r: Record<string, string>) =>
+        Object.fromEntries(
+          media
+            .map((m) => ["media/" + m.fileName, r["media/" + m.fileName]])
+            .filter((x) => x[1]),
+        );
+    store.put(
+      {
+        ...c,
+        id,
+        at,
+        operation,
+        revision: after.revision,
+        beforeFiles: {
+          ...map(c.beforeMedia, prior),
+          ...Object.fromEntries(
+            emojiFiles(c.beforeEmojis || [])
+              .filter((p: string) => prior[p])
+              .map((p: string) => [p, prior[p]]),
+          ),
+        },
+        afterFiles: {
+          ...map(c.afterMedia, refs),
+          ...Object.fromEntries(
+            emojiFiles(c.afterEmojis || [])
+              .filter((p: string) => refs[p])
+              .map((p: string) => [p, refs[p]]),
+          ),
+        },
+      },
+      ["note-history", after.revision, id],
+    );
+  }
+  meta.put(refs, "note-history-files");
+}
+export async function noteHistory(
+  noteId?: string,
+  limit = 100,
+  account = storageName,
+): Promise<any[]> {
+  const db = await openDb(account);
+  try {
+    const tx = db.transaction("recovery", "readonly"),
+      finished = done(tx),
+      store = tx.objectStore("recovery"),
+      out: any[] = [];
+    const range = IDBKeyRange.bound(["note-history"], ["note-history", []]);
+    await new Promise<void>((resolve, reject) => {
+      const r = store.openCursor(range, "prev");
+      r.onerror = () => reject(r.error);
+      r.onsuccess = () => {
+        const c = r.result;
+        if (!c || out.length >= limit) {
+          resolve();
+          return;
+        }
+        if (!noteId || c.value.noteId === noteId) out.push(c.value);
+        c.continue();
+      };
+    });
+    await finished;
+    return out.sort((a, b) => b.at - a.at || b.revision - a.revision);
+  } finally {
+    db.close();
+  }
+}
+export async function historicalFiles(
+  entry: any,
+  version = "before",
+  account = storageName,
+): Promise<Map<string, Blob>> {
+  const db = await openDb(account);
+  try {
+    const tx = db.transaction("recovery", "readonly"),
+      finished = done(tx),
+      out = new Map<string, Blob>();
+    for (const [path, key] of Object.entries(entry[version + "Files"] || {})) {
+      const blob = await request<Blob>(
+        tx.objectStore("recovery").get(["history-asset", key as string]),
+      );
+      if (!blob)
+        throw Error(
+          "A historical attachment is unavailable. Export history before attempting recovery.",
+        );
+      out.set(path, blob);
+    }
+    await finished;
+    return out;
+  } finally {
+    db.close();
+  }
+}
+export async function exportNoteHistory(
+  account = storageName,
+  noteId?: string,
+): Promise<Blob> {
+  const entries = await noteHistory(noteId, Number.MAX_SAFE_INTEGER, account),
+    zip = new JSZip(),
+    blobs = new Set<string>();
+  for (const e of entries)
+    for (const side of ["before", "after"])
+      for (const key of Object.values(e[side + "Files"] || {}))
+        blobs.add(key as string);
+  const collected: [string, Blob][] = [];
+  const db = await openDb(account);
+  try {
+    const tx = db.transaction("recovery", "readonly"),
+      finished = done(tx);
+    for (const key of blobs) {
+      const blob = await request<Blob>(
+        tx.objectStore("recovery").get(["history-asset", key]),
+      );
+      if (!blob) throw Error("History attachment missing.");
+      collected.push([key, blob]);
+    }
+    await finished;
+  } finally {
+    db.close();
+  }
+  for (const [key, blob] of collected)
+    zip.file("assets/" + key, await blob.arrayBuffer(), {
+      createFolders: false,
+    });
+  const manifest = JSON.stringify({
+    format: "remo-note-history",
+    version: 1,
+    entries,
+  });
+  if (
+    new TextEncoder().encode(manifest).length +
+      collected.reduce((n, [, b]) => n + b.size, 0) >
+    63 * 1024 * 1024
+  )
+    throw Error(
+      "History export exceeds 63 MiB. Export individual bullet histories instead.",
+    );
+  zip.file("history.json", manifest);
+  if (blobs.size>60000) throw Error("Too many history files. Export individual bullet histories.");
+  const blob=await zip.generateAsync({type:"blob",compression:"DEFLATE"});
+  if(blob.size>64*1024*1024)throw Error("History ZIP exceeds 64 MiB. Export individual bullet histories.");
+  return blob;
+}
+export async function prepareHistoryImport(file: Blob): Promise<{
+  entries: any[];
+  files: Map<string, Blob>;
+}> {
+  if (file.size > 64 * 1024 * 1024)
+    throw Error("History archive exceeds 64 MiB.");
+  const bytes = await file.arrayBuffer();
+  inspectZip(bytes, {
+    required: "history.json",
+    allowed: (p) => p === "history.json" || /^assets\/[a-f0-9-]{36}$/.test(p),
+    maxTotal: 64 * 1024 * 1024,
+  });
+  const zip = await JSZip.loadAsync(bytes);
+  let total = 0;
+  for (const e of Object.values(zip.files)) {
+    const path = (e as any).unsafeOriginalName || e.name,
+      size = (e as any)._data?.uncompressedSize;
+    if (
+      e.dir ||
+      path !== e.name ||
+      !(path === "history.json" || /^assets\/[a-f0-9-]{36}$/.test(path)) ||
+      !Number.isFinite(size) ||
+      (total += size) > 64 * 1024 * 1024
+    )
+      throw Error("Unsafe or oversized history archive.");
+  }
+  const source = zip.file("history.json");
+  if (!source) throw Error("History manifest missing.");
+  const value = JSON.parse(await source.async("string"), (key, value) => {
+    if ((["__proto__", "constructor", "prototype"].includes(key) || key.startsWith("_sync")))
+      throw Error("Unsafe history field.");
+    return value;
+  });
+  if (
+    value.format !== "remo-note-history" ||
+    value.version !== 1 ||
+    !Array.isArray(value.entries) ||
+    value.entries.length > 100000
+  )
+    throw Error("Unsupported history archive.");
+  const files = new Map<string, Blob>();
+  for (const e of value.entries) {
+    if (
+      !e ||
+      typeof e.noteId !== "string" ||
+      !Number.isSafeInteger(e.revision) ||
+      !Number.isFinite(e.at) ||
+      typeof e.id !== "string"
+    )
+      throw Error("Invalid history entry.");
+    for (const side of ["before", "after"]) {
+      if (e[side]) validate([{ ...e[side], parentId: null }]);
+      mergePortableEmojis([], e[side + "Emojis"] || []);
+      for (const m of e[side + "Media"] || [])
+        if (
+          !m ||
+          typeof m.id !== "string" ||
+          typeof m.fileName !== "string" ||
+          !/^media\/[A-Za-z0-9._-]+$/.test("media/" + m.fileName) ||
+          [".", ".."].includes(m.fileName)
+        )
+          throw Error("Invalid historical media.");
+      if (
+        !Array.isArray(e[side + "Media"]) ||
+        !e[side + "Files"] ||
+        typeof e[side + "Files"] !== "object"
+      )
+        throw Error("Invalid history attachments.");
+      for (const [path, key] of Object.entries(e[side + "Files"])) {
+        if (
+          !/^(media|emoji)\/[A-Za-z0-9._-]+$/.test(path) ||
+          typeof key !== "string" ||
+          !/^[a-f0-9-]{36}$/.test(key)
+        )
+          throw Error("Invalid history file.");
+        if (!files.has(key)) {
+          const f = zip.file("assets/" + key);
+          if (!f) throw Error("Historical attachment missing.");
+          files.set(
+            key,
+            new Blob([await f.async("arraybuffer")], {
+              type: portableMime(path),
+            }),
+          );
+        }
+      }
+    }
+  }
+  return { entries: value.entries, files };
+}
+export async function importNoteHistory(
+  prepared: {
+    entries: any[];
+    files: Map<string, Blob>;
+  },
+  account = storageName,
+) {
+  const db = await openDb(account);
+  try {
+    const tx = db.transaction("recovery", "readwrite"),
+      finished = done(tx),
+      store = tx.objectStore("recovery");
+    try {
+      const keys = new Map<string, string>();
+      for (const [key, blob] of prepared.files) {
+        const fresh = uuid();
+        keys.set(key, fresh);
+        store.put(blob, ["history-asset", fresh]);
+      }
+      for (const e of prepared.entries) {
+        const fresh = {
+          ...e,
+          id: uuid(),
+          beforeFiles: Object.fromEntries(
+            Object.entries(e.beforeFiles).map(([p, k]) => [
+              p,
+              keys.get(k as string),
+            ]),
+          ),
+          afterFiles: Object.fromEntries(
+            Object.entries(e.afterFiles).map(([p, k]) => [
+              p,
+              keys.get(k as string),
+            ]),
+          ),
+        };
+        store.put(fresh, ["note-history", e.revision, fresh.id]);
+      }
+      await finished;
+    } catch (e) {
+      try {
+        tx.abort();
+      } catch {}
+      await finished.catch(() => {});
+      throw e;
+    }
+  } finally {
+    db.close();
+  }
 }

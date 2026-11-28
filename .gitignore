@@ -22,3 +22,5 @@ cloud/config.*.local.json
 /public/excalidraw/
 
 /public/ocr/
+__pycache__/
+cloud/*-sync-before.local.json
