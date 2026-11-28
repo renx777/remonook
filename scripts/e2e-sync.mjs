@@ -4,7 +4,8 @@
 // regress: a new device receives every note and deletes nothing, edits and new notes reach other
 // devices live, an offline edit syncs after reconnecting, and concurrent edits to one bullet
 // converge with both kept. At the end it removes only its own bullets (text starting with
-// MARK) and checks that the account holds exactly the notes it had before.
+// MARK) and checks that the account keeps every note it had before. Notes another device adds
+// or moves to Trash during a run are reported, not counted as sync losses.
 //
 //   E2E_EMAIL=… E2E_PASSWORD=… node scripts/e2e-sync.mjs            (staging)
 //   E2E_URL / E2E_API override the app and sync URLs. Production needs E2E_ALLOW_PRODUCTION=1.
@@ -21,7 +22,7 @@ const MARK='E2E sync check',RUN=`${MARK} ${new Date().toISOString().slice(0,16)}
 if(!EMAIL||!PASSWORD){console.error('Set E2E_EMAIL and E2E_PASSWORD (a dedicated test account).');process.exit(2);}
 if(/\/\/remonook\.com/.test(APP)&&process.env.E2E_ALLOW_PRODUCTION!=='1'){console.error('Refusing to run against production without E2E_ALLOW_PRODUCTION=1.');process.exit(2);}
 
-const results=[];let token=null;
+const results=[];let token=null;const STARTED=Date.now();
 const check=(name,ok,detail='')=>{results.push({name,ok});console.log(`${ok?'PASS':'FAIL'}  ${name}${detail?'  ('+detail+')':''}`);};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
@@ -138,7 +139,13 @@ function missingDetail(snapshot){
   }finally{d.destroy();}
  }));
 }
-async function preserved(stage){const snapshot=await server(),ids=new Set(snapshot.doc.tables.bullets.map(n=>n.id));const count=before.filter(id=>ids.has(id)).length;check(stage+' preserves earlier notes',count===before.length,`${count}/${before.length}, revision ${snapshot.revision}, ${snapshot.states.size} buckets`+(count===before.length?'':' missing='+missingDetail(snapshot)));}
+/** Earlier notes that are gone, minus those another device moved to Trash during this run.
+ Trashing is a deliberate delete (it leaves a Trash entry); a sync loss leaves none. */
+function lost(snapshot){const ids=new Set(snapshot.doc.tables.bullets.map(n=>n.id)),trash=trashIndex(snapshot.doc),missing=before.filter(id=>!ids.has(id));
+ const trashedNow=missing.filter(id=>{const t=trash.get(id);return t&&Date.parse(t.trashedAt)>=STARTED-60000;});return {missing,trashedNow,lost:missing.filter(id=>!trashedNow.includes(id))};}
+async function preserved(stage){const snapshot=await server(),r=lost(snapshot);
+ if(r.trashedNow.length)console.log(`NOTE  ${stage}: ${r.trashedNow.length} earlier notes were moved to Trash by another device during this run (not a sync loss)`);
+ check(stage+' preserves earlier notes',!r.lost.length,`${before.length-r.missing.length}/${before.length}, revision ${snapshot.revision}, ${snapshot.states.size} buckets`+(r.lost.length?' missing='+missingDetail(snapshot):''));}
 try{
  // Device A signs in, but sends nothing until the account has been recorded: a first sync that
  // deletes or reverts notes must be visible to the checks below.
@@ -239,9 +246,13 @@ try{
 }catch(e){check('check completed',false,String(e?.message||e).slice(0,300));try{for(const pg of browser.contexts().flatMap(c=>c.pages()))await pg.screenshot({path:`e2e-failure-${browser.contexts().indexOf(pg.context())}.png`});}catch{}}
 finally{
  try{
-  if(token){const removed=await cleanup(),final=await server();const after=final.doc.tables.bullets.filter(n=>!n.text.startsWith(MARK)||before?.includes(n.id)).map(n=>n.id).sort();
+  if(token){const removed=await cleanup(),final=await server();
    console.log(`cleanup removed ${removed} test bullets`);
-   if(before){check('the account holds exactly its earlier notes afterwards',JSON.stringify(after)===JSON.stringify(before),`${after.length} of ${before.length} notes`+(JSON.stringify(after)===JSON.stringify(before)?'':'; '+missingDetail(final)));if(JSON.stringify(after)!==JSON.stringify(before)){await preserved('after cleanup');await preserved('independent repeat pull after cleanup');}}}
+   if(before){const r=lost(final),others=final.doc.tables.bullets.filter(n=>!n.text.startsWith(MARK)&&!baselineRows.has(n.id)).length;
+    // Notes someone else added or trashed meanwhile are reported; only unexplained disappearances fail.
+    if(others||r.trashedNow.length)console.log(`NOTE  meanwhile another device added ${others} notes and trashed ${r.trashedNow.length} earlier notes`);
+    check('the account keeps all its earlier notes afterwards',!r.lost.length,`${before.length-r.lost.length} of ${before.length} kept`+(r.lost.length?'; '+missingDetail(final):''));
+    if(r.lost.length){await preserved('after cleanup');await preserved('independent repeat pull after cleanup');}}}
  }catch(e){check('cleanup',false,String(e?.message||e).slice(0,200));}
  await browser.close();
 }
