@@ -123,12 +123,18 @@ async function online(d,on){await d.ctx.setOffline(!on);if(on)await d.page.evalu
 const browser=await chromium.launch(process.env.E2E_CHROMIUM?{executablePath:process.env.E2E_CHROMIUM}:{});
 let before=null,baselineRows=new Map();
 // IDs/structure only: never log account note text or a workspace snapshot.
+/** Which Trash entry (if any) holds each bullet: a note moved to Trash was deleted on purpose by a device. */
+function trashIndex(doc){const at=new Map();for(const t of doc.tables.trash||[]){let nodes=[];try{nodes=JSON.parse(t.payload).nodes||[];}catch{}for(const n of nodes)if(!at.has(n.id))at.set(n.id,{trashedAt:new Date(t.deletedAt||0).toISOString(),entryNodes:t.nodeCount});}return at;}
+/** Trash entries of 20 or more bullets, newest first: time and size only. */
+const bigTrash=doc=>(doc.tables.trash||[]).filter(t=>t.nodeCount>=20).sort((a,b)=>(b.deletedAt||0)-(a.deletedAt||0)).slice(0,12).map(t=>`${new Date(t.deletedAt||0).toISOString()} ${t.nodeCount}`).join(', ')||'none';
 function missingDetail(snapshot){
- const present=new Set(snapshot.doc.tables.bullets.map(n=>n.id)),missing=before.filter(id=>!present.has(id));
- return JSON.stringify(missing.slice(0,20).map(id=>{
+ const present=new Set(snapshot.doc.tables.bullets.map(n=>n.id)),missing=before.filter(id=>!present.has(id)),trash=trashIndex(snapshot.doc);
+ const inTrash=missing.filter(id=>trash.has(id)).length,added=snapshot.doc.tables.bullets.filter(n=>!n.text.startsWith(MARK)&&!baselineRows.has(n.id)).length;
+ // A run shares the account with whoever else uses it; notes they add or trash meanwhile are not losses by the sync engine.
+ return `${missing.length} missing (${inTrash} in Trash, ${missing.length-inTrash} not), ${added} other notes added meanwhile `+JSON.stringify(missing.slice(0,20).map(id=>{
   const prior=baselineRows.get(id),d=openBucket(snapshot.states.get(bulletBucket(id))),key=JSON.stringify(['bullets',id]);
   try{const deleted=d.getMap('fields').get(JSON.stringify(['row',key,'_syncDeletedValue']));
-   return {id,parentId:prior?.parentId,mirror:!!prior?.mirrorSourceId,textLength:prior?.text?.length,existsFlag:d.getMap('rows').get(key)??null,deletionRecord:!!deleted,deletedFields:deleted?Object.keys(deleted).filter(k=>JSON.stringify(deleted[k])!==JSON.stringify(prior?.[k])):[]};
+   return {id,parentId:prior?.parentId,mirror:!!prior?.mirrorSourceId,textLength:prior?.text?.length,...(trash.get(id)||{trashedAt:null}),existsFlag:d.getMap('rows').get(key)??null,deletionRecord:!!deleted,deletedFields:deleted?Object.keys(deleted).filter(k=>JSON.stringify(deleted[k])!==JSON.stringify(prior?.[k])):[]};
   }finally{d.destroy();}
  }));
 }
@@ -144,6 +150,7 @@ try{
  if(APP==='https://staging.remonook.com' && API==='https://remo-sync-staging.remo-978fb.workers.dev') await removeLegacyBaseline();
  const baseline=(await server()).doc.tables.bullets.filter(n=>!n.text.startsWith(MARK));baselineRows=new Map(baseline.map(n=>[n.id,n]));before=baseline.map(n=>n.id).sort();
  console.log(`account has ${before.length} notes`);
+ {const snap=await server();console.log(`trash entries of 20+ bullets (deletedAt nodeCount): ${bigTrash(snap.doc)}`);}
  release();const A=await signingIn;
  const leftovers=await cleanup();if(leftovers)console.log(`removed ${leftovers} bullets left by an earlier check`);
  const afterA=(await server()).doc.tables.bullets;
@@ -232,9 +239,9 @@ try{
 }catch(e){check('check completed',false,String(e?.message||e).slice(0,300));try{for(const pg of browser.contexts().flatMap(c=>c.pages()))await pg.screenshot({path:`e2e-failure-${browser.contexts().indexOf(pg.context())}.png`});}catch{}}
 finally{
  try{
-  if(token){const removed=await cleanup();const after=(await server()).doc.tables.bullets.filter(n=>!n.text.startsWith(MARK)||before?.includes(n.id)).map(n=>n.id).sort();
+  if(token){const removed=await cleanup(),final=await server();const after=final.doc.tables.bullets.filter(n=>!n.text.startsWith(MARK)||before?.includes(n.id)).map(n=>n.id).sort();
    console.log(`cleanup removed ${removed} test bullets`);
-   if(before){check('the account holds exactly its earlier notes afterwards',JSON.stringify(after)===JSON.stringify(before),`${after.length} of ${before.length} notes`);if(JSON.stringify(after)!==JSON.stringify(before)){await preserved('after cleanup');await preserved('independent repeat pull after cleanup');}}}
+   if(before){check('the account holds exactly its earlier notes afterwards',JSON.stringify(after)===JSON.stringify(before),`${after.length} of ${before.length} notes`+(JSON.stringify(after)===JSON.stringify(before)?'':'; '+missingDetail(final)));if(JSON.stringify(after)!==JSON.stringify(before)){await preserved('after cleanup');await preserved('independent repeat pull after cleanup');}}}
  }catch(e){check('cleanup',false,String(e?.message||e).slice(0,200));}
  await browser.close();
 }
