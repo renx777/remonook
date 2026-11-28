@@ -2,6 +2,24 @@
 
 ## Current state
 
+### Lookups for TV, books, albums, anime and manga on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `90535ea7ab22aac4043ce20628e3d9dd89c7bfde`, release `2026-11-14.1`. The branch includes `codex/emoji-artwork-packs` and `codex/weekly-review-study-citations`.
+
+Changes (docs/LOOKUP.md):
+- **New lookup kinds:** TV (TMDB or TVmaze), books (Open Library), albums (MusicBrainz + Cover Art Archive), anime and manga (AniList). Only TMDB needs a key.
+- **How a collection gets them:** `#TVSearch`, `#BookSearch`, `#MusicSearch`, `#AnimeSearch` and `#MangaSearch` tags, or the new TV shows, Albums, Anime and Manga recipes. Book shelf collections get them too.
+- **Sheets:** the Add, Update and Match sheets are shared by every kind.
+- **Wide popovers:** they open to the right of buttons on the left.
+- **Missing covers:** fall back to a placeholder.
+
+Web only. No Worker or D1 changes.
+
+Checks, all run locally:
+- Unit tests: 832 passed.
+- Browser scripts on desktop and phone: lookups (mocked TVmaze, Open Library, MusicBrainz, AniList), MovieSearch and collection toolbar passed.
+- Live APIs from this sandbox: TVmaze, Open Library and AniList worked. MusicBrainz refused this sandbox's shared IP; check it from a real browser.
+
 ### Remove and Trash for movies on web staging — 28 November 2026
 
 Web staging runs branch `ccr-641b18bf-2fe80f`, commit `c4fa4c85fcad1295660d8f25615829097fbef261`, release `2026-11-14.1`. The branch includes `codex/emoji-artwork-packs`.
