@@ -2,6 +2,24 @@
 
 ## Current state
 
+### Episode and track lists on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `e379bad`, release `2026-11-14.1`. The branch includes all current `codex/*` branches.
+
+Changes (docs/LOOKUP.md, "Episode and track lists"):
+- **Opt-in lists:** TV, anime, podcasts and albums can add their episodes or tracks as checkboxes. Turn it on per kind in the Add, Update and Match sheets.
+- **Layout:** a TV show gets Season bullets under the note, with episodes inside. Other kinds get Episodes, Tracks or Disc containers.
+- **Counts:** a Watched (TV, anime) or Listened (podcasts, albums) Trait counts ticked items. Ticking anywhere recounts it in the same undo step.
+- **Refreshing** appends only missing items and keeps ticks and notes.
+- **Not tasks:** list checkboxes stay off the Tasks page, calendar, reminders and break suggestions.
+
+Web only. No Worker or D1 changes.
+
+Checks, all run locally:
+- Unit tests: 841 passed.
+- Browser scripts on desktop and phone: lookups (TV with the episode list, plus ticking an episode updates Watched), MovieSearch, collection toolbar and Tasks passed.
+- Live APIs from this sandbox: TVmaze, AniList and Apple episode lists worked. The MusicBrainz track list is unverified because this sandbox's IP is blocked.
+
 ### Lookups wave 2 (games, podcasts, Last.fm) on web staging — 28 November 2026
 
 Web staging runs branch `ccr-641b18bf-2fe80f`, commit `9980c55`, release `2026-11-14.1`. The branch includes `codex/emoji-artwork-packs`, `codex/weekly-review-study-citations` and `codex/note-history-portability`.
