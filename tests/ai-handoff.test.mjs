@@ -17,7 +17,9 @@ test('every AI assist action can be handed to a connected AI app', () => {
   assert.match(handoffPrompt({operation:'flashcards',bulletId:'ml'}),/create_flashcards/);
   assert.match(handoffPrompt({operation:'answer',mode:'web',bulletId:'ml'}),/web search/);
   assert.throws(()=>handoffPrompt({operation:'list',bulletId:''}));
-  const links=handoffLinks('a b&c');assert.deepEqual(links.map(l=>l.app),['Claude','ChatGPT']);assert.ok(links.every(l=>l.href.includes('a%20b%26c')));
+  const links=handoffLinks('a b&c');assert.deepEqual(links.map(l=>l.app),['Claude','ChatGPT','Gemini']);assert.ok(links.filter(l=>!l.copy).every(l=>l.href.includes('a%20b%26c')));
+  // Gemini cannot take a prompt in a link: the prompt is copied first and never put in the URL.
+  const gemini=links.find(l=>l.app==='Gemini');assert.equal(gemini.copy,true);assert.equal(gemini.href,'https://gemini.google.com/app');
   // Every tool the prompts name exists.
   const names=TOOLS.map(t=>t.name);for(const op of HANDOFF_OPERATIONS){const used=handoffPrompt({operation:op,bulletId:'ml'}).match(/\b(?:read|write|create|update)_[a-z_]+\b/g);assert.ok(used.length>=2,op);for(const t of used)assert.ok(names.includes(t),t);}
 });

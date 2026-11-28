@@ -99,14 +99,16 @@ budget review, media upload path and staging validation.
 
 ## Using your own AI app
 
-Every AI assist draft for a bullet (not reader passages) has **Use your own Claude
-or ChatGPT**. It builds a prompt for an app connected through Settings → AI apps
+Every AI assist draft for a bullet (not reader passages) has **Use your own Claude,
+ChatGPT or Gemini**. It builds a prompt for an app connected through Settings → AI apps
 (MCP; see [MCP.md](MCP.md)): read the bullet with `read_page`, then add the result
 under it with `write_notes`, `write_mindmap`, `create_flashcards` or
 `create_mcqs`, matching the chosen action. The prompt carries the bullet id, its
 title as a label and the typed request; the app reads the note itself through the
 connector. **Copy prompt** copies it, and **Open in Claude** / **Open in ChatGPT**
-open a new chat with it filled in (system browser in the apps).
+open a new chat with it filled in (system browser in the apps). Gemini has no supported
+way to take a prompt from a link, so **Open in Gemini** copies the prompt and opens a new
+Gemini chat to paste it into; the prompt is never put in the Gemini URL.
 
 The work runs on the person's own AI plan and writes back as an ordinary AI app
 change (listed in recent activity, synced, undoable like other connector edits).

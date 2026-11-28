@@ -10,7 +10,7 @@ const scopesFor=(a:string)=>a==='read'?['read']:a==='write'?['read','write']:['r
 const accessLabel=(s:string[])=>s.includes('delete')?'Read, write and delete':s.includes('write')?'Read and write':'Read only';
 const when=(t:number|null)=>t?new Date(t).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Never';
 
-/** Settings → AI apps: connect Claude, ChatGPT, Codex or any MCP client to these notes. */
+/** Settings → AI apps: connect Claude, ChatGPT, Gemini, Codex or any MCP client to these notes. */
 export function AiApps({user}:{user:User|null}){
   const [tokens,setTokens]=useState<Token[]|null>(null),[activity,setActivity]=useState<Activity[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [name,setName]=useState('Claude'),[access,setAccess]=useState('write'),[created,setCreated]=useState<{token:string;name:string}|null>(null),[copied,setCopied]=useState('');
@@ -23,20 +23,21 @@ export function AiApps({user}:{user:User|null}){
   const token=created?.token||'<your token>';
   const configs=[
     ['Claude Code',`claude mcp add --transport http remonook ${endpoint} --header "Authorization: Bearer ${token}"`],
+    ['Gemini CLI',`gemini mcp add --transport http remonook ${endpoint} --header "Authorization: Bearer ${token}"\n\n# or in ~/.gemini/settings.json\n${JSON.stringify({mcpServers:{remonook:{httpUrl:endpoint,headers:{Authorization:`Bearer ${token}`}}}},null,2)}`],
     ['Codex',`# ~/.codex/config.toml\n[mcp_servers.remonook]\nurl = "${endpoint}"\nbearer_token_env_var = "REMONOOK_TOKEN"\n\n# then: export REMONOOK_TOKEN=${token}`],
     ['Claude Desktop',JSON.stringify({mcpServers:{remonook:{command:'npx',args:['-y','mcp-remote',endpoint,'--header','Authorization:${AUTH}'],env:{AUTH:`Bearer ${token}`}}}},null,2)],
     ['Any MCP client',`URL: ${endpoint}\nTransport: Streamable HTTP\nHeader: Authorization: Bearer ${token}`],
   ];
   return <section className="ai-apps" aria-label="AI apps">
-    <div className="settings-section-heading"><h3>Use your notes from AI apps.</h3><p>Connect Claude, Codex, ChatGPT or any MCP app. Ask it to write notes, flashcards, MCQs, tables or diagrams straight into RemoNook, or to read and tidy what you have. Changes sync to all your devices; deleted notes go to Trash.</p></div>
+    <div className="settings-section-heading"><h3>Use your notes from AI apps.</h3><p>Connect Claude, ChatGPT, Gemini, Codex or any MCP app. Ask it to write notes, flashcards, MCQs, tables or diagrams straight into RemoNook, or to read and tidy what you have. Changes sync to all your devices; deleted notes go to Trash.</p></div>
     {error&&<p className="ai-apps-error" role="alert">{error}</p>}
     <div className="ai-apps-signin">
       <strong>Easiest: connect by signing in</strong>
-      <p>In Claude (claude.ai, desktop or mobile): Settings → Connectors → Add custom connector. In ChatGPT: Settings → Connectors → Create (developer mode). Paste this address, then sign in to RemoNook and choose what the app may do.</p>
+      <p>In Claude (claude.ai, desktop or mobile): Settings → Connectors → Add custom connector. In ChatGPT: Settings → Connectors → Create (developer mode). In Gemini (gemini.google.com): Settings → Connected apps → Add a custom app; Google offers this to some accounts only. In Gemini CLI: run <code>/mcp auth remonook</code> after adding the address below. Paste this address, then sign in to RemoNook and choose what the app may do.</p>
       <div className="ai-apps-token"><code>{endpoint}</code><button type="button" onClick={()=>copy('url',endpoint)}>{copied==='url'?'Copied':'Copy'}</button></div>
     </div>
     <h4>Or use an access token</h4>
-    <p className="ai-apps-muted">For Claude Code, Codex and apps that take a token instead of signing in.</p>
+    <p className="ai-apps-muted">For Claude Code, Gemini CLI, Codex and apps that take a token instead of signing in.</p>
     {created?<div className="ai-apps-created">
       <strong>{created.name} is ready. Copy this token now; it is shown only once.</strong>
       <div className="ai-apps-token"><code>{created.token}</code><button type="button" onClick={()=>copy('token',created.token)}>{copied==='token'?'Copied':'Copy'}</button></div>
@@ -45,7 +46,7 @@ export function AiApps({user}:{user:User|null}){
       <p className="ai-apps-note">Keep the token private: anyone with it can use your notes with the access you chose. Disconnect it here at any time.</p>
       <button type="button" className="primary" onClick={()=>setCreated(null)}>Done</button>
     </div>:<form className="ai-apps-new" onSubmit={async e=>{e.preventDefault();setBusy(true);try{const v=await request('/mcp/tokens',{method:'POST',body:JSON.stringify({name,scopes:scopesFor(access)})});setCreated({token:v.token,name:v.name});await load();}catch(err){setError(err instanceof Error?err.message:String(err));}finally{setBusy(false);}}}>
-      <label>App name<input value={name} maxLength={60} onChange={e=>setName(e.target.value)} placeholder="Claude, Codex, ChatGPT…"/></label>
+      <label>App name<input value={name} maxLength={60} onChange={e=>setName(e.target.value)} placeholder="Claude, ChatGPT, Gemini, Codex…"/></label>
       <fieldset><legend>What it can do</legend>{ACCESS.map(([id,label,hint])=><label key={id} className="ai-apps-access"><input type="radio" name="ai-access" checked={access===id} onChange={()=>setAccess(id)}/><span><strong>{label}</strong><small>{hint}</small></span></label>)}</fieldset>
       <button type="submit" className="primary" disabled={busy||!name.trim()}>{busy?'Connecting…':'Connect an app'}</button>
     </form>}

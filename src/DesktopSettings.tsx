@@ -35,6 +35,7 @@ export function DesktopSettings() {
   const configs: [string, string][] = mcp?.on && mcp.url && mcp.token ? [
     ['Claude Desktop', JSON.stringify({ mcpServers: { remonook: { command: exe, args: ['--mcp'] } } }, null, 2)],
     ['Claude Code', `claude mcp add remonook -- "${exe}" --mcp`],
+    ['Gemini CLI', `gemini mcp add remonook "${exe}" --mcp\n\n# or in ~/.gemini/settings.json\n${JSON.stringify({ mcpServers: { remonook: { command: exe, args: ['--mcp'] } } }, null, 2)}`],
     ['Codex', `# ~/.codex/config.toml\n[mcp_servers.remonook]\ncommand = ${JSON.stringify(exe)}\nargs = ["--mcp"]`],
     ['Any MCP client (HTTP)', `URL: ${mcp.url}\nTransport: Streamable HTTP\nHeader: Authorization: Bearer ${mcp.token}`],
   ] : [];
@@ -50,7 +51,7 @@ export function DesktopSettings() {
     </fieldset>
     <LocalSyncSettings />
     <h4>AI apps on this computer</h4>
-    <p className="ai-apps-muted">Claude Desktop, Claude Code, Codex and other MCP apps on this computer can use the workspace that is open in RemoNook, including device-only and folder workspaces. Nothing goes through RemoNook cloud, but the AI app sends what it reads to its own service.</p>
+    <p className="ai-apps-muted">Claude Desktop, Claude Code, Gemini CLI, Codex and other MCP apps on this computer can use the workspace that is open in RemoNook, including device-only and folder workspaces. Nothing goes through RemoNook cloud, but the AI app sends what it reads to its own service.</p>
     <label className="ai-apps-access"><input type="checkbox" disabled={!mcp || busy} checked={!!mcp?.on} onChange={e => void setServer(e.target.checked)} /><span><strong>Allow AI apps on this computer</strong><small>{mcp?.on ? `Listening on ${mcp.url} (this computer only).` : 'Off. Only apps you set up with the details below can connect.'}</small></span></label>
     {mcp?.on && <>
       <fieldset><legend>What they can do</legend>{ACCESS.map(([id, label, hint]) => <label key={id} className="ai-apps-access"><input type="radio" name="local-ai-access" checked={access === id} onChange={() => { setAccess(id); setLocalAccess(id); }} /><span><strong>{label}</strong><small>{hint}</small></span></label>)}</fieldset>
