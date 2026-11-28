@@ -11,7 +11,7 @@ export function applyMoviePosters(doc,proposals){let next=doc;for(const p of pro
 // ── MovieSearch v2: details, matching and Trait mapping ──
 /** TMDB shows two credentials: a short v3 "API Key" and a long v4 "Read Access Token" (a JWT). Both work. */
 export const isTmdbToken=key=>/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(String(key||'').trim());
-async function getJson(u,provider,key,signal){
+export async function getJson(u,provider,key,signal){
  const bearer=provider==='tmdb'&&isTmdbToken(key);if(!bearer)u.searchParams.set(provider==='tmdb'?'api_key':'apikey',key.trim());
  let r;try{r=await fetch(u,{signal,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',...(bearer?{headers:{Authorization:'Bearer '+key.trim(),accept:'application/json'}}:{})});}
  catch(e){if(e.name==='AbortError')throw e;throw Error('Could not reach the movie provider. Check your connection.');}
@@ -43,12 +43,12 @@ export async function movieDetails(provider,key,id,signal){
 export const normTitle=t=>String(t||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/^(the|a|an) /,'');
 /** Picks the right result for a note: exact title (and year when known) wins; among several, a clearly more popular one. */
 export function bestMatch(results,{title,year=''}){
- const want=normTitle(title),near=m=>!year||!m.year||Math.abs(Number(m.year)-Number(year))<=1;
- const exact=results.filter(m=>normTitle(m.title)===want&&near(m));
+ const want=normTitle(title),near=m=>!year||!m.year||Math.abs(Number(m.year)-Number(year))<=1,names=m=>[m.title,...(m.altTitles||[])].map(normTitle);
+ const exact=results.filter(m=>names(m).includes(want)&&near(m));
  const ranked=[...exact].sort((a,b)=>(b.year===year)-(a.year===year)||(b.popularity||0)-(a.popularity||0));
  if(ranked.length===1||(ranked.length>1&&(ranked[0].year===year&&ranked[1].year!==year||(ranked[0].popularity||0)>=2*(ranked[1].popularity||0)+1)))return {match:ranked[0],confidence:'exact',candidates:results.slice(0,3)};
  if(ranked.length>1)return {match:null,confidence:'ambiguous',candidates:ranked.slice(0,3)};
- const loose=results.filter(m=>(normTitle(m.title).startsWith(want)||want.startsWith(normTitle(m.title)))&&near(m)&&year);
+ const loose=results.filter(m=>names(m).some(n=>n&&(n.startsWith(want)||want.startsWith(n)))&&near(m)&&year);
  if(loose.length===1)return {match:loose[0],confidence:'likely',candidates:results.slice(0,3)};
  return {match:null,confidence:results.length?'ambiguous':'none',candidates:results.slice(0,3)};
 }
