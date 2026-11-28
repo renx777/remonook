@@ -104,6 +104,7 @@ const alRecord=m=>({id:String(m.id),title:s(m.title?.english)||s(m.title?.romaji
  episodes:m.episodes?String(m.episodes):'',chapters:m.chapters?String(m.chapters):'',volumes:m.volumes?String(m.volumes):'',genres:list(m.genres),status:s(m.status).replace(/_/g,' ').toLowerCase().replace(/^\w/,c=>c.toUpperCase()),
  rating:m.averageScore?String(m.averageScore/10):'',url:s(m.siteUrl),popularity:Number(m.popularity)||0});
 const anilist=(kind)=>({id:'anilist-'+kind,name:'AniList',kind,key:null,idTrait:'AniList',credit:'Data from AniList.',
+ ...(kind==='anime'?{episodes:(id,key,signal)=>animeEpisodes(id,key,signal)}:{}),
  link:id=>`https://anilist.co/${kind}/${id}`,idFromLink:v=>v.match(new RegExp(`anilist\\.co/${kind}/(\\d+)`))?.[1]||'',
  async search(q,y,key,signal){if(!q.trim())return [];const d=await getPublic('https://graphql.anilist.co',{signal,method:'POST',body:JSON.stringify({query:`query($q:String,$t:MediaType){Page(perPage:10){media(search:$q,type:$t,sort:SEARCH_MATCH){${AL_MEDIA}}}}`,variables:{q,t:kind.toUpperCase()}})});
   return (d.data?.Page?.media||[]).map(m=>{const r=alRecord(m);return {id:r.id,title:r.title,altTitles:r.altTitles,year:r.year,poster:s(m.coverImage?.large),subtitle:[r.format,kind==='anime'?r.studio:r.author].filter(Boolean).join(' · '),popularity:r.popularity};});},
@@ -175,6 +176,49 @@ const lastFm={id:'lastfm',name:'Last.fm',kind:'album',key:'lastfm',idTrait:'Last
   const tags=(Array.isArray(m.tags?.tag)?m.tags.tag:m.tags?.tag?[m.tags.tag]:[]).map(t=>s(t.name).toLowerCase()).filter(t=>t&&!/^\d{2,4}s?$|albums? i own|favou?rite/.test(t));
   return {id:fmId(s(m.artist)||a,s(m.name)||b),title:s(m.name)||b,year:'',poster:fmImage(m.image),artist:s(m.artist)||a,genres:list(tags),listeners:m.listeners?Number(m.listeners).toLocaleString('en-US'):'',url:s(m.url)};},
  fields:[F('poster','Cover','Cover art'),F('artist','Artist'),F('genres','Genre','Top tags'),F('listeners','Last.fm listeners','Listener count'),F('url','Last.fm','Link to the page')]};
+
+// ── Episode and track lists (opt-in; merged by src/lookup-progress.mjs) ──
+// Each returns groups: [{name:'Season 1'|'Specials'|'Episodes'|'Tracks'|'Disc 2', items:[{text}]}].
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const day=v=>{const m=s(v).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${Number(m[3])} ${MONTHS[Number(m[2])-1]} ${m[1]}`:'';};
+const mins=n=>n>0?Math.round(n)+' min':'';
+const clock=ms=>{if(!(ms>0))return '';const t=Math.round(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
+const line=(...parts)=>parts.map(x=>s(String(x??''))).filter(Boolean).join(' · ');
+const seasonGroups=eps=>{const by=new Map();for(const e of eps){const name=e.season>0?'Season '+e.season:'Specials';if(!by.has(name))by.set(name,[]);by.get(name).push(e);}
+ return [...by].sort(([a],[b])=>(a==='Specials')-(b==='Specials')||Number(a.slice(7))-Number(b.slice(7))).map(([name,list])=>({name,items:list.map((e,i)=>({text:line(e.season>0?`S${e.season}E${e.number??i+1}`:`Special ${e.number??i+1}`,e.title,day(e.date))}))}));};
+tvmaze.episodes=async(id,key,signal)=>{if(!/^\d+$/.test(id))throw Error('Not a TVmaze show id.');const d=await getPublic(`https://api.tvmaze.com/shows/${id}/episodes?specials=1`,{signal});
+ return seasonGroups((Array.isArray(d)?d:[]).map(e=>({season:e.type==='regular'?Number(e.season)||0:0,number:e.type==='regular'?e.number:null,title:e.name,date:e.airdate})));};
+tmdbTv.episodes=async(id,key,signal)=>{if(!/^\d+$/.test(id))throw Error('Not a TMDB show id.');
+ const show=await getJson(new URL('https://api.themoviedb.org/3/tv/'+id),'tmdb',key,signal),numbers=(show.seasons||[]).map(x=>x.season_number).filter(n=>Number.isInteger(n)),eps=[];
+ // TMDB returns up to 20 seasons per request through append_to_response.
+ for(let i=0;i<numbers.length;i+=20){const u=new URL('https://api.themoviedb.org/3/tv/'+id);u.searchParams.set('append_to_response',numbers.slice(i,i+20).map(n=>'season/'+n).join(','));const d=await getJson(u,'tmdb',key,signal);
+  for(const n of numbers.slice(i,i+20))for(const e of d['season/'+n]?.episodes||[])eps.push({season:n,number:e.episode_number,title:e.name,date:e.air_date});}
+ return seasonGroups(eps);};
+const animeEpisodes=async(id,key,signal)=>{if(!/^\d+$/.test(id))throw Error('Not an AniList id.');
+ const d=await getPublic('https://graphql.anilist.co',{signal,method:'POST',body:JSON.stringify({query:'query($id:Int){Media(id:$id){episodes nextAiringEpisode{episode} streamingEpisodes{title}}}',variables:{id:Number(id)}})});
+ const m=d.data?.Media||{},named=new Map();
+ // Streaming sites give titles like "Episode 3 - Killing Magic"; shows without them get numbered episodes.
+ for(const e of m.streamingEpisodes||[]){const t=s(e.title).match(/^Episode\s+(\d+)\s*[-:–]\s*(.+)$/i);if(t&&!named.has(Number(t[1])))named.set(Number(t[1]),t[2].trim());}
+ const total=Math.min(2000,m.episodes||(m.nextAiringEpisode?.episode?m.nextAiringEpisode.episode-1:0)||Math.max(0,...named.keys()));
+ return total?[{name:'Episodes',items:Array.from({length:total},(_,i)=>({text:line('E'+(i+1),named.get(i+1))}))}]:[];};
+const podcastItems=list=>[{name:'Episodes',items:list.filter(e=>e.title).sort((a,b)=>a.date.localeCompare(b.date)).map(e=>({text:line(e.title,day(e.date),mins(e.minutes))}))}];
+applePodcasts.episodes=async(id,key,signal)=>{if(!/^\d+$/.test(id))throw Error('Not an Apple Podcasts id.');
+ // The newest 20 episodes; refreshing later appends newer ones.
+ const d=await getPublic(`https://itunes.apple.com/lookup?id=${id}&entity=podcastEpisode&limit=20`,{signal,gap:3000});
+ return podcastItems((d.results||[]).filter(e=>e.wrapperType==='podcastEpisode').map(e=>({title:s(e.trackName),date:s(e.releaseDate),minutes:(Number(e.trackTimeMillis)||0)/60000})));};
+podcastIndex.episodes=async(id,key,signal)=>{if(!/^\d+$/.test(id))throw Error('Not a Podcast Index id.');
+ const d=await getPublic(`https://api.podcastindex.org/api/1.0/episodes/byfeedid?max=20&id=${id}`,{signal,headers:await podcastIndexHeaders(key),keyed:'Podcast Index'});
+ return podcastItems((d.items||[]).map(e=>({title:s(e.title),date:e.datePublished?new Date(e.datePublished*1000).toISOString():'',minutes:(Number(e.duration)||0)/60})));};
+const trackGroups=media=>{const discs=media.filter(m=>m.tracks.length);return discs.map((m,i)=>({name:discs.length>1?'Disc '+(i+1):'Tracks',items:m.tracks.map((t,j)=>({text:line(`${t.number||j+1}. ${t.title}`,clock(t.ms))}))}));};
+musicBrainz.episodes=async(id,key,signal)=>{if(!/^[0-9a-f-]{36}$/.test(id))throw Error('Not a MusicBrainz id.');
+ const d=await getPublic(`https://musicbrainz.org/ws/2/release?release-group=${id}&status=official&inc=recordings+media&limit=25&fmt=json`,{signal,gap:1100,retries:3});
+ // An album has many releases (countries, reissues); the earliest official one is the original track list.
+ const releases=(d.releases||[]).filter(r=>(r.media||[]).some(m=>(m.tracks||[]).length)).sort((a,b)=>(s(a.date)||'9999').localeCompare(s(b.date)||'9999'));
+ const r=releases[0];if(!r)return [];
+ return trackGroups(r.media.map(m=>({tracks:(m.tracks||[]).map(t=>({number:s(t.number),title:s(t.title||t.recording?.title),ms:Number(t.length||t.recording?.length)||0}))})));};
+lastFm.episodes=async(id,key,signal)=>{const [a,b]=String(id).split('/').map(p=>{try{return decodeURIComponent(p);}catch{return '';}});if(!a||!b)throw Error('Not a Last.fm album.');
+ const d=await lastfm({method:'album.getinfo',artist:a,album:b,autocorrect:'1'},key,signal),t=d.album?.tracks?.track,list=Array.isArray(t)?t:t?[t]:[];
+ return trackGroups([{tracks:list.map((x,i)=>({number:String(x['@attr']?.rank||i+1),title:s(x.name),ms:(Number(x.duration)||0)*1000}))}]);};
 
 /** Checks a key with one small request before it is saved. */
 export async function testProviderKey(provider,key,signal){

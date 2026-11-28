@@ -3,15 +3,17 @@ import {index} from './domain.mjs';
 import {withNodes} from './workspace-nodes.mjs';
 import {TASK_FIELDS,taskPlan,validTaskField} from './task-fields.mjs';
 import {traitBulletIds} from './traits-block.mjs';
+import {listItemIds} from './lookup-progress.mjs';
 import {INBOX_ID,startInboxCapture} from './inbox.mjs';
 import {parseQuickTask} from './natural-date.mjs';
 export {taskPlan};
 export const TASK_VIEWS=[['inbox','Inbox'],['today','Today'],['upcoming','Upcoming'],['anytime','Anytime'],['someday','Someday'],['waiting','Waiting'],['completed','Completed']];
 export function taskCatalog(doc,today){
- const nodes=doc.tables.bullets,idx=index(nodes),hidden=traitBulletIds(nodes),seen=new Set(),tasks=[];
+ // Checkboxes inside Traits blocks and episode/track lists are progress marks, not tasks.
+ const nodes=doc.tables.bullets,idx=index(nodes),hidden=traitBulletIds(nodes),lists=listItemIds(doc),seen=new Set(),tasks=[];
  for(const shown of nodes){
   const source=shown.mirrorSourceId||shown.id,node=idx.byId.get(source);
-  if(!node||node.taskState==='NONE'||hidden.has(node.id)||seen.has(source))continue;
+  if(!node||node.taskState==='NONE'||hidden.has(node.id)||lists.has(node.id)||seen.has(source))continue;
   seen.add(source);
   let at=node,inbox=false,project=node;const path=[],visited=new Set();
   while(at&&!visited.has(at.id)){visited.add(at.id);if(at.id===INBOX_ID)inbox=true;project=at;if(at.id!==node.id)path.unshift(at.text||'Untitled');at=idx.byId.get(at.parentId);}

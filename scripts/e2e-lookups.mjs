@@ -20,7 +20,7 @@ const PI=[{id:9,title:'Hidden Brain',author:'Shankar Vedantam',artwork:'https://
 const has=(q,t)=>t.toLowerCase().includes(String(q||'').toLowerCase());
 async function mock(page){
  await page.route(/^https:\/\/(static\.tvmaze\.com|covers\.openlibrary\.org|coverartarchive\.org|s4\.anilist\.co|media\.rawg\.io|is1-ssl\.mzstatic\.com|pi\.example)\//,r=>r.fulfill({status:404,body:''}));
- await page.route('https://api.tvmaze.com/**',r=>{const u=new URL(r.request().url());if(u.pathname==='/search/shows')return r.fulfill({json:Object.values(SHOWS).filter(s=>has(u.searchParams.get('q'),s.name)).map(show=>({score:1,show}))});return r.fulfill({json:SHOWS[u.pathname.split('/')[2]]});});
+ await page.route('https://api.tvmaze.com/**',r=>{const u=new URL(r.request().url());if(u.pathname.endsWith('/episodes'))return r.fulfill({json:[{season:1,number:1,name:'Good News About Hell',airdate:'2022-02-18',type:'regular'},{season:1,number:2,name:'Half Loop',airdate:'2022-02-18',type:'regular'},{season:2,number:1,name:'Hello, Ms. Cobel',airdate:'2025-01-17',type:'regular'}]});if(u.pathname==='/search/shows')return r.fulfill({json:Object.values(SHOWS).filter(s=>has(u.searchParams.get('q'),s.name)).map(show=>({score:1,show}))});return r.fulfill({json:SHOWS[u.pathname.split('/')[2]]});});
  await page.route('https://openlibrary.org/search.json**',r=>{const q=new URL(r.request().url()).searchParams.get('q')||'';const key=q.match(/key:"([^"]+)"/)?.[1];return r.fulfill({json:{docs:BOOKS.filter(b=>key?b.key===key:has(q,b.title))}});});
  await page.route('https://musicbrainz.org/ws/2/**',r=>{const u=new URL(r.request().url()),id=u.pathname.split('/')[4];if(id)return r.fulfill({json:ALBUMS[id]});const q=(u.searchParams.get('query')||'').match(/releasegroup:"([^"]+)"/)?.[1]||u.searchParams.get('query');return r.fulfill({json:{'release-groups':Object.values(ALBUMS).filter(a=>has(q,a.title)||has(a.title,q))}});});
  await page.route('https://graphql.anilist.co/**',r=>{const b=r.request().postDataJSON();if(b.variables.id)return r.fulfill({json:{data:{Media:ANIME.find(a=>a.id===b.variables.id)}}});return r.fulfill({json:{data:{Page:{media:ANIME.filter(a=>has(b.variables.q,a.title.english)||has(b.variables.q,a.title.romaji))}}}});});
@@ -31,7 +31,7 @@ async function mock(page){
   const u=new URL(r.request().url());if(u.pathname.endsWith('/byfeedid'))return r.fulfill({json:{feed:PI.find(f=>String(f.id)===u.searchParams.get('id'))}});return r.fulfill({json:{feeds:PI.filter(f=>has(u.searchParams.get('q'),f.title))}});});
 }
 const CASES=[
- {id:'tv',title:'Shows #TVSearch',item:'Severance',source:'TVmaze',nouns:'shows',noun:'show',add:'Add show',search:'Search shows',query:'Breaking',pick:'Add Breaking Bad 2008',expect:['Creator: Dan Erickson','Seasons: 2','TVmaze: https://www.tvmaze.com/shows/44933/severance','Breaking Bad','Network: AMC']},
+ {id:'tv',title:'Shows #TVSearch',item:'Severance',source:'TVmaze',nouns:'shows',noun:'show',add:'Add show',search:'Search shows',query:'Breaking',pick:'Add Breaking Bad 2008',lists:'Add the episode list as checkboxes, with a Watched count',expect:['Season 1','Season 2','Creator: Dan Erickson','Seasons: 2','TVmaze: https://www.tvmaze.com/shows/44933/severance','Breaking Bad','Network: AMC']},
  {id:'books',title:'Reading',recipe:'book',item:'Dune',source:'Open Library',nouns:'books',noun:'book',add:'Add book',search:'Search books',query:'Hobbit',pick:'Add The Hobbit 1937',expect:['Author: Frank Herbert','Pages: 604','Open Library: https://openlibrary.org/works/OL893414W','The Hobbit','Genre: Fantasy']},
  {id:'music',title:'Albums #MusicSearch',item:'OK Computer',source:'MusicBrainz',nouns:'albums',noun:'album',add:'Add album',search:'Search albums',query:'In Rainbows',pick:'Add In Rainbows 2007',expect:['Artist: Radiohead','Year: 1997','Cover: https://coverartarchive.org/release-group/b1392450-e666-3926-a536-22c65f834433/front-500','In Rainbows']},
  {id:'anime',title:'Watching #AnimeSearch',item:'Sousou no Frieren',source:'AniList',nouns:'anime',noun:'anime',add:'Add anime',search:'Search anime',query:'Titan',pick:'Add Attack on Titan 2013',expect:['Studio: MADHOUSE','Episodes: 28','AniList: https://anilist.co/anime/154587','Attack on Titan','Studio: Wit Studio']},
@@ -52,7 +52,7 @@ try{for(const mobile of [false,true]){
    await page.getByLabel(name+' key',{exact:true}).fill(key);if(secret)await page.getByLabel(name+' secret',{exact:true}).fill(secret);await row.getByRole('button',{name:'Connect',exact:true}).click();await row.getByText(/Connected · remembered on this device/).waitFor();await page.keyboard.press('Escape');};
   if(c.connect)await connectKey(c.connect.name,c.connect.key);
   await page.locator(`[data-node-id="${c.id}"] [aria-label="Zoom into bullet"]`).first().click();
-  await page.getByRole('button',{name:'Update from '+c.source}).click();await page.getByRole('button',{name:`Check 1 ${c.noun}`}).click();
+  await page.getByRole('button',{name:'Update from '+c.source}).click();if(c.lists)await page.getByLabel(c.lists).check();await page.getByRole('button',{name:`Check 1 ${c.noun}`}).click();
   await page.getByRole('button',{name:`Apply to 1 ${c.noun}`}).click();await page.getByText(`Updated 1 ${c.noun}`).waitFor();await page.keyboard.press('Escape');
   await page.getByRole('button',{name:c.add}).click();await page.getByLabel(c.search).fill(c.query);await page.getByRole('button',{name:c.pick}).click();await page.getByText('✓ Added').waitFor();
   assert.ok(await page.getByText(c.source).count(),'credit shown');
@@ -69,7 +69,15 @@ try{for(const mobile of [false,true]){
    await page.getByRole('button',{name:'Choose'}).first().click();await page.getByRole('button',{name:/^Apply \d+ changes?$/}).click();await page.getByRole('button',{name:'Match on Podcast Index'}).waitFor();}
   await page.evaluate(fixture);const doc=await page.evaluate(async()=>globalThis.fixture.data.load());const texts=doc.tables.bullets.map(n=>n.text);
   for(const t of c.expect)assert.ok(texts.includes(t),`${c.id}: missing ${t}`);
+  // Ticking an episode in the outline updates Watched, and episodes stay off the Tasks page.
+  if(c.lists){const season=doc.tables.bullets.find(b=>b.text==='Season 1'&&doc.tables.bullets.find(p=>p.id===b.parentId)?.text===c.item);assert.ok(texts.includes('Watched: 0/3'),'Watched starts at 0/3');
+   await page.locator(`[data-node-id="${season.id}"] [aria-label="Zoom into bullet"]`).first().click();
+   await page.getByLabel('Complete S1E1 · Good News About Hell · 18 Feb 2022').click();
+      for(let i=0;;i++){if(await page.evaluate(async()=>(await globalThis.fixture.data.load()).tables.bullets.some(b=>b.text==='Watched: 1/3')))break;assert.ok(i<40,'Watched becomes 1/3');await page.waitForTimeout(250);}
+   const open=await page.evaluate(async id=>{const b=(await globalThis.fixture.data.load()).tables.bullets,seasons=new Set(b.filter(x=>x.parentId===id&&/^Season/.test(x.text)).map(x=>x.id));return b.filter(x=>seasons.has(x.parentId)&&x.taskState==='TODO').length;},c.id+'-1');assert.equal(open,2);
+   // The remembered toggle also gave the added show its list.
+   assert.ok(await page.evaluate(async()=>(await globalThis.fixture.data.load()).tables.bullets.some(b=>b.text==='Watched: 0/3'&&true)));}
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no page overflow');assert.deepEqual(errors,[]);await context.close();
  }
- console.log(`Lookups ${mobile?'phone':'desktop'}: TV, books (recipe), albums, anime, games (RAWG key), podcasts (Apple, then Podcast Index) passed`);
+ console.log(`Lookups ${mobile?'phone':'desktop'}: TV (with episode list), books (recipe), albums, anime, games (RAWG key), podcasts (Apple, then Podcast Index) passed`);
 }}finally{await browser.close();}

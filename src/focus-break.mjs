@@ -5,6 +5,7 @@
 import {dashboard,finishTimer,timerDuration,changeDashboard} from './dashboard.mjs';
 import {localDate,calendarEvents,upcomingEvents,reminderWhen} from './calendar-events.mjs';
 import {noteQuotes,quotePool} from './quotes.mjs';
+import {listItemIds} from './lookup-progress.mjs';
 
 const dayOf=ms=>localDate(new Date(ms));
 
@@ -64,7 +65,7 @@ export function dayBaseline(storageKey,ids,now=Date.now(),storage=globalThis.loc
  library, following the Quotes widget's source. The quote stays the same for the whole break. */
 export function breakExtras(doc,{today=localDate(),seed='',limit=5}={}){
  const plainText=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/#\S+/g,'').replace(/\s+/g,' ').trim();
- const open=doc.tables.bullets.filter(n=>n.taskState==='TODO'&&plainText(n.text));
+ const lists=listItemIds(doc),open=doc.tables.bullets.filter(n=>n.taskState==='TODO'&&!lists.has(n.id)&&plainText(n.text));
  const rank=n=>n.dueDate&&n.dueDate<today?0:n.dueDate===today||n.journalDate===today?1:n.dueDate?2:3;
  const todos=open.slice().sort((a,b)=>rank(a)-rank(b)||String(a.dueDate||'9').localeCompare(String(b.dueDate||'9'))).slice(0,limit)
   .map(n=>({id:n.id,text:plainText(n.text).slice(0,120),when:n.dueDate?(n.dueDate<today?'Overdue':n.dueDate===today?'Today':n.dueDate):n.journalDate===today?'Today':''}));

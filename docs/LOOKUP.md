@@ -55,6 +55,36 @@ TV, albums and podcasts can have two sources:
 
 When both are available, the sheets show a switch (for example **TMDB | TVmaze**), and the last choice is remembered per kind on this device. For movies the default stays in Settings, as before.
 
+## Episode and track lists
+
+TV shows, anime, podcasts and albums can also bring in their episodes or tracks as checkboxes. This is off until you turn on **Add the episode list as checkboxes** (or **track list**) in the Add, Update or Match sheet. The choice is remembered per kind on this device.
+
+```
+Severance
+  Traits
+    Watched: 1/19
+  Season 1
+    [x] S1E1 · Good News About Hell · 18 Feb 2022
+    [ ] S1E2 · Half Loop · 18 Feb 2022
+  Season 2
+    …
+```
+
+| Kind | Containers under the note | Item | Count Trait | From |
+|---|---|---|---|---|
+| TV | Season 1, Season 2, …, Specials | `S1E1 · Title · date` | Watched | TVmaze, or TMDB (all seasons in one request per 20) |
+| Anime | Episodes | `E1 · Title` (numbered only when AniList has no titles) | Watched | AniList |
+| Podcasts | Episodes | `Title · date · length`, the newest 20 | Listened | Apple Podcasts or Podcast Index |
+| Albums | Tracks (Disc 1, Disc 2 … for multi-disc) | `1. Title · 4:44` | Listened | MusicBrainz (earliest official release) or Last.fm |
+
+How it behaves:
+- **Seasons and containers** are ordinary bullets under the note, collapsed when created.
+- **Ticking a box anywhere** (outline, search, another view) updates Watched/Listened in the same undo step. Deleting or moving items recounts too.
+- **Refreshing** with Update or Match only appends missing items (a new season, new podcast episodes). Items are matched by the text before the first " · ", so your ticks, edits and notes under an episode are kept. Nothing is deleted.
+- **Not tasks:** these checkboxes stay off the Tasks page, calendar, reminders and break suggestions, like checkboxes inside a Traits block. Completed items hide like other completed checkboxes unless "show completed" is on.
+- Only containers named Season N, Specials, Episodes, Tracks or Disc N, directly under a note in a TV, anime, podcast or album collection, count. A "Season 1" bullet anywhere else is an ordinary note.
+- Manga chapters, books and games have no lists.
+
 ## Matching
 
 The same as movies: saved link first; then title (also alternate titles, such as the romaji name of an anime) and year within one; then popularity; otherwise you choose from the top three. Changes are reviewed before **Apply**, which is one undoable step.
@@ -73,5 +103,6 @@ The same as movies: saved link first; then title (also alternate titles, such as
 - Sources live in `src/lookup-sources.mjs`. Each one is a description: `search`, `details`, `fields` (field id → Trait), `idTrait`, `link`, `idFromLink`, `key` and `credit`. Adding a source never needs new UI.
 - `src/MovieSearch.tsx` renders the Add, Update and Match sheets for every kind.
 - Tests: `tests/lookup-sources.test.mjs` (recorded responses) and `scripts/e2e-lookups.mjs` (mocked APIs, desktop and phone).
+- Lists: `episodes(id)` on each source returns groups; `src/lookup-progress.mjs` merges them, counts progress (`syncListProgress` runs in `commit` in `src/main.tsx`) and hides list items from `taskCatalog`.
 - Keys are tested by `testProviderKey` in the same file; Connections rows are in `src/MovieConnections.tsx`.
 - Next sources (Wave 3: IGDB, Comic Vine, Discogs, BoardGameGeek) need native fetch or an owner-approved Worker proxy; see docs/CONTENT-SOURCES-RD.md.

@@ -205,6 +205,7 @@ import "./mobile.css";
 import "./navigation-refinement.css";
 import "./design-tokens.css";
 import { MovieConnections, LookupConnections } from "./MovieConnections";
+import { syncListProgress } from "./lookup-progress.mjs";
 const Bookmarks=React.lazy(()=>import('./Bookmarks').then(module=>({default:module.Bookmarks})));
 const ReaderBookNotes = React.lazy(()=>import('./ReaderBookNotes').then(module=>({default:module.ReaderBookNotes})));
 const AiBulletDialog = React.lazy(()=>import('./AiBulletDialog'));
@@ -536,6 +537,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       return;
     }
     const current = docRef.current!;
+    // Ticking an episode or track keeps its note's Watched/Listened Trait in step, in the same undo step.
+    next = syncListProgress(current, next);
     if (record) {
       const now = Date.now();
       if (
