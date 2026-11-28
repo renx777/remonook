@@ -2,6 +2,25 @@
 
 ## Current state
 
+### Gemini alongside Claude and ChatGPT on web staging — 28 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `f04f2fa9bf8f5daaca86f329c81cdf21219b91a2`, release `2026-11-14.1`. The branch is `main` at `293b8fa` (PR #125) plus this change.
+
+Changes (docs/MCP.md, docs/AI-ASSIST.md):
+- **AI assist:** "Use your own Claude, ChatGPT or Gemini". **Open in Gemini** copies the prompt and opens a new Gemini chat. Gemini has no supported link that prefills a prompt, so the prompt never goes in its URL.
+- **Settings → AI apps:** sign-in steps for the Gemini app (Connected apps → Add a custom app; offered to some accounts only) and for Gemini CLI (`/mcp auth`). Token setup for Gemini CLI.
+- **Desktop:** Gemini CLI setup for the local MCP server.
+
+Web only. No Worker or D1 changes: Gemini registers like any public OAuth client.
+
+Checks:
+- Unit tests: 841 passed.
+- Browser check on desktop and phone: Open in Gemini opens `gemini.google.com/app` with the prompt on the clipboard; the Claude and ChatGPT links still carry it.
+- [Staging run 46195452739](https://github.com/renx777/remonook/actions/runs/46195452739) passed, including the signed-in sync check and all acceptance steps.
+- Not checked: signing in from the Gemini app itself.
+
+**Production release status (parked by the owner):** `main` is at `293b8fa`. Staging and the Android, Desktop and iPad staging builds of that commit passed. The production sync server job was added to CI but has not run: it needs the `CLOUDFLARE_SYNC_PRODUCTION_API_TOKEN` secret and a required reviewer on the GitHub `production` environment, which currently has none. Production web is still `2026-11-08.7`.
+
 ### Episode and track lists on web staging — 28 November 2026
 
 Web staging runs branch `ccr-641b18bf-2fe80f`, commit `e379bad`, release `2026-11-14.1`. The branch includes all current `codex/*` branches.
