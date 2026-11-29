@@ -2,6 +2,32 @@
 
 ## Current state
 
+### Workspace themes on web staging — 29 November 2026
+
+Web staging runs branch `main`, commit `eaf48a99b38dde5ad7287a1fd45daba1d5962527`,
+release `2026-11-14.1`, confirmed by staging-source.json. Theme PR
+[#126](https://github.com/renx777/remonook/pull/126) is merged into main and includes
+preceding Gemini, tags and dialog staging changes.
+
+- Seven named workspace themes with visual radio previews, distinct navigation,
+  canvas and card surfaces, section accents, heading typography and card shapes.
+  Existing theme IDs and reading preferences carry forward. Follow device reacts
+  immediately to system appearance changes. See docs/DESIGN.md.
+- [Main CI](https://github.com/renx777/remonook/actions/runs/46248673992)
+  passed the build and all 846 tests.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46248673967)
+  passed every step, including all 22 signed-in sync checks, preserving
+  5,085/5,085 baseline notes, and all hosted browser acceptance checks.
+- Frontend Worker version `4838d797-4cbf-4c93-907f-282c73034bee`.
+- Independent live guest browser checks passed theme selection, device appearance
+  changes, reload persistence, phone-width layout and Calendar, Study, Bookshelf
+  and Dashboard accents. This environment needed a browser-only TLS interception
+  exception for the hosted test. Text and section actions passed 4.5:1 contrast
+  checks across all theme surfaces.
+- Staging backend health is healthy, including syncProtocol 3, workdaysSchema 2,
+  aiEnabled true and googleTasksConfigured true. This release deployed the web
+  frontend. Production and native releases were outside this staging release.
+
 ### System and pinned tags; one look for every dialog on web staging — 29 November 2026
 
 Web staging runs branch `ccr-641b18bf-2fe80f`, commit `baad97b9124440cc29265c54ee89c9f449ec5c26`, release `2026-11-14.1`.
