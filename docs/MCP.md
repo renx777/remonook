@@ -39,7 +39,11 @@ refused with an explanation (RemoNook cannot store it).
 
 ## Connecting by signing in (OAuth 2.1)
 
-claude.ai (web, desktop, mobile) and ChatGPT connect with just the URL `<sync API>/mcp`:
+claude.ai (web, desktop, mobile), ChatGPT and Gemini connect with just the URL `<sync API>/mcp`:
+- **Gemini app** (gemini.google.com): Settings → Connected apps → Add a custom app. Google offers custom apps to some accounts only (reported in November 2026: US, 18+, personal accounts with activity saving on). Apps added on the web also work in the Gemini mobile app.
+- **Gemini CLI:** `gemini mcp add --transport http remonook <sync API>/mcp`, then `/mcp auth remonook` in the CLI to sign in. It can use an access token instead (Settings → AI apps shows the command and the `~/.gemini/settings.json` form with `httpUrl` and an `Authorization` header). On the desktop app, `gemini mcp add remonook "<RemoNook>" --mcp` uses the local MCP server.
+- Nothing about Gemini is special on the server: it registers itself like any public client.
+
 - **Discovery:** `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`.
   An unauthenticated `/mcp` answers 401 with `resource_metadata`.
 - **Registration:** dynamic client registration at `POST /oauth/register`, for public clients only, with https redirect URIs (http only for localhost).

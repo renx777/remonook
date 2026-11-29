@@ -60,6 +60,64 @@ export function tagSuggestions(idx, query, limit = 8) {
   return all.filter(t => score(t) < 9).sort((a, b) => score(a) - score(b) || b.lastUsed - a.lastUsed || b.count - a.count || a.key.localeCompare(b.key)).slice(0, limit);
 }
 
+/* ---------- System tags and the # suggestion menu ---------- */
+/** Tags that make RemoNook do something. Shown in suggestions with a "System" badge, inserted in this form. */
+export const SYSTEM_TAGS = [
+  ['#views', 'Show the children as a collection: grid, list or table'],
+  ['#traits', 'Add a Traits block (Name: value) under this bullet'],
+  ['#review', 'Turn this bullet into a flashcard'],
+  ['#today', "Set this bullet's date to today"],
+  ['#tomorrow', "Set this bullet's date to tomorrow"],
+  ['#pin', 'Pin this bullet to the sidebar'],
+  ['#todo', 'Add a checkbox'],
+  ['#done', 'Strike the bullet through'],
+  ['#imp', 'Ring the bullet in red'],
+  ['#later', 'Dim the bullet'],
+  ['#private', 'Blur the bullet until you point at it'],
+  ['#highlight', 'Highlight the bullet with a yellow band'],
+  ['#idea', 'Show a 💡 bullet'],
+  ['#question', 'Mark the bullet as a question'],
+  ['#quote', 'Style the bullet as a quote'],
+  ['#MovieSearch', 'Look up movies (TMDB or OMDb) for this collection'],
+  ['#TVSearch', 'Look up TV shows for this collection'],
+  ['#BookSearch', 'Look up books for this collection'],
+  ['#MusicSearch', 'Look up albums for this collection'],
+  ['#AnimeSearch', 'Look up anime for this collection'],
+  ['#MangaSearch', 'Look up manga for this collection'],
+  ['#GameSearch', 'Look up games (RAWG) for this collection'],
+  ['#PodcastSearch', 'Look up podcasts for this collection'],
+].map(([label, about]) => ({ key: tagKey(label), label: label.slice(1), about }));
+const SYSTEM_BY_KEY = new Map(SYSTEM_TAGS.map(t => [t.key, t]));
+export const systemTag = key => SYSTEM_BY_KEY.get(tagKey(key)) || null;
+
+/**
+ * Items for the # menu. Each: {key, label (no #), count, kind: 'pinned'|'used'|'system', pinned, about?}.
+ * Just "#": pinned tags, then recently used, then system tags. After letters: best match first
+ * (exact, prefix, sub-tag prefix, contains), pinned tags first within a match level, then use.
+ * Pinned tags need not be in any note yet. System tags keep their badge even when used.
+ */
+export function tagMenu(idx, query, settings = registry, { system = true, limit = 8 } = {}) {
+  const q = tagKey(query || ''), items = new Map();
+  for (const t of idx.values()) items.set(t.key, { key: t.key, label: t.label, count: t.count, lastUsed: t.lastUsed, kind: 'used' });
+  for (const [key, s] of Object.entries(settings || {})) if (s?.pinned) { const t = items.get(key); items.set(key, { ...(t || { label: key, count: 0, lastUsed: 0 }), key, kind: 'pinned', pinned: true }); }
+  for (const t of SYSTEM_TAGS) {
+    const own = items.get(t.key);
+    if (own?.pinned) { own.about = t.about; continue; }
+    if (!system && !own) continue;
+    items.set(t.key, { ...(own || { count: 0, lastUsed: 0 }), key: t.key, label: system ? t.label : own.label, about: t.about, kind: system ? 'system' : own.kind });
+  }
+  const all = [...items.values()];
+  if (!q) {
+    const pinned = all.filter(t => t.pinned).sort((a, b) => a.key.localeCompare(b.key));
+    const recent = all.filter(t => !t.pinned && t.count).sort((a, b) => b.lastUsed - a.lastUsed || b.count - a.count).slice(0, 4);
+    const sys = system ? all.filter(t => t.kind === 'system' && !t.count) : [];
+    return [...pinned, ...recent, ...sys].slice(0, limit);
+  }
+  const score = t => t.key === q ? 0 : t.key.startsWith(q) ? 1 : t.key.split('/').some(p => p.startsWith(q)) ? 2 : t.key.includes(q) ? 3 : 9;
+  const rank = t => t.pinned ? 0 : t.kind === 'used' ? 1 : 2;
+  return all.filter(t => score(t) < 9).sort((a, b) => score(a) - score(b) || rank(a) - rank(b) || b.lastUsed - a.lastUsed || b.count - a.count || a.key.localeCompare(b.key)).slice(0, limit);
+}
+
 /* ---------- Tag settings (synced in web.tags) and smart tags ---------- */
 export const TAG_COLORS = { gray: '#8a8f98', brown: '#9f6b53', orange: '#d9730d', yellow: '#cb912f', green: '#448361', blue: '#337ea9', purple: '#9065b0', pink: '#c14c8a', red: '#d44c47' };
 export const TAG_EFFECTS = ['none', 'ring', 'band', 'dim', 'blur', 'strike', 'checkbox', 'question', 'quote'];

@@ -17,8 +17,9 @@ The mockups and the reasoning are on the design canvas "RemoNook planning UX rev
 
 ## Visual language (`src/design-tokens.css`)
 
-- **Light theme:** warm paper `#FFFEFC`, nook `#F6F4F0` (sidebar), ink `#2B2926`, quiet ink `#6B6862` (5.4:1), hairlines `#EBE8E2`.
-- **One accent:** Nook blue `#2B6A8A` for focus, selection and scheduled time (`--block-soft/-line/-ink` for time blocks).
+- **Workspace themes** live in `src/workspace-themes.css`. The appearance picker previews the actual navigation rail, writing surface, ink and accents. Follow device switches between Daybook and Night Desk as the system appearance changes.
+- **Surface hierarchy** distinguishes navigation, canvas and raised cards. Notes keep the quietest surface. Calendar separates the agenda rail, Study Desk draws attention to the review area, and Bookshelf gives prominence to covers. Editorial headings and card shapes vary across themes while the user's reading font and size stay independent.
+- **Section accents** distinguish writing, planning, recall and library actions. Use the current section accent for selection and focus. Use the semantic tokens below for status.
 - **Meaning-only colour:** amber `--deadline*` for overdue and deadlines, violet `--reminder*` for reminders, green `--done` only for completion. Each also differs in lightness, so they stay distinct without colour vision. Dark themes get their own values for these tokens.
 - **Type:** page titles use Newsreader (bundled, works offline) through `--title-font`; everything else is Inter. Rows are 14–15 px, meta 12 px.
 - **Shape:** 4 px grid; radii 8 (controls), 12 (panels), 20 (sheets); hairlines, with shadows only on floating things; 44 px touch targets.
@@ -35,7 +36,7 @@ The mockups and the reasoning are on the design canvas "RemoNook planning UX rev
 - **Inbox:** the title and a key legend instead of the eyebrow and tagline. One row per capture, with File / Link / Make task / Schedule / Open on the focused row. <kbd>J</kbd>/<kbd>K</kbd> move; <kbd>F</kbd> <kbd>L</kbd> <kbd>T</kbd> <kbd>S</kbd> <kbd>O</kbd> act. Results go to the Undo toast. On a phone, tapping a capture shows its four actions.
 - **Tasks:** the view name is the page title, with a count and planned time. Quick add parses as you type ("Call mom tomorrow 6pm #home"); in Today an undated task lands on today. Rows are compact with chips for time blocks, deadlines and High priority, and relative dates. Row actions appear on hover. Completion animates and shows Undo.
 - **Plan:** opens with one "Type when" line ("today 9am for 90m high", "due fri", "every week"), quick picks (Today, Tomorrow, This weekend, Next week, Someday), the core fields, and "More" for status and effort.
-- **Calendar:** Timeline is the default day layout. Untimed tasks wait in an "Anytime" tray with **Time it**, which books the next free slot. Task blocks are blue; reminders are violet with a bell (also in the agenda).
+- **Calendar:** Timeline is the default day layout. Untimed tasks wait in an "Anytime" tray with **Time it**, which books the next free slot. Task blocks use the planning accent; reminders are violet with a bell (also in the agenda).
 - **Collections:** a scope sentence ("12 results from the whole workspace where Author is not empty") whose parts open Configure or Filter.
 - **Connections:** the summary says how many backlinks there are and offers unlinked mentions.
 
@@ -67,3 +68,14 @@ The mockups and the reasoning are on the design canvas "RemoNook planning UX rev
 - **Bookmarks:** sort and tags in a sheet.
 - **Canvas and Mindmaps:** plain titles.
 - **Empty states:** one style everywhere.
+
+## Dialogs (November 2026)
+
+One look for every confirm and action dialog (`src/design-tokens.css`, "Dialogs"):
+- **Text:** title 17px semibold; message 14px.
+- **Buttons:** 36px tall at 14px. Cancel is quiet; primary is filled with the text colour; destructive is filled `--danger` (one red everywhere).
+- **Phones:** the two choices sit side by side at equal width.
+- **Labels:** short, e.g. "Empty Trash", "Disconnect", "Delete".
+- **`confirmAction()`** (`src/confirm-action.ts`) replaces `window.confirm`. It uses the same look, resolves true or false, and puts focus on Cancel for destructive choices so Enter never deletes by accident. Used for: disconnecting AI apps and Google Tasks, ending a break early, deleting a canvas, new local MCP token, unpairing a device.
+- **Feature dialogs** with their own button rows (Bookmarks, Workspaces, Study Desk library, tag removal) take the same sizes and red.
+

@@ -1,4 +1,5 @@
 import {memo,useEffect,useMemo,useRef,useState} from 'react';
+import {resolveWorkspaceTheme,workspaceThemes} from './workspace-themes';
 import {socialPost,socialPostHeight,resolveSocialEmbed,redditImage} from './social-posts.mjs';
 import {ExternalLink,RefreshCw,EyeOff,Eye} from 'lucide-react';
 import './social-post.css';
@@ -11,7 +12,7 @@ export const SocialPost=memo(function SocialPost({url}:{url:string}) {
  const [near,setNear]=useState(false),[hidden,setHidden]=useState(false),[attempt,setAttempt]=useState(0),[phase,setPhase]=useState<'loading'|'ready'|'error'>('loading'),[src,setSrc]=useState<string|null>(null),[height,setHeight]=useState(320),[dark,setDark]=useState(false),[offline,setOffline]=useState(()=>navigator.onLine===false),[reddit,setReddit]=useState<RedditPreview|null>(null),[live,setLive]=useState(false),[expanded,setExpanded]=useState(false),[imageOpen,setImageOpen]=useState(false),[imageFailed,setImageFailed]=useState(false);
  useEffect(()=>{
   const el=root.current;if(!el)return;const app=el.closest('.app'),media=window.matchMedia('(prefers-color-scheme: dark)');
-  const update=()=>{const theme=app?.getAttribute('data-theme');setDark(theme==='Dark'||(!theme||theme==='System')&&media.matches);};update();
+  const update=()=>{const theme=app?.getAttribute('data-theme');setDark(workspaceThemes.some(item=>item.id===resolveWorkspaceTheme(theme,media.matches)&&item.mode==='dark'));};update();
   const observer=new MutationObserver(update);if(app)observer.observe(app,{attributes:true,attributeFilter:['data-theme']});media.addEventListener?.('change',update);
   return()=>{observer.disconnect();media.removeEventListener?.('change',update);};
  },[]);

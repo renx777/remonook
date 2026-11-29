@@ -32,6 +32,11 @@ const stored=async()=>{await act(async()=>new Promise(resolve=>setTimeout(resolv
 const openDashboard=async()=>{await click(textButton('.sidebar nav button','Dashboard'));await wait(()=>document.querySelector('.dash-widget'));};
 
 test('dashboard widgets customize, save habits, survive timer suspension, capture notes and reorganize without changing source notes',async()=>{
+ // Run on a clock that starts at 10:00 today and moves in real time, so the 25-minute focus session and
+ // its break never cross midnight; new Date() follows Date.now so both agree on the day.
+ const RealDate=globalThis.Date,started=RealDate.now(),base=new RealDate();base.setHours(10,0,0,0);
+ globalThis.Date=class extends RealDate{constructor(...a){super(...(a.length?a:[globalThis.Date.now()]));}};
+ globalThis.Date.now=()=>base.getTime()+(RealDate.now()-started);
  let doc=withNodes(empty(),[bullet('task',{text:'Prepare for the workshop',taskState:'TODO'}),bullet('question',{text:'A question',kind:'QUESTION',position:1}),bullet('answer',{text:'An answer',parentId:'question'})]);
  for(let i=0;i<5;i++)doc=saveCalendarEvent(doc,{title:'Additional reminder '+i,kind:'target',date:localDate(),repeat:'none',leadDays:7,time:'',notes:''});
  doc=saveCalendarEvent(doc,{title:'Workshop',kind:'appointment',date:localDate(),repeat:'none',leadDays:7,time:'',notes:''});
@@ -113,5 +118,5 @@ test('dashboard widgets customize, save habits, survive timer suspension, captur
   assert.equal((await stored()).web.dashboard.habits['habit-read'].archived,true);
   await click('[aria-label="Options for World clock"]');assert.equal(document.querySelector('.dash-size-buttons button'),null,'content-sized clock has no ineffective phone size presets');await click(textButton('.dash-widget-menu button','Move later'));
   assert.ok(Object.values((await stored()).web.dashboard.widgets).some(w=>w.settings.mobileOrder!==undefined));
- }finally{globalThis.setInterval=realInterval;Date.now=realNow;if(app)await act(async()=>app.appRoot.unmount());dom.window.close();}
+ }finally{globalThis.setInterval=realInterval;Date.now=realNow;globalThis.Date=RealDate;if(app)await act(async()=>app.appRoot.unmount());dom.window.close();}
 });

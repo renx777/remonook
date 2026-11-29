@@ -89,6 +89,7 @@ import { ReadingCitation } from "./ReadingSources";
 import { bulletMarkdown } from "./ai-markdown.mjs";
 import type { Workspace, Node } from "./data";
 import "./canvas.css";
+import {confirmAction} from './confirm-action';
 type StoredImage = {
   id: string;
   fileName: string;
@@ -2547,11 +2548,14 @@ export default function CanvasStudio(p: Props) {
                     <button
                       className="canvas-delete"
                       disabled={p.disabled}
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          !window.confirm(
-                            `Delete “${canvasTitle(p.doc, b)}” for good? Its notes and images move to Trash; the layout can't be restored (Undo works until you leave).`,
-                          )
+                          !(await confirmAction({
+                            title: `Delete “${canvasTitle(p.doc, b)}”?`,
+                            message: "Its notes and images move to Trash; the layout can't be restored (Undo works until you leave).",
+                            confirm: 'Delete',
+                            danger: true,
+                          }))
                         )
                           return;
                         try {

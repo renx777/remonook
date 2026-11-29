@@ -106,3 +106,17 @@
 .outline-row:not(.selected):not(.tags-only) .note-tag {
   display: none;
 }
+/* # menu rows: name, a System badge or pin, an optional one-line description, and the use count. */
+.tag-suggest .tag-suggest-row { display: flex; align-items: center; gap: 6px; border-radius: 7px; padding: 7px 6px 7px 10px; cursor: pointer; }
+.tag-suggest .tag-suggest-row[aria-selected="true"] { background: var(--soft); }
+.tag-suggest .tag-suggest-option { flex: 1; min-width: 0; }
+.tag-suggest-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.tag-suggest-name { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.tag-suggest-text small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag-badge { font-size: 10px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--block-ink, var(--accent)); background: var(--soft); border-radius: 5px; padding: 1px 5px; }
+.slash-menu .tag-pin { width: 28px; height: 28px; padding: 0; flex: none; justify-content: center; color: var(--muted); opacity: .55; border-radius: 6px; }
+.slash-menu .tag-suggest-row:hover .tag-pin, .slash-menu .tag-suggest-row[aria-selected="true"] .tag-pin, .slash-menu .tag-pin:focus-visible { opacity: 1; }
+.slash-menu .tag-pin.is-on { color: var(--accent); opacity: 1; }
+.slash-menu .tag-pin:hover { background: var(--hover); }
+.slash-menu .tag-pin-new { justify-content: flex-start; gap: 6px; font-size: 12.5px; color: var(--muted); padding: 6px 10px; }
+@media (hover: none) { .slash-menu .tag-pin { opacity: 1; } }

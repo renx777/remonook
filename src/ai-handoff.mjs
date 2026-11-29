@@ -1,4 +1,4 @@
-// Hand an AI assist request to the person's own AI app (Claude, ChatGPT or any MCP client
+// Hand an AI assist request to the person's own AI app (Claude, ChatGPT, Gemini or any MCP client
 // connected in Settings → AI apps). The app does the thinking on the person's own plan and writes
 // the result back through the RemoNook connector, so it uses none of the built-in daily allowance.
 // The prompt names the bullet by id and lets the app read it itself: no note text is put in a URL.
@@ -32,8 +32,12 @@ export function handoffPrompt({operation,mode='general',question='',bulletId,tit
  ].join('\n');
 }
 
-/** Links that open each app in a new chat with the prompt filled in. */
+/**
+ * Links that open each app in a new chat. Claude and ChatGPT take the prompt in the link.
+ * Gemini has no supported way to prefill a prompt from a link, so `copy` tells the caller to put
+ * the prompt on the clipboard first; the person pastes it into the new chat.
+ */
 export function handoffLinks(prompt){
  const q=encodeURIComponent(prompt);
- return [{app:'Claude',href:'https://claude.ai/new?q='+q},{app:'ChatGPT',href:'https://chatgpt.com/?q='+q}];
+ return [{app:'Claude',href:'https://claude.ai/new?q='+q},{app:'ChatGPT',href:'https://chatgpt.com/?q='+q},{app:'Gemini',href:'https://gemini.google.com/app',copy:true}];
 }

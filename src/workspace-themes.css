@@ -1,0 +1,132 @@
+/* Shared by the real workspace and its miniature in Appearance. */
+:is(.app, .theme-sample)[data-theme="Light"] {
+  --bg: #faf8f2;
+  --panel: #fffefa;
+  --sidebar: #f1eee5;
+  --text: #322f28;
+  --muted: #676052;
+  --writing: #24655e;
+  --planning: #884728;
+  --recall: #5a4986;
+  --archive: #66552b;
+}
+:is(.app, .theme-sample)[data-theme="Catppuccin Latte"] {
+  --bg: #f4f7f0;
+  --panel: #fdfff9;
+  --sidebar: #e5eddf;
+  --text: #26382f;
+  --muted: #526450;
+  --writing: #326344;
+  --planning: #855333;
+  --recall: #465a83;
+  --archive: #743f64;
+}
+:is(.app, .theme-sample)[data-theme="Dark"] {
+  --bg: #17191d;
+  --panel: #22252b;
+  --sidebar: #101216;
+  --text: #efece4;
+  --muted: #b3b3ad;
+  --writing: #89c7bc;
+  --planning: #e4ac83;
+  --recall: #b2b8ee;
+  --archive: #d9bf86;
+}
+:is(.app, .theme-sample)[data-theme="Nord"] {
+  --bg: #1d2933;
+  --panel: #293944;
+  --sidebar: #15212a;
+  --text: #e1eff1;
+  --muted: #acc2c8;
+  --writing: #89cccc;
+  --planning: #f1bb90;
+  --recall: #a9c0ff;
+  --archive: #c6d99c;
+}
+:is(.app, .theme-sample)[data-theme="Gruvbox"] {
+  --bg: #28231f;
+  --panel: #363029;
+  --sidebar: #201c18;
+  --text: #f0e4cc;
+  --muted: #c6b49b;
+  --writing: #a6c395;
+  --planning: #f0b77c;
+  --recall: #d7b1d9;
+  --archive: #dfc38b;
+}
+:is(.app, .theme-sample)[data-theme="Dracula"] {
+  --bg: #211e2a;
+  --panel: #302b3d;
+  --sidebar: #191621;
+  --text: #f3ebf7;
+  --muted: #c4b5ce;
+  --writing: #c4a3f6;
+  --planning: #f3b58f;
+  --recall: #95d7cc;
+  --archive: #f0abcb;
+}
+:is(.app, .theme-sample)[data-theme="Catppuccin Mocha"] {
+  --bg: #24252c;
+  --panel: #31343a;
+  --sidebar: #1b1d24;
+  --text: #e6eae1;
+  --muted: #b5bdb4;
+  --writing: #a5c4ac;
+  --planning: #e3ad9e;
+  --recall: #c1b4e8;
+  --archive: #d3c791;
+}
+
+.app[data-theme], .theme-sample {
+  --accent: var(--writing);
+  --line: color-mix(in srgb, var(--text) 16%, var(--bg));
+  --hover: color-mix(in srgb, var(--text) 8%, var(--sidebar));
+  --soft: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+.app:is([data-page="calendar"], [data-page="tasks"]) { --accent: var(--planning); }
+.app[data-page="study"] { --accent: var(--recall); }
+.app:is([data-page="bookshelf"], [data-page="bookmarks"], [data-page="mindmap"], [data-page="canvas"]) { --accent: var(--archive); }
+
+.app .dashboard {
+  --dash-blue: var(--writing);
+  --dash-green: var(--done);
+  --dash-warm: var(--planning);
+  background: var(--sidebar);
+}
+.app .cal2-aside { background: var(--sidebar); }
+.app .cal2 .calendar-prefix { color: var(--planning); }
+.app .study-desk:not(.has-study-background) { background: linear-gradient(to bottom, var(--soft), var(--bg) 200px); }
+.app .bookshelf-controls { border-bottom-color: color-mix(in srgb, var(--archive) 35%, var(--bg)); }
+.app .bookshelf-filters button[aria-pressed=true] { background: var(--soft); color: var(--archive); }
+.app .dash-page-heading h1, .app .study-heading h1, .app .bookshelf h1 { font-family: var(--title-font); }
+
+.workspace-theme-picker { border: 0; margin: 20px 0; padding: 0; min-width: 0; }
+.workspace-theme-picker legend { padding: 0; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.theme-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 8px; }
+.theme-choice {
+  position: relative; min-width: 0; cursor: pointer; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--panel);
+}
+.theme-choice:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.theme-choice:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-choice input { position: absolute; z-index: 1; right: 7px; top: 7px; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.theme-sample { display: grid; grid-template-columns: 26% 1fr; height: 48px; background: var(--bg); }
+.sample-nav { background: var(--sidebar); border-right: 1px solid var(--line); padding: 10px 4px; }
+.sample-nav::before, .sample-sheet::before, .sample-sheet::after { content: ''; display: block; border-radius: 2px; }
+.sample-nav::before { width: 75%; height: 3px; background: var(--writing); box-shadow: 0 7px var(--line), 0 14px var(--line); }
+.sample-sheet { margin: 9px 23px 7px 9px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; }
+.sample-sheet::before { width: 60%; height: 3px; background: var(--text); }
+.sample-sheet::after { width: 35%; height: 4px; margin-top: 7px; background: var(--planning); box-shadow: 8px 0 var(--recall); }
+.theme-caption { display: grid; gap: 2px; padding: 6px 9px 8px; }
+.theme-caption strong { font-size: 12px; font-weight: 600; }
+.theme-caption small { font-size: 11px; color: var(--muted); text-transform: capitalize; }
+
+/* Page furniture follows the theme. Reading and editor typography remain personal. */
+.app[data-theme="Nord"], .app[data-theme="Dark"] {
+  --title-font: system-ui, sans-serif;
+  --card-radius: 6px;
+}
+.app[data-theme="Gruvbox"] { --card-radius: 3px; }
+.app[data-theme="Catppuccin Latte"], .app[data-theme="Catppuccin Mocha"] { --card-radius: 16px; }
+.app .flashcard, .app .dash-widget { border-radius: var(--card-radius, 10px); }
+.app .cal2 .calendar-date-pill h1 { font-family: var(--title-font); }

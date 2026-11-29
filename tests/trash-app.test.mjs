@@ -152,7 +152,7 @@ test("Empty trash confirms once, persists atomically and keeps live notes and sh
     );
     await wait(() => button("Empty trash"));
     await click(button("Empty trash"));
-    await wait(() => button("Empty trash permanently"));
+    await wait(() => button("Empty Trash"));
     assert.match(
       document.querySelector("dialog").textContent,
       /2 selected deleted items/,
@@ -161,7 +161,7 @@ test("Empty trash confirms once, persists atomically and keeps live notes and sh
     assert.equal((await load()).tables.trash.length, 2);
     assert.ok((await getAssets()).has("media/private.png"));
     await click(button("Empty trash"));
-    await click(button("Empty trash permanently"));
+    await click(button("Empty Trash"));
     await wait(() =>
       document.querySelector("dialog")?.textContent.includes("Trash is empty"),
     );
