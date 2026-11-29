@@ -1,3 +1,4 @@
+import {viewportRows} from './outline-viewport.mjs';
 import {CitationTools} from './CitationTools';
 import {NoteHistory} from './HistoryPortability';
 import {MovieSearch} from './MovieSearch';
@@ -249,12 +250,11 @@ export function OutlineView(p: Props) {
       : p.hideTitle ? 0 : scopedNode ? headerHeight : 44;
   const total = nextTop + rowHeight;
   useEffect(() => { heights.current.clear(); setMeasure(value => value + 1); }, [readingSize]);
-  const visible = layout.filter(
-    (r: any) =>
-      r.bullet.id === p.editing ||
-      (r.top + r.height > view.top - 300 &&
-        r.top < view.top + view.height + 300),
-  );
+  // Keep a buffered window until the viewport approaches its edge. Native scrolling
+  // continues every frame without reconciling the entire row tree for every pixel.
+  const renderedTop = useRef(view.top);
+  renderedTop.current = view.top;
+  const visible = viewportRows(layout, view.top - 300, view.top + view.height + 300, p.editing);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -652,7 +652,9 @@ export function OutlineView(p: Props) {
       onScroll={(e) => {
         // React clears currentTarget after dispatch; capture before a deferred update.
         const top = e.currentTarget.scrollTop;
-        setView((v) => v.top === top ? v : { ...v, top });
+        if (Math.abs(top - renderedTop.current) < 150) return;
+        renderedTop.current = top;
+        setView((v) => ({ ...v, top }));
       }}
       aria-label="Outline"
       role="region"

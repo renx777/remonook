@@ -290,6 +290,7 @@ const InboxView=React.lazy(()=>import('./InboxView').then(m=>({default:m.InboxVi
 const DiagramEditor=React.lazy(()=>import('./DiagramEditor').then(m=>({default:m.DiagramEditor})));
 const DrawingEditor=React.lazy(()=>import('./DrawingEditor').then(m=>({default:m.DrawingEditor})));
 export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
+  const breadcrumbs = useRef<HTMLDivElement>(null);
   const systemDark = useSystemDark();
   const research=useResearchDrafts(storageAccountKey());
   const [researchTarget,setResearchTarget]=useState<string|null>(null);
@@ -664,6 +665,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     setEditing(null);setSearch('');if(view==='mindmap')setMindmapTarget(null);setTab(view);setViewHint({view,at:Date.now()});
   };
   useViewSwipe(tab,()=>tab==='notes'||tab==='study'||(tab==='mindmap'&&!!document.querySelector('.mindmap-library'))||(tab==='bookmarks'&&!!document.querySelector('.bookmark-library'))||(tab==='bookshelf'&&!document.querySelector('.book-reader')),view=>void swipeTo(view));
+  useEffect(() => {
+    const el = breadcrumbs.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [scope, tab, calendarDate, outlineScopes]);
   const notesCatalog=React.useMemo(()=>doc&&(tab==='notes'||dedicatedOutline)?noteCatalog(doc):null,[tab,dedicatedOutline,doc?.tables.bullets,doc?.tables.decks,doc?.web.mcqs,doc?.web.bookmarkNoteRoots,doc?.web.readingNoteRoots]);
   const ordinaryProjection=React.useMemo(()=>notesCatalog?ordinaryNoteProjection(notesCatalog,editing):null,[notesCatalog,editing]);
   const notesFilterCounts=React.useMemo(()=>notesCatalog?.counts(views.active.global&&views.active.search?null:views.active.scope)||{},[notesCatalog,views.active.scope,views.active.global,views.active.search]) as Record<string,number>;
@@ -2029,7 +2034,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           {dedicatedOutline&&outlineScopes[tab]&&<button className="icon-button outline-back" aria-label="Go to parent" title="Go to parent" onClick={()=>{const parent=idx.byId.get(outlineScopes[tab]!)?.parentId;setOutlineScopes(value=>({...value,[tab]:parent&&outlineDestination(docRef.current!,parent)===tab?parent:null}));setEditing(null);}}><Icon name="back" size={16}/></button>}
           {tab === "notes" && scope && <button className="icon-button outline-back" aria-label="Go to parent" title="Go to parent" onClick={() => navigateTo(current?.parentId || null)}><Icon name="back" size={16} /></button>}
           {tab === "notes" && views.panes.length > 1 && <><button className="icon-button" aria-label="Pane back" title="Pane back" disabled={!views.active.back.length} onClick={() => { views.history(views.activePane); setEditing(null); }}><Icon name="back" size={16} /></button><button className="icon-button" aria-label="Pane forward" title="Pane forward" disabled={!views.active.forward.length} onClick={() => { views.history(views.activePane, true); setEditing(null); }}><Icon name="forward" size={16} /></button></>}
-          <div className="breadcrumbs" ref={el=>{if(el&&el.scrollWidth>el.clientWidth)el.scrollLeft=el.scrollWidth;}}>
+          <div className="breadcrumbs" ref={breadcrumbs}>
             {dedicatedOutline && outlineScopes[tab] ? (()=>{
               // Zoomed into a view's outline: the view, then the path down to this bullet.
               const path:any[]=[];let at=idx.byId.get(outlineScopes[tab]!);const seen=new Set<string>();
