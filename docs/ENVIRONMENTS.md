@@ -2,6 +2,41 @@
 
 ## Current state
 
+### Popup and catalog performance on web staging — 29 November 2026
+
+Web staging runs `codex/popup-catalog-performance` at
+`a34af58de19865ebae6007ccceb64047da0016e0`, release `2026-11-14.1`,
+confirmed by staging-source.json. [PR #129](https://github.com/renx777/remonook/pull/129)
+includes the buffered-scroll work from PR #128 and all preceding staging work.
+The previous deployed frontend was main at `eaf48a9` (the theme release, PR #126).
+
+- Settings, keyboard shortcuts, command search and outline options use small
+  subscribers to the existing UI signal. Popup opening avoids a workspace render.
+  Persistent row observers reduce repeated measurement during scrolling.
+- Emoji search/catalog code loads when needed. Saved emoji rendering and asset
+  retention use lightweight identity helpers. Ordinary typing requests no catalog
+  module. Artwork insertion restores focus after saving re-enables the editor.
+- The controlled 6,000-note, 4× CPU test measured Settings cold opening at
+  158 ms versus 258 ms and scroll p95 at 51 ms versus 77 ms. The main chunk
+  shrank from 4.74 MB to 2.18 MB before compression. Command search remains
+  near 290 ms. Full procedure and limits are in docs/INTERACTION-PERFORMANCE.md.
+- [Application CI](https://github.com/renx777/remonook/actions/runs/46275520746)
+  passed the build and all **850 tests** for the deployed application commit.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46275864161)
+  passed every step. All **22 signed-in sync checks** passed and preserved
+  **5,168/5,168 baseline notes**. All hosted acceptance checks passed, including
+  desktop/light and phone/dark emoji insertion, focus, offline reuse and Grid.
+  A fresh offline session opened both pickers from the installed shell before
+  any prior online picker opening.
+- Frontend Worker version `b4a0db9e-c177-481a-ab43-c7cb4d432680`.
+  Independent hosted theme and variable-height scroll checks passed. This
+  environment required a browser-only exception for its TLS interception.
+- Backend health is healthy with syncProtocol 3, workdaysSchema 2,
+  aiEnabled true and googleTasksConfigured true. This release covers the web
+  frontend. Physical Android/iOS and native desktop timing remains unverified.
+- This release-record commit changes documentation only. Deployed application
+  source remains the exact tested commit above.
+
 ### System and pinned tags; one look for every dialog on web staging — 29 November 2026
 
 Web staging runs branch `ccr-641b18bf-2fe80f`, commit `baad97b9124440cc29265c54ee89c9f449ec5c26`, release `2026-11-14.1`.
