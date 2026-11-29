@@ -2,6 +2,31 @@
 
 ## Current state
 
+### System and pinned tags; one look for every dialog on web staging — 29 November 2026
+
+Web staging runs branch `ccr-641b18bf-2fe80f`, commit `baad97b9124440cc29265c54ee89c9f449ec5c26`, release `2026-11-14.1`.
+
+Changes (docs/TAGS.md, docs/DESIGN.md):
+- **Tag menu:**
+  - typing `#` lists pinned tags, then recent ones, then system tags;
+  - system tags (`#views`, `#traits`, `#review`, `#today`, `#pin`, the styling tags and the lookup tags) carry a badge and a description, and insert in their proper form;
+  - tags can be pinned from the menu, using the existing synced pin;
+  - Settings → Appearance can hide system suggestions;
+  - the menu no longer runs off narrow screens.
+- **Dialogs:**
+  - one shared style: 17px title, 14px message, 36px buttons, one filled red for destructive actions, equal-width buttons on phones;
+  - `confirmAction()` replaces every `window.confirm`;
+  - "Empty Trash" label.
+
+Web only. No Worker or D1 changes.
+
+Checks:
+- Unit tests: 845 passed. This includes a fix to the dashboard test, which failed whenever run close to midnight.
+- Browser checks on desktop and phone: tag menu (badges, pin from the menu, `#MovieSearch` insert) and dialogs (36px buttons, red fill, equal widths, light and dark; confirmAction resolves true or false and focuses Cancel).
+- **[Staging run 46203672935](https://github.com/renx777/remonook/actions/runs/46203672935):**
+  - **First attempt:** failed one preservation check. During it, a top-level one-character bullet was edited and then deleted with no Trash entry. That is consistent with someone typing in a new bullet on the shared account and erasing it with Backspace; no other notes were affected.
+  - **Second attempt:** passed every check, including the signed-in sync check and all acceptance steps.
+
 ### Gemini alongside Claude and ChatGPT on web staging — 28 November 2026
 
 Web staging runs branch `ccr-641b18bf-2fe80f`, commit `f04f2fa9bf8f5daaca86f329c81cdf21219b91a2`, release `2026-11-14.1`. The branch is `main` at `293b8fa` (PR #125) plus this change.
