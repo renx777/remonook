@@ -1,17 +1,17 @@
 import {useCallback, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
+import {createUiSignal} from './ui-signal';
 
 type OverlayState = {dialog: string | null; settingsPanel: string; settingsList: boolean; viewMenu: boolean};
 const isolated = new Set(['settings', 'shortcuts', 'jump']);
 export function createWorkspaceOverlays() {
-  let state: OverlayState = {dialog: null, settingsPanel: 'appearance', settingsList: true, viewMenu: false};
-  const listeners = new Set<() => void>();
+  const signal = createUiSignal<OverlayState>({dialog: null, settingsPanel: 'appearance', settingsList: true, viewMenu: false});
   return {
-    getSnapshot: () => state,
-    subscribe: (listener: () => void) => {listeners.add(listener); return () => {listeners.delete(listener);};},
+    getSnapshot: signal.get,
+    subscribe: signal.subscribe,
     update(patch: Partial<OverlayState>) {
+      const state = signal.get();
       if (Object.entries(patch).every(([key, value]) => state[key as keyof OverlayState] === value)) return;
-      state = {...state, ...patch};
-      listeners.forEach(listener => listener());
+      signal.set({...state, ...patch});
     },
   };
 }
