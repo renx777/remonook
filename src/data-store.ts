@@ -32,7 +32,7 @@ import fieldRules from "./android-fields.json" with { type: "json" };
 import schema from "./android-schema.json" with { type: "json" };
 import { bullet, validate, refreshCards, uuid } from "./domain.mjs";
 import { withNodes as withNodesCore } from "./workspace-nodes.mjs";
-import { isCatalogEmoji, catalogAssetPaths } from './emoji-catalog.mjs';
+import { isCatalogEmoji, catalogAssetPaths } from './emoji-kind.mjs';
 export type Node = ReturnType<typeof bullet> & Record<string, any>;
 export type RecordData = Record<string, any>;
 export type Workspace = {

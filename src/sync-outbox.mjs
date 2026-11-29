@@ -1,6 +1,6 @@
 import {Y,openShared,sharedState,vector,delta,pack,unpack,applyIntent,project} from './sync-crdt.mjs';
 import {cloudDocument} from './cloud-model.mjs';
-import {catalogAssetPaths} from './emoji-catalog.mjs';
+import {catalogAssetPaths} from './emoji-kind.mjs';
 import {migrateWorkdays} from './workdays-v2.mjs';
 const actor=new Y.Doc(),sessionClient=actor.clientID;actor.destroy();
 const localDoc=state=>{const d=openShared(state);d.clientID=sessionClient;return d;};

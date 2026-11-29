@@ -199,6 +199,27 @@ export function OutlineView(p: Props) {
   useEffect(() => {
     if (readerRange && readerRange.id !== p.editing) setReaderRange(null);
   }, [p.editing]);
+  const rowObserver = useRef<ResizeObserver | null>(null);
+  const measureRows = useRef<(elements: Element[]) => void>(() => {});
+  const rowRefs = useRef(new Map<string, (element: HTMLDivElement | null) => void>());
+  const rowRef = (id: string) => {
+    let callback = rowRefs.current.get(id);
+    if (!callback) {
+      callback = element => {
+        const previous = bounds.current.get(id);
+        if (previous) rowObserver.current?.unobserve(previous);
+        if (element) {
+          bounds.current.set(id, element);
+          rowObserver.current?.observe(element);
+        } else {
+          bounds.current.delete(id);
+          rowRefs.current.delete(id);
+        }
+      };
+      rowRefs.current.set(id, callback);
+    }
+    return callback;
+  };
   const didMoveBranch = useRef(false);
   const mediaByNode = useMemo(() => {
     const groups = new Map<string, any[]>();
@@ -282,6 +303,12 @@ export function OutlineView(p: Props) {
   }, [collectionActive]);
   useLayoutEffect(()=>{const top=scroller.current?.scrollTop||0;setView(value=>value.top===top?value:{...value,top});},[collectionActive]);
   useLayoutEffect(() => {
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => measureRows.current(entries.map(entry => entry.target)));
+    rowObserver.current = observer;
+    for (const element of bounds.current.values()) observer?.observe(element);
+    return () => {observer?.disconnect();rowObserver.current = null;};
+  }, [collectionActive]);
+  useLayoutEffect(() => {
     const updateHeights = (elements: Element[]) => {
       let changed = false;
       for (const element of elements) {
@@ -297,8 +324,7 @@ export function OutlineView(p: Props) {
       // when scrolling, editing, or image loading reconnects this observer.
       if (changed) setMeasure(m => m + 1);
     };
-    const obs = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(entries => updateHeights(entries.map(entry => entry.target)));
-    for (const el of bounds.current.values()) obs?.observe(el);
+    measureRows.current = updateHeights;
     // Measure before paint on attachment changes as well as text changes. The
     // observer then handles intrinsic image dimensions arriving asynchronously.
     updateHeights([...bounds.current.values()]);
@@ -316,8 +342,8 @@ export function OutlineView(p: Props) {
     const container = scroller.current;
     container?.addEventListener('load', mediaLoaded, true);
     container?.addEventListener('error', mediaLoaded, true);
-    return () => { obs?.disconnect(); cancelAnimationFrame(settledFrame); container?.removeEventListener('load', mediaLoaded, true); container?.removeEventListener('error', mediaLoaded, true); };
-  }, [visible.map((r: any) => r.bullet.id).join("|"), typeof ResizeObserver==='undefined'?p.nodes:null, p.media, p.assets, p.editing, view.width, readingSize, collectionActive, p.scope]);
+    return () => { cancelAnimationFrame(settledFrame); container?.removeEventListener('load', mediaLoaded, true); container?.removeEventListener('error', mediaLoaded, true); };
+  }, [typeof ResizeObserver==='undefined'?visible.map((r: any) => r.bullet.id).join("|"):null, typeof ResizeObserver==='undefined'?p.nodes:null, p.media, p.assets, p.editing, view.width, readingSize, collectionActive, p.scope]);
   useEffect(() => {
     const el = scroller.current,
       r = layout.find((r: any) => r.bullet.id === p.editing);
@@ -757,10 +783,7 @@ export function OutlineView(p: Props) {
           return (
             <div
               key={n.id}
-              ref={(el) => {
-                if (el) bounds.current.set(n.id, el);
-                else bounds.current.delete(n.id);
-              }}
+              ref={rowRef(n.id)}
               data-node-id={n.id}
               data-depth={r.depth}
               data-block-style={n.blockStyle || "paragraph"}

@@ -15,7 +15,7 @@ const fixture = (await build({
 })).outputFiles[0].text;
 const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox']});
 try {
-  const page = await browser.newPage({viewport: {width: 1440, height: 1000}});
+  const page = await browser.newPage({viewport: {width: 1440, height: 1000}, serviceWorkers: 'block'});
   await page.goto(url + '/#app');
   await page.locator('.outline-scroll').waitFor();
   await page.evaluate(fixture);

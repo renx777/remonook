@@ -138,3 +138,66 @@ visibility, modal and keyboard regression checks also pass.
 - This audit does not measure real Android/iOS WebView frame times, real-account
   cloud latency, PDF page rasterization, or field Core Web Vitals. Phone checks
   emulate viewport and touch behavior on desktop Chromium.
+
+
+## Popup, catalog and row-measurement follow-up
+
+The follow-up includes the earlier buffered scrolling changes from PR #128.
+Settings, keyboard shortcuts, command search and outline options now subscribe to
+workspace-local UI state in small surfaces. Opening these controls and changing a
+Settings section avoids a workspace render. Document changes still supply fresh
+callbacks and data to open surfaces. Keyboard guards read current overlay state,
+and the phone editing toolbar follows the same state.
+
+Saved emoji rendering, attachment retention and backup checks use a lightweight
+identity module. Full catalog search and provider download code load when needed.
+Ordinary typing waits for a shortcode before loading the inline picker. A loading
+message, bounded retry and temporary Enter/Tab handling cover the first chunk
+load. Repairing missing saved artwork loads its validated catalog on demand.
+Insertion restores focus after saving re-enables the editor.
+
+Row refs and their measurement observer now survive viewport changes. Only newly
+mounted rows are observed; leaving rows are unobserved. The existing explicit
+measurement paths handle assets, reading size, width and environments without a
+ResizeObserver. A regression test verifies observer reuse, unmounted-row cleanup
+and height changes after scrolling.
+
+### Controlled comparison
+
+Baseline is commit `98fc98b`, which already contains the initial buffered-window
+fix. Both builds use the same benchmark script, 6,000-note fixture, 1440 × 1000
+viewport and 4× CPU throttle. Service workers are blocked for this rendering
+comparison to exclude background offline-cache installation. This differs from
+the initial audit protocol above. Separate acceptance checks exercise the real
+service worker and offline behavior.
+
+| Measurement | Baseline | Follow-up |
+| --- | ---: | ---: |
+| Settings, cold opening | 258.2 ms | 157.9 ms |
+| Settings, median of six repeat openings | 159.4 ms | 101.9 ms |
+| Command search, cold opening | 314.1 ms | 291.9 ms |
+| Outline options, cold opening | 144.9 ms | 101.6 ms |
+| Scroll frame interval, median | 17.0 ms | 19.2 ms |
+| Scroll frame interval, p95 | 76.7 ms | 51.2 ms |
+| Main application chunk, raw | 4.74 MB | 2.18 MB |
+| Main application chunk, gzip | 1.16 MB | 0.69 MB |
+
+These are single controlled runs. They support lower Settings latency and lower
+scroll tail latency in this scenario. Median scrolling remains around 17–19 ms,
+and command search still approaches 300 ms under throttling. The offline shell
+continues to precache the catalog in the background. The bundle reduction lowers
+initial module parsing and evaluation work.
+
+### Verification
+
+- Desktop/light and phone/dark emoji acceptance covers ordinary typing with no
+  catalog module request, both artwork pickers, insertion, focus restoration,
+  preferences, reload, offline saved-artwork reuse, Grid rendering and undo.
+- A fresh guest session opens both pickers offline after shell installation,
+  before either picker or the catalog had been opened online.
+- Observer, overlay-isolation and full-catalog identity tests cover the new
+  boundaries. Existing editing, modal, asset and sync tests cover integration.
+- Phone-width scroll checks cover 3,000 variable-height rows, scroll jumps,
+  returning to the top and retaining an editor outside the viewport.
+- Real Android/iOS WebView timings, PDF rasterization and field Core Web Vitals
+  remain separate measurement work. These checks use desktop Chromium.

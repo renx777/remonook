@@ -1,3 +1,4 @@
+import {useWorkspaceOverlays, WorkspaceOverlaySurface} from './WorkspaceOverlays';
 import {PortabilityTools} from './HistoryPortability';
 import {BackgroundReminders} from './BackgroundReminders';
 import {hasPendingRepeat} from './recurring-tasks.mjs';
@@ -179,12 +180,12 @@ import { EmojiProvider , EmojiText} from './AnimatedEmoji';
 import {BulletMenuBody} from './BulletMenuBody';
 import {BulletColorPicker} from './BulletColors';
 import {useEmojiAssetRepair} from './useEmojiAssetRepair';
-import { EmojiPicker } from './EmojiPicker';
+const EmojiPicker=React.lazy(()=>import('./EmojiPicker').then(module=>({default:module.EmojiPicker})));
 import {WorkdayMarker,WorkMode} from './WorkMode';
 import {workdaysV2} from './workdays-v2.mjs';
 import {workdays,validateWorkdays} from './workdays.mjs';
 import { decodeAnimation, insertEmoji } from './emoji.mjs';
-import { downloadCatalogEmoji, getCatalogEmoji, isCatalogEmoji, catalogAssetPaths } from './emoji-catalog.mjs';
+import {isCatalogEmoji,catalogAssetPaths} from './emoji-kind.mjs';
 import {cachedEmojiPreview} from './emoji-preview-cache.mjs';
 import './emoji.css';
 import {
@@ -292,6 +293,7 @@ const DrawingEditor=React.lazy(()=>import('./DrawingEditor').then(m=>({default:m
 export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const breadcrumbs = useRef<HTMLDivElement>(null);
   const systemDark = useSystemDark();
+  const {store: overlayStore, dialog, setDialog, setSettingsPanel, setSettingsList, setViewMenu} = useWorkspaceOverlays();
   const research=useResearchDrafts(storageAccountKey());
   const [researchTarget,setResearchTarget]=useState<string|null>(null);
   const researchBusy=useRef(false),researchOrigin=useRef<HTMLElement|null>(null);
@@ -333,17 +335,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     [fatal, setFatal] = useState(false),
     failed = useRef(false),
     cloudApplying = useRef(false),
-    [dialog, setDialog] = useState<string | null>(null),
-    [settingsPanel,setSettingsPanel] = useState("appearance"),
-    // On a phone, Settings opens as a list of sections; a section then fills the screen.
-    [settingsList,setSettingsList] = useState(true),
     [mcqEditing, setMcqEditing] = useState<string | null>(null),
     [bulkMcqEditing, setBulkMcqEditing] = useState<string | null>(null),
     [pkm,setPkm]=useState<{kind:'properties'|'templates'|'save-template';id:string|null;account:string}|null>(null),
     [menu, setMenu] = useState<string | null>(null),
     menuAnchor = useRef<HTMLElement | null>(null),
     menuSelection = useRef<string[]>([]),
-    [viewMenu, setViewMenu] = useState(false),
     viewAnchor = useRef<HTMLElement | null>(null),
     [restore, setRestore] = useState<Awaited<
       ReturnType<typeof parseArchive>
@@ -1138,13 +1135,15 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     } finally { setWorking(false); }
   };
   const chooseEmoji = async (item: Record<string, any>, inline = false) => {
-    if (working || failed.current || !emojiTarget.current) return;
-    const target = emojiTarget.current, { id, start, end } = target, known = getCatalogEmoji(item.token), controller = new AbortController();
+    if (working || failed.current || !emojiTarget.current || emojiDownload.current) return;
+    const target = emojiTarget.current, { id, start, end } = target, controller = new AbortController();
     const originalText = docRef.current!.tables.bullets.find(n => n.id === id)?.text;
     const insertionEditor = editor.current;
     emojiDownload.current = controller;
     const added = new Map<string, Blob>();
     try {
+      const {getCatalogEmoji,downloadCatalogEmoji}=await import('./emoji-catalog.mjs');
+      const known=getCatalogEmoji(item.token);
       let record = docRef.current!.tables.emojis.find(e => e.token === item.token);
       if (known) {
         if (catalogAssetPaths(known).some(path => !assetsRef.current.has(path))) {
@@ -1837,7 +1836,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       paneClose:()=>{if(tab!=='notes'||editing||views.panes.length<2)return;setEditing(null);views.close(views.activePane);},
     });
     const undoKey=(e:KeyboardEvent)=>{
-      if(!shortcutAllowed(e)||dialog||menu||editing||(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable="true"]')))return;
+      if(!shortcutAllowed(e)||dialog||overlayStore.getSnapshot().dialog||menu||editing||(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable="true"]')))return;
       if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='z'){e.preventDefault();undo(e.shiftKey);}
     };
     window.addEventListener('keydown',undoKey);
@@ -2127,7 +2126,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             {doc&&<ViewStats doc={doc} tab={tab} scope={scope} scopeTitle={String(current?.text||'').replace(/<[^>]*>/g,'').trim()} calendarDate={calendarDate} counts={notesFilterCounts} kinds={NOTE_FILTERS as any}/>}
             <button data-guide-help className="icon-button" aria-label="Show me how" title="Show me how" onClick={()=>{setViewMenu(false);setMenu(null);setDialog("help");}}><Icon name="help" size={17}/></button>
             <CloudDeviceSaveIndicator signal={deviceStatus} isPending={()=>!!cloudUser&&(dirty.current||persisted.current?.revision!==cloud.acknowledgedRevision)} cloudSignal={cloud.signal} connected={!!cloudUser} onOpen={()=>{setSettingsPanel('account');setDialog('settings');}}/>
-            {<button className="icon-button" aria-label="Outline options" aria-expanded={viewMenu} title="Outline options" onClick={event => { viewAnchor.current = event.currentTarget; setViewMenu(value => !value); setMenu(null); }}><Icon name="more" /></button>}
+            <WorkspaceOverlaySurface store={overlayStore}>{({viewMenu})=><button className="icon-button" aria-label="Outline options" aria-expanded={viewMenu} title="Outline options" onClick={event => { viewAnchor.current = event.currentTarget; setViewMenu(value => !value); setMenu(null); }}><Icon name="more" /></button>}</WorkspaceOverlaySurface>
             {tab==='notes'&&views.panes.length>1&&<button className="icon-button" aria-label="Close pane" title="Close pane · Alt+W" onClick={()=>{views.close(views.activePane);setEditing(null);}}><Icon name="close" size={16}/></button>}
             {tab==='notes'&&<button className="icon-button" aria-label="New pane" title="New pane · Alt+R" onClick={()=>openPane()}><Icon name="pane" size={17}/></button>}
             <ProfileMenu user={cloudUser} environment={APP_ENV} signal={cloud.signal} onSync={()=>cloud.sync()} onSettings={panel=>{setSettingsPanel(panel);setDialog('settings');}} onSignIn={()=>void accountAction()} onSignOut={()=>void accountAction(true)}/>
@@ -2370,7 +2369,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           {selected && <SelectionFormatting editor={activeEditor} disabled={disabled || unsupportedFormatting(selected)} blockStyle={selected.blockStyle || 'paragraph'} onBlock={type => command('block:' + type, selected.id, 0, 0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style => command('dividerStyle:' + style, selected.id, 0, 0)} onDividerColor={color => command('dividerColor:' + color, selected.id, 0, 0)} />}
           </>
         )}
-        {selected && (dedicatedOutline||(tab!=="study" && tab!=="dashboard" && tab!=="bookshelf" && tab!=="bookmarks" && tab!=="mindmap" && tab!=="canvas")) && !dialog && !mcqEditing && !bulkMcqEditing && <MobileEditToolbar editor={activeEditor} disabled={disabled} formattingDisabled={unsupportedFormatting(selected)||!!selected.codeLanguage} blockStyle={selected.blockStyle||'paragraph'} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onCommand={action=>command(action,selected.id,0,0)} onDone={()=>{if(activeEditor&&!activeEditor.isDestroyed)activeEditor.commands.blur();command('stop',selected.id,0,0);}} onImages={files=>{void attachImages(selected.id,files);}}/>}
+        <WorkspaceOverlaySurface store={overlayStore}>{({dialog: isolatedDialog}) => selected && (dedicatedOutline||(tab!=="study" && tab!=="dashboard" && tab!=="bookshelf" && tab!=="bookmarks" && tab!=="mindmap" && tab!=="canvas")) && !dialog && !isolatedDialog && !mcqEditing && !bulkMcqEditing && <MobileEditToolbar editor={activeEditor} disabled={disabled} formattingDisabled={unsupportedFormatting(selected)||!!selected.codeLanguage} blockStyle={selected.blockStyle||'paragraph'} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onCommand={action=>command(action,selected.id,0,0)} onDone={()=>{if(activeEditor&&!activeEditor.isDestroyed)activeEditor.commands.blur();command('stop',selected.id,0,0);}} onImages={files=>{void attachImages(selected.id,files);}}/>}</WorkspaceOverlaySurface>
         {doc&&<NowBar placement="phone" doc={doc} disabled={disabled} onChange={update=>{const current=docRef.current!,next=update(current);if(next!==current)commit(next,undefined,false);}} onManage={()=>{setTab('calendar');setEditing(null);setSearch('');}} onOpen={(id,date)=>{setTab('calendar');setCalendarDate(date);setEditing(null);setSearch('');setReminderEditor({id,date});}}/>}
         <MobileNav canvas={canvasEnabled} tab={tab} onTab={id=>{if(id==='mindmap')setMindmapTarget(null);setTab(id);setEditing(null);}}/>
       </main>
@@ -2585,7 +2584,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
 </div>        </OutlinePopover>
       )}
       <input ref={imageInput} type="file" className="media-file-input" aria-label="Choose images for bullet" accept="image/*,audio/*,video/mp4,video/webm,video/ogg,.heic,.heif,.tif,.tiff,.jxl,.psd,.raw" multiple onChange={event => { const files = [...(event.target.files || [])]; event.target.value = ""; if (mediaTarget.current) void attachImages(mediaTarget.current, files); }} />
-      {dialog === 'emoji' && <Dialog title="Emojis" onClose={() => { emojiDownload.current?.abort(); emojiTarget.current = null; setDialog(null); }}><EmojiPicker emojis={doc.tables.emojis} assets={assets} disabled={disabled} onChoose={chooseEmoji} onImport={importEmojiFiles} /></Dialog>}
+      {dialog === 'emoji' && <Dialog title="Emojis" onClose={() => { emojiDownload.current?.abort(); emojiTarget.current = null; setDialog(null); }}><React.Suspense fallback={<p role="status">Loading emojis…</p>}><EmojiPicker emojis={doc.tables.emojis} assets={assets} disabled={disabled} onChoose={chooseEmoji} onImport={importEmojiFiles} /></React.Suspense></Dialog>}
       {dialog === "embed" && <Dialog title="Insert media link" onClose={() => setDialog(null)}><form onSubmit={event => {
         event.preventDefault();
         const raw = embedValue.trim(), iframeSource = raw.match(/<iframe[^>]+src\s*=\s*["']([^"']+)["']/i)?.[1],
@@ -2595,6 +2594,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         setDialog(null);
         setNotice("Link added to the bullet");
       }}><label className="field-label">Share URL or embed code<input data-autofocus aria-label="Media share URL" placeholder="Paste a YouTube, Instagram or image link" value={embedValue} onChange={event => setEmbedValue(event.target.value)} /></label><p className="dialog-muted">Supported share links become players in your notes and flashcards. Players load when you choose to open them.</p><button className="study-primary" type="submit" disabled={disabled || !embedValue.trim()}>Insert link</button></form></Dialog>}
+      <WorkspaceOverlaySurface store={overlayStore}>{({viewMenu})=><>
       {viewMenu && <OutlinePopover title="Outline options" anchor={viewAnchor.current} onClose={() => setViewMenu(false)}>
         <div className="popover-quick-actions">
           <button className="menu-history" aria-label="Undo last change" disabled={!history.current.undo.length||disabled} onClick={()=>{setViewMenu(false);undo();}}><Icon name="undo" size={16}/><span>Undo</span></button>
@@ -2612,6 +2612,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           <a className="feature-guide-link" href="/guides" target="_blank" rel="noopener noreferrer"><Icon name="learn" size={16}/><span>Guides & tutorials</span><Icon name="forward" size={12}/></a>
         </div>
       </OutlinePopover>}
+      </>}</WorkspaceOverlaySurface>
       <GuidedTours key={cloudUser?.uid||'guest'} open={dialog==='help'} account={storageAccountKey()} signedIn={!!cloudUser} onOpenChange={open=>setDialog(open?'help':null)} onCloseMenus={()=>{setMenu(null);setViewMenu(false);}} onNavigate={async nextTab=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');if(readerTarget)closeReader();setMenu(null);setViewMenu(false);setEditing(null);setTab(nextTab);if(nextTab==='notes'){setScope(null);setSearch('');}}} onBulletMenu={()=>{document.querySelector('[data-tour-active-bullet]')?.removeAttribute('data-tour-active-bullet');const row=[...document.querySelectorAll<HTMLElement>('.outline-row[data-node-id]')].find(el=>el.getClientRects().length>0&&docRef.current?.tables.bullets.some(n=>n.id===el.dataset.nodeId&&n.blockStyle!=='divider')),button=row&&[...row.querySelectorAll<HTMLButtonElement>('[aria-label="Bullet actions"]')].find(el=>el.getClientRects().length>0);if(!button)return false;button.setAttribute('data-tour-active-bullet','');return true;}}/>
       {librarySearch&&doc&&<React.Suspense fallback={null}><LibrarySearch key={storageAccountKey()} doc={doc} owner={storageAccountKey()} uid={cloudUser?.uid} assets={assets} onClose={()=>setLibrarySearch(false)} onBook={openReader} onArticle={(id,snapshotHash,quote)=>{setEditing(null);setBookmarkTarget({id,snapshotHash,quote});setTab('bookmarks');}}/></React.Suspense>}
       {readerTarget&&<ReaderBoundary key={readerTarget.hash} onClose={closeReader}><React.Suspense fallback={<ReaderStartup onClose={closeReader}/>}><BookReader onHelp={()=>setDialog("help")} user={cloudUser} doc={doc} target={readerTarget} disabled={disabled||failed.current} onClose={closeReader} onAi={openReaderAi} onNote={id=>navigateTo(id)} renderNotes={()=> <React.Suspense fallback={<p role="status">Loading book notes…</p>}><ReaderBookNotes onCommit={()=>{if(viewTimer.current)publishView(true);}} doc={doc} hash={readerTarget.hash} assets={assets} disabled={disabled||failed.current} onText={changeEditorContent} readCurrentNode={readCurrentNode} onUndo={undo} canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0} onFullNotes={id=>{closeReader();navigateTo(id);}} onAdd={()=>{if(failed.current)throw Error('Saving is paused. Open Account settings to retry.');const current=docRef.current!,book=readingBook(current,readerTarget.hash),id=crypto.randomUUID();const next=addReadingNote(current,book,id);commit(withNodes(next,next.tables.bullets as Node[]));return id;}}/></React.Suspense>} onScreenshot={async(unit,blob)=>{
@@ -2623,6 +2624,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         const nextAssets=new Map(assetsRef.current);nextAssets.set(path,blob);pendingAssets.current.set(path,blob);assetsRef.current=nextAssets;setAssets(nextAssets);
         commit(withNodes(result.doc,result.doc.tables.bullets as Node[]));await flush();if(failed.current)throw Error('The capture is in your notes, but saving needs attention. Open Account settings to retry.');
       }} onChange={(update,undo=false)=>{if(failed.current)throw Error('Saving has stopped. Your existing notes are safe; reopen Account settings to retry.');const current=docRef.current!,next=update(current);if(next!==current){validateReading(next.web);commit(next.tables.bullets!==current.tables.bullets?withNodes(next,next.tables.bullets as Node[]):next,undefined,undo);}}}/></React.Suspense></ReaderBoundary>}
+      <WorkspaceOverlaySurface store={overlayStore}>{({dialog,settingsPanel,settingsList})=><>
       {dialog === "jump" && <CommandPalette nodes={nodes} onClose={()=>setDialog(value=>value==='jump'?null:value)} onChoose={async id=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');navigateTo(id);}} actions={[
         ...[['notes','Open notes','notes'],['inbox','Open Inbox','inbox'],['tasks','Open Tasks','check'],['dashboard','Open dashboard','dashboard'],['bookmarks','Open Bookmarks','link'],['bookshelf','Open bookshelf','study'],['study','Open Study Desk','study'],['calendar','Open calendar','calendar'],['mindmap','Open Mindmaps','mindmap']].map(([id,label,icon])=>({id,label,icon,keywords:id==='study'?['review','cards','learn']:id==='bookshelf'?['pdf','epub','reader','books']:[],run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');setEditing(null);if(id==='mindmap')setMindmapTarget(null);setTab(id);setSearch('');if(id==='notes')setScope(null);}})),
         {id:'note-templates',label:'New note from template',icon:'notes',keywords:['template','meeting','project','daily review'],disabled,run:()=>openPkm('templates',null)},
@@ -2774,6 +2776,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           </div>
         </Dialog>
       )}
+      </>}</WorkspaceOverlaySurface>
       {dialog === "restore" && restore && (
         <Dialog
           title="Restore backup?"
