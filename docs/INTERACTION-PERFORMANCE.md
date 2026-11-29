@@ -83,6 +83,11 @@ claimed. An experiment removing backdrop blur did not produce consistent gains,
 so the visual treatment is retained. Parallel builds/tests distort these timings;
 run the benchmark without those workloads for comparisons.
 
+An additional idle-machine run returned 16.7 ms median / 70.1 ms p95 scroll
+intervals, Settings at 191.5 ms cold and about 140 ms for repeat openings,
+command search at 303.7 ms cold, and outline options at 162 ms cold. These
+single popup samples identify remaining work; they are not before/after claims.
+
 ### Changes
 
 - Outline scrolling retains a 300px overscan window and updates it after 150px of
