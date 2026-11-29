@@ -21,20 +21,6 @@
   --toast-shadow: 0 10px 28px rgba(0, 0, 0, .14);
 }
 
-/* Light theme: warm paper instead of cold grey. Quiet ink meets 5.4:1 on paper. */
-.app:not([data-theme]),
-.app[data-theme="Light"] {
-  --bg: #fffefc;
-  --panel: #fffefc;
-  --sidebar: #f6f4f0;
-  --text: #2b2926;
-  --muted: #6b6862;
-  --accent: #2b6a8a;
-  --soft: #e6f0f5;
-  --hover: #efece7;
-  --line: #ebe8e2;
-}
-
 .app[data-theme="Dark"],
 .app[data-theme="Dracula"],
 .app[data-theme="Nord"],

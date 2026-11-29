@@ -204,6 +204,9 @@ import "./mcq.css";
 import "./mobile.css";
 import "./navigation-refinement.css";
 import "./design-tokens.css";
+import "./workspace-themes.css";
+import { WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
+import { resolveWorkspaceTheme } from "./workspace-themes";
 import { MovieConnections, LookupConnections } from "./MovieConnections";
 import { syncListProgress } from "./lookup-progress.mjs";
 const Bookmarks=React.lazy(()=>import('./Bookmarks').then(module=>({default:module.Bookmarks})));
@@ -287,6 +290,7 @@ const InboxView=React.lazy(()=>import('./InboxView').then(m=>({default:m.InboxVi
 const DiagramEditor=React.lazy(()=>import('./DiagramEditor').then(m=>({default:m.DiagramEditor})));
 const DrawingEditor=React.lazy(()=>import('./DrawingEditor').then(m=>({default:m.DrawingEditor})));
 export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
+  const systemDark = useSystemDark();
   const research=useResearchDrafts(storageAccountKey());
   const [researchTarget,setResearchTarget]=useState<string|null>(null);
   const researchBusy=useRef(false),researchOrigin=useRef<HTMLElement|null>(null);
@@ -1903,12 +1907,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     else{setViewOutlines(value=>({...value,[destination]:true}));setOutlineScopes(value=>({...value,[destination]:id}));}
     setEditing(null);setSearch('');setDialog(null);
   };
-  const theme =
-    (ap.theme === "System"
-      ? window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "Dark"
-        : "Light"
-      : ap.theme) || "Light";
+  const theme = resolveWorkspaceTheme(ap.theme, systemDark);
   const style: React.CSSProperties = {
     "--reading-size": `${ap.size || 16}px`,
     "--outline-line-height": `${(ap.size || 16) * 1.5}px`,
@@ -2641,28 +2640,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           {settingsPanel==="study" && <section aria-label="Study"><div className="settings-section-heading"><h3>Study</h3><p>How Study Desk schedules your flashcards and multiple-choice questions.</p></div><NativeStudyWidgetSettings widget={nativeWidget}/><FsrsPreferences open doc={doc} disabled={disabled} onChange={next=>commit(next,undefined,false)}/></section>}
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
           {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Feel at home.</h3><p>Choose how your workspace looks and reads.</p></div><SystemTagToggle/>
+          <WorkspaceThemePicker value={ap.theme} systemDark={systemDark} disabled={disabled} onChange={value => prefs("theme", value)} />
           <div className="settings-tabs">
-            <label className="field-label">
-              Theme
-              <select
-                value={ap.theme || "System"}
-                disabled={disabled}
-                onChange={(e) => prefs("theme", e.target.value)}
-              >
-                {[
-                  "System",
-                  "Light",
-                  "Dark",
-                  "Dracula",
-                  "Nord",
-                  "Gruvbox",
-                  "Catppuccin Mocha",
-                  "Catppuccin Latte",
-                ].map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
             <label className="field-label">
               Font
               <select
