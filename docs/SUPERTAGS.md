@@ -85,7 +85,7 @@ explicit preview confirmation; reference-opening actions are single-note only.
 **Bounds:** up to 64 fields, eight parents and 20 actions per tag; templates up to
 300 bullets/64 KB. One application/action accepts up to 500 selected notes and
 rejects generated content over 2,000 rows/256 KB before saving. Field edits accept
-8,000 characters. These prevent unsafe sync batches; raw existing values are not
+8,000 characters; bulk field replacements are capped at 64 KB of combined value text. These prevent unsafe sync batches; raw existing values are not
 truncated. Formula fields and relationship rollups remain deferred.
 
 **Portability:** full backups retain definitions, field identities, receipts and
