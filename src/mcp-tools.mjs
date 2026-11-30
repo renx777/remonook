@@ -5,7 +5,7 @@ import {validTaskField} from './task-fields.mjs';
 // the same tools with the same behaviour.
 import {bullet,index,move,descendants} from './domain.mjs';
 import {withNodes} from './workspace-nodes.mjs';
-import {applySupertags} from './supertags.mjs';
+import {applySupertags,superRegistry,effectiveSuper} from './supertags.mjs';
 import {parseMarkdown,parseInline,itemsToBullets,outlineMarkdown,bulletVersion,bulletMarkdown} from './ai-markdown.mjs';
 import {displayText,notePath} from './relations.mjs';
 import {searchMatcher} from './search.mjs';
@@ -114,7 +114,9 @@ export function readTool(doc,name,args,{revision=doc.revision,childCounts}={}){
   if(name==='list_tags'){
    const used=[...tagIndex(doc.tables.bullets).values()].sort((a,b)=>b.count-a.count||a.key.localeCompare(b.key)),settings=sanitizeTagSettings(doc.web?.tags),pinned=Object.keys(settings).filter(k=>settings[k].pinned).sort();
    const lines=['Pinned: '+(pinned.length?pinned.map(k=>'#'+k).join(' '):'none'),'','In use:',...(used.length?used.slice(0,200).map(t=>`- #${t.label} (${t.count})`):['- none']),'','System tags (they change how a bullet behaves):',...SYSTEM_TAGS.map(t=>`- #${t.label}: ${t.about}`)];
-   return {text:lines.join('\n'),structured:{revision,pinned,used:used.length}};
+   const supertags=superRegistry(doc).tags.map(t=>({id:t.id,tag:'#'+t.key,fields:effectiveSuper(doc,t.id).fields.map(f=>({id:f.id,name:f.name,type:f.type,required:!!f.required}))}));
+   if(supertags.length)lines.push('','Supertags (applying one adds missing defaults and template content):',...supertags.map(t=>'- '+t.tag+': '+t.fields.map(f=>f.name+' ('+f.type+')').join(', ')));
+   return {text:lines.join('\n'),structured:{revision,pinned,used:used.length,...(supertags.length?{supertags}:{})}};
   }
   if(name==='list_templates'){
    const list=noteTemplates(doc);

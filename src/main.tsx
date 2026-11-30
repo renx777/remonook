@@ -631,6 +631,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const [tagEditor,setTagEditor]=useState<string|null>(null);
   const superEnabled=useSupertagsEnabled();
   const [superEditor,setSuperEditor]=useState<{id?:string;key?:string;source?:string}|null>(null);
+  useEffect(()=>{setSuperEditor(null);},[storageAccountKey()]);
   const tagSettings=React.useMemo(()=>sanitizeTagSettings(doc?.web?.tags),[doc?.web?.tags]);
   setTagRegistry(tagSettings);
   const saveTagSetting=(key:string,patch:Record<string,any>)=>{
@@ -2699,7 +2700,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           </nav>
           <div className="settings-content" key={settingsPanel} data-mobile-shown={!settingsList}>
           <button className="settings-back" onClick={()=>setSettingsList(true)}><Icon name="back" size={16}/>All settings</button>
-          {settingsPanel==="supertags"&&<React.Suspense fallback={<p role="status">Loading supertags…</p>}><SupertagConfig onNavigate={tag=>{setDialog(null);navigateTo(null);setSearch(tag);}}/></React.Suspense>}
+          {settingsPanel==="supertags"&&<React.Suspense fallback={<p role="status">Loading supertags…</p>}><SupertagConfig key={storageAccountKey()} onNavigate={tag=>{setDialog(null);navigateTo(null);setSearch(tag);}}/></React.Suspense>}
           {settingsPanel==="study" && <section aria-label="Study"><div className="settings-section-heading"><h3>Study</h3><p>How Study Desk schedules your flashcards and multiple-choice questions.</p></div><NativeStudyWidgetSettings widget={nativeWidget}/><FsrsPreferences open doc={doc} disabled={disabled} onChange={next=>commit(next,undefined,false)}/></section>}
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
           {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Feel at home.</h3><p>Choose how your workspace looks and reads.</p></div><SystemTagToggle/>

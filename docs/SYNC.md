@@ -22,6 +22,19 @@ revision maps; the latest revision wins. NookTraits was removed from the app on 
 but its stored data (`web.nookTraits`, `web.noteProperties`) is kept and keeps syncing unchanged.
 No protocol migration or server deployment is required. See [TRAITS.md](TRAITS.md).
 
+Supertags add `web.supertags` version-one definitions with per-setting append-only
+revisions. Field/parent membership changes are keyed independently so concurrent
+additions survive. Values stay in rich-text Trait rows (`traitFieldId` binds a
+reusable definition); optional empty fields are only a UI projection.
+Generated rows use bounded deterministic IDs and frozen version-one
+`supertagSeed` creation records, sharing their initial Yjs text identities across
+offline clients. Subsequent edits use normal rich-text CRDT operations. Copying
+or mirroring a generated row removes its source-only seed; receipts prevent
+ordinary reloads from reinserting deleted template content. These records stay
+in existing row buckets: no routing change, snapshot replacement or outbox bypass.
+The staging backend must receive the shared writer/MCP changes before the new
+frontend. See [SUPERTAGS.md](SUPERTAGS.md) for behavior and compatibility.
+
 Aliases are ordinary `Aliases: value, other name` Trait rows; reviewed unlinked
 mentions insert a normal internal link through the saved outline mutation path.
 They require no shared schema or transport change and survive existing sync and

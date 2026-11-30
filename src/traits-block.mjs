@@ -9,6 +9,7 @@ import {bullet,marks,encode} from './domain.mjs';
 import {tagsInText} from './tags.mjs';
 import {withNodes} from './workspace-nodes.mjs';
 import {superRegistry,superFields,setSuperValue,superMembers,validSuperValue} from './supertags.mjs';
+import {noteLinks} from './relations.mjs';
 
 // "Name: value" or "Name:: value". The name has no colon (so URLs are never names) and the value
 // starts after whitespace (so "https://…" alone is not a property).
@@ -144,7 +145,7 @@ export function arrangeCollection(doc,nodes,view,idx=snapshotIndex(doc.tables.bu
  let out=nodes;if(view.supertag){const members=new Set(superMembers(doc,view.supertag,view.exactTag).map(n=>n.id));out=out.filter(n=>members.has(id(n)));}
  const conds=(view.conditions||[]).filter(c=>c.key&&(c.op==='empty'||c.op==='notempty'||c.value.trim()));
  if(conds.length){const test=(n,c)=>{const raw=c.key==='title'?plainTitle(n):noteTrait(doc,id(n),c.key,idx),v=(raw??'').trim(),lv=v.toLocaleLowerCase(),q2=c.value.trim().toLocaleLowerCase();
-   switch(c.op){case 'contains':return lv.includes(q2);case 'not':return !lv.includes(q2);case 'is':return lv===q2;case 'empty':return !v;case 'notempty':return !!v;
+   switch(c.op){case 'contains':return lv.includes(q2);case 'not':return !lv.includes(q2);case 'is':{const row=noteTraits(doc,id(n),idx).find(t=>t.key===c.key),field=row?.fieldId?superRegistry(doc).fieldById.get(row.fieldId):null;if(field?.type==='number')return isNumber(v)&&isNumber(c.value)&&Number(v)===Number(c.value);if(['note','notes'].includes(field?.type)){const refs=noteLinks(v).map(x=>x.id),wanted=noteLinks(c.value).map(x=>x.id);return wanted.length?wanted.every(x=>refs.includes(x)):refs.includes(c.value.trim());}if(field?.type==='checkbox')return /^(true|yes)$/i.test(v)===/^(true|yes)$/i.test(c.value);return lv===q2;}case 'empty':return !v;case 'notempty':return !!v;
     case 'gt':case 'lt':{if(!v)return false;const typed=noteTraits(doc,id(n),idx).find(f=>f.key===c.key);if(typed?.valid===false)return false;const cmp=isNumber(v)&&isNumber(c.value)?Number(v)-Number(c.value):v.localeCompare(c.value.trim(),undefined,{numeric:true});return c.op==='gt'?cmp>0:cmp<0;}}return true;};
   out=out.filter(n=>view.match==='any'?conds.some(c=>test(n,c)):conds.every(c=>test(n,c)));}
  if(q)out=out.filter(n=>{const values=view.filterKey?[noteTrait(doc,id(n),view.filterKey,idx)]:[plainTitle(n),...noteTraits(doc,id(n),idx).map(t=>t.value)];return values.some(v=>v!=null&&String(v).toLocaleLowerCase().includes(q));});

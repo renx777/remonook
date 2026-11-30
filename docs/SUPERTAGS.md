@@ -18,7 +18,8 @@ Trait rows carry `traitFieldId`; generated bullets carry an immutable
 `supertagSeed` version-one creation record. Deterministic generated IDs and frozen
 Yjs initial updates prevent duplicate initial text on offline simultaneous
 application. Subsequent edits use ordinary rich-text operations. Source bullet
-receipts record completed applications. Application only adds missing content,
+receipts record completed applications as JSON strings, compatible with the
+backup's primitive table cells. Application only adds missing content,
 never rewrites an existing value. Mirrors resolve to their canonical source.
 
 Empty schema fields are projected by the UI without creating bullets. Defaults
@@ -47,3 +48,48 @@ application and edits; schema changes; raw invalid text; mirrors; nested templat
 undo/redo; reference deletion; account isolation; import/export; old-client
 preservation; keyboard/IME, mobile and themes. Calculations, rollups, external
 API actions, arbitrary scripts and background event automation are deferred.
+
+## Try it
+
+1. Open **Settings → Supertags**, enable the staging preview and choose **Movie**.
+   Nothing is installed until you choose a starter or create a definition.
+2. Configure fields and defaults. Expand Status to edit its options; reuse an
+   existing field when two tags should share its meaning.
+3. Type `Inception #movie` in any ordinary note and leave the bullet. Status starts
+   as Watchlist. Director, Year, Rating and Cover are available without creating
+   empty bullets. Paste an image URL into Cover to use it in a grid.
+4. Click the tag or **Open notes** in its configuration. Choose Table or Grid,
+   sort/filter/group, and save a named view such as Watchlist. All edits affect
+   the original notes; mirrors appear once.
+5. The heading's eye hides typed controls and the original Traits branch on that
+   device. The data still exists and remains available to search and collections.
+6. Add template content, then use **Bulk actions → Apply missing structure** to
+   fill older notes after reviewing the affected count. Existing values and
+   children remain. The operation is undoable.
+
+**Templates:** two spaces indent a child. `{{title}}`, `{{date}}` and `{{time}}`
+are supported; date/time use the source note's creation time when available, so
+offline devices agree. Defaults support current date/time, creation date and a
+selected parent field. These initialize once, rather than overwrite live values.
+
+**Actions:** set a field, apply a supertag, add template children or open a note
+reference. They run on click. Template-child actions are idempotent per note and
+action: repeated clicks do not add duplicate sections. Bulk actions require an
+explicit preview confirmation; reference-opening actions are single-note only.
+
+**Bounds:** up to 64 fields, eight parents and 20 actions per tag; templates up to
+300 bullets/64 KB. One application/action accepts up to 500 selected notes and
+rejects generated content over 2,000 rows/256 KB before saving. Field edits accept
+8,000 characters. These prevent unsafe sync batches; raw existing values are not
+truncated. Formula fields and relationship rollups remain deferred.
+
+**Portability:** full backups retain definitions, field identities, receipts and
+creation records. Portable ZIPs retain definitions and ordinary Trait values but
+give notes new IDs and remove source creation seeds. Destination definitions are
+preserved; a differently identified imported tag with the same name gets an
+`-imported-N` name. Plain Markdown/OPML keep readable tags and Traits, without a
+typed-schema guarantee.
+
+**Native:** this release does not build native installers. The preview UI is
+hidden in production builds. Existing clients continue to see ordinary tags and
+Traits, and preserve unfamiliar metadata through the current sync protocol.

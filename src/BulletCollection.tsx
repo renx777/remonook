@@ -47,7 +47,7 @@ const TrashButton=({node,title,onTrash}:{node:Node;title:string;onTrash?:(id:str
 function Stars({doc,node,k}:{doc:Workspace;node:Node;k:string}){
  const ctx=useContext(NoteMetadataContext),row=noteTraits(doc,node.mirrorSourceId||node.id).find((t:any)=>!t.duplicate&&t.key.toLocaleLowerCase()===k.toLocaleLowerCase());
  const r=row?ratingOf(row.key,row.value):null;if(!row||!r)return null;const off=!ctx?.save||ctx.disabled;
- const set=(n:number)=>{if(!off)void ctx!.save!(d=>setTraitValue(d,row.id,ratingText(n===r.value?0:n,row.value))).catch(()=>{});};
+ const set=(n:number)=>{if(!off)void ctx!.save!(d=>setNoteTrait(d,node.mirrorSourceId||node.id,k,ratingText(n===r.value?0:n,row.value))).catch(()=>{});};
  return <span className="trait-stars" role="group" aria-label={`${row.key}: ${r.value} of ${r.max}`}>{Array.from({length:r.max},(_,i)=><button type="button" key={i} disabled={off} aria-label={`${i+1} of ${r.max}`} aria-pressed={i<r.value} onClick={e=>{e.stopPropagation();set(i+1);}}>{i<Math.round(r.value)?'★':'☆'}</button>)}</span>;
 }
 const isRating=(doc:Workspace,node:Node,k:string)=>{const v=noteTrait(doc,node.mirrorSourceId||node.id,k);return v!==null&&!!ratingOf(k,v);};

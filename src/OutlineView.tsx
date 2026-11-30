@@ -1,4 +1,4 @@
-import {SuperEye,SuperFields} from './Supertags';
+import {SuperEye,SuperFields,useHiddenSuperTraits} from './Supertags';
 import {ViewMemoryContext} from './ViewMemory';
 import {revealOutlineCaret,editingScrollTop} from './outline-caret.mjs';
 import {viewportRows} from './outline-viewport.mjs';
@@ -100,6 +100,7 @@ function OutlineCanvas(p:Props){
   const {times}=useContext(SearchContext);
   const tagSettings=useContext(TagSettingsContext);
   const music=useMusic(),galleryContext=useContext(GalleryContext);
+  const hiddenSuperTraits=useHiddenSuperTraits(p.nodes);
   const badges=useMemo(()=>branchMedia(p.nodes,p.media),[p.nodes,p.media]);
   const mindmapBadges=useMemo(()=>{
     const parents=new Map(p.nodes.map(n=>[n.id,n.parentId])),result=new Map<string,[string,number]>();
@@ -130,7 +131,7 @@ function OutlineCanvas(p:Props){
             if (row.depth <= completion.depth) completion.depth = -1;
             const hidden = !p.showCompleted && !/(?:^|\s)is:complete(?:\s|$)/i.test(p.search) && (row.bullet.taskState === "DONE" || completion.depth >= 0);
             if (hidden && completion.depth < 0) completion.depth = row.depth;
-            return !p.excludedIds?.has(row.bullet.id)&&(!hidden || row.bullet.id === p.editing);
+            return !hiddenSuperTraits.has(row.bullet.id)&&!p.excludedIds?.has(row.bullet.id)&&(!hidden || row.bullet.id === p.editing);
           });
         const query = p.search.trim().toLowerCase();
         if (!query) return available;
@@ -145,7 +146,7 @@ function OutlineCanvas(p:Props){
         }
         return available.filter((row: any) => keep.has(row.bullet.id));
       },
-      [idx, p.scope, p.search, p.showCompleted, p.editing,matches,p.rootIds,p.excludedIds],
+      [idx, p.scope, p.search, p.showCompleted, p.editing,matches,p.rootIds,p.excludedIds,hiddenSuperTraits],
     );
   // Collection layouts require #views explicitly.
   const viewsTagged=!p.forceOutline&&!!p.scope&&hasTag(String(idx.byId.get(p.scope)?.text||''),'views');
@@ -781,7 +782,9 @@ function OutlineCanvas(p:Props){
                 }
               }}
             />
+            <SuperEye id={scopedNode.id}/>
             </div>
+            <SuperFields id={scopedNode.id}/>
             <div className="note-tools-row"><CitationTools key={"sources-"+scopedNode.id} id={scopedNode.id}/><NoteHistory key={"history-"+scopedNode.id} id={scopedNode.id}/></div>{viewsTagged?<div className="collection-bar is-outline"><div className="collection-bar-left"><span className="collection-count">{(()=>{const n=rs.filter(row=>row.bullet.parentId===p.scope&&!isTraitsBlock(row.bullet)).length;return n+(n===1?' item':' items');})()}</span></div><div className="collection-bar-actions"><BulletViewSwitch compact value={viewMode} disabled={p.disabled} onChange={view=>p.onCommand('view:'+view,scopedNode.id,0,0)}/><MovieSearch key={scopedNode.id} id={scopedNode.id} compact/></div></div>:<MovieSearch key={scopedNode.id} id={scopedNode.id}/>}
             {viewMode!=='outline'&&p.editing&&<div className="collection-editing-hint">Editing in outline<button type="button" onClick={()=>p.onEdit(null)}>Return to {viewMode==='list'?'compact list':viewMode}</button></div>}
           </div>

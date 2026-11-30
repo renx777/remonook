@@ -1,5 +1,5 @@
 // Values live in Traits bullets. Definitions and receipts never replace note text.
-import {bullet,marks} from './domain.mjs';
+import {bullet,marks,encode} from './domain.mjs';
 import {tagsInText,isTagQuery,tagKey,SYSTEM_TAGS} from './tags.mjs';
 import {snapshotIndex} from './outline-snapshot.mjs';
 
@@ -7,6 +7,8 @@ export const SUPER_TYPES=['text','number','checkbox','date','datetime','url','se
 const safe=s=>typeof s==='string'&&s.length>0&&s.length<=200&&!['__proto__','constructor','prototype'].includes(s);
 const plain=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
 const uid=()=>crypto.randomUUID();
+function appliedReceipts(n){try{const value=typeof n.supertagApplied==='string'?JSON.parse(n.supertagApplied):n.supertagApplied;return plain(value)?{...value}:{};}catch{return {};}}
+function withSuperRows(doc,nodes){const extra=['traitFieldId','supertagApplied','supertagSeed','traitsBlock'].filter(key=>nodes.some(n=>n[key]!==undefined));return {...doc,columns:{...doc.columns,bullets:[...new Set([...(doc.columns?.bullets||[]),...extra])]},tables:{...doc.tables,bullets:nodes}};}
 const cache=new WeakMap();
 const schemaCache=new WeakMap(),fieldCache=new WeakMap(),memberCache=new WeakMap();
 const rowPattern=/^\s*([^:\n]{1,64}?)\s*::?(?:[ \t]+([\s\S]*))?$/;
@@ -44,6 +46,8 @@ export function saveSuperField(doc,id,patch,make=uid){
  const prev=superRegistry(doc).fieldById.get(id),next={...prev,...patch};
  if(typeof next.name!=='string'||!next.name.trim()||next.name.length>64||next.name.includes(':')||!SUPER_TYPES.includes(next.type))throw Error('Choose a field name up to 64 characters and a supported type.');
  if(next.options&&(!Array.isArray(next.options)||next.options.length>128||next.options.some(x=>typeof x!=='string'||!x.trim()||x.length>120)))throw Error('Use up to 128 named options.');
+ // Capture unambiguous legacy rows before a name change so their identity survives it.
+ if(prev&&'name'in patch&&patch.name!==prev.name){let nodes=doc.tables.bullets;const bindings=new Map();for(const n of nodes){if(!n.text.includes('#'))continue;const f=superFields(doc,n.id).find(f=>f.id===id);if(f?.row&&!f.row.traitFieldId)bindings.set(f.row.id,id);}if(bindings.size)doc=withSuperRows(doc,nodes.map(n=>bindings.has(n.id)?{...n,traitFieldId:bindings.get(n.id)}:n));}
  return revise(doc,'fields',id,{...patch,...('name'in patch?{name:patch.name.trim()}:{})},make);
 }
 /** @returns {any} */
@@ -52,10 +56,11 @@ export function saveSupertag(doc,id,patch,make=uid){
  if(!isTagQuery('#'+next.key)||SYSTEM_TAGS.some(t=>t.key===tagKey(next.key)))throw Error('Use an ordinary tag name, not a reserved system tag.');
  if(reg.tags.some(t=>t.id!==id&&t.key===tagKey(next.key)))throw Error('This tag already has a supertag definition.');
  if(!Array.isArray(next.fields||[])||(next.fields||[]).length>64)throw Error('Use up to 64 fields per supertag.');
+ if((next.fields||[]).some(f=>typeof f.default==='string'&&f.default.length>8000))throw Error('Use up to 8,000 characters in a default field value.');
  if((next.parents||[]).length>8)throw Error('Use up to eight parent supertags.');
  const visits=(at,seen=new Set())=>{if(at===id)return true;if(seen.has(at))return false;seen.add(at);return (reg.byId.get(at)?.parents||[]).some(p=>visits(p,seen));};
  if((next.parents||[]).some(p=>visits(p)))throw Error('Supertag inheritance cannot contain a cycle.');
- if(next.template){if(!Array.isArray(next.template)||next.template.length>300)throw Error('Use a text template with up to 300 bullets.');const keys=new Set();for(const n of next.template){if(!plain(n)||!safe(n.key)||keys.has(n.key)||typeof n.text!=='string'||n.text.length>64000||n.parent&&!keys.has(n.parent))throw Error('Use a text template with unique keys and parents before children.');keys.add(n.key);}}
+ if(next.template){if(!Array.isArray(next.template)||next.template.length>300||new TextEncoder().encode(JSON.stringify(next.template)).length>64000)throw Error('Use a text template with up to 300 bullets and 64 KB of content.');const keys=new Set();for(const n of next.template){if(!plain(n)||!safe(n.key)||keys.has(n.key)||typeof n.text!=='string'||n.text.length>64000||n.parent&&!keys.has(n.parent))throw Error('Use a text template with unique keys and parents before children.');keys.add(n.key);}}
  if((next.actions||[]).length>20)throw Error('Use up to 20 actions.');
  const changes={...patch,...('key'in patch?{key:tagKey(patch.key)}:{})};
  if('fields'in changes){const before=new Map((reg.byId.get(id)?.fields||[]).map((f,i)=>[f.id,{...f,order:i,active:true}])),after=new Map(changes.fields.map((f,i)=>[f.id,{...f,order:i,active:true}]));changes.fieldChanges={};for(const fid of new Set([...before.keys(),...after.keys()])){const old=before.get(fid)||{},n=after.get(fid)||{active:false},p={};for(const k of Object.keys(n))if(k!=='id'&&JSON.stringify(old[k])!==JSON.stringify(n[k]))p[k]=n[k];if(Object.keys(p).length)changes.fieldChanges[fid]=p;}delete changes.fields;}
@@ -106,18 +111,20 @@ export function validSuperValue(field,value){
 }
 export function superCreationRow(raw){try{if(typeof raw!=='string'||raw.length>512000)return null;const s=JSON.parse(raw),n=s?.v===1?s.row:null;return n&&safe(n.id)&&n.id.startsWith('st:')&&typeof n.text==='string'&&n.text.length<=64000&&typeof n.formatting==='string'&&Number.isFinite(n.position)&&(n.parentId===null||safe(n.parentId))?n:null;}catch{return null;}}
 export function superCreationActor(id,raw){let h=14695981039346656037n;for(const c of 'supertag-v1\n'+id+'\n'+raw){h^=BigInt(c.codePointAt(0));h=BigInt.asUintN(64,h*1099511628211n);}return Number(h&((1n<<52n)-1n))+2**52;}
-function stableId(...parts){return 'st:'+parts.map(p=>encodeURIComponent(String(p))).join(':');}
+// Frozen v1 identity: bounded even for deeply nested generated notes.
+function stableId(...parts){let a=14695981039346656037n,b=7809847782465536322n;for(const c of JSON.stringify(parts)){const n=BigInt(c.codePointAt(0));a=BigInt.asUintN(64,(a^n)*1099511628211n);b=BigInt.asUintN(64,(b^n)*14029467366897019727n);}return 'st:'+a.toString(16).padStart(16,'0')+b.toString(16).padStart(16,'0');}
 const generated=(id,data)=>{const row=bullet(id,data);return {...row,supertagSeed:JSON.stringify({v:1,row})};};
 function traitsBlock(nodes,id){return nodes.find(n=>n.parentId===id&&block(n));}
 function ensureBlock(nodes,id){let b=traitsBlock(nodes,id);if(!b){b=generated(stableId(id,'traits'),{parentId:id,position:-1,text:'Traits'});b={...b,traitsBlock:true};nodes.push(b);}return b;}
 /** @returns {any} */
 export function setSuperValue(doc,id,fieldId,value){
+ if(typeof value!=='string'||value.length>8000)throw Error('Use up to 8,000 characters per field. Your draft is kept.');
  const n=snapshotIndex(doc.tables.bullets).byId.get(id),owner=n?.mirrorSourceId||id;if(!n)throw Error('This note was removed. Your draft is kept.');
  const f=superFields(doc,owner).find(f=>f.id===fieldId);if(!f)throw Error('This field is no longer part of the note.');if(f.ambiguous)throw Error('Multiple existing fields share this name. Bind a field explicitly before editing.');
  const nodes=doc.tables.bullets.slice();let row=f.row;
  if(row){const at=nodes.findIndex(n=>n.id===row.id);nodes[at]={...row,text:f.name+': '+value,traitFieldId:fieldId};}
  else{const b=ensureBlock(nodes,owner);row=generated(stableId(owner,'field',fieldId),{parentId:b.id,position:nodes.filter(n=>n.parentId===b.id).length,text:f.name+': '+value});nodes.push({...row,traitFieldId:fieldId});}
- return {...doc,tables:{...doc.tables,bullets:nodes}};
+ return withSuperRows(doc,nodes);
 }
 function initialized(doc,n,f,now){
  const init=f.initialize||'literal',date=new Date(now),local=new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString();
@@ -130,23 +137,27 @@ function addTemplate(doc,n,tagId,template,nodes){
  const ids=new Map(template.map((x,i)=>[x.key||String(i),stableId(n.id,'template',tagId,x.key||String(i))]));
  let pos=nodes.filter(x=>x.parentId===n.id).reduce((v,x)=>Math.max(v,x.position+1),0);
  for(let i=0;i<template.length;i++){const x=template[i],id=ids.get(x.key||String(i));if(nodes.some(y=>y.id===id))continue;const parent=x.parent?ids.get(x.parent):n.id;if(!parent)continue;
- const text=String(x.text||'').replace(/\{\{title\}\}/g,n.text.replace(/\s*#[\p{L}\p{N}_/-]+/gu,'')).replace(/\[\[([^|]+)\|@template\/([^\]]+)\]\]/g,(_,label,key)=>`[[${label}|${ids.get(key)||key}]]`);
- nodes.push(generated(id,{parentId:parent,position:x.parent?i:pos++,text,formatting:x.formatting||'',...Object.fromEntries(['kind','listType','blockStyle','codeLanguage','taskState'].filter(k=>x[k]!==undefined).map(k=>[k,k==='taskState'&&x[k]==='DONE'?'TODO':x[k]]))}));}
+ const when=new Date(doc.web.noteTimes?.[n.id]?.createdAt||Date.now()),local=new Date(when.getTime()-when.getTimezoneOffset()*60000).toISOString();
+ const original=String(x.text||''),replacements=[...original.matchAll(/\{\{(title|date|time)\}\}|\[\[([^|]+)\|@template\/([^\]]+)\]\]/g)].map(m=>({start:m.index,end:m.index+m[0].length,value:m[1]?(m[1]==='title'?n.text.replace(/\s*#[\p{L}\p{N}_/-]+/gu,''):m[1]==='date'?local.slice(0,10):local.slice(11,16)):`[[${m[2]}|${ids.get(m[3])||m[3]}]]`}));
+ let text=original;for(const r of [...replacements].reverse())text=text.slice(0,r.start)+r.value+text.slice(r.end);
+ const shift=(at,end)=>{let delta=0;for(const r of replacements){if(at<=r.start)break;if(at<r.end)return r.start+delta+(end?r.value.length:0);delta+=r.value.length-(r.end-r.start);}return at+delta;};
+ const formatting=replacements.length?encode(marks(x.formatting||'',original.length).map(m=>({...m,start:shift(m.start,false),end:shift(m.end,true)}))):x.formatting||'';
+ nodes.push(generated(id,{parentId:parent,position:x.parent?i:pos++,text,formatting,...Object.fromEntries(['kind','listType','blockStyle','codeLanguage','taskState'].filter(k=>x[k]!==undefined).map(k=>[k,k==='taskState'&&x[k]==='DONE'?'TODO':x[k]]))}));}
 }
 /** Explicit application to a set of sources; repeat calls never reinsert template content. */
 /** @returns {any} */
 export function applySupertags(doc,ids,{fillMissing=false,now=Date.now()}={}){
- if(!superStore(doc))return doc;let next=doc;const seen=new Set();
+ if(!superStore(doc))return doc;if(ids.length>500)throw Error('Choose up to 500 notes per bulk action.');let next=doc;const seen=new Set();let addedBytes=0,addedCount=0;
  for(const input of ids){const idx=snapshotIndex(next.tables.bullets),ref=idx.byId.get(input),id=ref?.mirrorSourceId||input;if(seen.has(id))continue;seen.add(id);const n=idx.byId.get(id);if(!n)continue;
-  const tags=nodeSupertags(next,n);if(!tags.length)continue;let receipts={...n.supertagApplied},nodes=next.tables.bullets.slice(),changed=false;
+  const tags=nodeSupertags(next,n);if(!tags.length)continue;let receipts=appliedReceipts(n),nodes=next.tables.bullets.slice(),changed=false;
   for(const t of tags){if(receipts[t.id]&&!fillMissing)continue;const effective=effectiveSuper(next,t.id);
-   for(const f of effective.fields){const view=superFields({...next,tables:{...next.tables,bullets:nodes}},id).find(x=>x.id===f.id);if(view?.row||view?.ambiguous)continue;
+   for(const f of effective.fields){const view=superFields({...next,tables:{...next.tables,bullets:nodes}},id).find(x=>x.id===f.id);if(view?.row){if(!view.row.traitFieldId)nodes=nodes.map(n=>n.id===view.row.id?{...n,traitFieldId:f.id}:n);continue;}if(view?.ambiguous)continue;
     const value=initialized(next,n,f,now);if(value!==''){const b=ensureBlock(nodes,id),fid=stableId(id,'field',f.id);if(!nodes.some(x=>x.id===fid))nodes.push({...generated(fid,{parentId:b.id,position:nodes.filter(x=>x.parentId===b.id).length,text:f.name+': '+value}),traitFieldId:f.id});}
    }
    for(const template of effective.templates)addTemplate(next,n,template.id,template.nodes,nodes);
    receipts[t.id]=true;changed=true;
   }
-  if(changed){nodes=nodes.map(x=>x.id===id?{...x,supertagApplied:receipts}:x);next={...next,tables:{...next.tables,bullets:nodes}};}
+  if(changed){const before=new Set(next.tables.bullets.map(n=>n.id));for(const row of nodes)if(!before.has(row.id)){addedCount++;addedBytes+=new TextEncoder().encode(JSON.stringify(row)).length;}if(addedCount>2000||addedBytes>256*1024)throw Error('This structure is too large for one safe change. Use a smaller template or select fewer notes.');nodes=nodes.map(x=>x.id===id?{...x,supertagApplied:JSON.stringify(receipts)}:x);next=withSuperRows(next,nodes);}
  }
  return next;
 }
@@ -156,7 +167,7 @@ export function applyNewSupertags(doc,before){
  if(!superStore(doc))return doc;const old=snapshotIndex(before),nodes=doc.tables.bullets;let next=doc,ids=[];
  for(const n of nodes){if(n.mirrorSourceId||old.byId.get(n.id)===n)continue;const prev=old.byId.get(n.id);
   if(!prev&&n.parentId){const p=snapshotIndex(next.tables.bullets).byId.get(n.parentId);const child=nodeSupertags(next,p).map(t=>effectiveSuper(next,t.id).defaultChild).find(Boolean),t=superRegistry(next).byId.get(child);if(t&&!tagsInText(n.text).some(x=>x.key===t.key)){next={...next,tables:{...next.tables,bullets:next.tables.bullets.map(x=>x.id===n.id?{...x,text:(x.text+' #'+t.key).trim()}:x)}};}}
-  if(!prev||/\s$/.test(n.text))ids.push(n.id);
+  if((!prev||/\s$/.test(n.text))&&nodeSupertags(next,snapshotIndex(next.tables.bullets).byId.get(n.id)).length)ids.push(n.id);
  }
  return applySupertags(next,ids);
 }
@@ -180,11 +191,13 @@ export function superFromNote(doc,id,key,make=uid){
 }
 /** @returns {any} */
 export function runSuperAction(doc,ids,tagId,actionId){
+ if(ids.length>500)throw Error('Choose up to 500 notes per bulk action.');
  const a=effectiveSuper(doc,tagId).actions.find(a=>a.id===actionId);if(!a)throw Error('This action is no longer available.');if(a.type==='open')return {doc,open:superFields(doc,ids[0]).find(f=>f.id===a.field)?.value.match(/\|([^\]]+)\]\]/)?.[1]||null};
  let next=doc;for(const id of [...new Set(ids)]){const n=snapshotIndex(next.tables.bullets).byId.get(id);if(!n||n.mirrorSourceId)continue;
  if(a.type==='set')next=setSuperValue(next,id,a.field,String(a.value||''));
  if(a.type==='tag'){const t=superRegistry(next).byId.get(a.tag);if(t&&!tagsInText(n.text).some(x=>x.key===t.key))next={...next,tables:{...next.tables,bullets:next.tables.bullets.map(x=>x.id===id?{...x,text:x.text+' #'+t.key}:x)}};next=applySupertags(next,[id]);}
- if(a.type==='template'){const nodes=next.tables.bullets.slice();addTemplate(next,n,tagId+':action:'+a.id,a.nodes||[],nodes);next={...next,tables:{...next.tables,bullets:nodes}};}}
+ if(a.type==='template'){const nodes=next.tables.bullets.slice();addTemplate(next,n,tagId+':action:'+a.id,a.nodes||[],nodes);next=withSuperRows(next,nodes);}}
+ const old=snapshotIndex(doc.tables.bullets).byId;let bytes=0,count=0;for(const n of next.tables.bullets)if(old.get(n.id)!==n){bytes+=new TextEncoder().encode(JSON.stringify(n)).length;count++;}if(bytes>256*1024||count>2000)throw Error('This action is too large for one safe change. Select fewer notes.');
  return {doc:next,open:null};
 }
 export const SUPER_STARTERS={

@@ -104,9 +104,10 @@ export function applyParts(d,b,a,assetsBefore=[],assetsAfter=[],rebase=false){
    if(!tables.has(name))tables.set(name,true);
    const prior=b.tables.get(name)||new Map(),next=a.tables.get(name)||new Map();
    for(const [id,n]of next){let old=prior.get(id);
-    if(name==='bullets'&&!old&&(n.taskRepeatSeed||n.supertagSeed)){
-     const isSuper=!!n.supertagSeed,raw=isSuper?n.supertagSeed:n.taskRepeatSeed;
-     const seed=isSuper?superCreationRow(raw):creationRow(raw);if(!seed||seed.id!==n.id)throw Error('Invalid generated note creation record');
+    const superSeed=name==='bullets'&&!old&&n.supertagSeed?superCreationRow(n.supertagSeed):null;
+    if(name==='bullets'&&!old&&(n.taskRepeatSeed||superSeed?.id===n.id)){
+     const isSuper=superSeed?.id===n.id,raw=isSuper?n.supertagSeed:n.taskRepeatSeed;
+     const seed=isSuper?superSeed:creationRow(raw);if(!seed||seed.id!==n.id)throw Error('Invalid generated note creation record');
      const actor=isSuper?superCreationActor(id,raw):creationActor(id,raw);
      if(!d.store.clients.has(actor)&&rows.get(id)!==true){
       const initial=new Y.Doc();initial.clientID=actor;
