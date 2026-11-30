@@ -33,7 +33,20 @@ try{for(const mobile of [false,true]){
  await card('trip').getByLabel('Card colour',{exact:true}).click();await card('trip').getByRole('button',{name:'Blue card',exact:true}).click();assert.equal(await card('trip').locator('.pin-card').getAttribute('data-bullet-color'),'blue');await card('trip').getByLabel('Card colour',{exact:true}).click();
  await card('trip').getByLabel('Move card',{exact:true}).click();await card('trip').getByRole('button',{name:'Move later',exact:true}).click();assert.equal(await page.locator('.pin-card-wrap').first().getAttribute('data-pin-id'),'ideas');
  await card('trip').getByRole('button',{name:'Archive card',exact:true}).click();await card('trip').waitFor({state:'hidden'});await page.getByRole('button',{name:'Archive',exact:true}).click();await card('trip').getByRole('button',{name:'Restore card'}).click();await page.getByRole('button',{name:/^Pinned /}).click();await card('trip').waitFor();
- if(!mobile){const before=await page.locator('.pin-card-wrap').evaluateAll(els=>els.map(el=>el.dataset.pinId));const handle=card('reading').getByRole('button',{name:/^Reorder Reading list/});await handle.focus();await page.keyboard.press('Space');await page.locator('[data-pin-id="reading"].is-dragging').waitFor();await page.keyboard.press('ArrowLeft');await page.waitForTimeout(150);await page.keyboard.press('Space');await page.waitForFunction(ids=>JSON.stringify([...document.querySelectorAll('.pin-card-wrap')].map(el=>el.dataset.pinId))!==JSON.stringify(ids),before);}
+ if(!mobile){
+  const before=await page.locator('.pin-card-wrap').evaluateAll(els=>els.map(el=>el.dataset.pinId)),handle=card('reading').getByRole('button',{name:/^Reorder Reading list/});
+  await handle.focus();await page.keyboard.press('Space');await page.locator('[data-pin-id="reading"].is-dragging').waitFor();
+  // Masonry has no fixed rows. Wait for the sensor to announce an actual target,
+  // rather than assuming a particular neighbour or dropping during activation.
+  let moved=false;
+  for(const key of ['ArrowLeft','ArrowUp','ArrowRight','ArrowDown']){
+   await page.keyboard.press(key);
+   try{await page.waitForFunction(()=>{const text=document.querySelector('[id^="DndLiveRegion"]')?.textContent||'';return /over droppable area (?!reading\.)/.test(text);},null,{timeout:1500});moved=true;break;}catch{}
+  }
+  assert(moved,'Keyboard drag reaches another card');await page.keyboard.press('Space');
+  await page.waitForFunction(ids=>JSON.stringify([...document.querySelectorAll('.pin-card-wrap')].map(el=>el.dataset.pinId))!==JSON.stringify(ids),before);
+ }
+
  await page.getByRole('button',{name:'Take a note…',exact:true}).click();await page.getByRole('textbox',{name:'Note title',exact:true}).fill('A new checklist');await page.getByRole('textbox',{name:'Note text',exact:true}).fill('Tea\n[x] Bread');await page.getByRole('checkbox',{name:'Checklist',exact:true}).check();await page.getByRole('button',{name:'Keep draft',exact:true}).click();
  await page.reload();await page.locator('.app').waitFor();await go();await page.getByRole('button',{name:'Resume note draft…',exact:true}).click();assert.equal(await page.getByRole('textbox',{name:'Note text',exact:true}).inputValue(),'Tea\n[x] Bread');await page.getByRole('button',{name:'Add note',exact:true}).click();await dialog.waitFor();await dialog.getByRole('button',{name:'Done',exact:true}).click();
  const fresh=page.locator('.pin-card-wrap').filter({hasText:'A new checklist'});await fresh.getByRole('checkbox',{name:'Complete Bread'}).waitFor();assert.equal(await fresh.getByRole('checkbox',{name:'Complete Bread'}).isChecked(),true);await fresh.getByText('Inbox',{exact:true}).waitFor();
