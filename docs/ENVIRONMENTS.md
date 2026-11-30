@@ -2,6 +2,45 @@
 
 ## Current state
 
+### Large-note typing and caret visibility on web staging — 30 November 2026
+
+Web staging runs `codex/large-note-editing` at
+`0ec099b8153583458b720b012fe1b78210ae8ff2`, release `2026-11-14.1`,
+confirmed by staging-source.json. [PR #131](https://github.com/renx777/remonook/pull/131)
+retains all preceding command-search, popup/catalog and buffered-scroll work.
+
+- Content-only edits share structural slot indexes and weak exact-pair change
+  hints. Ordinary typing avoids rebuilding parent/mirror maps and a full sorted
+  episode/track progress tree. Structural changes still rebuild; actual progress
+  changes still recount. Timestamps, study derivation, save, undo and outbox
+  behavior remain covered by differential and integration tests.
+- Tapping the top of a tall bullet no longer scrolls its caret above the phone
+  viewport. Editing reveals the caret, accounts for the keyboard's visual
+  viewport and editing dock, and retains an offscreen editor during scrolling.
+  Environments without selection geometry use the row fallback.
+- Controlled 6,000-child-note, 4× CPU samples: desktop median/p95 typing response
+  improved 30/43 → 20/27 ms; phone layout 31/53 → 20/33 ms. These are
+  keydown-to-next-frame lab proxies. Procedure, tail frames and limitations are
+  in docs/INTERACTION-PERFORMANCE.md.
+- Final local clean staging build and all **857 tests** passed. Final packaged
+  desktop/light and phone/dark acceptance passed, as did an independent hosted
+  run (the agent browser needed a test-only TLS interception exception).
+- [CI](https://github.com/renx777/remonook/actions/runs/46346637616)
+  passed its build and all **857 tests** on the deployed commit.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46347069068)
+  passed every step, including command search, emoji offline acceptance, rapid
+  save/undo/redo, tall-bullet caret, simulated keyboard resize, composition,
+  offscreen selection retention, reload and adjacent image/child geometry.
+  All **22 signed-in sync checks** passed, preserving **5,186/5,186 baseline notes**.
+  Frontend Worker version: `b8c3041f-49f3-4ba8-914f-77f96a553c30`.
+- Backend health remains healthy: syncProtocol 3, workdaysSchema 2, aiAssist 1,
+  aiEnabled true, bookmarkReader 1 and googleTasksConfigured true. No backend,
+  production, main merge or native release was performed. Physical Android
+  keyboard/WebView timing and native-device acceptance remain unverified.
+- This release-record commit changes documentation only. Deployed application
+  source remains the exact tested commit above.
+
+
 ### Command search performance on web staging — 30 November 2026
 
 Web staging runs `codex/command-search-performance` at

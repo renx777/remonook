@@ -315,3 +315,15 @@ undo, fresh slots after structural edits, exact-pair progress hints, container
 rename recounts, missing selection rectangles, keyboard/dock bounds and avoiding
 scroll changes when another input owns focus. Existing validation, persistence,
 editor, outline measurement and sync tests remain release gates.
+
+A supplementary single sample kept an image visible while typing: the same
+6,000-child fixture used a short second row and a mocked 480 × 320 SVG in the
+third row. Desktop median/p95/max was 23/49/76 ms, and phone layout 24/37/109 ms.
+This has no paired baseline and is not an image-performance improvement claim.
+It shows remaining occasional tail frames despite the text-path gains. The
+functional image/child geometry checks passed locally and on hosted staging.
+
+Release verification: final staging build and all 857 tests passed locally and
+in CI. The staging workflow passed every hosted acceptance step and all 22 sync
+checks, preserving 5,186/5,186 baseline notes. See the release record in
+ENVIRONMENTS.md for the exact application commit and workflow links.
