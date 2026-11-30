@@ -52,3 +52,12 @@ test('offline text, child insertion and presentation changes merge through sync 
  const left=projectBuckets(mergeUpdates(mergeUpdates(base,ua),ub)).doc,right=projectBuckets(mergeUpdates(mergeUpdates(base,ub),ua)).doc;
  assert.deepEqual(left,right);assert.equal(left.tables.bullets.find(n=>n.id==='child').text,'Edited on device A');assert(left.tables.bullets.some(n=>n.id==='new-child'));assert.equal(pinPresentation(left,'a').color,'green');assert.equal(pinPresentation(left,'a').archived,true);
 });
+test('draft colours and pin choice preserve Inbox content, formatted checklists and subsequent typing',async()=>{
+ const {editPinDraft,formatPinDraft}=await import('../src/pinboard.mjs');
+ let draft={id:'styled',title:'Travel checklist',body:'Tea\n[x] Bread',checklist:true,pinned:false,color:'blue'};
+ draft=formatPinDraft(draft,0,draft.body.length,'BOLD');draft=editPinDraft(draft,draft.body+' and fruit');
+ let sequence=0;const {doc}=createPinnedNote(fixture(),draft,()=>`styled-${sequence++}`);
+ assert.equal(pinnedNotes(doc).some(n=>n.id==='styled'),false);assert.equal(doc.tables.bullets.find(n=>n.id==='styled').parentId,'quick-capture-inbox');assert.equal(pinPresentation(doc,'styled').color,'blue');
+ const children=pinBranch(doc,'styled').map(r=>r.node);assert.equal(children[0].text,'Tea');assert.equal(children[1].text,'Bread and fruit');assert.equal(children[1].taskState,'DONE');assert(marks(children[0].formatting,3).some(m=>m.style==='BOLD'));assert(marks(children[1].formatting,children[1].text.length).some(m=>m.style==='BOLD'));
+ assert.equal(createPinnedNote(doc,draft).doc,doc);assert.throws(()=>createPinnedNote(doc,{...draft,color:'red'}),/draft has changed/);assert.throws(()=>createPinnedNote(doc,{...draft,pinned:true}),/draft has changed/);assert.throws(()=>createPinnedNote(doc,{...draft,bodyFormatting:''}),/draft has changed/);
+});

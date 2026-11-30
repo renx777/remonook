@@ -9,12 +9,35 @@ const props=doc=>({doc,assets:new Map(),disabled:false,onChange:()=>{},onOpen:()
 test('failed insertion retains the local draft, duplicate clicks wait for acknowledgement, success clears it',async()=>{
  localStorage.clear();const root=createRoot(document.querySelector('#root'));let calls=0,resolve,fail=true;const pending=new Promise(r=>resolve=r);
  try{await act(async()=>root.render(React.createElement(Pinboard,{...props(empty()),onCreate:async()=>{calls++;if(fail)throw Error('Storage full. Draft retained.');await pending;return 'saved';}})));
- await click(button('Take a note…'));await input('Note title','Recoverable draft');await input('Note text','Keep every word');await click(button('Add note'));assert.match(document.querySelector('dialog [role="alert"]').textContent,/Draft retained/);assert.equal(document.querySelector('[aria-label="Note text"]').value,'Keep every word');assert([...Array(localStorage.length)].some((_,i)=>localStorage.getItem(localStorage.key(i)).includes('Keep every word')));
- fail=false;await act(async()=>{button('Add note').click();button('Add note').click();});assert.equal(calls,2);await act(async()=>resolve());assert.equal(document.querySelector('[aria-label="Note text"]'),null);assert(![...Array(localStorage.length)].some((_,i)=>localStorage.getItem(localStorage.key(i)).includes('Keep every word')));
+ await click(button('Take a note…'));await input('Note title','Recoverable draft');await input('Note text','Keep every word');await click(button('Close'));assert.match(document.querySelector('.pin-new-form [role="alert"]').textContent,/Draft retained/);assert.equal(document.querySelector('[aria-label="Note text"]').value,'Keep every word');assert([...Array(localStorage.length)].some((_,i)=>localStorage.getItem(localStorage.key(i)).includes('Keep every word')));
+ fail=false;await act(async()=>{button('Close').click();button('Close').click();});assert.equal(calls,2);await act(async()=>resolve());assert.equal(document.querySelector('[aria-label="Note text"]'),null);assert(![...Array(localStorage.length)].some((_,i)=>localStorage.getItem(localStorage.key(i)).includes('Keep every word')));
  }finally{await act(()=>root.unmount());}
 });
 test('deleting an open source preserves its last copyable branch and removes the editor',async()=>{
  const root=createRoot(document.querySelector('#root'));let d=withNodes(empty(),[bullet('a',{text:'Keep this #pin'}),bullet('b',{parentId:'a',text:'Keep its child'})]);const render=()=>act(async()=>root.render(React.createElement(Pinboard,{...props(d),renderEditor:()=>React.createElement('div',{'data-test-editor':true},'Original editor'),onCreate:async()=>''})));
  try{await render();await click(document.querySelector('[aria-label="Edit Keep this"]'));assert(document.querySelector('[data-test-editor]'));d=withNodes(d,[]);await render();assert.equal(document.querySelector('[data-test-editor]'),null);assert.equal(document.querySelector('[aria-label="Recovered note text"]').value,'Keep this #pin\nKeep its child');assert.equal(document.querySelector('[aria-label="Recovered note text"]').readOnly,true);
+ }finally{await act(()=>root.unmount());}
+});
+test('inline capture preserves pin, colour, checklist and formatting choices with draft undo/redo',async()=>{
+ localStorage.clear();const root=createRoot(document.querySelector('#root'));let received=null;
+ try{await act(async()=>root.render(React.createElement(Pinboard,{...props(empty()),onCreate:async draft=>{received=draft;return 'new-note';}})));
+ await click(document.querySelector('[aria-label="New checklist"]'));assert.equal(document.querySelector('[aria-label="Checklist"]').getAttribute('aria-pressed'),'true');assert.equal(document.querySelector('dialog'),null,'capture expands inline');
+ await input('Note title','A useful list #pin');await click(document.querySelector('.pin-new-form [aria-label="More note options"]'));await click(button('Edit checklist as text'));await input('Note text','Tea\nBread');await click(document.querySelector('[aria-label="Unpin new note"]'));
+ await click(document.querySelector('.pin-new-form [aria-label="Card colour"]'));await click(document.querySelector('[aria-label="Blue card"]'));
+ await click(document.querySelector('[aria-label="Format note text"]'));await click(document.querySelector('[aria-label="Bold"]'));assert.match(document.querySelector('[aria-label="Formatted text preview"]').innerHTML,/font-weight/);
+ await click(document.querySelector('[aria-label="Undo draft"]'));assert.equal(document.querySelector('[aria-label="Formatted text preview"]'),null);await click(document.querySelector('[aria-label="Redo draft"]'));assert(document.querySelector('[aria-label="Formatted text preview"]'));
+ await click(button('Close'));assert.equal(received.pinned,false);assert(!received.title.includes('#pin'));assert.equal(received.color,'blue');assert.equal(received.checklist,true);assert.match(received.bodyFormatting,/BOLD/);
+ }finally{await act(()=>root.unmount());}
+});
+test('checklist capture splits at the caret, pastes multiple items, and removes an empty item with Backspace',async()=>{
+ localStorage.clear();const root=createRoot(document.querySelector('#root'));let received;
+ try{await act(async()=>root.render(React.createElement(Pinboard,{...props(empty()),onCreate:async draft=>{received=draft;return 'list';}})));
+ await click(document.querySelector('[aria-label="New checklist"]'));await input('Checklist item 1','TeaBread');
+ await act(async()=>{const el=document.querySelector('[aria-label="Checklist item 1"]');el.setSelectionRange(3,3);el.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));});
+ assert.equal(document.querySelector('[aria-label="Checklist item 1"]').value,'Tea');assert.equal(document.querySelector('[aria-label="Checklist item 2"]').value,'Bread');
+ await act(async()=>{const el=document.querySelector('[aria-label="Checklist item 2"]');el.setSelectionRange(0,5);const event=new window.Event('paste',{bubbles:true,cancelable:true});Object.defineProperty(event,'clipboardData',{value:{getData:()=> 'Milk\n[x] Fruit'}});el.dispatchEvent(event);});
+ assert.equal(document.querySelector('[aria-label="Checklist item 2"]').value,'Milk');assert.equal(document.querySelector('[aria-label="Complete draft item 3"]').checked,true);
+ await click(button('List item'));await act(async()=>document.querySelector('[aria-label="Checklist item 4"]').dispatchEvent(new window.KeyboardEvent('keydown',{key:'Backspace',bubbles:true,cancelable:true})));assert.equal(document.querySelector('[aria-label="Checklist item 4"]'),null);
+ await click(button('Close'));assert.equal(received.body,'Tea\nMilk\n[x] Fruit');
  }finally{await act(()=>root.unmount());}
 });

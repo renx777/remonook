@@ -223,6 +223,7 @@ const AiDraftList = React.lazy(()=>import('./AiAssist').then(m=>({default:m.AiDr
 const LibrarySearch=React.lazy(()=>import('./LibrarySearch').then(m=>({default:m.LibrarySearch})));
 const BookReader = React.lazy(()=>import('./BookReader').then(module=>({default:module.BookReader})));
 const Bookshelf = React.lazy(()=>import('./Bookshelf').then(module=>({default:module.Bookshelf})));
+const PinboardFormatTools=React.lazy(()=>import('./Pinboard').then(m=>({default:m.PinboardFormatTools})));
 const Pinboard=React.lazy(()=>import('./Pinboard').then(m=>({default:m.Pinboard})));
 const Dashboard = React.lazy(()=>import('./Dashboard').then(module=>({default:module.Dashboard})));
 const CanvasStudio = React.lazy(()=>import('./CanvasStudio'));
@@ -2275,6 +2276,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             onChange={update=>{if(failed.current)throw Error('Saving needs attention. Your note is kept.');const next=update(docRef.current!);if(next!==docRef.current)commit(next);}}
             onOpen={id=>navigateTo(id)} onEditEnd={()=>setEditing(null)}
             onToggle={id=>commit(togglePinCheck(docRef.current!,id))}
+            canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0} onUndo={undo}
+            onImages={(id,files)=>{void attachImages(id,files);}} onDrawing={openDrawing} onSchedule={id=>command('action:date',id,0,0)}
+            onFocusBody={id=>{let cursor=editingRef.current;const ns=docRef.current!.tables.bullets;while(cursor){if(cursor===id)return;cursor=ns.find(n=>n.id===cursor)?.parentId||null;}const child=ns.filter(n=>n.parentId===id).sort((a,b)=>a.position-b.position)[0];if(child)focus(child.id);else add(id);}}
+            renderFormat={()=> <React.Suspense fallback={null}><PinboardFormatTools editor={activeEditor} disabled={disabled||!selected||unsupportedFormatting(selected)}/></React.Suspense>}
             onCreate={async(draft,files)=>{
               const owner=storageAccountKey();await flush();if(failed.current||owner!==storageAccountKey())throw Error('Saving needs attention. Your draft is kept.');
               const payload={...draft,title:draft.title||(!draft.body.trim()&&files.length?'Image note':'')};
@@ -2291,7 +2296,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               if(failed.current||owner!==storageAccountKey())throw Error('The note could not be saved. Your draft is kept.');
               pinUploadAttempts.current.delete(draft.id);return result.id;
             }}
-            renderEditor={id=>{pinboardScope.current=id;return <><OutlineView forceOutline positionKey="pinboard-editor" nodes={nodes} scope={id} search="" showCompleted readingSize={ap.size||16} editing={editing} caret={caret} disabled={disabled} assets={assets} media={doc.tables.media}
+            renderEditor={id=>{pinboardScope.current=id;return <><OutlineView forceOutline fitContent positionKey="pinboard-editor" nodes={nodes} scope={id} search="" showCompleted readingSize={ap.size||16} editing={editing} caret={caret} disabled={disabled} assets={assets} media={doc.tables.media}
               onEdit={value=>value?focus(value):setEditing(null)} onZoom={navigateTo} onToggle={id=>mutate(ns=>ns.map(n=>n.id===id?{...n,collapsed:!n.collapsed}:n))}
               onChange={changeBulletContent} onEditorChange={changeEditorContent} readCurrentNode={readCurrentNode} onCommand={command} onOutlinePaste={pasteAsOutline}
               onReady={e=>{editor.current=e;setActiveEditor(e);}} onMove={onMove} onTask={id=>mutate(ns=>ns.map(n=>n.id===id?{...n,taskState:n.taskState==='DONE'?'TODO':'DONE'}:n))}
@@ -2299,7 +2304,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               onImages={(id,files)=>{void attachImages(id,files);}} onImageDrop={(id,input)=>{void attachImages(id,input);}} onRemoveMedia={removeMedia} onResizeMedia={resizeMedia} onOccludeMedia={setOcclusionImage}
               onVisibleRows={ids=>{if(ids)outlineRows.current.set('pinboard:'+views.activePane,ids);else outlineRows.current.delete('pinboard:'+views.activePane);}}
             />
-              {selected&&<><SelectionFormatting editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)}/><MobileEditToolbar editor={activeEditor} disabled={disabled} formattingDisabled={unsupportedFormatting(selected)||!!selected.codeLanguage} blockStyle={selected.blockStyle||'paragraph'} onCommand={action=>command(action,selected.id,0,0)} onDone={()=>setEditing(null)} onImages={files=>{void attachImages(selected.id,files);}}/></>}
+              {selected&&<SelectionFormatting editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)}/>}
             </>;}}
           /></React.Suspense>
         ) : tab === "dashboard" ? (

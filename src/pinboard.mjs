@@ -66,14 +66,34 @@ export function pinBranch(doc,id){
  return result;
 }
 export const pinTitle=node=>editText(node,tagsInText(node.text).filter(pinTag).map(t=>({start:t.start,end:t.end,text:''})),marks,encode);
-export function createPinnedNote(doc,{id,title='',body='',checklist=false},make=()=>crypto.randomUUID()){
- const text=title.trim()||'Untitled note',lines=checklist?body.split('\n').filter(line=>line.trim()):body.trim()?[body]:[];
+/** Keep draft formatting aligned while the ordinary textarea owns typing. */
+export function editPinDraft(draft,text){
+ const before=draft.body||'';let start=0,end=before.length,tail=text.length;
+ while(start<end&&start<tail&&before[start]===text[start])start++;
+ while(end>start&&tail>start&&before[end-1]===text[tail-1]){end--;tail--;}
+ const next=editText({text:before,formatting:draft.bodyFormatting||''},[{start,end,text:text.slice(start,tail)}],marks,encode);
+ return {...draft,body:next.text,bodyFormatting:next.formatting};
+}
+export function formatPinDraft(draft,start,end,style){
+ if(!['BOLD','ITALIC','UNDERLINE','CODE'].includes(style))return draft;
+ const length=draft.body.length;start=Math.max(0,Math.min(length,start));end=Math.max(start,Math.min(length,end));if(start===end){start=0;end=length;}if(!end)return draft;
+ const prior=marks(draft.bodyFormatting||'',length),remove=prior.some(m=>m.style===style&&m.start<=start&&m.end>=end),next=[];
+ for(const m of prior){if(m.style!==style||m.end<=start||m.start>=end){next.push(m);continue;}if(m.start<start)next.push({...m,end:start});if(m.end>end)next.push({...m,start:end});}
+ if(!remove)next.push({start,end,style});return {...draft,bodyFormatting:encode(next)};
+}
+function draftRows({body='',bodyFormatting='',checklist=false}){
+ const rows=checklist?[...body.matchAll(/[^\n]+/g)].filter(m=>m[0].trim()).map(m=>({text:m[0],start:m.index})):body.trim()?[{text:body,start:0}]:[];
+ return rows.map(row=>{const prefix=checklist?row.text.match(/^\s*-?\s*\[[ xX]\]\s*/)?.[0]||'':'',start=row.start+prefix.length,end=row.start+row.text.length;
+ return {text:row.text.slice(prefix.length),taskState:checklist?(/^\s*-?\s*\[[xX]\]/.test(row.text)?'DONE':'TODO'):'NONE',formatting:encode(marks(bodyFormatting,body.length).filter(m=>m.end>start&&m.start<end).map(m=>({...m,start:Math.max(start,m.start)-start,end:Math.min(end,m.end)-start})))};});
+}
+export function createPinnedNote(doc,draft,make=()=>crypto.randomUUID()){
+ const {id,title='',body='',pinned=true,color=''}=draft,text=title.trim()||'Untitled note',rows=draftRows(draft);
  if(!title.trim()&&!body.trim())throw Error('Add some text or an image first.');
  const existing=doc.tables.bullets.find(n=>n.id===id);
- if(existing){const children=snapshotIndex(doc.tables.bullets).children.get(id)||[];if(pinTitle(existing).text.trim()!==text||children.length!==lines.length||children.some((n,i)=>n.text!==(checklist?lines[i].replace(/^\s*-?\s*\[[ xX]\]\s*/,''):lines[i])||(checklist&&n.taskState!==(/^\s*-?\s*\[[xX]\]/.test(lines[i])?'DONE':'TODO'))))throw Error('The earlier note is kept. This draft has changed; copy it before opening the existing note.');return {doc,id};}
- const capture=startInboxCapture(doc,id,text+' #pin');
- const nodes=[...capture.doc.tables.bullets,...lines.map((line,position)=>bullet(make(),{parentId:id,position,text:checklist?line.replace(/^\s*-?\s*\[[ xX]\]\s*/,''):line,taskState:checklist?(/^\s*-?\s*\[[xX]\]/.test(line)?'DONE':'TODO'):'NONE'}))];
- return {doc:patchPin(withNodes(capture.doc,nodes),id,{rank:freshRank(doc),archived:false}),id};
+ if(existing){const children=snapshotIndex(doc.tables.bullets).children.get(id)||[];if(pinTitle(existing).text.trim()!==pinTitle({text:text+(pinned?' #pin':''),formatting:''}).text.trim()||isPinned(existing)!==isPinned({text:text+(pinned?' #pin':'')})||pinPresentation(doc,id).color!==(PINBOARD_COLORS.includes(color)?color:'')||children.length!==rows.length||children.some((n,i)=>n.text!==rows[i].text||n.taskState!==rows[i].taskState||JSON.stringify(marks(n.formatting||'',n.text.length))!==JSON.stringify(marks(rows[i].formatting,rows[i].text.length))))throw Error('The earlier note is kept. This draft has changed; copy it before opening the existing note.');return {doc,id};}
+ const capture=startInboxCapture(doc,id,text+(pinned?' #pin':''));
+ const nodes=[...capture.doc.tables.bullets,...rows.map((row,position)=>bullet(make(),{parentId:id,position,...row}))];
+ return {doc:patchPin(withNodes(capture.doc,nodes),id,{rank:freshRank(doc),archived:false,color:PINBOARD_COLORS.includes(color)?color:''}),id};
 }
 export function togglePinCheck(doc,id){
  const idx=snapshotIndex(doc.tables.bullets),source=idx.byId.get(id)?.mirrorSourceId||id,node=idx.byId.get(source);

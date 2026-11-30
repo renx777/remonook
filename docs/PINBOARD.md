@@ -7,7 +7,7 @@ The same pins remain available in the sidebar.
 ## Try it
 
 1. Add `#pin` to a bullet, or choose **Pin to Pinboard** from its action menu.
-2. Open Pinboard. Each card shows its heading, up to eight child rows across two
+2. Open Pinboard. Each card shows its heading, up to 24 child rows across three
    levels, its source and one available local image. Open the card to edit its
    complete original branch. Checklists can also be checked directly on the card.
 3. Use the colour button for a gentle card tint. Drag the handle to reorder, or
@@ -18,8 +18,9 @@ The same pins remain available in the sidebar.
    and `#pin` stay intact. Restore it from the Archive section. **Unpin** removes
    the tag without deleting the source or its children.
 6. **Take a note…** creates an Inbox note, pinned here. Enter a heading and text,
-   optionally one checklist item per line or images. Closing a nonempty composer
-   saves it; **Keep draft** closes without insertion. Text drafts recover on this
+   optionally a checklist, images, colour and text formatting. Checklist Enter splits
+   an item, Backspace removes an empty item, and multiline paste creates items. Capture expands in place. **Close**, Escape or clicking outside saves a nonempty
+   composer; **More → Keep draft** closes without insertion. Text drafts recover on this
    device after reload. Selected files stay in memory: save before leaving.
 
 Use **Open original** to navigate to the normal note. Ordinary save, undo, offline
@@ -45,7 +46,7 @@ theme/bullet tokens. Full backups preserve presentation; legacy Android exports
 report their inability to include it.
 
 Drafts use `accountLocalKey('pinboard-draft')`; account/workspace transitions remount
-the app. Only text, title and checklist mode are recoverable. An insertion failure
+the app. Title, text, formatting, checklist mode, pin and colour choices are recoverable. An insertion failure
 keeps the draft; retries recognize the existing note and do not duplicate it.
 Attachments use the normal validation, budget and durable save paths. Save errors
 remain visible and never imply pending edits are synchronized.
@@ -64,7 +65,12 @@ required. Follow ENVIRONMENTS.md before replacing an active staging branch.
 
 Synthetic guest notes, captured by the acceptance script:
 
-- [Desktop board, light](pinboard/desktop-light.png)
-- [Phone board, dark](pinboard/phone-dark.png)
-- [Desktop branch editor](pinboard/desktop-editor.png)
-- [Phone branch editor](pinboard/phone-editor.png)
+- [Desktop board, light](pinboard-reference/desktop-light.png)
+- [Phone board, dark](pinboard-reference/phone-dark.png)
+- [Desktop branch editor](pinboard-reference/desktop-editor.png)
+- [Phone branch editor](pinboard-reference/phone-editor.png)
+
+- [Expanded inline capture](pinboard-reference/desktop-composer.png)
+- [Phone inline capture](pinboard-reference/phone-composer.png)
+
+See [PINBOARD-REFERENCE.md](PINBOARD-REFERENCE.md) for the reference design analysis.
