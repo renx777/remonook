@@ -68,7 +68,7 @@ export const SYSTEM_TAGS = [
   ['#review', 'Turn this bullet into a flashcard'],
   ['#today', "Set this bullet's date to today"],
   ['#tomorrow', "Set this bullet's date to tomorrow"],
-  ['#pin', 'Pin this bullet to the sidebar'],
+  ['#pin', 'Show this bullet and its children on Pinboard'],
   ['#todo', 'Add a checkbox'],
   ['#done', 'Strike the bullet through'],
   ['#imp', 'Ring the bullet in red'],

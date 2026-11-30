@@ -5,6 +5,7 @@ import {Inbox as InboxIcon,Shapes,Bold,Italic,Underline,Strikethrough,CodeXml,Ey
 // theme color and decorative accessibility contract. Other icons stay unchanged.
 const lucideIcons:Record<string,LucideIcon>={inbox:InboxIcon,bold:Bold,italic:Italic,underline:Underline,strike:Strikethrough,code:CodeXml,mask:EyeOff,sketch:PencilLine,clearFormat:RemoveFormatting,format:Type,insert:ImagePlus,connections:Waypoints,organize:ListTree,learn:GraduationCap,link:Link,backlinks:CornerDownLeft,mirror:PanelsLeftRight,indent:IndentIncrease,outdent:IndentDecrease,numbered:ListOrdered,quote:TextQuote,equation:Sigma,diagram:Workflow,table:Table2,categoryBack:ChevronLeft,canvas:Shapes};
 const paths: Record<string, string> = {
+  pin:"M16 3l5 5-3 1-4 5 1 3-2 2-4-4-6 6 6-6-4-4 2-2 3 1 5-4 1-3",
   office:"M4 22V4h12v18M16 10h4v12M2 22h20M8 8h4M8 12h4M8 16h4M9 22v-3h2v3",
   camera: "M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm8 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8",
   dashboard: "M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z",
