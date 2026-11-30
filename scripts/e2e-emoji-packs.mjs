@@ -170,6 +170,9 @@ try {
     await picker.getByRole("combobox", { name: "Search emoji" }).fill("1f600");
     await picker.getByRole("button", { name: "Insert", exact: true }).click();
     await picker.waitFor({ state: "hidden" });
+    // Insertion hides the picker before its async save restores the editor.
+    // Match the online path above: Escape must reach the re-enabled editor.
+    await row.locator('.tiptap[contenteditable="true"]:focus').waitFor();
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
     assert.equal(
