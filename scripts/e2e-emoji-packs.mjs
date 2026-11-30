@@ -160,7 +160,15 @@ try {
     );
     assert.ok(assets.some((a) => a.path === "emoji/twemoji_1f600.svg"));
     assert.ok(assets.some((a) => a.path === "emoji/openmoji_1f600.svg"));
+    // Routing disables the HTTP cache. Wait for the offline app shell, then
+    // navigate under its control before asking a fresh editor to load chunks.
+    // The fresh-offline-session test below uses the same readiness contract.
+    await page.evaluate(() => {
+      void navigator.serviceWorker.ready.then(() => { globalThis.offlineShellReady = true; });
+    });
+    await page.waitForFunction(() => globalThis.offlineShellReady, null, {timeout: 90000});
     await page.reload();
+    assert.equal(await page.evaluate(() => !!navigator.serviceWorker.controller), true, 'Offline reuse is controlled by the installed app shell');
     await row.waitFor();
     await row.locator(".static-emoji.is-ready").first().waitFor();
     const before = requests.filter((u) => /\/1[fF]600\.svg$/.test(u)).length;
