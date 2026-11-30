@@ -107,3 +107,8 @@ jobs:
         env:
           EMOJI_URL: https://staging.remonook.com
         run: node scripts/e2e-emoji-packs.mjs
+
+      - name: Verify command search on deployed staging
+        env:
+          COMMAND_URL: https://staging.remonook.com
+        run: node scripts/e2e-command-search.mjs

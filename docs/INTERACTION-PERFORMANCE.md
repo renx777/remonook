@@ -201,3 +201,47 @@ initial module parsing and evaluation work.
   returning to the top and retaining an editor outside the viewport.
 - Real Android/iOS WebView timings, PDF rasterization and field Core Web Vitals
   remain separate measurement work. These checks use desktop Chromium.
+
+## Command search follow-up — 30 November 2026
+
+Profiling the 6,000-note command palette found repeated focus/scroll work during
+modal opening, unnecessary full-text preparation for an empty query, and complete
+long note bodies being rendered into visually truncated result labels.
+
+Command search now uses a native modal dialog where supported, with the existing
+Radix fallback. Focus uses native autofocus and an explicit prevent-scroll
+fallback; Escape, phone Back, busy dismissal, focus restoration and handoff to
+another modal retain their normal behavior. The selected option is explicitly
+linked to the search combobox for assistive technology.
+
+An empty query counts nonblank notes and returns the first 40 in existing storage
+order without building a full-text index or starting a worker. Default rows are
+deferred until after the input and actions commit. Deferred rows are scoped to
+the current note snapshot; explicit queries never display unrelated default
+results. Search continues across complete note bodies, while displayed labels
+are bounded to 240 characters plus an ellipsis without splitting surrogate pairs.
+The immutable snapshot index supplies note lookup. Worker tests cover stale
+queries, changed snapshots, cancellation, load failure after clearing input, and
+recovery without letting an old worker retire a new one.
+
+### Controlled comparison
+
+Baseline `a34af58` and this follow-up use the same guest fixture, 1440 × 1000
+viewport, four openings, 4× CPU throttle and blocked service workers. Input focus
+and first default-note readiness are measured on animation frames, separately.
+
+| Measurement | Baseline | Follow-up |
+| --- | ---: | ---: |
+| Cold input focus | 222.1 ms | 113.7 ms |
+| Cold default notes ready | 360.0 ms | 240.3 ms |
+| Median of three repeat openings: input focus | 135.1 ms | 57.1 ms |
+| Median of three repeat openings: notes ready | 223.3 ms | 117.6 ms |
+
+These are controlled lab samples, not field INP or physical-phone timings.
+`scripts/e2e-command-search.mjs` reproduces the benchmark with
+`COMMAND_BENCHMARK=1`, and otherwise checks desktop/light and phone/dark guest
+sessions: empty-query worker avoidance, keyboard navigation, selected-option
+linkage, long-body search, original text preservation, source opening, Escape,
+phone Back, focus restoration and modal handoff. The staging workflow runs the
+functional checks against the deployed frontend. Component tests also cover
+fallback dialog focus and moving the native dialog between portal containers.
