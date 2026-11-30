@@ -113,6 +113,7 @@ export function superCreationRow(raw){try{if(typeof raw!=='string'||raw.length>5
 export function superCreationActor(id,raw){let h=14695981039346656037n;for(const c of 'supertag-v1\n'+id+'\n'+raw){h^=BigInt(c.codePointAt(0));h=BigInt.asUintN(64,h*1099511628211n);}return Number(h&((1n<<52n)-1n))+2**52;}
 // Frozen v1 identity: bounded even for deeply nested generated notes.
 function stableId(...parts){let a=14695981039346656037n,b=7809847782465536322n;for(const c of JSON.stringify(parts)){const n=BigInt(c.codePointAt(0));a=BigInt.asUintN(64,(a^n)*1099511628211n);b=BigInt.asUintN(64,(b^n)*14029467366897019727n);}return 'st:'+a.toString(16).padStart(16,'0')+b.toString(16).padStart(16,'0');}
+export function newSupertagId(key,doc){key=tagKey(String(key).trim());for(let generation=0;;generation++){const id=generation?stableId('tag-definition-v1',key,generation):stableId('tag-definition-v1',key),entry=superStore(doc||{})?.tags?.[id];if(!entry||resolve({...entry,id}).key===key)return id;}}
 const generated=(id,data)=>{const row=bullet(id,data);return {...row,supertagSeed:JSON.stringify({v:1,row})};};
 function traitsBlock(nodes,id){return nodes.find(n=>n.parentId===id&&block(n));}
 function ensureBlock(nodes,id){let b=traitsBlock(nodes,id);if(!b){b=generated(stableId(id,'traits'),{parentId:id,position:-1,text:'Traits'});b={...b,traitsBlock:true};nodes.push(b);}return b;}
@@ -183,11 +184,11 @@ export function renameSupertags(doc,from,to){let next=doc;for(const t of superRe
 /** @returns {any} */
 export function superFromNote(doc,id,key,make=uid){
  const reg=superRegistry(doc),n=snapshotIndex(doc.tables.bullets).byId.get(id);if(!n)throw Error('This note was removed.');let next=doc;const idx=snapshotIndex(doc.tables.bullets),fields=[];
- for(const b of (idx.children.get(n.mirrorSourceId||id)||[]).filter(block))for(const r of idx.children.get(b.id)||[]){const row=superRow(r);if(!row)continue;const matches=reg.fields.filter(f=>keyOf(f.name)===keyOf(row.name));const field=matches.length===1?matches[0]:{id:make(),name:row.name,type:'text'};if(!reg.fieldById.has(field.id))next=saveSuperField(next,field.id,field,make);fields.push({id:field.id});}
+ for(const b of (idx.children.get(n.mirrorSourceId||id)||[]).filter(block))for(const r of idx.children.get(b.id)||[]){const row=superRow(r);if(!row)continue;const matches=reg.fields.filter(f=>keyOf(f.name)===keyOf(row.name));const field=matches.length===1?matches[0]:{id:stableId('example-field-v1',tagKey(key),keyOf(row.name)),name:row.name,type:'text'};if(!reg.fieldById.has(field.id))next=saveSuperField(next,field.id,field,make);fields.push({id:field.id});}
  const owner=n.mirrorSourceId||id,branch=[],pending=[...(idx.children.get(owner)||[])].reverse();
  while(pending.length){const child=pending.pop();if(block(child))continue;if(child.mirrorSourceId||doc.tables.media.some(m=>m.bulletId===child.id))throw Error('Use a text-only note as a supertag template. Images and mirrors stay in the original note.');branch.push(child);if(branch.length>300)throw Error('Use up to 300 template bullets.');pending.push(...[...(idx.children.get(child.id)||[])].reverse());}
  const keys=new Map(branch.map((x,i)=>[x.id,'note-'+i])),template=branch.map(x=>({key:keys.get(x.id),parent:x.parentId===owner?null:keys.get(x.parentId),text:x.text.replace(/\[\[([^|]+)\|([^\]]+)\]\]/g,(raw,label,target)=>keys.has(target)?`[[${label}|@template/${keys.get(target)}]]`:raw),formatting:x.formatting||'',...Object.fromEntries(['kind','listType','blockStyle','taskState','codeLanguage'].filter(k=>x[k]!==undefined).map(k=>[k,x[k]]))}));
- const tid=make();return {id:tid,doc:saveSupertag(next,tid,{key:tagKey(key),fields,parents:[],template,actions:[]},make)};
+ const tid=newSupertagId(key,next);return {id:tid,doc:saveSupertag(next,tid,{key:tagKey(key),fields,parents:[],template,actions:[],archived:false},make)};
 }
 /** @returns {any} */
 export function runSuperAction(doc,ids,tagId,actionId){
@@ -219,6 +220,6 @@ export function importSuperDefinitions(doc,store,nodes){
 }
 /** @returns {any} */
 export function installSuperStarter(doc,key,make=uid){const s=SUPER_STARTERS[key];if(!s)throw Error('Unknown starter');const existing=superRegistry(doc).byKey.get(key);if(existing)return {doc,id:existing.id};let next=doc;const fields=[];
- for(const [name,type,options,def]of s.fields){let f=superRegistry(next).fields.find(f=>f.name===name&&f.type===type&&JSON.stringify(f.options||[])===JSON.stringify(options||[]));if(!f){f={id:make(),name,type,options:options||[]};next=saveSuperField(next,f.id,f,make);}fields.push({id:f.id,...(def?{default:def}:{})});}
- const id=make();return {id,doc:saveSupertag(next,id,{key,fields,parents:[],template:s.template||[],actions:[]},make)};
+ for(const [name,type,options,def]of s.fields){let f=superRegistry(next).fields.find(f=>f.name===name&&f.type===type&&JSON.stringify(f.options||[])===JSON.stringify(options||[]));if(!f){f={id:stableId('starter-field-v1',name,type,options||[]),name,type,options:options||[],archived:false};next=saveSuperField(next,f.id,f,make);}fields.push({id:f.id,...(def?{default:def}:{})});}
+ const id=newSupertagId(key,next);return {id,doc:saveSupertag(next,id,{key,fields,parents:[],template:s.template||[],actions:[],archived:false},make)};
 }

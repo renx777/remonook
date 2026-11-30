@@ -14,6 +14,11 @@ unknown definitions are ignored by the feature, never removed from the workspace
 Tag removal and schema changes preserve note content. Existing legacy NookTraits
 and noteProperties stores are not migrated or overwritten.
 
+Initial tag identities and starter-field identities are deterministic, so
+installing the same starter on two offline devices creates one definition.
+Renames retain identity; recreating an old name allocates a new deterministic
+generation rather than taking over the renamed definition.
+
 Trait rows carry `traitFieldId`; generated bullets carry an immutable
 `supertagSeed` version-one creation record. Deterministic generated IDs and frozen
 Yjs initial updates prevent duplicate initial text on offline simultaneous
