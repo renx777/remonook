@@ -1,3 +1,4 @@
+import {ViewMemoryContext} from './ViewMemory';
 import {revealOutlineCaret,editingScrollTop} from './outline-caret.mjs';
 import {viewportRows} from './outline-viewport.mjs';
 import {CitationTools} from './CitationTools';
@@ -35,6 +36,7 @@ import {searchMatcher} from "./search.mjs";
 import { readerSelection } from "./outline-selection";
 import { bulletColorOf } from "./BulletColors";
 type Props = {
+  positionKey?:string;
   hideTitle?: boolean;
   /** Size the canvas to its rows so a parent page can scroll it (short outlines only). */
   fitContent?: boolean;
@@ -87,6 +89,12 @@ const SELECTION_AI = [
 ] as const;
 
 export function OutlineView(p: Props) {
+  return <OutlineCanvas key={JSON.stringify([p.positionKey||'',p.scope])} {...p}/>;
+}
+function OutlineCanvas(p:Props){
+  const memory=useContext(ViewMemoryContext),memoryKey=JSON.stringify(['outline',p.positionKey||'',p.scope]);
+  const restored=useRef(memory?.get(memoryKey));
+
   const {times}=useContext(SearchContext);
   const tagSettings=useContext(TagSettingsContext);
   const music=useMusic(),galleryContext=useContext(GalleryContext);
@@ -145,9 +153,9 @@ export function OutlineView(p: Props) {
   const visibleRowIds=useMemo(()=>collectionActive?[]:rs.map(row=>row.bullet.id),[rs,collectionActive]);
   useLayoutEffect(()=>{p.onVisibleRows?.(visibleRowIds);return()=>p.onVisibleRows?.(null);},[p.onVisibleRows,visibleRowIds]);
   const scroller = useRef<HTMLDivElement>(null),
-    [view, setView] = useState({ top: 0, height: 600, width: 800 }),
+    [view, setView] = useState<{top:number;height:number;width:number}>(restored.current?.search===p.search?{...restored.current.view,top:restored.current.top}:{ top: 0, height: 600, width: 800 }),
     [measure, setMeasure] = useState(0),
-    heights = useRef(new Map<string, number>()),
+    heights = useRef(new Map<string, number>((restored.current?.size===readingSize?restored.current.rows||[]:[]).filter(([id,n]:[string,Node,number])=>idx.byId.get(id)===n).map(([id,,height]:[string,Node,number])=>[id,height]))),
     estimates = useRef(new WeakMap<Node,{available:number;size:number;attached:boolean;height:number}>()),
     bounds = useRef(new Map<string, HTMLElement>()),
     [drag, setDrag] = useState<{
@@ -267,11 +275,21 @@ export function OutlineView(p: Props) {
       return item;
     });
   }, [rs, view.width, measure, mediaByNode, scopedNode, headerHeight, readingSize, p.hideTitle]);
+  const measuredBaseline=useRef(idx.byId);
+  const remembered=useRef({view,search:p.search,layout,size:readingSize});
+  remembered.current={view,search:p.search,layout,size:readingSize};
+  useLayoutEffect(()=>()=>{
+    const current=remembered.current;
+    const top=scroller.current?.scrollTop||0,anchor=current.layout.find(row=>row.top+row.height>top);
+    memory?.set(memoryKey,{view:current.view,search:current.search,size:current.size,top,anchor:anchor?{id:anchor.bullet.id,offset:top-anchor.top}:null,rows:[...heights.current].map(([id,height])=>[id,measuredBaseline.current.get(id),height])});
+  },[]);
   const nextTop = layout.length
     ? layout.at(-1)!.top + layout.at(-1)!.height
       : p.hideTitle ? 0 : scopedNode ? headerHeight : 44;
   const total = nextTop + rowHeight;
-  useEffect(() => { heights.current.clear(); setMeasure(value => value + 1); }, [readingSize]);
+  const previousSize=useRef(readingSize);
+  useEffect(() => { if(previousSize.current===readingSize)return;previousSize.current=readingSize;heights.current.clear();setMeasure(value=>value+1); }, [readingSize]);
+  useLayoutEffect(()=>{if(scroller.current&&restored.current?.search===p.search){const saved=restored.current,anchor=layout.find(row=>row.bullet.id===saved.anchor?.id),top=anchor?anchor.top+saved.anchor.offset:saved.top;saved.top=top;scroller.current.scrollTop=top;setView(v=>({...v,top}));}},[]);
   // Keep a buffered window until the viewport approaches its edge. Native scrolling
   // continues every frame without reconciling the entire row tree for every pixel.
   const renderedTop = useRef(view.top);
@@ -361,7 +379,8 @@ export function OutlineView(p: Props) {
     return()=>{cancelAnimationFrame(frame);window.visualViewport?.removeEventListener('resize',resized);};
   }, [p.editing,view.height,view.width]);
   useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = 0;
+    if (scroller.current) scroller.current.scrollTop = restored.current?.search===p.search?restored.current.top:0;
+    restored.current=null;
   }, [p.scope, p.search, viewMode]);
   useEffect(() => {
     if (!drag) return;

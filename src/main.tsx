@@ -1,3 +1,4 @@
+import {ViewMemoryContext,useViewMemoryStore} from './ViewMemory';
 import {useWorkspaceOverlays, WorkspaceOverlaySurface} from './WorkspaceOverlays';
 import {PortabilityTools} from './HistoryPortability';
 import {BackgroundReminders} from './BackgroundReminders';
@@ -193,7 +194,7 @@ import {
   getLocalDateString,
   formatDatePill,
   parseLocalDate,
-  ensureCalendarHierarchy,
+  ensureCalendarHierarchy, repairCalendarHierarchy,
 } from "./CalendarView";
 import { unsupportedFormatting, toEditor } from "./editor";
 import { Icon } from "./icons";
@@ -291,6 +292,7 @@ const InboxView=React.lazy(()=>import('./InboxView').then(m=>({default:m.InboxVi
 const DiagramEditor=React.lazy(()=>import('./DiagramEditor').then(m=>({default:m.DiagramEditor})));
 const DrawingEditor=React.lazy(()=>import('./DrawingEditor').then(m=>({default:m.DrawingEditor})));
 export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
+  const viewMemory=useViewMemoryStore(storageAccountKey());
   const breadcrumbs = useRef<HTMLDivElement>(null);
   const systemDark = useSystemDark();
   const {store: overlayStore, dialog, setDialog, setSettingsPanel, setSettingsList, setViewMenu} = useWorkspaceOverlays();
@@ -423,10 +425,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         // Older daily pages may still live at the outline root. Preserve their
         // identities and content while attaching them to the Calendar tree.
         const originalCalendarNodes = initial.tables.bullets as Node[];
-        let calendarNodes = originalCalendarNodes;
-        for (const node of calendarNodes.filter(n => /^journal-\d{4}-\d{2}-\d{2}$/.test(n.id))) {
-          calendarNodes = ensureCalendarHierarchy(calendarNodes, node.id.slice(8)).nodes;
-        }
+        const calendarNodes = repairCalendarHierarchy(originalCalendarNodes);
         if (calendarNodes.length !== originalCalendarNodes.length || calendarNodes.some((n, i) => n !== originalCalendarNodes[i])) {
           initial = await save(initial, withNodes(initial, calendarNodes), "calendar hierarchy upgrade");
         }
@@ -666,7 +665,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     const el = breadcrumbs.current;
     if (el) el.scrollLeft = el.scrollWidth;
   }, [scope, tab, calendarDate, outlineScopes]);
-  const notesCatalog=React.useMemo(()=>doc&&(tab==='notes'||dedicatedOutline)?noteCatalog(doc):null,[tab,dedicatedOutline,doc?.tables.bullets,doc?.tables.decks,doc?.web.mcqs,doc?.web.bookmarkNoteRoots,doc?.web.readingNoteRoots]);
+  const readNotesCatalog=React.useMemo(()=>{let cached:ReturnType<typeof noteCatalog>|null=null;return()=>cached??=noteCatalog(doc!);},[doc?.tables.bullets,doc?.tables.decks,doc?.web.mcqs,doc?.web.bookmarkNoteRoots,doc?.web.readingNoteRoots]);
+  const notesCatalog=doc&&(tab==='notes'||dedicatedOutline)?readNotesCatalog():null;
   const ordinaryProjection=React.useMemo(()=>notesCatalog?ordinaryNoteProjection(notesCatalog,editing):null,[notesCatalog,editing]);
   const notesFilterCounts=React.useMemo(()=>notesCatalog?.counts(views.active.global&&views.active.search?null:views.active.scope)||{},[notesCatalog,views.active.scope,views.active.global,views.active.search]) as Record<string,number>;
   const notesFilterRoots=React.useMemo(()=>notesCatalog?Object.fromEntries(outlinePanes.map(pane=>{
@@ -1982,9 +1982,9 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                 className={tab === id ? "nav-active" : ""}
                 aria-current={tab === id ? "page" : undefined}
                 onClick={() => {
-                  if(id==='mindmap')setMindmapTarget(null);setTab(id);
-                  if (id === "notes") { setScope(null); setSearch(""); }
-                  setEditing(null);
+                  if(id==='mindmap')setMindmapTarget(null);
+                  if(id==='notes'&&tab==='notes'){setScope(null);setSearch('');}
+                  setTab(id);setEditing(null);
                   void flush();
                 }}
               >
@@ -2003,7 +2003,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       </aside>
   );
   return (
-    <NoteMetadataContext.Provider value={{doc,disabled,save:saveTraits,saveAssets:saveTraitsAssets,getAssets:()=>assetsRef.current,scope:storageAccountKey(),studying:tab==='study',openNote:id=>navigateTo(id),trash:ids=>removeMultiple(ids),undo:()=>undo(),properties:id=>openPkm('properties',id),templates:id=>openPkm('templates',id)}}><GoogleTasksProvider key={cloudUser?.uid||'guest'} user={cloudUser} onSignIn={()=>accountAction()}><ReadingSources.Provider value={readingSourceValue}><MusicProvider assets={assets}><GalleryContext.Provider value={{doc,onPreviewDetails:disabled?undefined:async(id,url,details)=>{if(failed.current)throw Error('Saving needs attention. Your details remain in this form.');const next=saveCardDetails(docRef.current!,id,url,details);if(next!==docRef.current)commit(next);await flush();if(failed.current)throw Error('Could not save on this device. Your details remain in this form.');},onAdd:disabled?undefined:id=>{mediaTarget.current=id;imageInput.current?.click();}}}><TableContext.Provider value={disabled?null:(id,text)=>mutate(ns=>ns.map(n=>n.id===id?{...n,text}:n))}><SearchContext.Provider value={{times:doc.web.noteTimes||{}}}><VisualToolsContext.Provider value={disabled?{}:{diagram:openDiagram,drawing:openDrawing,ocr:extractImageText}}>
+    <ViewMemoryContext.Provider value={viewMemory}><NoteMetadataContext.Provider value={{doc,disabled,save:saveTraits,saveAssets:saveTraitsAssets,getAssets:()=>assetsRef.current,scope:storageAccountKey(),studying:tab==='study',openNote:id=>navigateTo(id),trash:ids=>removeMultiple(ids),undo:()=>undo(),properties:id=>openPkm('properties',id),templates:id=>openPkm('templates',id)}}><GoogleTasksProvider key={cloudUser?.uid||'guest'} user={cloudUser} onSignIn={()=>accountAction()}><ReadingSources.Provider value={readingSourceValue}><MusicProvider assets={assets}><GalleryContext.Provider value={{doc,onPreviewDetails:disabled?undefined:async(id,url,details)=>{if(failed.current)throw Error('Saving needs attention. Your details remain in this form.');const next=saveCardDetails(docRef.current!,id,url,details);if(next!==docRef.current)commit(next);await flush();if(failed.current)throw Error('Could not save on this device. Your details remain in this form.');},onAdd:disabled?undefined:id=>{mediaTarget.current=id;imageInput.current?.click();}}}><TableContext.Provider value={disabled?null:(id,text)=>mutate(ns=>ns.map(n=>n.id===id?{...n,text}:n))}><SearchContext.Provider value={{times:doc.web.noteTimes||{}}}><VisualToolsContext.Provider value={disabled?{}:{diagram:openDiagram,drawing:openDrawing,ocr:extractImageText}}>
     <TagSettingsContext.Provider value={tagSettings}><ConnectionContext.Provider value={{nodes,onOpenPane:openPane,onNavigate:id=>navigateTo(id),onTag:tag=>{navigateTo(null);setSearch(tag);},onMirror:mirrorHere,onPinTag:(key,pinned)=>saveTagSetting(key,{pinned:pinned||null})}}>
     <EmojiProvider emojis={doc.tables.emojis} assets={assets} animate={doc.preferences.appearance.animateEmojis !== false} onInsert={async (item, id, start, end) => {
       emojiTarget.current = { id, start, end };
@@ -2182,6 +2182,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               rootIds={notesFilterRoots?.[pane.id]||null}
               excludedIds={notesFilter==='notes'&&!pane.scope&&!pane.search?ordinaryProjection?.excluded:undefined}
               nodes={pane.id==='main'?nodes:paneSnapshot(nodes,pane.collapsed)}
+              positionKey={tab+":"+pane.id}
               scope={pane.global&&pane.search?null:pane.scope}
               search={pane.search}
               showCompleted={pane.completed??showCompleted}
@@ -2209,7 +2210,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               onZoom={(id) => {
                 views.setActivePane(pane.id);if(dedicatedOutline)setOutlineScopes(value=>({...value,[tab]:id}));else views.navigate(pane.id,id);setEditing(null);
               }}
-              onMindmap={(id)=>{setViewOutlines(value=>({...value,mindmap:false}));setMindmapTarget(id);setTab('mindmap');setScope(id);setEditing(null);}}
+              onMindmap={(id)=>{setViewOutlines(value=>({...value,mindmap:false}));setMindmapTarget(id);setTab('mindmap');setEditing(null);}}
               onOpenPane={openPane}
               onToggle={id=>{if(pane.id==='main')mutate(ns=>ns.map(n=>n.id===id?{...n,collapsed:!n.collapsed}:n));else views.update(pane.id,{collapsed:{...pane.collapsed,[id]:!(pane.collapsed[id]??idx.byId.get(id)?.collapsed)}});}}
               onChange={changeBulletContent}
@@ -2314,7 +2315,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             onZoom={id=>navigateTo(id)}
             onMindmap={(id) => {
               setViewOutlines(value=>({...value,mindmap:false}));
-              setMindmapTarget(id);setScope(id);
+              setMindmapTarget(id);
               setTab("mindmap");
               setEditing(null);
               setSearch("");
@@ -2950,7 +2951,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     </div>
     </EmojiProvider>
     </ConnectionContext.Provider></TagSettingsContext.Provider>
-    </VisualToolsContext.Provider></SearchContext.Provider></TableContext.Provider></GalleryContext.Provider></MusicProvider></ReadingSources.Provider></GoogleTasksProvider></NoteMetadataContext.Provider>
+    </VisualToolsContext.Provider></SearchContext.Provider></TableContext.Provider></GalleryContext.Provider></MusicProvider></ReadingSources.Provider></GoogleTasksProvider></NoteMetadataContext.Provider></ViewMemoryContext.Provider>
   );
 }
 export const appRoot = createRoot(document.getElementById("root")!);

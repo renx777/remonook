@@ -117,3 +117,11 @@ jobs:
         env:
           EDITING_URL: https://staging.remonook.com
         run: node scripts/e2e-large-note-editing.mjs
+
+      - name: Verify view switching and startup on deployed staging
+        env:
+          VIEW_URL: https://staging.remonook.com
+          VIEW_ACCEPTANCE: '1'
+        run: |
+          node scripts/e2e-view-performance.mjs
+          VIEW_PHONE=1 node scripts/e2e-view-performance.mjs

@@ -1,3 +1,4 @@
+import {useRememberedScroll} from './ViewMemory';
 import * as Popover from "@radix-ui/react-popover";
 import type { ClipboardInput } from "./clipboard";
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -133,6 +134,35 @@ export function ensureCalendarHierarchy(nodes: Node[], dateStr: string): { nodes
   return { nodes: list, dayId };
 }
 
+/** Skip already attached daily pages without repeatedly copying/searching the notebook. */
+export function repairCalendarHierarchy(nodes:Node[]):Node[]{
+ let list=nodes;
+ let slots=new Map<string,number>(),children=new Map<string|null,Node[]>(),root:Node|undefined=nodes.find(n=>n.id==='cal-root'||(n.parentId===null&&/^(?:🗓️?|📆|📅)?\s*Calendar$/i.test(n.text.trim())));
+ const years=new Map<string,Node|undefined>(),months=new Map<string,Node|undefined>();
+ const rebuild=()=>{
+  slots=new Map();children=new Map();years.clear();months.clear();
+  list.forEach((node,i)=>{slots.set(node.id,i);const siblings=children.get(node.parentId)||[];siblings.push(node);children.set(node.parentId,siblings);});
+  root=list.find(n=>n.id==='cal-root'||(n.parentId===null&&/^(?:🗓️?|📆|📅)?\s*Calendar$/i.test(n.text.trim())));
+ };
+ const first=(a:Node|undefined,b:Node|undefined)=>!a?b:!b?a:slots.get(a.id)!<slots.get(b.id)!?a:b;
+ const byId=(id:string)=>{const at=slots.get(id);return at===undefined?undefined:list[at];};
+ rebuild();
+ for(const original of nodes){
+  if(!/^journal-\d{4}-\d{2}-\d{2}$/.test(original.id))continue;
+  const date=original.id.slice(8),[year,month]=date.split('-');
+  if(!years.has(year))years.set(year,first(byId('cal-year-'+year),root?children.get(root.id)?.find(n=>n.text===year):undefined));
+  const y=years.get(year),key=year+'-'+month;
+  if(!months.has(key)){
+   const name=['january','february','march','april','may','june','july','august','september','october','november','december'][Number(month)-1];
+   months.set(key,first(byId('cal-month-'+key),y?children.get(y.id)?.find(n=>n.text.toLowerCase()===name):undefined));
+  }
+  const m=months.get(key),day=byId(original.id);
+  if(root&&y&&m&&day&&(y.parentId as string|null)===root.id&&(m.parentId as string|null)===y.id&&(day.parentId as string|null)===m.id)continue;
+  list=ensureCalendarHierarchy(list,date).nodes;rebuild();
+ }
+ return list;
+}
+
 const MONTH_NAMES_SHORT = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
@@ -191,6 +221,7 @@ type CalendarViewProps = {
 };
 
 export function CalendarView(props: CalendarViewProps) {
+  const pageScroll=useRememberedScroll('calendar:'+props.selectedDate);
   const { selectedDate, onSelectDate, nodes, onAddBullet } = props;
   const [popoverOpen, setPopoverOpen] = useState(false);
   // The right column (month and agenda) can be hidden for a wider day page; remembered per device.
@@ -408,7 +439,7 @@ export function CalendarView(props: CalendarViewProps) {
   );
   return (
     <Popover.Root open={popoverOpen} onOpenChange={setPopoverOpen}><div className={`calendar-view ${props.aside?'cal2':props.autoOpen===false?'has-workdays':''}${props.aside&&!asideExpanded?' cal2-aside-hidden':''}`}>
-      {props.aside?<><div className="cal2-page">
+      {props.aside?<><div ref={pageScroll} className="cal2-page">
       <div className="calendar-header-row cal2-header">
         <div className="calendar-title-wrap">
           <span className="calendar-prefix">{relativePrefix.replace(/,\s*$/,'')}</span>

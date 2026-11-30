@@ -1,3 +1,4 @@
+import {useRememberedState} from './ViewMemory';
 import {EmojiText} from './AnimatedEmoji';
 import {CardDetailsButton} from './CardDetailsDialog';
 import {cardDetails} from './card-details.mjs';
@@ -79,9 +80,10 @@ async function addCollectionNote(ctx:MetadataContext|null,parent:string,names:st
  if(!ctx?.save||ctx.disabled)return;let id='';await ctx.save(d=>{const r=newSmartCollectionItem(d,parent,names);id=r.id;return r.doc;});if(id)onOpen(id);
 }
 export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentId,extras}:{doc:Workspace;parentId?:string;nodes:Node[];mode:string;assets:Map<string,Blob>;onOpen:(id:string)=>void;onAdd?:()=>void;extras?:ReactNode}){
- const [search,setSearch]=useState('');
+ const stateKey='collection:'+parentId+':'+mode;
+ const [search,setSearch]=useRememberedState(stateKey+':search','');
  const metadata=useContext(NoteMetadataContext),[addError,setAddError]=useState('');
- const [paging,setPaging]=useState({key:'',limit:24}),idx=useMemo(()=>snapshotIndex(doc.tables.bullets),[doc.tables.bullets]);
+ const [paging,setPaging]=useRememberedState(stateKey+':paging',{key:'',limit:24}),idx=useMemo(()=>snapshotIndex(doc.tables.bullets),[doc.tables.bullets]);
  // A Traits block describes the collection itself, so it is not one of its items.
  const parent=parentId||all[0]?.parentId||'';
  const view=(parent?traitView(doc,parent):traitView(doc,'')) as unknown as View;

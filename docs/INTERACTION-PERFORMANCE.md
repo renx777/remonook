@@ -327,3 +327,78 @@ Release verification: final staging build and all 857 tests passed locally and
 in CI. The staging workflow passed every hosted acceptance step and all 22 sync
 checks, preserving 5,186/5,186 baseline notes. See the release record in
 ENVIRONMENTS.md for the exact application commit and workflow links.
+
+## Startup and returning to views — 30 November 2026
+
+The startup audit used a durable guest notebook containing 6,000 ordinary root
+notes, 80 tags and 365 daily pages already attached to the Calendar hierarchy.
+Each saved daily page previously ran the full hierarchy helper again: array
+copies, repeated searches and date formatting happened even when no repair was
+needed. The batch repair now indexes candidates once and skips valid chains.
+Legacy/detached pages still use the existing repair behavior; differential tests
+cover alias roots, competing canonical nodes and preserving custom headings.
+A valid notebook returns its original bullet array without a migration copy.
+
+Notes now retains its lazy catalog across view switches until its actual data
+dependencies change. Returning to Notes from another view restores the current
+branch instead of forcing the root. Explicit breadcrumb navigation still returns
+to the root; clicking the already active desktop Notes destination also does so.
+
+An account-scoped, in-memory cache retains up to 32 UI entries. It stores outline
+scroll/anchor and measured row information, collection search and loaded-row
+limits, and Dashboard/Calendar scroll. Saved row heights are reused only for
+unchanged node identities; layout-width and reading-size handling still apply.
+Views unmount normally, so hidden dashboards do not keep rendering or running
+timers. This cache neither writes note data nor changes persistence, undo,
+backups or sync. Account changes replace the cache. Entries can be evicted and
+are not promised across reloads. Dashboard capture drafts already use the
+existing account-local recovery path and retain that behavior.
+
+### Controlled comparison
+
+Baseline `0ec099b`; packaged staging builds on localhost; Chromium 1440 × 1000;
+4× CPU throttle; fresh guest workspace; service workers blocked. Startup is a
+reload from the populated IndexedDB notebook with browser assets already cached,
+measured through the next animation frame containing the first note. It is not
+a cold-network launch or field LCP. View timings start at navigation click and
+end on the next frame with the destination surface present, not every widget or
+image completing its entrance/loading.
+
+| Measurement | Baseline | Follow-up |
+| --- | ---: | ---: |
+| Populated-notebook reload | 1,704.9 ms | 1,236.3 ms |
+| First Calendar opening | 234.3 ms | 259.1 ms |
+| First Dashboard opening | 417.6 ms | 416.7 ms |
+| First return to Notes | 228.7 ms | 196.1 ms |
+| Repeat Calendar opening | 170.1 ms | 169.8 ms |
+| Repeat Dashboard opening | 100.6 ms | 89.8 ms |
+| Repeat return to Notes | 207.8 ms | 148.7 ms |
+
+These are single controlled samples. A subsequent desktop acceptance run reopened
+in 1,358.9 ms, demonstrating normal variation. Startup and returning to Notes
+improved in these samples. First Dashboard opening was unchanged, and first
+Calendar opening regressed; no improvement is claimed for those cold view paths.
+Physical-device timing, real-account cloud activity and cold-network launch
+remain unverified. Existing lazy Dashboard loading is retained.
+
+### Reproduction and verification
+
+Serve a staging build and run `node scripts/e2e-view-performance.mjs`, with
+`CHROMIUM_PATH` if required. `VIEW_URL` selects localhost, `VIEW_LABEL` labels a
+CPU profile in `/tmp`, and `VIEW_ACCEPTANCE=1` adds view-state checks and a
+300-item Grid collection fixture. `VIEW_PHONE=1` uses a 390 × 844 viewport and
+mobile navigation. Functional runs may target staging.remonook.com, always in
+new guest contexts; they never inspect signed-in notes.
+
+Desktop and phone-layout checks cover Notes scroll restoration, returning to a
+zoomed branch, explicit root navigation, Dashboard scroll and collection search
+recovery. The staging workflow runs both layouts after its other acceptance
+checks. Unit coverage checks bounded retention and account isolation, plus
+calendar repair equivalence and the no-op migration path. Ordinary typing,
+viewport measurement, collection, account, durable save and sync regressions
+remain part of the full suite.
+
+The full integration checks also found that opening a Mindmap overwrote the
+Notes pane's scope even though Mindmaps has its own target. Those transitions
+now leave the Notes scope alone. The Mindmap test verifies returning to the real
+Notes branch and uses the breadcrumb when it needs the root explicitly.
