@@ -39,6 +39,8 @@ function ownerOf(doc,idx,container,kinds){
  return kind?{owner,kind}:null;
 }
 
+/** The list kind (tv, anime, podcast, album) of a note inside a lookup collection, or null. */
+export function listKindOf(doc,noteId){const idx=index(doc.tables.bullets),note=idx.byId.get(noteId);return note?progressKind(doc,idx.byId.get(note.parentId)):null;}
 /** Ticked and total items under a note's list containers. */
 export function listProgress(doc,noteId,idx=index(doc.tables.bullets)){
  let done=0,total=0;

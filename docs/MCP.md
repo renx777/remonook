@@ -21,7 +21,21 @@ can read and write the signed-in user's cloud notes.
 ## Tools
 
 `search`, `list_pages`, `read_page`, `write_notes`, `write_mindmap`, `update_note`, `move_notes`, `delete_notes`,
-`create_flashcards`, `create_mcqs`, `add_bookmark`, `recent_changes`. Tools beyond a token's scope are not listed.
+`create_flashcards`, `create_mcqs`, `add_bookmark`, `recent_changes`, plus (November 2026):
+
+| Tool | Scope | What it does |
+|---|---|---|
+| `set_traits` | write | Sets Traits (`Name: value`) on a bullet; `null` removes one. Creates the Traits block when needed. |
+| `create_collection` | write | A `#views` collection with a layout (grid, list, table) and an optional recipe (book, movie, tv, album, anime, manga, game, podcast, project). Lookup recipes also get lookups in the app. |
+| `add_collection_items` | write | Up to 100 items with titles and Traits. A Cover/Poster Trait with an image URL shows as the card cover. |
+| `add_episode_list` | write | Season/Specials/Episodes/Tracks/Disc groups of checkboxes under a show, anime, podcast or album. Merges with what is there (keeps ticks) and keeps the Watched/Listened count. |
+| `list_tags` | read | Tags in use with counts, pinned tags, and system tags with what each does. |
+| `list_templates` / `apply_template` | read / write | The note templates (built-in and the owner's) and their variables; insert one under a parent. |
+| `add_calendar_event` | write | A Calendar reminder (birthday, exam, bill, appointment, renewal, travel, target…), with repeat and notice days. |
+| `add_image` | write | An image from the AI app (see below). |
+
+Tools beyond a token's scope are not listed. Every write also recounts Watched/Listened for any episode
+or track list it touched, as edits in the app do.
 `write_mindmap` adds branches from a nested Markdown list under an existing bullet (`root_id`)
 and sets its `mindmap` flag, or creates a new mindmap bullet from `title` (optionally under
 `parent_id`); existing children are kept and nothing else changes.
@@ -55,7 +69,24 @@ claude.ai (web, desktop, mobile), ChatGPT and Gemini connect with just the URL `
 - **Cross-origin:** discovery, registration and token endpoints accept any origin (no cookies or session).
 - **Migration:** `cloud/mcp-oauth.sql`, applied after `cloud/mcp.sql`.
 
-Not yet: Excalidraw drawings (they need a browser to render) and attachments.
+## Images from AI apps (`add_image`)
+
+For apps that generate pictures (ChatGPT, Gemini) or find them:
+- **Input:** `image_base64` (plain base64 or a `data:image/…;base64,` URL) or an https `image_url`.
+- **Limits:** up to 2 MB, the app's per-file limit. The bytes are checked by their signature (PNG, JPEG, WebP or GIF only; SVG and anything else is refused, whatever its declared type).
+- **Where it goes:** a new bullet with `caption` under `parent_id` (at `position`), or onto an existing bullet with `attach_to`. `credit` and `source_url` are kept with the image.
+- **Cloud MCP** (sync v3 accounts):
+  - the image is reserved against the account's attachment space (20 MiB, with the same quota checks as a device upload) and stored once in R2 under its SHA-256;
+  - one commit then adds the media row and its asset-manifest entry, so devices download it like any image;
+  - a retry with the same `idempotency_key` changes nothing;
+  - accounts still on sync v2 get a clear error until a device updates them.
+- **Local MCP (desktop):**
+  - the desktop app checks the same limits and stores the image as an attachment before saving the note, so it syncs with that workspace;
+  - the local server accepts requests up to 4 MB;
+  - `image_url` downloads from the app window and can be refused by sites that block cross-origin requests; `image_base64` always works.
+- **Request size:** the cloud MCP endpoint accepts requests up to 4 MB, room for one image as base64.
+
+Not yet: Excalidraw drawings (they need a browser to render) and other attachment types.
 
 ## Deploying (staging)
 

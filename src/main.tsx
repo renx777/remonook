@@ -575,7 +575,9 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     },500);return()=>clearInterval(timer);
   },[doc?.tables.bullets,doc?.web.taskRepeatReceipts,working]);
   const nativeWidget=useStudyWidget({resurfaceCards:current=>meaningRef.current?.enabled?resurfacePresentations(current,(id:string)=>meaningRef.current.related(id)):[],resurface:current=>meaningRef.current?.enabled?resurfacePresentation(current,(id:string)=>meaningRef.current.related(id)):null,ready:!!doc&&!failed.current,revision:doc?.revision,getDoc:()=>docRef.current,canApply:()=>!dirty.current&&!failed.current&&!working&&!cloudApplying.current&&!activeEditor?.view.composing,apply:async next=>{if(failed.current)throw Error('Saving needs attention.');commit(next,undefined,false);await flush();if(failed.current)throw Error('Widget review could not be saved.');},onNotice:setNotice});
-  useDesktop({ready:!!doc&&!failed.current,getDoc:()=>docRef.current,commit:next=>commit(next),flush,onError:message=>setError(message||null),onNotice:setNotice});
+  useDesktop({ready:!!doc&&!failed.current,getDoc:()=>docRef.current,commit:next=>commit(next),flush,onError:message=>setError(message||null),onNotice:setNotice,
+    // Images from local AI apps (add_image): same size and storage checks as a pasted image.
+    addAsset:(path,blob)=>{const nextAssets=new Map(assetsRef.current).set(path,blob);checkUploadFile(new File([blob],path,{type:blob.type}));checkAttachmentBudget(nextAssets);pendingAssets.current.set(path,blob);assetsRef.current=nextAssets;setAssets(nextAssets);}});
   useEmojiAssetRepair({emojis:doc?.tables.emojis||[],assets,ready:!!doc&&!failed.current,store:async(item,recovered)=>{
     const current=docRef.current;
     if(!current||failed.current||!current.tables.emojis.some(e=>e.token===item.token))return;
