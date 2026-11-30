@@ -2,6 +2,44 @@
 
 ## Current state
 
+### Pinboard on web staging — 30 November 2026
+
+Web staging runs `codex/pinboard` at
+`db30564db2dbe528ef97838b830487b7109808c9`, release `2026-11-14.1`.
+[PR #137](https://github.com/renx777/remonook/pull/137) adds one Keep-style board
+of existing `#pin` outline branches, live original-branch editing, Inbox capture,
+local text draft recovery, card colours, ordering, search/tags and archive/restore.
+Mirrors resolve to sources; unpin and archive never delete notes. Presentation
+uses existing sync v3 and full backups. See [PINBOARD.md](PINBOARD.md) for the
+short tutorial, screenshots and data model. The performance backlog remains
+parked in PERFORMANCE-BACKLOG.md.
+
+- [CI](https://github.com/renx777/remonook/actions/runs/46421067997) passed the
+  build and **874/874 tests**. The local staging build and full suite also passed.
+- Guest desktop/light and phone/dark browser checks passed against the built
+  bundle: heading/child editing, checklist persistence, force-outline #views,
+  search/tags, colours, menu and keyboard ordering, archive/restore, recovered
+  draft → Inbox insertion, and unpin. UI/domain tests cover failed saves,
+  duplicate clicks, deleted open sources, backups and simultaneous sync edits.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46421120146)
+  passed every step: **446 targeted + 52 compatibility tests**, **22/22 signed-in
+  sync checks**, and **5,403/5,403 baseline notes kept**. All hosted browser checks,
+  including Pinboard desktop/light and phone/dark, passed.
+- Frontend Worker version: `95ab23a9-8f96-4fb7-ad90-8de593ca83e8`.
+  `staging-source.json` confirms the branch/full SHA above. No backend deploy;
+  health remains ok, syncProtocol 3, workdaysSchema 2, aiAssist 1, aiEnabled true,
+  bookmarkReader 1 and googleTasksConfigured true.
+- The first frontend run published successfully but its final keyboard acceptance
+  step raced dnd-kit's deferred listener attachment. A follow-up run was cancelled
+  during investigation. Test-only changes now wait for activation and an announced
+  destination before dropping, while still asserting that card order changes.
+  Repeated checks in the runner's bundled Chromium and the final full workflow pass.
+  Application code is unchanged by these test corrections.
+- Production, backend and native apps were not deployed. Physical phone keyboard
+  behavior has not been verified; mobile checks use browser emulation. This
+  release-record follow-up changes documentation only and is not deployed.
+
+
 ### Sync server with the new MCP tools on staging — 30 November 2026
 
 The staging sync server (`remo-sync-staging`) runs `main` at `af4c236`, deployed by
