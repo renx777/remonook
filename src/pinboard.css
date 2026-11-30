@@ -84,3 +84,12 @@
 @media(max-width:760px){.pin-draft-checklist>div{min-height:48px}.pin-draft-checklist button{min-width:44px;min-height:44px}.pin-draft-checklist>div>button{opacity:1}.pin-draft-checklist input[type=checkbox]{width:22px;height:22px}}
 
 .pin-heading{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-width:760px){
+ .pinboard-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ .pin-tabs{grid-column:1;grid-row:1;margin:0}.pin-help{grid-column:2;grid-row:1;justify-self:end;margin:0}
+ .pin-search{grid-column:1;grid-row:2;width:auto;min-width:0}.pinboard-tools select{grid-column:2;grid-row:2;width:110px;max-width:110px}
+ .pin-note-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:0}
+ .pin-note-toolbar .pin-toolbar-actions{flex-wrap:nowrap;overflow-x:auto;width:100%;max-width:100%;scrollbar-width:thin;flex:0 0 auto;padding:0 0 3px;box-sizing:border-box}
+ .pin-note-toolbar .pin-close-action{align-self:flex-end;flex:0 0 auto;margin-left:auto}
+ .pin-new-form .pin-toolbar-actions{flex:0 0 auto}
+}

@@ -25,7 +25,8 @@ content is not used in fixtures, source or screenshots.
   upper-right pin, last edit date, and bottom formatting, colour, scheduling,
   drawing, image, archive, more, undo/redo and Close controls. Short notes size to
   content, long notes scroll. More contains Open original, Copy text and the source
-  path. Click outside/Escape closes. Mobile uses a full-height editor sheet.
+  path. Click outside/Escape closes. Mobile uses a full-height editor sheet, a horizontally scrollable tools row
+  and a separate Close row. Search and tag filtering share their own row.
 - **Formatting:** bold, italic, underline and inline code use supported RemoNook
   marks. Draft ranges survive typing and are mapped to individual children when
   a checklist is inserted. Existing notes use the real outline editor and its
