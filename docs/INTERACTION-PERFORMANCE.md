@@ -245,3 +245,73 @@ linkage, long-body search, original text preservation, source opening, Escape,
 phone Back, focus restoration and modal handoff. The staging workflow runs the
 functional checks against the deployed frontend. Component tests also cover
 fallback dialog focus and moving the native dialog between portal containers.
+
+## Large-note typing and caret visibility — 30 November 2026
+
+The next audit used 6,000 child notes inside one notebook, with variable-length
+rows, a 35-line bullet and 80 tags. The CPU profile found ordinary typing
+rebuilding note lookups and running a full episode/track progress scan and sorted
+index on each content edit. The earlier fast content path still did that work
+for nested notes.
+
+Content-only edits now share an ID-to-array-slot and mirror-slot index across
+immutable snapshots with the same structure. They copy the bullet array and
+replace only the source/mirror slots; ancestor traversal uses those slots.
+Generic structural mutations get a fresh index. Exact source/target snapshot
+pairs carry weakly held changed-row hints, so ordinary typing can skip the full
+progress diff and sorted tree. Real episode/container edits still recount, and
+generic callers retain the structural path. Nested weak keys avoid retaining
+all earlier full snapshots through a typing chain. Timestamps, flashcard refresh,
+authoritative publication, undo grouping, save scheduling and durable sync paths
+retain their behavior.
+
+The browser checks also reproduced a phone-layout bug: tapping near the top of
+a tall bullet scrolled the whole row toward its bottom, moving the caret above
+the viewport (about -934 px in this fixture). Editing now reveals the selection's
+focus rectangle. The fallback preserves the visible portion of oversized rows.
+Viewport resizing rechecks the caret against the outline, visual viewport and
+mobile editing dock, without a per-character geometry read or reacting to
+ordinary user scrolling. After the fix the tapped caret remains around 219 px
+in this fixture.
+
+### Controlled comparison
+
+Packaged staging builds; baseline `c19e797`; isolated guest sessions; desktop
+1440 × 1000 and phone layout 390 × 844; 4× CPU throttle; service workers blocked.
+Each sample types the same 75-character sentence at a requested 45 ms interval.
+Keydown-to-next-animation-frame is a responsiveness proxy, not field INP. Builds,
+tests and other browser runs were stopped during the reported samples.
+
+| Measurement | Baseline | Follow-up |
+| --- | ---: | ---: |
+| Desktop typing, median | 30.0 ms | 20.2 ms |
+| Desktop typing, p95 | 42.5 ms | 27.1 ms |
+| Desktop typing, maximum | 87.9 ms | 74.2 ms |
+| Desktop typing, long tasks | 3 | 2 |
+| Phone-layout typing, median | 31.2 ms | 20.2 ms |
+| Phone-layout typing, p95 | 52.6 ms | 33.4 ms |
+| Phone-layout typing, maximum | 89.0 ms | 79.4 ms |
+| Phone-layout typing, long tasks | 9 | 3 |
+
+Single samples show improvement in this fixture; occasional longer frames remain.
+The phone layout runs on desktop Chromium. Real Android keyboard, WebView, touch
+scrolling and device-speed measurements remain unverified.
+
+### Reproduction and validation
+
+Build staging and serve dist locally, then run
+`CHROMIUM_PATH=/path/to/chromium EDITING_BENCHMARK=1 node scripts/e2e-large-note-editing.mjs`.
+`EDITING_URL` chooses the local port; `EDITING_LABEL` labels the CPU profiles in
+`/tmp`. The default functional run also allows staging.remonook.com and operates
+only on new guest contexts. It checks rapid typing/save, undo/redo, tapping a tall
+bullet, simulated keyboard viewport shrinking, composition input, offscreen
+editor/selection retention, reload and adjacent image/child row geometry. Image
+responses are fixtures; no external image service is needed. The staging
+workflow runs these functional checks after deployment.
+
+Differential tests compare fast and full content derivation for notes, questions,
+answers, decks and mirrors. Added coverage checks shared slots across typing and
+undo, fresh slots after structural edits, exact-pair progress hints, container
+rename recounts, missing selection rectangles, keyboard/dock bounds and avoiding
+scroll changes when another input owns focus. Existing validation, persistence,
+editor, outline measurement and sync tests remain release gates.

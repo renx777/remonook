@@ -1,3 +1,4 @@
+import {revealOutlineCaret,editingScrollTop} from './outline-caret.mjs';
 import {viewportRows} from './outline-viewport.mjs';
 import {CitationTools} from './CitationTools';
 import {NoteHistory} from './HistoryPortability';
@@ -344,14 +345,21 @@ export function OutlineView(p: Props) {
     container?.addEventListener('error', mediaLoaded, true);
     return () => { cancelAnimationFrame(settledFrame); container?.removeEventListener('load', mediaLoaded, true); container?.removeEventListener('error', mediaLoaded, true); };
   }, [typeof ResizeObserver==='undefined'?visible.map((r: any) => r.bullet.id).join("|"):null, typeof ResizeObserver==='undefined'?p.nodes:null, p.media, p.assets, p.editing, view.width, readingSize, collectionActive, p.scope]);
-  useEffect(() => {
-    const el = scroller.current,
-      r = layout.find((r: any) => r.bullet.id === p.editing);
-    if (!el || !r) return;
-    if (r.top < el.scrollTop) el.scrollTop = r.top;
-    else if (r.top + r.height > el.scrollTop + el.clientHeight)
-      el.scrollTop = r.top + r.height - el.clientHeight;
-  }, [p.editing]);
+  useLayoutEffect(() => {
+    const el=scroller.current,r=layout.find((row:any)=>row.bullet.id===p.editing);
+    if(!el||!r)return;
+    const reveal=()=>{
+      const row=bounds.current.get(r.bullet.id);
+      if(row&&!row.contains(document.activeElement))return;
+      if(!revealOutlineCaret(el,row))el.scrollTop=editingScrollTop(el.scrollTop,el.clientHeight,r.top,r.height);
+    };
+    reveal();
+    // Keyboard overlays can resize only the visual viewport, leaving clientHeight unchanged.
+    let frame=0;
+    const resized=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(reveal);};
+    window.visualViewport?.addEventListener('resize',resized);
+    return()=>{cancelAnimationFrame(frame);window.visualViewport?.removeEventListener('resize',resized);};
+  }, [p.editing,view.height,view.width]);
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [p.scope, p.search, viewMode]);

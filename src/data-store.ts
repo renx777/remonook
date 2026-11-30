@@ -1,3 +1,4 @@
+import {contentIndex,rememberContentEdit} from './content-index.mjs';
 import {emojiFiles,portableMime,mergePortableEmojis} from './portable-emoji.mjs';
 import {historyChanges} from './note-history.mjs';
 import {attachmentReferences} from './asset-references.mjs';
@@ -99,21 +100,25 @@ export function withNodes(doc: Workspace, nodes: Node[]): Workspace {
 /** Content-only edits preserve the validated tree and scheduling metadata. */
 export function updateBulletContent(doc:Workspace,id:string,value:{text:string;formatting:string}):Workspace{
  if(typeof value.text!=='string'||typeof value.formatting!=='string')throw Error('Invalid bullet content');
- const original=doc.tables.bullets.find(node=>node.id===id);if(!original)return doc;
- const source=original.mirrorSourceId||id,changed:Node[]=[];
- const nodes=doc.tables.bullets.map(node=>{
-  if((node.id!==source&&node.mirrorSourceId!==source)||(node.text===value.text&&node.formatting===value.formatting))return node;
-  const next={...node,text:value.text,formatting:value.formatting} as Node;changed.push(next);return next;
- }) as Node[];
+ const before=doc.tables.bullets,lookup=contentIndex(before),slot=lookup.slots.get(id);
+ if(slot===undefined)return doc;
+ const original=before[slot],source=original.mirrorSourceId||id,changed:Node[]=[];
+ const positions=[lookup.slots.get(source),...(lookup.mirrors.get(source)||[])].filter((slot):slot is number=>slot!==undefined);
+ let nodes=before as Node[];
+ for(const at of positions){
+  const node=before[at];if(node.text===value.text&&node.formatting===value.formatting)continue;
+  if(nodes===before)nodes=before.slice() as Node[];
+  const next={...node,text:value.text,formatting:value.formatting} as Node;nodes[at]=next;changed.push(next);
+ }
  if(!changed.length)return doc;
+ rememberContentEdit(before,nodes,changed);
  const now=Date.now(),noteTimes={...doc.web.noteTimes};
  for(const node of changed)noteTimes[node.id]={...noteTimes[node.id],updatedAt:now};
  const decks=doc.tables.decks.filter(deck=>doc.web.deckTypes?.[deck.rootId]!=='MCQ'),roots=new Set(decks.map(deck=>deck.rootId));
- let byId:Map<string,Node>|undefined;
  const affectedIds=new Set<string>();let affectsCards=false;
  for(const node of changed){
   let parent:Node|undefined=node;const seen=new Set<string>();
-  while(parent){if(seen.has(parent.id))throw Error('A branch cannot contain itself');seen.add(parent.id);affectedIds.add(parent.id);if(parent.kind==='QUESTION'||roots.has(parent.id))affectsCards=true;if(!parent.parentId)break;byId??=new Map(nodes.map(n=>[n.id,n]));parent=byId.get(parent.parentId);}
+  while(parent){if(seen.has(parent.id))throw Error('A branch cannot contain itself');seen.add(parent.id);affectedIds.add(parent.id);if(parent.kind==='QUESTION'||roots.has(parent.id))affectsCards=true;if(!parent.parentId)break;const at:number|undefined=lookup.slots.get(parent.parentId);parent=at===undefined?undefined:nodes[at];}
  }
  let cards=doc.tables.cards;
  if(affectsCards){

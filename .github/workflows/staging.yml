@@ -112,3 +112,8 @@ jobs:
         env:
           COMMAND_URL: https://staging.remonook.com
         run: node scripts/e2e-command-search.mjs
+
+      - name: Verify large-note editing on deployed staging
+        env:
+          EDITING_URL: https://staging.remonook.com
+        run: node scripts/e2e-large-note-editing.mjs
