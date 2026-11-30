@@ -214,7 +214,9 @@ try{
   const ar=A.page.locator(`[data-task-id="${task.id}"]`);await ar.getByRole('button',{name:'Plan',exact:true}).click();
   const date=await A.page.evaluate(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');});
   await online(A,false);await A.page.getByLabel('Task scheduled date',{exact:true}).fill(date);await A.page.getByLabel('Task priority',{exact:true}).selectOption('3');await A.page.getByText('More: effort estimate',{exact:true}).click();await A.page.getByLabel('Task estimated minutes',{exact:true}).fill('25');await A.page.getByRole('button',{name:'Save task details',exact:true}).click();await sleep(800);
-  check('offline task planning remains pending',/sync pending/i.test(await status(A)));
+  // The save status can settle a moment after the save (deferred view updates), so wait up to 6 s for it.
+  {let seen='';for(let i=0;i<30;i++){seen=await status(A);if(/sync pending/i.test(seen))break;await sleep(200);}
+   check('offline task planning remains pending',/sync pending/i.test(seen),`status "${seen.replace(/\n/g,' · ').slice(0,120)}"`);}
   await online(A,true);await synced(A,30000);await openTasks(B);
   const br=B.page.locator(`[data-task-id="${task.id}"]`);await br.getByText('~25 min',{exact:true}).waitFor();await br.getByRole('button',{name:'Plan',exact:true}).click();const otherDate=await B.page.getByLabel('Task scheduled date',{exact:true}).inputValue();await B.page.keyboard.press('Escape');
   check('task planning reaches the other device without copies',await br.count()===1&&otherDate===date);
