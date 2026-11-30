@@ -11,7 +11,7 @@
 import {Y,pack,unpack,projectParts} from './sync-crdt.mjs';
 import {planDocument,writePlan,mergeChanged,projectVersions,openBucket,bulletBucket,ASSET_BUCKET} from './sync-buckets.mjs';
 import {cloudDocument} from './cloud-model.mjs';
-import {catalogAssetPaths} from './emoji-catalog.mjs';
+import {catalogAssetPaths} from './emoji-kind.mjs';
 import {repairDocument} from './sync-checks.mjs';
 
 const actor=new Y.Doc(),sessionClient=actor.clientID;actor.destroy();

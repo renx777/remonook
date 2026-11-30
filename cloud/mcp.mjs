@@ -1,6 +1,6 @@
 import {commitServerChange,readServerDocument} from './sync-v2.mjs';
-import {isV3Account,readSubsetV3} from './sync-v3.mjs';
-import {TOOLS,INSTRUCTIONS,readTool,applyTool} from '../src/mcp-tools.mjs';
+import {isV3Account,readSubsetV3,reserveV3Attachment,finishV3Attachment} from './sync-v3.mjs';
+import {TOOLS,INSTRUCTIONS,readTool,applyTool,imageBytesFromArgs,fetchImageUrl,prepareImage} from '../src/mcp-tools.mjs';
 export {TOOLS,applyTool,animateShortcodes} from '../src/mcp-tools.mjs';
 
 /* RemoNook MCP server (Streamable HTTP, JSON responses). AI apps authenticate with a personal access token
@@ -94,11 +94,25 @@ export async function callTool(env,auth,name,args,deps){
  const keyText=typeof args.idempotency_key==='string'&&args.idempotency_key?args.idempotency_key.slice(0,200):crypto.randomUUID();
  const opHash=await sha(`mcp:${auth.tokenId}:${keyText}`),operationId=`${opHash.slice(0,8)}-${opHash.slice(8,12)}-${opHash.slice(12,16)}-${opHash.slice(16,20)}-${opHash.slice(20,32)}`;
  const requestHash=await sha(JSON.stringify([name,{...args,idempotency_key:undefined}]));
- const committed=await commitServerChange(env,auth.uid,{operationId,requestHash,change:doc=>applyTool(doc,name,args)},deps);
+ // add_image: the bytes are checked and stored first (counted against the account's attachment space);
+ // the commit then adds the media row and its asset entry together, so devices download it like any image.
+ const image=name==='add_image'?await storeImage(env,auth.uid,args,deps):undefined;
+ const committed=await commitServerChange(env,auth.uid,{operationId,requestHash,change:doc=>applyTool(doc,name,args,{image})},deps);
  if(committed.replayed)return {text:'Already applied (same idempotency key). Nothing changed.',structured:{revision:committed.revision}};
  const r=committed.result||{summary:'No change.',ids:[]};
  if(!committed.unchanged)await env.DB.prepare('INSERT INTO mcp_activity(uid,id,token_id,tool,summary,ids,revision,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(auth.uid,crypto.randomUUID(),auth.tokenId,name,r.summary,JSON.stringify(r.ids.slice(0,200)),committed.revision,Date.now()).run();
  return {text:r.text||r.summary,structured:{revision:committed.revision,ids:r.ids}};
+}
+
+async function storeImage(env,uid,args,deps){
+ if(!env.FILES)fail('Image storage is not available on this server yet.',503);
+ if(!await isV3Account(env,uid))fail('Images need the current sync version. Open RemoNook on a device to update this account, then try again.',409);
+ const bytes=imageBytesFromArgs(args)||(args.image_url?await fetchImageUrl(args.image_url,deps?.fetchImage):fail('Pass image_base64 or image_url.'));
+ const image=await prepareImage(bytes),key=uid+'/'+image.hash;
+ const lease=await reserveV3Attachment(env,uid,image.hash,image.size);
+ let stored=false;try{if(!await env.FILES.head(key))await env.FILES.put(key,image.bytes,{httpMetadata:{contentType:'application/octet-stream'}});stored=true;}
+ finally{try{await finishV3Attachment(env,uid,lease.token,!stored);}catch{console.warn(JSON.stringify({event:'mcp_image_lease_release_retry'}));}}
+ return image;
 }
 
 /* ---------- JSON-RPC over HTTP ---------- */
@@ -106,7 +120,7 @@ export async function mcpEndpoint(request,env,deps){
  if(request.method==='GET'||request.method==='DELETE')return new Response(null,{status:405,headers:{Allow:'POST'}});
  if(request.method!=='POST')fail('Method not allowed',405);
  let auth;try{auth=await tokenUser(request,env);}catch(e){return new Response(JSON.stringify({error:e.message}),{status:e.status||401,headers:{'Content-Type':'application/json','WWW-Authenticate':`Bearer realm="RemoNook", error="invalid_token", resource_metadata="${new URL(request.url).origin}/.well-known/oauth-protected-resource"`}});}
- let message;try{message=JSON.parse(new TextDecoder().decode(await deps.readLimited(request,512*1024)));}catch(e){if(e.status)throw e;return Response.json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}},{status:400});}
+ let message;try{message=JSON.parse(new TextDecoder().decode(await deps.readLimited(request,4*1024*1024)));}catch(e){if(e.status)throw e;return Response.json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}},{status:400});}
  const batch=Array.isArray(message),replies=[];
  for(const m of batch?message.slice(0,20):[message]){const reply=await handle(env,auth,m,deps);if(reply)replies.push(reply);}
  if(!replies.length)return new Response(null,{status:202});

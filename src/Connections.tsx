@@ -51,7 +51,8 @@ export function ConnectionPanel({id}:{id:string|null}){
  useEffect(()=>{setMentions([]);setError('');if(!expanded||!id){setBusy(false);return;}setBusy(true);const abort=new AbortController(),run=++generation.current;
  const timer=setTimeout(()=>{void unlinkedMentions(c.nodes,id,{signal:abort.signal}).then(found=>{if(!abort.signal.aborted&&run===generation.current){setMentions(found);setBusy(false);}}).catch(e=>{if(!abort.signal.aborted){setError(e.message);setBusy(false);}});},250);
  return()=>{abort.abort();clearTimeout(timer);generation.current++;};},[c.nodes,id,expanded]);
- if(!id)return null;const links=backlinks(c.nodes,id),mirrors=mirrorLocations(c.nodes,id);
+ const links=useMemo(()=>id?backlinks(c.nodes,id):[],[c.nodes,id]),mirrors=useMemo(()=>id?mirrorLocations(c.nodes,id):[],[c.nodes,id]);
+ if(!id)return null;
  const link=async(hit:any)=>{if(lock.current||!metadata?.save)return;lock.current=true;setSaving(true);setError('');try{await metadata.save(d=>linkMention(d,hit));}catch(e){setError((e as Error).message);}finally{lock.current=false;setSaving(false);}};
  return <details className="backlinks-panel" open={expanded} onToggle={e=>setExpanded(e.currentTarget.open)}><summary>Connections · {links.length} {links.length===1?'backlink':'backlinks'}{mirrors.length?` · ${mirrors.length} mirrors`:''}<span className="connections-hint">{expanded?(busy?' · looking for mentions…':` · ${mentions.length}${mentions.length===40?'+':''} unlinked`):' · find unlinked mentions'}</span></summary><div>
  {links.map((n:Node)=><button key={n.id} onClick={()=>c.onNavigate(n.id)}><span><Icon name="backlinks" size={13}/>{displayText(n.text)||'Untitled'}</span><small>{notePath(c.nodes,n.parentId,snapshotIndex(c.nodes))||'Home'}</small></button>)}

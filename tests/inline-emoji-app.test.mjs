@@ -86,6 +86,8 @@ test('colon picker supports keyboard insertion, caret continuation, offline reus
     assert.equal(document.querySelectorAll('.outline-row').length, 1, 'Enter inserts instead of splitting the bullet');
     assert.equal(editor.getText(), 'Go :noto_1f680:');
     assert.equal(editor.state.selection.from, editor.getText().length + 1);
+    await wait(() => editor.isFocused && editor.isEditable);
+    assert.equal(document.activeElement, editor.view.dom, 'Insertion returns focus after saving re-enables the editor');
     await type(' onward'); assert.equal(editor.getText(), 'Go :noto_1f680: onward');
     globalThis.fetch = async () => { throw Error('offline'); };
     await type(' :rocket'); await key('Tab'); await wait(() => !document.querySelector('.inline-emoji-picker'));

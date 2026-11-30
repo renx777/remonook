@@ -1,3 +1,6 @@
+import {ViewMemoryContext} from './ViewMemory';
+import {revealOutlineCaret,editingScrollTop} from './outline-caret.mjs';
+import {viewportRows} from './outline-viewport.mjs';
 import {CitationTools} from './CitationTools';
 import {NoteHistory} from './HistoryPortability';
 import {MovieSearch} from './MovieSearch';
@@ -33,6 +36,7 @@ import {searchMatcher} from "./search.mjs";
 import { readerSelection } from "./outline-selection";
 import { bulletColorOf } from "./BulletColors";
 type Props = {
+  positionKey?:string;
   hideTitle?: boolean;
   /** Size the canvas to its rows so a parent page can scroll it (short outlines only). */
   fitContent?: boolean;
@@ -85,6 +89,12 @@ const SELECTION_AI = [
 ] as const;
 
 export function OutlineView(p: Props) {
+  return <OutlineCanvas key={JSON.stringify([p.positionKey||'',p.scope])} {...p}/>;
+}
+function OutlineCanvas(p:Props){
+  const memory=useContext(ViewMemoryContext),memoryKey=JSON.stringify(['outline',p.positionKey||'',p.scope]);
+  const restored=useRef(memory?.get(memoryKey));
+
   const {times}=useContext(SearchContext);
   const tagSettings=useContext(TagSettingsContext);
   const music=useMusic(),galleryContext=useContext(GalleryContext);
@@ -143,9 +153,9 @@ export function OutlineView(p: Props) {
   const visibleRowIds=useMemo(()=>collectionActive?[]:rs.map(row=>row.bullet.id),[rs,collectionActive]);
   useLayoutEffect(()=>{p.onVisibleRows?.(visibleRowIds);return()=>p.onVisibleRows?.(null);},[p.onVisibleRows,visibleRowIds]);
   const scroller = useRef<HTMLDivElement>(null),
-    [view, setView] = useState({ top: 0, height: 600, width: 800 }),
+    [view, setView] = useState<{top:number;height:number;width:number}>(restored.current?.search===p.search?{...restored.current.view,top:restored.current.top}:{ top: 0, height: 600, width: 800 }),
     [measure, setMeasure] = useState(0),
-    heights = useRef(new Map<string, number>()),
+    heights = useRef(new Map<string, number>((restored.current?.size===readingSize?restored.current.rows||[]:[]).filter(([id,n]:[string,Node,number])=>idx.byId.get(id)===n).map(([id,,height]:[string,Node,number])=>[id,height]))),
     estimates = useRef(new WeakMap<Node,{available:number;size:number;attached:boolean;height:number}>()),
     bounds = useRef(new Map<string, HTMLElement>()),
     [drag, setDrag] = useState<{
@@ -198,6 +208,27 @@ export function OutlineView(p: Props) {
   useEffect(() => {
     if (readerRange && readerRange.id !== p.editing) setReaderRange(null);
   }, [p.editing]);
+  const rowObserver = useRef<ResizeObserver | null>(null);
+  const measureRows = useRef<(elements: Element[]) => void>(() => {});
+  const rowRefs = useRef(new Map<string, (element: HTMLDivElement | null) => void>());
+  const rowRef = (id: string) => {
+    let callback = rowRefs.current.get(id);
+    if (!callback) {
+      callback = element => {
+        const previous = bounds.current.get(id);
+        if (previous) rowObserver.current?.unobserve(previous);
+        if (element) {
+          bounds.current.set(id, element);
+          rowObserver.current?.observe(element);
+        } else {
+          bounds.current.delete(id);
+          rowRefs.current.delete(id);
+        }
+      };
+      rowRefs.current.set(id, callback);
+    }
+    return callback;
+  };
   const didMoveBranch = useRef(false);
   const mediaByNode = useMemo(() => {
     const groups = new Map<string, any[]>();
@@ -244,17 +275,26 @@ export function OutlineView(p: Props) {
       return item;
     });
   }, [rs, view.width, measure, mediaByNode, scopedNode, headerHeight, readingSize, p.hideTitle]);
+  const measuredBaseline=useRef(idx.byId);
+  const remembered=useRef({view,search:p.search,layout,size:readingSize});
+  remembered.current={view,search:p.search,layout,size:readingSize};
+  useLayoutEffect(()=>()=>{
+    const current=remembered.current;
+    const top=scroller.current?.scrollTop||0,anchor=current.layout.find(row=>row.top+row.height>top);
+    memory?.set(memoryKey,{view:current.view,search:current.search,size:current.size,top,anchor:anchor?{id:anchor.bullet.id,offset:top-anchor.top}:null,rows:[...heights.current].map(([id,height])=>[id,measuredBaseline.current.get(id),height])});
+  },[]);
   const nextTop = layout.length
     ? layout.at(-1)!.top + layout.at(-1)!.height
       : p.hideTitle ? 0 : scopedNode ? headerHeight : 44;
   const total = nextTop + rowHeight;
-  useEffect(() => { heights.current.clear(); setMeasure(value => value + 1); }, [readingSize]);
-  const visible = layout.filter(
-    (r: any) =>
-      r.bullet.id === p.editing ||
-      (r.top + r.height > view.top - 300 &&
-        r.top < view.top + view.height + 300),
-  );
+  const previousSize=useRef(readingSize);
+  useEffect(() => { if(previousSize.current===readingSize)return;previousSize.current=readingSize;heights.current.clear();setMeasure(value=>value+1); }, [readingSize]);
+  useLayoutEffect(()=>{if(scroller.current&&restored.current?.search===p.search){const saved=restored.current,anchor=layout.find(row=>row.bullet.id===saved.anchor?.id),top=anchor?anchor.top+saved.anchor.offset:saved.top;saved.top=top;scroller.current.scrollTop=top;setView(v=>({...v,top}));}},[]);
+  // Keep a buffered window until the viewport approaches its edge. Native scrolling
+  // continues every frame without reconciling the entire row tree for every pixel.
+  const renderedTop = useRef(view.top);
+  renderedTop.current = view.top;
+  const visible = viewportRows(layout, view.top - 300, view.top + view.height + 300, p.editing);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -282,6 +322,12 @@ export function OutlineView(p: Props) {
   }, [collectionActive]);
   useLayoutEffect(()=>{const top=scroller.current?.scrollTop||0;setView(value=>value.top===top?value:{...value,top});},[collectionActive]);
   useLayoutEffect(() => {
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => measureRows.current(entries.map(entry => entry.target)));
+    rowObserver.current = observer;
+    for (const element of bounds.current.values()) observer?.observe(element);
+    return () => {observer?.disconnect();rowObserver.current = null;};
+  }, [collectionActive]);
+  useLayoutEffect(() => {
     const updateHeights = (elements: Element[]) => {
       let changed = false;
       for (const element of elements) {
@@ -297,8 +343,7 @@ export function OutlineView(p: Props) {
       // when scrolling, editing, or image loading reconnects this observer.
       if (changed) setMeasure(m => m + 1);
     };
-    const obs = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(entries => updateHeights(entries.map(entry => entry.target)));
-    for (const el of bounds.current.values()) obs?.observe(el);
+    measureRows.current = updateHeights;
     // Measure before paint on attachment changes as well as text changes. The
     // observer then handles intrinsic image dimensions arriving asynchronously.
     updateHeights([...bounds.current.values()]);
@@ -316,18 +361,26 @@ export function OutlineView(p: Props) {
     const container = scroller.current;
     container?.addEventListener('load', mediaLoaded, true);
     container?.addEventListener('error', mediaLoaded, true);
-    return () => { obs?.disconnect(); cancelAnimationFrame(settledFrame); container?.removeEventListener('load', mediaLoaded, true); container?.removeEventListener('error', mediaLoaded, true); };
-  }, [visible.map((r: any) => r.bullet.id).join("|"), typeof ResizeObserver==='undefined'?p.nodes:null, p.media, p.assets, p.editing, view.width, readingSize, collectionActive, p.scope]);
+    return () => { cancelAnimationFrame(settledFrame); container?.removeEventListener('load', mediaLoaded, true); container?.removeEventListener('error', mediaLoaded, true); };
+  }, [typeof ResizeObserver==='undefined'?visible.map((r: any) => r.bullet.id).join("|"):null, typeof ResizeObserver==='undefined'?p.nodes:null, p.media, p.assets, p.editing, view.width, readingSize, collectionActive, p.scope]);
+  useLayoutEffect(() => {
+    const el=scroller.current,r=layout.find((row:any)=>row.bullet.id===p.editing);
+    if(!el||!r)return;
+    const reveal=()=>{
+      const row=bounds.current.get(r.bullet.id);
+      if(row&&!row.contains(document.activeElement))return;
+      if(!revealOutlineCaret(el,row))el.scrollTop=editingScrollTop(el.scrollTop,el.clientHeight,r.top,r.height);
+    };
+    reveal();
+    // Keyboard overlays can resize only the visual viewport, leaving clientHeight unchanged.
+    let frame=0;
+    const resized=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(reveal);};
+    window.visualViewport?.addEventListener('resize',resized);
+    return()=>{cancelAnimationFrame(frame);window.visualViewport?.removeEventListener('resize',resized);};
+  }, [p.editing,view.height,view.width]);
   useEffect(() => {
-    const el = scroller.current,
-      r = layout.find((r: any) => r.bullet.id === p.editing);
-    if (!el || !r) return;
-    if (r.top < el.scrollTop) el.scrollTop = r.top;
-    else if (r.top + r.height > el.scrollTop + el.clientHeight)
-      el.scrollTop = r.top + r.height - el.clientHeight;
-  }, [p.editing]);
-  useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = 0;
+    if (scroller.current) scroller.current.scrollTop = restored.current?.search===p.search?restored.current.top:0;
+    restored.current=null;
   }, [p.scope, p.search, viewMode]);
   useEffect(() => {
     if (!drag) return;
@@ -652,7 +705,9 @@ export function OutlineView(p: Props) {
       onScroll={(e) => {
         // React clears currentTarget after dispatch; capture before a deferred update.
         const top = e.currentTarget.scrollTop;
-        setView((v) => v.top === top ? v : { ...v, top });
+        if (Math.abs(top - renderedTop.current) < 150) return;
+        renderedTop.current = top;
+        setView((v) => ({ ...v, top }));
       }}
       aria-label="Outline"
       role="region"
@@ -755,10 +810,7 @@ export function OutlineView(p: Props) {
           return (
             <div
               key={n.id}
-              ref={(el) => {
-                if (el) bounds.current.set(n.id, el);
-                else bounds.current.delete(n.id);
-              }}
+              ref={rowRef(n.id)}
               data-node-id={n.id}
               data-depth={r.depth}
               data-block-style={n.blockStyle || "paragraph"}

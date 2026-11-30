@@ -29,6 +29,8 @@ export type LocalMcpDeps = {
   apply: (next: Workspace) => Promise<void>;
   workspaceName: () => string;
   access?: () => LocalAccess;
+  /** Stores an attachment (add_image) so the change that references it saves and syncs with it. */
+  addAsset?: (path: string, blob: Blob) => void;
 };
 
 const replayed = new Map<string, string>();
@@ -54,7 +56,7 @@ async function one(m: any, deps: LocalMcpDeps) {
   if (!m || m.jsonrpc !== '2.0' || typeof m.method !== 'string') return { jsonrpc: '2.0', id: m?.id ?? null, error: { code: -32600, message: 'Invalid request' } };
   if (m.id === undefined || m.id === null) return null;
   const ok = (result: unknown) => ({ jsonrpc: '2.0', id: m.id, result });
-  const { TOOLS, INSTRUCTIONS, readTool, applyTool } = await import('./mcp-tools.mjs');
+  const { TOOLS, INSTRUCTIONS, readTool, applyTool, imageBytesFromArgs, fetchImageUrl, prepareImage } = await import('./mcp-tools.mjs');
   const access = deps.access?.() ?? localAccess();
   if (m.method === 'initialize') {
     const asked = m.params?.protocolVersion;
@@ -78,7 +80,17 @@ async function one(m: any, deps: LocalMcpDeps) {
     if (tool.scope === 'read') { const r = readTool(doc, name, args)!; return text(r.text, false, r.structured); }
     const key = typeof args.idempotency_key === 'string' && args.idempotency_key ? args.idempotency_key.slice(0, 200) : '';
     if (key && replayed.has(key)) return text('Already applied (same idempotency key). Nothing changed.');
-    const { doc: next, result } = applyTool(doc, name, args)!;
+    // add_image: check the bytes, then store them as an attachment before saving the note that shows them.
+    let image: Awaited<ReturnType<typeof prepareImage>> | undefined;
+    if (name === 'add_image') {
+      if (!deps.addAsset) return text('This RemoNook window cannot store images. Update the app and try again.', true);
+      const bytes = imageBytesFromArgs(args) || (args.image_url ? await fetchImageUrl(args.image_url) : null);
+      if (!bytes) return text('Pass image_base64 or image_url.', true);
+      image = await prepareImage(bytes);
+    }
+    const out: any = applyTool(doc, name, args, { image })!;
+    const { doc: next, result } = out;
+    if (image) for (const a of out.assets || []) deps.addAsset!(a.path, new Blob([image.bytes], { type: a.type }));
     await deps.apply(next);
     remember({ tool: name, summary: result.summary, at: Date.now(), workspace: deps.workspaceName() });
     if (key) { replayed.set(key, result.summary); if (replayed.size > 200) replayed.delete(replayed.keys().next().value!); }

@@ -2,8 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { AnimationItem } from 'lottie-web';
 import type { RecordData } from './data';
 import { decodeAnimation, emojiMatcher, emojiParts } from './emoji.mjs';
-import { getCatalogEmoji, isCatalogEmoji, isStaticEmoji, catalogAssetUrl, catalogPosterPath } from './emoji-catalog.mjs';
-import {isFluentEmoji} from './fluent-emojis.mjs';
+import {isCatalogEmoji, isStaticEmoji, isFluentEmoji, catalogPosterPath, catalogFallback} from './emoji-kind.mjs';
+
 
 const cache = new WeakMap<Blob, Promise<any>>();
 const EmojiContext = createContext<{ emojis: Map<string, RecordData>; matcher: RegExp | null; assets: Map<string, Blob>; animate: boolean; onInsert?: (item: RecordData, id: string, start: number, end: number) => Promise<void> }>({ emojis: new Map(), matcher: null, assets: new Map(), animate: true });
@@ -25,17 +25,30 @@ function useEmojiUrl(blob?: Blob, mime?: string) {
   useEffect(() => { if (!blob || typeof URL.createObjectURL !== 'function') { setUrl(''); return; } const next = URL.createObjectURL(mime && blob.type !== mime ? new Blob([blob], { type: mime }) : blob); setUrl(next); return () => URL.revokeObjectURL(next); }, [blob, mime]);
   return url;
 }
+function useCatalogPreview(item: RecordData, preview: boolean) {
+  const [value,setValue] = useState<{token:string; known:any; animation:string; poster:string} | null>(null);
+  useEffect(()=>{
+    if(!preview)return;
+    let cancelled=false;
+    void import('./emoji-catalog.mjs').then(catalog=>{
+      const known=catalog.getCatalogEmoji(item.token);
+      if(!cancelled&&known)setValue({token:item.token,known,animation:catalog.catalogAssetUrl(known),poster:catalog.catalogAssetUrl(known,true)});
+    }).catch(()=>{});
+    return()=>{cancelled=true;};
+  },[preview,item.token]);
+  return value?.token===item.token?value:null;
+}
 function StaticImageEmoji({item,blob,preview=false,localAssetBase}:EmojiProps){
- const {assets}=useEmojiLibrary(),known=getCatalogEmoji(item.token),saved=blob||assets.get('emoji/'+item.fileName),local=useEmojiUrl(saved,'image/svg+xml');
- const src=local||(!saved?(localAssetBase?localAssetBase+'/'+item.fileName:preview&&known?catalogAssetUrl(known,true):''):'');
+ const {assets}=useEmojiLibrary(),remote=useCatalogPreview(item,preview),known=remote?.known,saved=blob||assets.get('emoji/'+item.fileName),local=useEmojiUrl(saved,'image/svg+xml');
+ const src=local||(!saved?(localAssetBase?localAssetBase+'/'+item.fileName:preview&&known?remote?.poster||'':''):'');
  const [loaded,setLoaded]=useState(''),[failed,setFailed]=useState('');
  return <span className={'animated-emoji static-emoji '+(preview?'emoji-preview ':'')+(src&&loaded===src&&failed!==src?'is-ready':'')} role="img" aria-label={item.label||known?.label||'Emoji'} title={item.label||known?.label} data-emoji-token={item.token}>
- <span className="emoji-fallback" aria-hidden="true">{known?.fallback||item.fallback||'◈'}</span>
+ <span className="emoji-fallback" aria-hidden="true">{catalogFallback(item)}</span>
  {src&&<img key={src} className="emoji-animation" src={src} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerPolicy="no-referrer" onLoad={()=>setLoaded(src)} onError={()=>setFailed(src)}/>}
  </span>;
 }
 function CatalogImageEmoji({ item, blob, preview = false, playRequest = 0, localAssetBase }: EmojiProps) {
-  const { assets, animate } = useContext(EmojiContext), host = useRef<HTMLSpanElement>(null), lastPlay = useRef(playRequest), known = getCatalogEmoji(item.token), fluent = isFluentEmoji(item);
+  const { assets, animate } = useContext(EmojiContext), host = useRef<HTMLSpanElement>(null), lastPlay = useRef(playRequest), remote = useCatalogPreview(item,preview), known = remote?.known, fluent = isFluentEmoji(item);
   const animationUrl = useEmojiUrl(blob, fluent ? 'image/png' : 'image/webp'), posterUrl = useEmojiUrl(assets.get(catalogPosterPath(item)), fluent ? 'image/png' : 'image/svg+xml');
   const [engaged, setEngaged] = useState(false);
   const [visible, setVisible] = useState(false), [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches), [hidden, setHidden] = useState(document.hidden),
@@ -61,8 +74,8 @@ function CatalogImageEmoji({ item, blob, preview = false, playRequest = 0, local
   const wantsPlayback = visible && !hidden && ((animate && !reduced && (!preview || !fluent || engaged)) || (preview && replay));
   const playing = wantsPlayback && !animationFailed;
   // Only catalog previews contact providers. Saved notes use local blobs exclusively.
-  const local = known && localAssetBase ? `${localAssetBase}/${known.fileName}` : '';
-  const animation = animationUrl || local || (preview && known && !blob ? catalogAssetUrl(known) : ''), poster = posterUrl || (local ? local.replace(/\.webp$/,'.svg') : '') || (preview && known && !blob ? catalogAssetUrl(known, true) : '');
+  const local = localAssetBase ? `${localAssetBase}/${item.fileName}` : '';
+  const animation = animationUrl || local || (preview && known && !blob ? remote?.animation||'' : ''), poster = posterUrl || (local ? local.replace(/\.webp$/,'.svg') : '') || (preview && known && !blob ? remote?.poster||'' : '');
   // A failed image is a temporary fallback, not a permanent playback preference.
   // Retry only visible animations, with a bounded backoff; a refreshed asset or
   // returning to the tab gives a previously failed image a fresh opportunity.
@@ -86,7 +99,7 @@ function CatalogImageEmoji({ item, blob, preview = false, playRequest = 0, local
     return () => { button.removeEventListener('mouseenter', enter); button.removeEventListener('mouseleave', leave); button.removeEventListener('focus', enter); button.removeEventListener('blur', leave); };
   }, [preview, fluent]);
   return <span ref={host} className={`animated-emoji noto-animated-emoji ${fluent ? 'fluent-animated-emoji' : ''} ${preview ? 'emoji-preview' : ''} ${ready && !failed ? 'is-ready' : ''}`} role="img" aria-label={item.label || known?.label || 'Animated emoji'} title={item.label || known?.label} data-emoji-token={item.token}>
-    <span className="emoji-fallback" aria-hidden="true">{known?.fallback || '◈'}</span>
+    <span className="emoji-fallback" aria-hidden="true">{catalogFallback(item)}</span>
     {src && <img key={`${src}:${retry}`} className="emoji-animation" src={src} alt="" aria-hidden="true" loading="lazy" decoding="async" crossOrigin="anonymous" referrerPolicy="no-referrer" onLoad={() => setReady(true)} onError={() => { if (playing && src === animation) setAnimationFailed(true); else setFailed(true); }} />}
   </span>;
 }

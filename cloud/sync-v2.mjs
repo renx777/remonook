@@ -150,6 +150,7 @@ export async function commitServerChange(env,uid,{operationId,requestHash,change
   let state,value,journalUpdate,result;
   try{
    const beforeVector=Y.encodeStateVector(y),before=project(y).doc,out=change(before);result=out.result;
+   if(out.assets?.length)error('Images need the current sync version. Open RemoNook on a device to update this account, then try again.',409);
    if(out.doc===before)return {revision:row.revision,unchanged:true,result};
    applyIntent(y,before,out.doc);
    let step='snapshot';try{value=sharedSnapshot(y,name=>{step=name;});}catch(e){throw Object.assign(Error(`The change was refused because the workspace would not validate (${step}). Nothing was saved.`),{status:400});}

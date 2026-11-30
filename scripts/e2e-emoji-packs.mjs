@@ -46,6 +46,8 @@ try {
     const page = await context.newPage(),
       errors = [],
       requests = [];
+    const catalogRequests = [];
+    page.on("request", request => {if (/\/assets\/emoji-catalog-|\/src\/emoji-catalog\.mjs/.test(request.url())) catalogRequests.push(request.url());});
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(20000);
     const bodies = {
@@ -96,6 +98,12 @@ try {
       await page.keyboard.type(" :grinning_face", { delay: 15 });
       await page.locator(".inline-emoji-picker").waitFor();
     };
+    await row.locator(".text-button").click();
+    await page.locator(".tiptap:focus").waitFor();
+    await page.keyboard.press("End");
+    await page.keyboard.type("Ordinary typing", {delay: 5});
+    assert.equal(catalogRequests.length, 0, "Ordinary editing loads no emoji catalog");
+    await page.keyboard.press("Escape");
     await open();
     const picker = page.locator(".inline-emoji-picker"),
       tabs = picker.getByRole("tablist", { name: "Emoji artwork collection" });
@@ -120,6 +128,7 @@ try {
         });
       await picker.getByRole("button", { name: "Insert", exact: true }).click();
       await picker.waitFor({ state: "hidden" });
+      await row.locator('.tiptap[contenteditable="true"]:focus').waitFor();
       await page.keyboard.press("Escape");
       await page.waitForTimeout(400);
       await page.evaluate(fixture);
@@ -161,6 +170,9 @@ try {
     await picker.getByRole("combobox", { name: "Search emoji" }).fill("1f600");
     await picker.getByRole("button", { name: "Insert", exact: true }).click();
     await picker.waitFor({ state: "hidden" });
+    // Insertion hides the picker before its async save restores the editor.
+    // Match the online path above: Escape must reach the re-enabled editor.
+    await row.locator('.tiptap[contenteditable="true"]:focus').waitFor();
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
     assert.equal(
@@ -245,6 +257,44 @@ try {
     );
     await context.close();
   }
+  // A fresh offline session can open either picker before the catalog has executed.
+  const offlineContext = await browser.newContext({
+    viewport: {width: 1440, height: 1000},
+    ...(process.env.EMOJI_IGNORE_TLS ? {ignoreHTTPSErrors: true} : {}),
+  });
+  try {
+    const page = await offlineContext.newPage();
+    const catalogLoads = [];
+    page.on('request', request => {if (/\/assets\/emoji-catalog-/.test(request.url())) catalogLoads.push(request.url());});
+    page.setDefaultTimeout(30000);
+    await page.goto(url + '/#app');
+    await page.locator('.outline-scroll').waitFor();
+    await page.evaluate(fixture);
+    await page.evaluate(async () => {
+      const {data,bullet} = globalThis.fixture;
+      await data.save(await data.load(),data.withNodes(data.empty(),[bullet('offline-emoji',{text:'Offline note '})]),'offline emoji fixture');
+      void navigator.serviceWorker.ready.then(()=>{globalThis.offlineShellReady=true;});
+    });
+    await page.waitForFunction(()=>globalThis.offlineShellReady,null,{timeout:90000});
+    await page.reload();
+    const row = page.locator('[data-node-id="offline-emoji"]');
+    await row.waitFor();
+    assert.equal(catalogLoads.length,0,'Startup leaves the search catalog unexecuted');
+    await offlineContext.setOffline(true);
+    await row.locator('.text-button').click();
+    await page.locator('.tiptap:focus').waitFor();
+    await page.keyboard.press('End');
+    await page.keyboard.type(':rocket');
+    await page.locator('.inline-emoji-picker').waitFor();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await row.locator('.text-button').click();
+    await row.locator('button[aria-label="Bullet actions"]:visible').click();
+    await page.locator('[data-category="1"]').click();
+    await page.getByRole('button',{name:'Insert emoji…',exact:true}).click();
+    await page.getByRole('dialog',{name:'Emojis',exact:true}).getByRole('textbox',{name:'Find an emoji',exact:true}).waitFor();
+    console.log('Fresh offline session: inline and full picker chunks load from the installed shell without a prior catalog opening.');
+  } finally {await offlineContext.close();}
 } finally {
   await browser.close();
 }

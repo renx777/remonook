@@ -1,12 +1,12 @@
 import {useEffect,useRef} from 'react';
 import type {RecordData} from './data';
-import {downloadCatalogEmoji,getCatalogEmoji,catalogAssetPaths} from './emoji-catalog.mjs';
+import {isCatalogEmoji,catalogAssetPaths} from './emoji-kind.mjs';
 type Options={emojis:RecordData[];assets:Map<string,Blob>;ready:boolean;store:(item:RecordData,files:Map<string,Blob>)=>Promise<void>};
 // Old imports and incomplete caches can retain emoji records without their files.
 // Recover only bundled catalog items, using the validated, allow-listed downloader.
 export function useEmojiAssetRepair(options:Options){
  const latest=useRef(options);latest.current=options;
- const missing=options.ready?options.emojis.filter(item=>getCatalogEmoji(item.token)&&catalogAssetPaths(item).some(path=>!options.assets.has(path))).map(item=>item.token).sort():[];
+ const missing=options.ready?options.emojis.filter(item=>isCatalogEmoji(item)&&catalogAssetPaths(item).some(path=>!options.assets.has(path))).map(item=>item.token).sort():[];
  const key=JSON.stringify(missing);
  useEffect(()=>{
   const tokens:string[]=JSON.parse(key);if(!tokens.length)return;
@@ -22,6 +22,8 @@ export function useEmojiAssetRepair(options:Options){
      const files=latest.current.assets;
      if(catalogAssetPaths(item).every(path=>files.has(path)))continue;
      try{
+      const {getCatalogEmoji,downloadCatalogEmoji}=await import('./emoji-catalog.mjs');
+      if(stopped||!getCatalogEmoji(item.token))continue;
       const recovered=await downloadCatalogEmoji(item,controller.signal);
       if(stopped)return;
       await latest.current.store(item,recovered);

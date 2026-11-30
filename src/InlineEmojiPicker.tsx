@@ -38,6 +38,7 @@ export function InlineEmojiPicker({editor,nodeId,enabled,keyHandler}:{editor:Edi
  const grid=useRef<HTMLDivElement>(null),editorQuery=useRef('');
  const searchText=searchOverride??query?.query??'';
  const [position,setPosition]=useState({left:8,top:8,height:390});
+ const restoreFocus=useRef(false);
  const dismissed=useRef(''),lastQuery=useRef(''),pending=useRef(false),mounted=useRef(true),popup=useRef<HTMLDivElement>(null),touch=useRef(false);
  // Ordinary editing never builds a catalogue that is not being displayed.
  const library=useMemo(()=>query?searchLibrary(emojis,selectedTab):null,[emojis,!!query,selectedTab]);
@@ -119,8 +120,17 @@ export function InlineEmojiPicker({editor,nodeId,enabled,keyHandler}:{editor:Edi
    await onInsert(item,nodeId,selection.start,selection.end);
    if(mounted.current){const next=[item.token,...recent.filter(token=>token!==item.token)].slice(0,20);setRecent(next);try{window.localStorage.setItem(recentKey,JSON.stringify(next));}catch{}dismiss();}
   }catch(reason){if(mounted.current)setError(reason instanceof Error?reason.message:'Could not insert emoji. Try again.');}
-  finally{pending.current=false;if(mounted.current&&!editor.isDestroyed){setBusy(false);editor.commands.focus();}}
+  finally{pending.current=false;if(mounted.current&&!editor.isDestroyed){restoreFocus.current=true;setBusy(false);}}
  };
+ useEffect(()=>{
+  if(!enabled||busy||!restoreFocus.current)return;
+  // Asset saving briefly disables the editor. Focus only after that commit has
+  // re-enabled editing, including the parent editor's passive effects.
+  const frame=requestAnimationFrame(()=>{
+   if(mounted.current&&!editor.isDestroyed){restoreFocus.current=false;editor.commands.focus();}
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[enabled,busy,editor]);
  keyHandler.current=event=>{
   if(!query||event.isComposing||event.ctrlKey||event.metaKey)return false;
   if(busy&&['Enter','Tab','Escape','ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(event.key))return true;

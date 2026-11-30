@@ -18,7 +18,8 @@ use std::time::Duration;
 use tauri::{Emitter, Manager};
 
 const PREFERRED_PORT: u16 = 47913;
-const MAX_BODY: usize = 1024 * 1024;
+// Room for one image (add_image: up to 2 MB, about 2.7 MB as base64) plus the request around it.
+const MAX_BODY: usize = 4 * 1024 * 1024;
 const REPLY_TIMEOUT: Duration = Duration::from_secs(60);
 pub const CONNECTION_FILE: &str = "connection.json";
 

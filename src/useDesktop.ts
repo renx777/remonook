@@ -17,6 +17,8 @@ type Options = {
   flush: () => Promise<unknown>;
   onError: (message: string) => void;
   onNotice: (message: string) => void;
+  /** Adds an attachment (an image from a local AI app) before the change that uses it is saved. */
+  addAsset?: (path: string, blob: Blob) => void;
 };
 
 export function useDesktop(options: Options) {
@@ -55,7 +57,7 @@ export function useDesktop(options: Options) {
         } catch (e) { latest.current.onError('Quick capture was not saved: ' + (e instanceof Error ? e.message : String(e))); }
       }),
       desktopListen<{ id: number; body: string }>('local-mcp', async ({ id, body }) => {
-        const reply = await handleLocalMcp(body, { getDoc: latest.current.getDoc, apply, workspaceName }).catch(() => JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Internal error' } }));
+        const reply = await handleLocalMcp(body, { getDoc: latest.current.getDoc, apply, workspaceName, addAsset: latest.current.addAsset }).catch(() => JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Internal error' } }));
         await desktopInvoke('local_mcp_reply', { id, body: reply }).catch(() => {});
       }),
     ];

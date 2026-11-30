@@ -291,8 +291,12 @@ export class SyncSpace{
  /** A server-side change (AI apps): before/after values of the changed keys, rebased onto
   whatever is current, so concurrent device edits are kept. */
  async patch({operationId,requestHash,patch,assetsBefore,assetsAfter}){
-  if(!patch||emptyPatch(patch))return {revision:this.revision(),unchanged:true};
-  return this.commit({operationId,requestHash},open=>{for(const [id,[b,a]] of patchBuckets(patch))applyParts(open(id),b,a,id===ASSET_BUCKET?assetsBefore||[]:[],id===ASSET_BUCKET?assetsAfter||[]:[],true);});
+  // An attachment added by a server-side change (add_image) changes the asset manifest even
+  // when no other bucket does, so the asset bucket is always included then.
+  const assetsChanged=JSON.stringify(assetsBefore||[])!==JSON.stringify(assetsAfter||[]);
+  if((!patch||emptyPatch(patch))&&!assetsChanged)return {revision:this.revision(),unchanged:true};
+  const buckets=patch?patchBuckets(patch):new Map();if(assetsChanged&&!buckets.has(ASSET_BUCKET))buckets.set(ASSET_BUCKET,[{leaves:new Map(),tables:new Map()},{leaves:new Map(),tables:new Map()}]);
+  return this.commit({operationId,requestHash},open=>{for(const [id,[b,a]] of buckets)applyParts(open(id),b,a,id===ASSET_BUCKET?assetsBefore||[]:[],id===ASSET_BUCKET?assetsAfter||[]:[],true);});
  }
 }
 
@@ -327,8 +331,10 @@ export async function readDocumentV3(env,uid){const {doc,revision}=await call(en
 export async function commitChangeV3(env,uid,{operationId,requestHash,change}){
  const {doc,assets,revision}=await call(env,uid,'/read');
  const out=change(doc);if(out.doc===doc)return {revision,unchanged:true,result:out.result};
- const patch=diffPatch(doc,out.doc);if(emptyPatch(patch))return {revision,unchanged:true,result:out.result};
- const r=await call(env,uid,'/patch',{operationId,requestHash,patch,assetsBefore:assets,assetsAfter:assets});
+ // A change may add attachments it already stored (add_image): they join the asset manifest in the same commit.
+ const added=Array.isArray(out.assets)?out.assets:[],assetsAfter=added.length?[...assets.filter(a=>!added.some(b=>b.path===a.path)),...added]:assets;
+ const patch=diffPatch(doc,out.doc);if(emptyPatch(patch)&&!added.length)return {revision,unchanged:true,result:out.result};
+ const r=await call(env,uid,'/patch',{operationId,requestHash,patch,assetsBefore:assets,assetsAfter});
  return {revision:r.revision,replayed:r.replayed,result:r.replayed?null:out.result};
 }
 
