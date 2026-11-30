@@ -8,6 +8,7 @@ import {snapshotIndex} from './outline-snapshot.mjs';
 import {bullet,marks,encode} from './domain.mjs';
 import {tagsInText} from './tags.mjs';
 import {withNodes} from './workspace-nodes.mjs';
+import {superRegistry,superFields,setSuperValue,superMembers,validSuperValue} from './supertags.mjs';
 
 // "Name: value" or "Name:: value". The name has no colon (so URLs are never names) and the value
 // starts after whitespace (so "https://…" alone is not a property).
@@ -34,7 +35,10 @@ export function traitsBlocks(doc,id,idx=snapshotIndex(doc.tables.bullets)){retur
 /** Properties of a note in outline order. Later repeats of a name are kept but marked. */
 export function noteTraits(doc,id,idx=snapshotIndex(doc.tables.bullets)){
  const out=[],seen=new Set();
- for(const block of traitsBlocks(doc,id,idx))for(const n of idx.children.get(block.id)||[]){const row=parseTraitRow(n.text);if(!row)continue;const k=row.key.toLocaleLowerCase();out.push({...row,id:n.id,duplicate:seen.has(k)});seen.add(k);}
+ const fields=superFields(doc,id),labels=new Map();for(const f of fields)labels.set(f.name.toLocaleLowerCase(),(labels.get(f.name.toLocaleLowerCase())||0)+1);
+ const fieldKey=f=>labels.get(f.name.toLocaleLowerCase())>1?f.name+' (#'+f.origin+')':f.name;
+ for(const block of traitsBlocks(doc,id,idx))for(const n of idx.children.get(block.id)||[]){const row=parseTraitRow(n.text);if(!row)continue;const f=fields.find(f=>f.row?.id===n.id),key=f?fieldKey(f):row.key,k=key.toLocaleLowerCase();out.push({...row,key,id:n.id,duplicate:seen.has(k),...(f?{fieldId:f.id,valid:f.valid}:{})});seen.add(k);}
+ for(const f of fields)if(!f.row&&!f.ambiguous){const key=fieldKey(f),k=key.toLocaleLowerCase();if(!seen.has(k)){out.push({key,value:'',id:null,fieldId:f.id,valid:f.valid,duplicate:false});seen.add(k);}}
  return out;
 }
 /** One property value of a note (case-insensitive name); null when absent. */
@@ -75,13 +79,15 @@ export function addTraitsBlock(doc,id,make=uuid){
 // ---- Collections (#views): which traits to show, sort, filter, cover ----
 /** Trait names used by a collection's items, most common first. */
 export function collectionTraitKeys(doc,ids,idx=snapshotIndex(doc.tables.bullets)){const counts=new Map(),names=new Map();for(const id of ids)for(const t of noteTraits(doc,id,idx)){if(t.duplicate)continue;const k=t.key.toLocaleLowerCase();if(!names.has(k))names.set(k,t.key);counts.set(k,(counts.get(k)||0)+1);}return [...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([k])=>names.get(k));}
-const DEFAULTS={source:'children',sourceBranch:'',recipe:'',fields:null,sort:'',dir:'asc',filterKey:'',filter:'',conditions:[],match:'all',group:'',groupDir:'asc',cover:'auto',cardSize:220,fit:'cover',ratio:1.5,dateKey:'',boardKey:'',boardExtra:[],totals:{}};
+const DEFAULTS={layout:'table',supertag:'',exactTag:false,source:'children',sourceBranch:'',recipe:'',fields:null,sort:'',dir:'asc',filterKey:'',filter:'',conditions:[],match:'all',group:'',groupDir:'asc',cover:'auto',cardSize:220,fit:'cover',ratio:1.5,dateKey:'',boardKey:'',boardExtra:[],totals:{}};
 const TOTAL_OPS=new Set(['count','empty','sum','avg','min','max','unique']);
 export const FILTER_OPS=[['contains','contains'],['not','does not contain'],['is','is'],['empty','is empty'],['notempty','is not empty'],['gt','is greater than'],['lt','is less than']];
 const OPS=new Set(FILTER_OPS.map(([k])=>k));
 const clamp=(v,lo,hi,d)=>{v=Number(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d;};
 /** Cleans one view's settings (anything stored, possibly by an older or newer app). */
 function settingsOf(v){v=v&&typeof v==='object'?v:{};return {
+ layout:['outline','grid','list','table'].includes(v.layout)?v.layout:'table',
+ supertag:typeof v.supertag==='string'?v.supertag:'',exactTag:v.exactTag===true,
  source:['children','branch','workspace'].includes(v.source)?v.source:'children',sourceBranch:typeof v.sourceBranch==='string'?v.sourceBranch:'',recipe:Object.hasOwn(TRAIT_RECIPES,v.recipe)?v.recipe:'',
  fields:Array.isArray(v.fields)?v.fields.filter(f=>typeof f==='string').slice(0,12):null,sort:String(v.sort||''),dir:v.dir==='desc'?'desc':'asc',
  filterKey:String(v.filterKey||''),filter:String(v.filter||'').slice(0,200),
@@ -102,7 +108,7 @@ export function traitView(doc,id){const owner=ownerOf(doc,id),history=orderedRev
  const active=tabs.some(t=>t.id===v?.active)?v.active:tabs[0].id;
  return {...DEFAULTS,...settingsOf(retainedScope(v,active,history)),tabs,active};}
 export function setTraitView(doc,id,patch,make=uuid,now=Date.now()){
- const owner=ownerOf(doc,id);if(!doc.tables.bullets.some(n=>n.id===owner))throw Error('This collection was removed.');
+ const owner=ownerOf(doc,id);if(!doc.tables.bullets.some(n=>n.id===owner)&&!(owner.startsWith('supertag:')&&superRegistry(doc).byId.has(owner.slice(9))))throw Error('This collection was removed.');
  const current=traitView(doc,owner),next={...current,...patch};if(JSON.stringify(next)===JSON.stringify(current))return doc;
  if(next.fields&&next.fields.length>12)throw Error('Show up to 12 traits.');if(String(next.filter).length>200)throw Error('Use up to 200 characters to filter.');
  // Keep the active saved view's stored settings in step with what is shown.
@@ -135,11 +141,11 @@ export function searchCollection(doc,nodes,query,idx=snapshotIndex(doc.tables.bu
 }
 export function arrangeCollection(doc,nodes,view,idx=snapshotIndex(doc.tables.bullets)){
  const id=n=>n.mirrorSourceId||n.id,q=view.filter.trim().toLocaleLowerCase();
- let out=nodes;
+ let out=nodes;if(view.supertag){const members=new Set(superMembers(doc,view.supertag,view.exactTag).map(n=>n.id));out=out.filter(n=>members.has(id(n)));}
  const conds=(view.conditions||[]).filter(c=>c.key&&(c.op==='empty'||c.op==='notempty'||c.value.trim()));
  if(conds.length){const test=(n,c)=>{const raw=c.key==='title'?plainTitle(n):noteTrait(doc,id(n),c.key,idx),v=(raw??'').trim(),lv=v.toLocaleLowerCase(),q2=c.value.trim().toLocaleLowerCase();
    switch(c.op){case 'contains':return lv.includes(q2);case 'not':return !lv.includes(q2);case 'is':return lv===q2;case 'empty':return !v;case 'notempty':return !!v;
-    case 'gt':case 'lt':{if(!v)return false;const cmp=isNumber(v)&&isNumber(c.value)?Number(v)-Number(c.value):v.localeCompare(c.value.trim(),undefined,{numeric:true});return c.op==='gt'?cmp>0:cmp<0;}}return true;};
+    case 'gt':case 'lt':{if(!v)return false;const typed=noteTraits(doc,id(n),idx).find(f=>f.key===c.key);if(typed?.valid===false)return false;const cmp=isNumber(v)&&isNumber(c.value)?Number(v)-Number(c.value):v.localeCompare(c.value.trim(),undefined,{numeric:true});return c.op==='gt'?cmp>0:cmp<0;}}return true;};
   out=out.filter(n=>view.match==='any'?conds.some(c=>test(n,c)):conds.every(c=>test(n,c)));}
  if(q)out=out.filter(n=>{const values=view.filterKey?[noteTrait(doc,id(n),view.filterKey,idx)]:[plainTitle(n),...noteTraits(doc,id(n),idx).map(t=>t.value)];return values.some(v=>v!=null&&String(v).toLocaleLowerCase().includes(q));});
  if(view.sort){const val=n=>view.sort==='title'?plainTitle(n):view.sort==='__created'?noteCreated(doc,id(n)):view.sort==='__modified'?noteModified(doc,id(n),idx):noteTrait(doc,id(n),view.sort,idx),sign=view.dir==='desc'?-1:1;
@@ -227,6 +233,8 @@ export function imageTraitNames(doc,ids,idx=snapshotIndex(doc.tables.bullets)){
 // ---- Setting any trait, new items from the collection's traits ----
 /** Sets a note's trait, adding the Traits bullet and/or the trait bullet when missing. */
 export function setNoteTrait(doc,noteId,key,value,make=uuid){
+ const bound=noteTraits(doc,noteId).find(t=>t.fieldId&&t.key.toLocaleLowerCase()===String(key||'').trim().toLocaleLowerCase());
+ if(bound){const next=setSuperValue(doc,noteId,bound.fieldId,String(value??''));return withNodes(next,next.tables.bullets);}
  key=String(key||'').trim().replace(/:+/g,'');if(!key||key.length>64)throw Error('Name the trait using up to 64 characters.');
  const row=noteTraits(doc,noteId).find(t=>!t.duplicate&&t.key.toLocaleLowerCase()===key.toLocaleLowerCase());
  if(row)return setTraitValue(doc,row.id,String(value??'').replace(/\r?\n/g,' '));

@@ -1,3 +1,4 @@
+import {SuperEye,SuperFields} from './Supertags';
 import {ViewMemoryContext} from './ViewMemory';
 import {revealOutlineCaret,editingScrollTop} from './outline-caret.mjs';
 import {viewportRows} from './outline-viewport.mjs';
@@ -694,7 +695,7 @@ function OutlineCanvas(p:Props){
   }, [selectedIds, layout, p.onDeleteNodes, p.onCommand, p.disabled, collectionActive]);
 
   if(collectionActive&&scopedNode&&galleryContext)return <section ref={scroller} className="outline-scroll collection-page" aria-label={scopedNode.text+' collection'}>
-    <div className="zoomed-header" ref={headingElement}><div className="nook-heading"><LiveTitleInput key={scopedNode.id} className="zoomed-title zoomed-title-input" hideTags value={scopedNode.text} readCurrent={()=>p.readCurrentNode?.(scopedNode.id)?.text??scopedNode.text} onBlur={()=>p.onCommand('action:traits-tag',scopedNode.id,0,0)} aria-label="Zoomed node title" placeholder="Untitled" disabled={p.disabled||!!scopedNode.formatting} onValue={text=>(p.onEditorChange||p.onChange)(scopedNode.id,{text,formatting:scopedNode.formatting||''})}/></div></div>
+    <div className="zoomed-header" ref={headingElement}><div className="nook-heading"><LiveTitleInput key={scopedNode.id} className="zoomed-title zoomed-title-input" hideTags value={scopedNode.text} readCurrent={()=>p.readCurrentNode?.(scopedNode.id)?.text??scopedNode.text} onBlur={()=>p.onCommand('action:traits-tag',scopedNode.id,0,0)} aria-label="Zoomed node title" placeholder="Untitled" disabled={p.disabled||!!scopedNode.formatting} onValue={text=>(p.onEditorChange||p.onChange)(scopedNode.id,{text,formatting:scopedNode.formatting||''})}/><SuperEye id={scopedNode.id}/></div><SuperFields id={scopedNode.id}/></div>
     <div className="note-tools-row"><CitationTools key={"sources-"+scopedNode.id} id={scopedNode.id}/><NoteHistory key={"history-"+scopedNode.id} id={scopedNode.id}/></div>
     <BulletCollection parentId={scopedNode.id} doc={galleryContext.doc} nodes={rs.filter(row=>row.bullet.parentId===p.scope).map(row=>row.bullet)} mode={viewMode} assets={p.assets} onOpen={p.onZoom} onAdd={p.disabled||!p.onAdd?undefined:()=>p.onAdd?.(p.scope)} extras={<>{viewsTagged&&<BulletViewSwitch compact value={viewMode} disabled={p.disabled} onChange={view=>p.onCommand('view:'+view,scopedNode.id,0,0)}/>}<MovieSearch key={scopedNode.id} id={scopedNode.id} compact/></>}/>
   </section>;
@@ -1077,12 +1078,13 @@ function OutlineCanvas(p:Props){
                 )}
                 
                 <ReadingCitation id={n.mirrorSourceId||n.id}/>
+                <SuperFields id={n.id}/>
                 {!n.collapsed&&<MediaContent onEdit={p.disabled?undefined:()=>p.onEdit(n.id)} nodeId={n.mirrorSourceId||n.id} text={isTraitsBlock(idx.byId.get(n.parentId as unknown as string))&&parseTraitRow(n.text)?'':n.text} media={mediaByNode.get(n.mirrorSourceId||n.id) || []} assets={p.assets} onResize={p.disabled ? undefined : p.onResizeMedia} onOcclude={p.disabled ? undefined : p.onOccludeMedia} onRemove={p.disabled ? undefined : p.onRemoveMedia} />}
                 {n.codeLanguage && (
                   <span className="code-label">{n.codeLanguage}</span>
                 )}
               </div>
-              <div className="row-end">
+              <div className="row-end"><SuperEye id={n.id}/>
 
                 <button
                   className="icon-button"

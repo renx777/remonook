@@ -5,6 +5,8 @@ import {BackgroundReminders} from './BackgroundReminders';
 import {hasPendingRepeat} from './recurring-tasks.mjs';
 import {ReminderDelivery} from './ReminderDelivery';
 import {addTraitsBlock,hasTraitsTag,traitsBlocks,isTraitsBlock} from './traits-block.mjs';
+import {applySupertags,superRegistry,renameSupertags} from './supertags.mjs';
+import {SupertagPage,useSupertagsEnabled,supertagsAvailable} from './Supertags';
 import {NoteMetadataContext} from './NoteMetadataContext';
 import {createProperty,renameProperty,addPropertyOption,setPropertyValues} from './note-properties.mjs';
 import {instantiateNoteTemplate,saveNoteTemplate,archiveNoteTemplate,noteTemplates} from './note-templates.mjs';
@@ -41,7 +43,7 @@ import {FsrsPreferences} from './FsrsPreferences';
 /** Settings sections, grouped as shown in the section list. */
 const SETTINGS_GROUPS:[string,[string,string,string][]][]=[
   ["You",[["appearance","Appearance","settings"],["account","Account and sync","people"]]],
-  ["Notes",[["study","Study","study"],["storage","Storage","folder"],["backups","Backups","folder"]]],
+  ["Notes",[["supertags","Supertags","tags"],["study","Study","study"],["storage","Storage","folder"],["backups","Backups","folder"]]],
   ["Apps",[["ai","AI apps","globe"],["connections","Connections","connections"],["desktop","Desktop","settings"]]],
   ["Help",[["shortcuts","Keyboard shortcuts","help"],["about","About","info"]]],
 ];
@@ -228,6 +230,7 @@ const CanvasStudio = React.lazy(()=>import('./CanvasStudio'));
 const canvasEnabled = APP_ENV !== 'production';
 const PropertiesDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m.PropertiesDialog})));
 const TemplatesDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m.TemplatesDialog})));
+const SupertagConfig=React.lazy(()=>import('./SupertagConfig'));
 const SaveTemplateDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m.SaveTemplateDialog})));
 const MindmapView = React.lazy(()=>import('./MindmapView').then(module=>({default:module.MindmapView})));
 let recoveryDraft: () => { doc: Workspace | null; assets: Map<string, Blob> } = () => ({ doc: null, assets: new Map() });
@@ -621,6 +624,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const outlinePanes=tab==='notes'?views.panes:[{...views.active,scope:outlineScopes[tab]||null}];
   const [tablePicker,setTablePicker]=useState<string|null>(null);
   const [tagEditor,setTagEditor]=useState<string|null>(null);
+  const superEnabled=useSupertagsEnabled();
+  const [superEditor,setSuperEditor]=useState<{id?:string;key?:string;source?:string}|null>(null);
   const tagSettings=React.useMemo(()=>sanitizeTagSettings(doc?.web?.tags),[doc?.web?.tags]);
   setTagRegistry(tagSettings);
   const saveTagSetting=(key:string,patch:Record<string,any>)=>{
@@ -633,7 +638,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const renameTag=(from:string,to:string|null)=>{
     try{
       const current=docRef.current!,result=renameTagInNodes(current.tables.bullets,from,to,markRanges,encodeMarks),tags=renameTagSettings(current.web.tags||{},from,to);
-      commit(withNodes({...current,web:{...current.web,tags}},result.nodes));
+      const renamed=renameSupertags({...current,web:{...current.web,tags}},tagKey(from),to);
+      commit(withNodes(renamed,result.nodes));
       const active=isTagQuery(search)?tagKey(search.trim()):null,f=tagKey(from);
       if(active&&(active===f||active.startsWith(f+'/')))setSearch(to===null?'':'#'+to.replace(/^#/,'')+active.slice(f.length));
       setNotice(to===null?`Removed #${f} from ${result.changed} bullet${result.changed===1?'':'s'}.`:`Updated ${result.changed} bullet${result.changed===1?'':'s'} to #${to.replace(/^#/,'')}.`);
@@ -646,6 +652,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     if(!previous||previous===editing||!docRef.current)return;
     const n=(docRef.current.tables.bullets as Node[]).find(x=>x.id===previous);
     if(!n||n.codeLanguage||n.mirrorSourceId||!n.text.includes('#'))return;
+    if(superEnabled)void saveTraits(d=>{const next=applySupertags(d,[previous]);return next===d?d:withNodes(next,next.tables.bullets);}).catch(showError);
     const dated=resolveDateTags(n,getLocalDateString(),markRanges,encodeMarks),review=n.kind==='NOTE'&&hasTag(dated?.text??n.text,'review');
     if(!dated&&!review)return;
     mutate(ns=>ns.map(x=>x.id===previous?{...x,...(dated||{}),...(review?{kind:'QUESTION'}:{})}:x));
@@ -1351,7 +1358,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     const displayId=id;
     const targets = bulletTargets(id, selectedIds);
     // Leaving a zoomed page title that now holds #traits: same as leaving a bullet with it.
-    if(action==='action:traits-tag'){const n=docRef.current?.tables.bullets.find(x=>x.id===id);if(hasTraitsTag(n))void saveTraits(d=>hasTraitsTag(d.tables.bullets.find(x=>x.id===id))?addTraitsBlock(d,id).doc:d).catch(showError);return;}
+    if(action==='action:traits-tag'){if(superEnabled)void saveTraits(d=>{const next=applySupertags(d,[id]);return next===d?d:withNodes(next,next.tables.bullets);}).catch(showError);const n=docRef.current?.tables.bullets.find(x=>x.id===id);if(hasTraitsTag(n))void saveTraits(d=>hasTraitsTag(d.tables.bullets.find(x=>x.id===id))?addTraitsBlock(d,id).doc:d).catch(showError);return;}
     if(action.startsWith('view:')){commit(setBulletView(docRef.current!,id,action.slice(5)));setMenu(null);setEditing(null);navigateTo(id);return;}
     if (action.startsWith('list:')) {
       const listType = action.slice(5);
@@ -2170,8 +2177,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         {tab === "notes" || dedicatedOutline ? (
           <>
             <section className="page-heading page-heading-hidden" aria-hidden="true"><h1>{current?.text||"My notes"}</h1><button className="primary" disabled={disabled} onClick={()=>add()}>Add bullet</button></section>
-            {isTagQuery(search)&&<TagHeader nodes={nodes} tag={search.trim()} settings={tagSettings} disabled={disabled} onEdit={setTagEditor} onFlashcards={ids=>{const set=new Set(ids);if(mutate(ns=>ns.map(n=>set.has(n.id)&&n.kind==='NOTE'?{...n,kind:'QUESTION'}:n)))setNotice(`Made ${ids.length} flashcard${ids.length===1?'':'s'}. Answers are the bullets under each question.`);}} onTag={tag=>{setSearch(tag);}} onClose={()=>setSearch('')}/>}
-            <div className={`notes-panes ${outlinePanes.length===1?'is-single':''}`} aria-label={tab==='notes'?'Notes outline':`${tab} outline`}>
+            {isTagQuery(search)&&!(superEnabled&&superRegistry(doc).byKey.has(tagKey(search.trim())))&&<TagHeader nodes={nodes} tag={search.trim()} settings={tagSettings} disabled={disabled} onEdit={setTagEditor} onFlashcards={ids=>{const set=new Set(ids);if(mutate(ns=>ns.map(n=>set.has(n.id)&&n.kind==='NOTE'?{...n,kind:'QUESTION'}:n)))setNotice(`Made ${ids.length} flashcard${ids.length===1?'':'s'}. Answers are the bullets under each question.`);}} onTag={tag=>{setSearch(tag);}} onClose={()=>setSearch('')}/>}
+            {superEnabled&&isTagQuery(search)&&superRegistry(doc).byKey.has(tagKey(search.trim()))?<SupertagPage key={tagKey(search.trim())} tag={search.trim()} assets={assets} onConfigure={id=>setSuperEditor({id})} onOpen={id=>navigateTo(id)}/>:<div className={`notes-panes ${outlinePanes.length===1?'is-single':''}`} aria-label={tab==='notes'?'Notes outline':`${tab} outline`}>
             {outlinePanes.map((pane,i)=><React.Fragment key={pane.id}><section className={`note-pane ${views.activePane===pane.id?'is-active':''}`} data-pane-id={pane.id} aria-label={`Note pane ${i+1}`} style={{flex:`0 0 ${pane.width}px`}} onPointerDownCapture={()=>{if(views.activePane!==pane.id){views.setActivePane(pane.id);setEditing(null);}}}>
             {tab==='notes'&&views.panes.length>1&&<div className="pane-bar">
              <PaneSearchBar value={pane.search} onChange={q=>views.update(pane.id,{search:q})} label={`Search pane ${i+1}`} onFocus={()=>{if(views.activePane!==pane.id){views.setActivePane(pane.id);setEditing(null);}}}/>
@@ -2242,7 +2249,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             />}
               <ConnectionPanel id={pane.scope||(views.activePane===pane.id?editing:null)}/>
             </section>{tab==='notes'&&i<views.panes.length-1&&<PaneDivider onResize={delta=>views.resize(pane.id,views.panes[i+1].id,delta)}/>}</React.Fragment>)}
-            </div>
+            </div>}
             {selected&&<SelectionFormatting editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style=>command('dividerStyle:'+style,selected.id,0,0)} onDividerColor={color=>command('dividerColor:'+color,selected.id,0,0)}/>}
           </>
         ) : tab === "tasks" ? (
@@ -2376,7 +2383,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         {doc&&<NowBar placement="phone" doc={doc} disabled={disabled} onChange={update=>{const current=docRef.current!,next=update(current);if(next!==current)commit(next,undefined,false);}} onManage={()=>{setTab('calendar');setEditing(null);setSearch('');}} onOpen={(id,date)=>{setTab('calendar');setCalendarDate(date);setEditing(null);setSearch('');setReminderEditor({id,date});}}/>}
         <MobileNav canvas={canvasEnabled} tab={tab} onTab={id=>{if(id==='mindmap')setMindmapTarget(null);setTab(id);setEditing(null);}}/>
       </main>
-      {tagEditor&&<Dialog title={`Tag settings · #${tagEditor}`} onClose={()=>setTagEditor(null)}><TagSettingsForm key={tagEditor} nodes={nodes} tag={tagEditor} settings={tagSettings} disabled={disabled} onSave={saveTagSetting} onRename={renameTag} onClose={()=>setTagEditor(null)}/></Dialog>}
+      {superEditor&&<Dialog title="Supertags" className="supertag-dialog" onClose={()=>setSuperEditor(null)}><React.Suspense fallback={<p role="status">Loading supertags…</p>}><SupertagConfig initialId={superEditor.id} initialKey={superEditor.key} sourceId={superEditor.source} onClose={()=>setSuperEditor(null)} onNavigate={tag=>{setSuperEditor(null);setDialog(null);navigateTo(null);setSearch(tag);}}/></React.Suspense></Dialog>}
+      {tagEditor&&<Dialog title={`Tag settings · #${tagEditor}`} onClose={()=>setTagEditor(null)}><TagSettingsForm key={tagEditor} nodes={nodes} tag={tagEditor} settings={tagSettings} disabled={disabled} onSave={saveTagSetting} onRename={renameTag} onSupertag={superEnabled?()=>{const id=superRegistry(doc).byKey.get(tagKey(tagEditor))?.id;const key=tagKey(tagEditor);setTagEditor(null);setSuperEditor({id,key});}:undefined} onClose={()=>setTagEditor(null)}/></Dialog>}
       {nodeDate&&<Dialog title="Bullet date" onClose={()=>setNodeDate(null)}><form onSubmit={e=>{e.preventDefault();mutate(ns=>ns.map(n=>n.id===nodeDate.id?{...n,dueDate:nodeDate.date}:n));setNodeDate(null);}}><label className="field-label">Date<input data-autofocus type="date" aria-label="Bullet date" value={nodeDate.date} onChange={e=>setNodeDate({...nodeDate,date:e.target.value})}/></label><button type="submit" className="study-primary">Save date</button></form></Dialog>}
       {connectionTarget&&<Dialog title={connectionTarget.mode==='mirror'?'Mirror a bullet':connectionTarget.mode==='link'?'Link to a bullet':'Backlinks & mirrors'} onClose={()=>setConnectionTarget(null)}><ConnectionChooser key={connectionTarget.mode+connectionTarget.id} mode={connectionTarget.mode} at={connectionTarget.id} onChoose={n=>{const target=connectionTarget;if(target.mode==='mirror'){mirrorHere(target.id,n.id);}else if(target.mode==='link'){pasteAsOutline(target.id,target.start,target.end,{text:internalLink(n)});setConnectionTarget(null);}else{setConnectionTarget(null);navigateTo(n.id);}}}/></Dialog>}
       {bulkMcqEditing && <BulkMCQEditor doc={doc} id={bulkMcqEditing} onClose={() => setBulkMcqEditing(null)} onSave={() => {
@@ -2417,6 +2425,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         <OutlinePopover className="bullet-actions-menu" key={menuNode.id} title="Bullet actions" anchor={menuAnchor.current} onClose={() => setMenu(null)}>
 <BulletMenuBody><div className="popover-quick-actions">
             <button disabled={!research.state} onClick={()=>void openAi(menuNode.id)}><Icon name="star" size={16}/><span>Ask AI</span></button>
+            {superEnabled&&!menuNode.codeLanguage&&!isTraitsBlock(menuNode)&&<button disabled={disabled} onClick={()=>{setMenu(null);setSuperEditor({source:menuNode.id});}}><Icon name="tags" size={16}/><span>Save as supertag…</span></button>}
             {menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&!isTraitsBlock(menuNode)&&!hasTag(String(menuNode.text||''),'views')&&<button disabled={disabled} onClick={()=>{setMenu(null);let row='';void saveTraits(d=>{const r=addTraitsBlock(d,menuNode.id);row=r.row;return r.doc;}).then(()=>{if(row)focus(row);}).catch(showError);}}><Icon name="sliders" size={16}/><span>{traitsBlocks(doc,menuNode.id).length?'Show traits':'Add traits'}</span></button>}
             <button disabled={disabled} onClick={()=>openPkm('templates',menuNode.id)}><Icon name="notes" size={16}/><span>Use note template…</span></button>
             <button disabled={disabled} onClick={()=>openPkm('save-template',menuNode.id)}><Icon name="notes" size={16}/><span>Save as note template…</span></button>
@@ -2642,11 +2651,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         <Dialog title="Settings" className="settings-dialog" onClose={() => setDialog(null)}>
           <nav className="settings-navigation" aria-label="Settings sections" data-mobile-shown={settingsList}>
             {SETTINGS_GROUPS.map(([group,items])=><div key={group} className="settings-group"><span className="settings-group-title">{group}</span>
-              {items.filter(([id])=>id!=='desktop'||isApp()).map(([id,label,icon])=>[id,id==='desktop'&&isMobileApp()?'This device':label,icon]).map(([id,label,icon])=><button key={id} aria-current={settingsPanel===id?"page":undefined} onClick={()=>{setSettingsPanel(id);setSettingsList(false);}}><Icon name={icon} size={15}/><span>{label}</span><Icon name="forward" size={14}/></button>)}
+              {items.filter(([id])=>(id!=='desktop'||isApp())&&(id!=='supertags'||supertagsAvailable())).map(([id,label,icon])=>[id,id==='desktop'&&isMobileApp()?'This device':label,icon]).map(([id,label,icon])=><button key={id} aria-current={settingsPanel===id?"page":undefined} onClick={()=>{setSettingsPanel(id);setSettingsList(false);}}><Icon name={icon} size={15}/><span>{label}</span><Icon name="forward" size={14}/></button>)}
             </div>)}
           </nav>
           <div className="settings-content" key={settingsPanel} data-mobile-shown={!settingsList}>
           <button className="settings-back" onClick={()=>setSettingsList(true)}><Icon name="back" size={16}/>All settings</button>
+          {settingsPanel==="supertags"&&<React.Suspense fallback={<p role="status">Loading supertags…</p>}><SupertagConfig onNavigate={tag=>{setDialog(null);navigateTo(null);setSearch(tag);}}/></React.Suspense>}
           {settingsPanel==="study" && <section aria-label="Study"><div className="settings-section-heading"><h3>Study</h3><p>How Study Desk schedules your flashcards and multiple-choice questions.</p></div><NativeStudyWidgetSettings widget={nativeWidget}/><FsrsPreferences open doc={doc} disabled={disabled} onChange={next=>commit(next,undefined,false)}/></section>}
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
           {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Feel at home.</h3><p>Choose how your workspace looks and reads.</p></div><SystemTagToggle/>

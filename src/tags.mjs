@@ -96,10 +96,11 @@ export const systemTag = key => SYSTEM_BY_KEY.get(tagKey(key)) || null;
  * (exact, prefix, sub-tag prefix, contains), pinned tags first within a match level, then use.
  * Pinned tags need not be in any note yet. System tags keep their badge even when used.
  */
-export function tagMenu(idx, query, settings = registry, { system = true, limit = 8 } = {}) {
+export function tagMenu(idx, query, settings = registry, { system = true, limit = 8, supertags = /** @type {any[]} */([]) } = {}) {
   const q = tagKey(query || ''), items = new Map();
   for (const t of idx.values()) items.set(t.key, { key: t.key, label: t.label, count: t.count, lastUsed: t.lastUsed, kind: 'used' });
   for (const [key, s] of Object.entries(settings || {})) if (s?.pinned) { const t = items.get(key); items.set(key, { ...(t || { label: key, count: 0, lastUsed: 0 }), key, kind: 'pinned', pinned: true }); }
+  for(const t of supertags){const own=items.get(t.key);items.set(t.key,{label:t.key,count:0,lastUsed:0,...own,key:t.key,supertag:true,about:`${t.fieldCount} fields · ${t.description||'Reusable note structure'}`});}
   for (const t of SYSTEM_TAGS) {
     const own = items.get(t.key);
     if (own?.pinned) { own.about = t.about; continue; }
@@ -111,7 +112,8 @@ export function tagMenu(idx, query, settings = registry, { system = true, limit 
     const pinned = all.filter(t => t.pinned).sort((a, b) => a.key.localeCompare(b.key));
     const recent = all.filter(t => !t.pinned && t.count).sort((a, b) => b.lastUsed - a.lastUsed || b.count - a.count).slice(0, 4);
     const sys = system ? all.filter(t => t.kind === 'system' && !t.count) : [];
-    return [...pinned, ...recent, ...sys].slice(0, limit);
+    const configured=all.filter(t=>t.supertag&&!t.pinned&&!recent.includes(t));
+    return [...pinned, ...recent, ...configured, ...sys].slice(0, limit);
   }
   const score = t => t.key === q ? 0 : t.key.startsWith(q) ? 1 : t.key.split('/').some(p => p.startsWith(q)) ? 2 : t.key.includes(q) ? 3 : 9;
   const rank = t => t.pinned ? 0 : t.kind === 'used' ? 1 : 2;

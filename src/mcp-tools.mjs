@@ -5,6 +5,7 @@ import {validTaskField} from './task-fields.mjs';
 // the same tools with the same behaviour.
 import {bullet,index,move,descendants} from './domain.mjs';
 import {withNodes} from './workspace-nodes.mjs';
+import {applySupertags} from './supertags.mjs';
 import {parseMarkdown,parseInline,itemsToBullets,outlineMarkdown,bulletVersion,bulletMarkdown} from './ai-markdown.mjs';
 import {displayText,notePath} from './relations.mjs';
 import {searchMatcher} from './search.mjs';
@@ -132,7 +133,7 @@ export function applyTool(doc,name,args,{image}={}){
  args=withEmojiArgs(args);
  const nodes=doc.tables.bullets,makeId=()=>crypto.randomUUID();
  // Every change also keeps Watched/Listened counts in step with ticked episodes and tracks.
- const done=(next,summary,ids,text,extra={})=>({doc:registerEmojis(syncListProgress(doc,next,makeId)),result:{summary,ids,text},...extra});
+ const done=(next,summary,ids,text,extra={})=>{const structured=applySupertags(next,ids||[]);return {doc:registerEmojis(syncListProgress(doc,structured===next?next:withNodes(structured,structured.tables.bullets),makeId)),result:{summary,ids,text},...extra};};
  if(name==='write_notes'){
   const parent=parentOf(doc,args.parent_id),items=parseMarkdown(need(args.markdown,'markdown'));
   if(!items.length)fail('markdown has no content.');

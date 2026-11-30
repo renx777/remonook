@@ -6,6 +6,7 @@ import {route} from '../cloud/worker.mjs';
 import {syncSpaces as spaces} from './helpers/sync-space.mjs';
 import {empty} from './.build/data.mjs';
 import {bullet} from '../src/domain.mjs';
+import {installSuperStarter,applySupertags,superFields,setSuperValue} from '../src/supertags.mjs';
 import {applyDocument,mergeUpdates,projectBuckets,bulletBucket} from '../src/sync-buckets.mjs';
 
 function d1(){const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync('cloud/schema.sql','utf8'));
@@ -22,6 +23,18 @@ class Device{
  edit(fn){const before=this.doc,after=structuredClone(before);fn(after);const out=applyDocument(this.states,before,after,{clientID:this.clientID});this.states=out.states;return out.updates;}
  async push(updates,operationId=op()){const r=await call(this.env,'POST','/sync/v3',{operationId,updates,since:this.since},this.uid);const body=await r.json();if(r.ok){this.states=mergeUpdates(this.states,body.updates);this.since=body.revision;}return {status:r.status,body};}
 }
+
+test('v3: two offline supertag applications and later field edits converge through the real server',async()=>{
+ const env=setup(),a=new Device(env,'supertag-test',701),b=new Device(env,'supertag-test',702),c=new Device(env,'supertag-test',703);await a.pull();
+ let doc=empty();doc={...doc,tables:{...doc.tables,bullets:[bullet('film',{text:'Inception #movie'})]}};doc=installSuperStarter(doc,'movie').doc;
+ assert.equal((await a.push(a.edit(d=>Object.assign(d,doc)))).status,200);await b.pull();await c.pull();
+ const bu=b.edit(d=>Object.assign(d,applySupertags(d,['film']))),cu=c.edit(d=>Object.assign(d,applySupertags(d,['film'])));
+ assert.equal((await b.push(bu)).status,200);assert.equal((await c.push(cu)).status,200);await b.pull();
+ const f=superFields(b.doc,'film').find(f=>f.name==='Status');assert.equal(f.value,'Watchlist');assert.equal(b.doc.tables.bullets.filter(n=>n.text==='Traits').length,1);
+ const ub=b.edit(d=>Object.assign(d,setSuperValue(d,'film',f.id,'A Watchlist'))),uc=c.edit(d=>Object.assign(d,setSuperValue(d,'film',f.id,'Watchlist B')));
+ assert.equal((await b.push(ub)).status,200);assert.equal((await c.push(uc)).status,200);await b.pull();await c.pull();
+ const value=superFields(b.doc,'film').find(x=>x.id===f.id).value;assert.match(value,/A/);assert.match(value,/B/);assert.equal(value,superFields(c.doc,'film').find(x=>x.id===f.id).value);
+});
 
 test('v3: devices push only touched buckets, pull journal deltas and converge',async()=>{
  const env=setup(),a=new Device(env,'alice',11),b=new Device(env,'alice',12);
