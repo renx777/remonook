@@ -10,7 +10,7 @@ import {tagHighlight} from "./TagHighlight";
 import {noteLinks} from "./relations.mjs";
 import { SlashMenu } from "./SlashMenu";
 import { CodeRead, codeHighlight, codeLanguages } from "./CodeBlock";
-import { InlineEmojiPicker } from './InlineEmojiPicker';
+import {InlineEmojiLoader} from './InlineEmojiLoader';
 import { Editor, Mark, type JSONContent } from "@tiptap/core";
 // A destroyed editor clears its command manager, so `editor.commands` on a stale reference (a
 // toolbar button whose bullet moved or finished editing a moment earlier) threw "Cannot read
@@ -677,7 +677,7 @@ function MountedBulletEditor({
       {emojiEditor && !study && <SlashMenu editor={emojiEditor} enabled={!disabled && !node.codeLanguage && !unsupportedFormatting(node)} keyHandler={slashKeys} onChoose={id => onCommand((['link','mirror','backlinks'].includes(id)?'relation:':id.startsWith('ai-')?'action:':['pane','date','image','complete','countdown','table','gallery','music','divider','diagram','drawing','mindmap','dictate','photo'].includes(id)?'action:':'block:') + id, node.id, emojiEditor.state.selection.from-1, emojiEditor.state.selection.to-1)} />}
       {emojiEditor && !study && <InlineConnections editor={emojiEditor} nodeId={node.id} enabled={!disabled&&!node.codeLanguage&&!unsupportedFormatting(node)} keyHandler={connectionKeys}/>}
       {emojiEditor && !study && !node.codeLanguage && <TraitNameSuggest editor={emojiEditor} nodeId={node.id} keyHandler={traitKeys}/>}
-      {emojiEditor && <InlineEmojiPicker editor={emojiEditor} nodeId={node.id} enabled={!disabled && !node.codeLanguage && !unsupportedFormatting(node) && !/^(?:```|\$\$|\\\[)/.test(node.text)} keyHandler={emojiKeys} />}
+      {emojiEditor && <InlineEmojiLoader editor={emojiEditor} nodeId={node.id} enabled={!disabled && !node.codeLanguage && !unsupportedFormatting(node) && !/^(?:```|\$\$|\\\[)/.test(node.text)} keyHandler={emojiKeys} />}
       {!node.codeLanguage && notationParts(node.text).length > 0 && <div className="notation-preview"><small>Preview · edit source above</small><RichRead node={node} /></div>}
       {unsupportedFormatting(node) && (
         <span className="unsupported-format">

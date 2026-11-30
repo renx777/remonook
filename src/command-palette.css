@@ -1,5 +1,5 @@
 .command-backdrop{position:fixed;inset:0;background:#0006;z-index:1500}
-.command-dialog{position:fixed;z-index:1501;top:clamp(12px,10vh,80px);left:50%;transform:translateX(-50%);width:min(600px,calc(100vw - 24px));height:min(560px,calc(100dvh - 100px));max-height:calc(100dvh - 24px);background:var(--panel,#fff);color:var(--text,#333);border:1px solid var(--line,#ddd);border-radius:16px;box-shadow:0 16px 48px #0003;overflow:hidden;padding:0;font:14px/1.5 system-ui,sans-serif}
+.app .command-dialog,.command-dialog{position:fixed;margin:0;z-index:1501;top:clamp(12px,10vh,80px);left:50%;transform:translateX(-50%);width:min(600px,calc(100vw - 24px));height:min(560px,calc(100dvh - 100px));max-height:calc(100dvh - 24px);background:var(--panel,#fff);color:var(--text,#333);border:1px solid var(--line,#ddd);border-radius:16px;box-shadow:0 16px 48px #0003;overflow:hidden;padding:0;font:14px/1.5 system-ui,sans-serif}
 .command-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .command-search{flex:none;display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line,#ddd)}
 .command-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:inherit;font:inherit;font-size:16px;padding:6px 0}
@@ -14,5 +14,10 @@
 .command-search button:focus-visible{outline:2px solid var(--accent,#3784a8);outline-offset:1px}
 .command-footer{flex:none;display:flex;justify-content:space-between;gap:8px;padding:10px 16px;border-top:1px solid var(--line,#ddd);font-size:11px;color:var(--muted,#777)}
 .command-empty,.command-error{padding:20px 16px;margin:0}.command-error{color:var(--text);background:var(--soft)}
-@media(max-width:600px){.command-dialog{top:max(12px,env(safe-area-inset-top));border-radius:12px;height:min(560px,calc(100dvh - 24px))}.command-dialog [cmdk-item]{min-height:48px}}
+@media(max-width:600px){.app .command-dialog,.command-dialog{top:max(12px,env(safe-area-inset-top));border-radius:12px;height:min(560px,calc(100dvh - 24px))}.command-dialog [cmdk-item]{min-height:48px}}
 @media(hover:hover){.command-dialog [cmdk-item]:not([data-disabled=true]):hover{background:var(--hover,#ededed)}}
+
+/* Keep popup layout and paint within its fixed surface. */
+.command-dialog{contain:layout style paint}
+
+.app dialog.command-dialog::backdrop{background:#0006;backdrop-filter:none}

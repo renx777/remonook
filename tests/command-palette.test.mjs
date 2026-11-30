@@ -23,5 +23,26 @@ test('real cmdk searches all notes, handles duplicate titles, disabled commands,
  await query('bulk');await query('latest query');for(let i=0;i<50&&!document.querySelector('[cmdk-item]')?.textContent.includes('Latest query');i++)await settle();assert.equal(document.querySelectorAll('[cmdk-item]').length,1);await key('Enter');assert.equal(chosen.at(-1),'late');
  await act(async()=>root.render(null));await settle();document.getElementById('origin').focus();
  await act(async()=>root.render(React.createElement(CommandPalette,{key:'fresh-focus',nodes:[],actions:[],onChoose:()=>{},onClose:()=>root.render(null)})));await settle();await key('Escape');await settle();assert.equal(document.activeElement.id,'origin');
+
+ await act(async()=>root.render(null));await settle();
+ const longText='Long note '+'.'.repeat(10000)+' needle-in-body';
+ await act(async()=>root.render(React.createElement(CommandPalette,{key:'long-label',nodes:[{id:'long',text:longText,parentId:null}],actions:[],onChoose:id=>chosen.push(id),onClose:()=>closed.push(true)})));
+ await query('needle-in-body');
+ assert(document.querySelector('[cmdk-item] strong').textContent.length<=241);
+ await key('Enter');assert.equal(chosen.at(-1),'long');
+ await act(async()=>root.render(null));await settle();
+ window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');this.querySelector('input')?.focus();};
+ window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
+ const before=closed.length;
+ await act(async()=>root.render(React.createElement(CommandPalette,{key:'native',nodes:[],actions:[{id:'study',label:'Open Study Desk',run:()=>chosen.push('native')}],onChoose:()=>{},onClose:()=>closed.push(true)})));
+ await settle();assert.ok(document.querySelector('dialog[open]'));
+ assert.ok(document.activeElement.matches('[cmdk-input]'));
+ const selected=document.getElementById(document.activeElement.getAttribute('aria-activedescendant'));
+ assert.ok(selected, document.querySelector('[cmdk-input]').outerHTML+' '+document.querySelector('[cmdk-item]')?.outerHTML);assert.equal(selected.getAttribute('aria-selected'),'true');
+ const container=document.createElement('div');document.querySelector('.app').appendChild(container);
+ await act(async()=>root.render(React.createElement(CommandPalette,{key:'native',container,nodes:[],actions:[{id:'study',label:'Open Study Desk',run:()=>{}}],onChoose:()=>{},onClose:()=>closed.push(true)})));
+ await settle();assert.ok(container.querySelector('dialog[open]'),'Changing the portal host reopens the native surface');
+ await key('Escape');assert.equal(closed.length,before+1);
+ await act(async()=>root.render(null));container.remove();
  }finally{await act(async()=>root.unmount());await settle();dom.window.close();}
 });

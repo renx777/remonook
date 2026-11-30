@@ -229,6 +229,8 @@ try {
       .getByRole("button", { name: "Pause and return", exact: true })
       .click();
     await go("Notes");
+    // Notes now resumes its previous branch; this test needs a root-level source.
+    await page.locator(".breadcrumbs").getByRole("button", { name: "My notes", exact: true }).click();
     await page
       .locator(
         '[data-node-id="research-source"] [aria-label="Zoom into bullet"]',

@@ -2,6 +2,165 @@
 
 ## Current state
 
+### Startup and navigation context on web staging — 30 November 2026
+
+Web staging runs `codex/startup-navigation-performance` at
+`fd6acb8c81c1324d1a57a124ad6c4a535ed14f0f`, release `2026-11-14.1`,
+confirmed by staging-source.json. [PR #132](https://github.com/renx777/remonook/pull/132)
+retains preceding typing, command-search, popup/catalog and scrolling work.
+
+- Startup skips already-correct daily-page hierarchies with one candidate index.
+  Legacy repairs retain the existing alias selection, headings and content.
+  Notes retains its lazy catalog until its actual dependencies change.
+- Main navigation resumes the Notes branch and position. Mindmap transitions
+  leave the real Notes scope alone. Bounded account-local memory retains outline
+  anchors/measured heights, collection search/loaded rows and Dashboard/Calendar
+  scroll. Views still unmount normally; note data, save, undo and sync paths are
+  unchanged. Dashboard capture drafts retain their existing local recovery.
+- Controlled cached-asset, 6,000-note/365-daily-page, 4× CPU samples: populated
+  notebook reload 1.70 → 1.24 s; repeat return to Notes 208 → 149 ms. First
+  Dashboard opening was unchanged and first Calendar opening regressed in that
+  sample; no improvement is claimed for those paths. See
+  docs/INTERACTION-PERFORMANCE.md for the full table, method and limits.
+- Final local staging build, all **859 tests**, and packaged desktop/phone-width
+  view-state acceptance passed. Independent hosted navigation and review/citation
+  checks passed too; the agent browser needed a test-only TLS interception exception.
+- [CI](https://github.com/renx777/remonook/actions/runs/46375022959)
+  passed its build and all **859 tests** on the deployed commit.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46375015164)
+  passed every step, including review/citations, emoji offline reuse, command
+  search, large-note editing, and startup/navigation on desktop and phone layouts.
+  All **22 signed-in sync checks** passed and preserved **5,403/5,403 baseline notes**.
+  Frontend Worker version: `ad172d51-b770-4d79-b278-dbe26c8e779a`.
+- The first deployment (fdcf126, Worker
+  `186d2eb3-3c8b-4be0-b4ba-3ca620577de2`, run 46351865656) passed sync, preserving
+  5,186/5,186 baseline notes, but stopped in the review/citation test. That test
+  assumed Notes always opened at the root. It now navigates through the My notes
+  breadcrumb explicitly; its citation assertions are unchanged. The final
+  deployed commit adds only this test correction to the original application code.
+- Backend health remains healthy: syncProtocol 3, workdaysSchema 2, aiAssist 1,
+  aiEnabled true, bookmarkReader 1 and googleTasksConfigured true. No backend,
+  production, main merge or native release was performed. Physical-device timing,
+  cold-network startup and real Android keyboard/WebView acceptance remain unverified.
+- This release-record commit changes documentation only. The deployed application
+  remains the exact tested commit above.
+
+
+### Large-note typing and caret visibility on web staging — 30 November 2026
+
+Web staging runs `codex/large-note-editing` at
+`0ec099b8153583458b720b012fe1b78210ae8ff2`, release `2026-11-14.1`,
+confirmed by staging-source.json. [PR #131](https://github.com/renx777/remonook/pull/131)
+retains all preceding command-search, popup/catalog and buffered-scroll work.
+
+- Content-only edits share structural slot indexes and weak exact-pair change
+  hints. Ordinary typing avoids rebuilding parent/mirror maps and a full sorted
+  episode/track progress tree. Structural changes still rebuild; actual progress
+  changes still recount. Timestamps, study derivation, save, undo and outbox
+  behavior remain covered by differential and integration tests.
+- Tapping the top of a tall bullet no longer scrolls its caret above the phone
+  viewport. Editing reveals the caret, accounts for the keyboard's visual
+  viewport and editing dock, and retains an offscreen editor during scrolling.
+  Environments without selection geometry use the row fallback.
+- Controlled 6,000-child-note, 4× CPU samples: desktop median/p95 typing response
+  improved 30/43 → 20/27 ms; phone layout 31/53 → 20/33 ms. These are
+  keydown-to-next-frame lab proxies. Procedure, tail frames and limitations are
+  in docs/INTERACTION-PERFORMANCE.md.
+- Final local clean staging build and all **857 tests** passed. Final packaged
+  desktop/light and phone/dark acceptance passed, as did an independent hosted
+  run (the agent browser needed a test-only TLS interception exception).
+- [CI](https://github.com/renx777/remonook/actions/runs/46346637616)
+  passed its build and all **857 tests** on the deployed commit.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46347069068)
+  passed every step, including command search, emoji offline acceptance, rapid
+  save/undo/redo, tall-bullet caret, simulated keyboard resize, composition,
+  offscreen selection retention, reload and adjacent image/child geometry.
+  All **22 signed-in sync checks** passed, preserving **5,186/5,186 baseline notes**.
+  Frontend Worker version: `b8c3041f-49f3-4ba8-914f-77f96a553c30`.
+- Backend health remains healthy: syncProtocol 3, workdaysSchema 2, aiAssist 1,
+  aiEnabled true, bookmarkReader 1 and googleTasksConfigured true. No backend,
+  production, main merge or native release was performed. Physical Android
+  keyboard/WebView timing and native-device acceptance remain unverified.
+- This release-record commit changes documentation only. Deployed application
+  source remains the exact tested commit above.
+
+
+### Command search performance on web staging — 30 November 2026
+
+Web staging runs `codex/command-search-performance` at
+`c19e797250aa360c2c7281fc36a5139a9d9e87ce`, release `2026-11-14.1`,
+confirmed by staging-source.json. [PR #130](https://github.com/renx777/remonook/pull/130)
+retains the preceding popup/catalog and buffered-scroll staging work.
+
+- Command search uses native modality with the existing fallback, defers default
+  note rows behind input/actions, avoids empty-query full-text preparation and
+  workers, reuses the immutable lookup, and bounds displayed labels while keeping
+  complete note bodies searchable. Keyboard selection, focus restoration and
+  phone Back are covered. Failed/stale workers recover without leaking old results.
+- The controlled 6,000-note, 4× CPU comparison measured cold input focus at
+  114 ms versus 222 ms, and default notes ready at 240 ms versus 360 ms.
+  A final run after the environment restarted measured 125/220 ms for these two
+  milestones, with repeat medians 64/150 ms. These are lab samples, not physical
+  phone timings or field INP. See docs/INTERACTION-PERFORMANCE.md.
+- Final local staging build and all **853 tests** passed. Desktop/light and
+  phone/dark packaged command-search acceptance passed. Independent hosted
+  command-search acceptance also passed.
+- [CI](https://github.com/renx777/remonook/actions/runs/46343321405)
+  passed the build and all **853 tests** on the deployed commit.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46343339781)
+  passed every step, including command search and emoji offline acceptance.
+  All **22 signed-in sync checks** passed and preserved **5,186/5,186 baseline notes**.
+  Frontend Worker version: `749c9e95-c096-47de-96b6-1562f2b490dc`.
+- The first staging run (46342097221, app commit a95fcb9) passed sync but stopped
+  in the emoji test: its offline insertion path pressed Escape before saving
+  restored editable focus. The test now waits for that focus, matching its online
+  path. This follow-up changes no application behavior. Complete local emoji
+  acceptance and the final hosted workflow passed. An independent hosted emoji
+  retry in this agent environment stalled earlier at offline picker opening;
+  this environment uses TLS interception. That retry is not counted as passed.
+- Backend health remains healthy: syncProtocol 3, workdaysSchema 2, aiAssist 1,
+  aiEnabled true, bookmarkReader 1 and googleTasksConfigured true. No backend,
+  production, main merge or native release was performed. Physical-device
+  timing and assistive-technology testing remain separate verification.
+- This release-record commit changes documentation only. The deployed application
+  remains the exact tested commit above.
+
+
+### Popup and catalog performance on web staging — 29 November 2026
+
+Web staging runs `codex/popup-catalog-performance` at
+`a34af58de19865ebae6007ccceb64047da0016e0`, release `2026-11-14.1`,
+confirmed by staging-source.json. [PR #129](https://github.com/renx777/remonook/pull/129)
+includes the buffered-scroll work from PR #128 and all preceding staging work.
+The previous deployed frontend was main at `eaf48a9` (the theme release, PR #126).
+
+- Settings, keyboard shortcuts, command search and outline options use small
+  subscribers to the existing UI signal. Popup opening avoids a workspace render.
+  Persistent row observers reduce repeated measurement during scrolling.
+- Emoji search/catalog code loads when needed. Saved emoji rendering and asset
+  retention use lightweight identity helpers. Ordinary typing requests no catalog
+  module. Artwork insertion restores focus after saving re-enables the editor.
+- The controlled 6,000-note, 4× CPU test measured Settings cold opening at
+  158 ms versus 258 ms and scroll p95 at 51 ms versus 77 ms. The main chunk
+  shrank from 4.74 MB to 2.18 MB before compression. Command search remains
+  near 290 ms. Full procedure and limits are in docs/INTERACTION-PERFORMANCE.md.
+- [Application CI](https://github.com/renx777/remonook/actions/runs/46275520746)
+  passed the build and all **850 tests** for the deployed application commit.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46275864161)
+  passed every step. All **22 signed-in sync checks** passed and preserved
+  **5,168/5,168 baseline notes**. All hosted acceptance checks passed, including
+  desktop/light and phone/dark emoji insertion, focus, offline reuse and Grid.
+  A fresh offline session opened both pickers from the installed shell before
+  any prior online picker opening.
+- Frontend Worker version `b4a0db9e-c177-481a-ab43-c7cb4d432680`.
+  Independent hosted theme and variable-height scroll checks passed. This
+  environment required a browser-only exception for its TLS interception.
+- Backend health is healthy with syncProtocol 3, workdaysSchema 2,
+  aiEnabled true and googleTasksConfigured true. This release covers the web
+  frontend. Physical Android/iOS and native desktop timing remains unverified.
+- This release-record commit changes documentation only. Deployed application
+  source remains the exact tested commit above.
+
 ### System and pinned tags; one look for every dialog on web staging — 29 November 2026
 
 Web staging runs branch `ccr-641b18bf-2fe80f`, commit `baad97b9124440cc29265c54ee89c9f449ec5c26`, release `2026-11-14.1`.

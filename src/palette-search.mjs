@@ -1,6 +1,20 @@
 const LIMIT=40;
 const fold=value=>String(value||'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase();
 export function preparePaletteNotes(rows){return rows.filter(row=>row.text?.trim()).map(row=>({id:row.id,text:fold(row.text),title:fold(row.text.slice(0,240))}));}
+// Empty queries keep storage order and need no normalized full-text index.
+export function initialPaletteNotes(rows,limit=LIMIT){
+ const matches=[];let total=0;
+ for(const row of rows){
+  if(!row.text?.trim())continue;
+  total++;
+  if(matches.length<limit)matches.push({id:row.id,score:1});
+ }
+ return {matches,total};
+}
+// Bound popup text without cutting a UTF-16 surrogate pair.
+export function paletteLabel(text){
+ return text.length<=240?text:text.slice(0,240).replace(/[\uD800-\uDBFF]$/u,'')+'…';
+}
 // Linear subsequence matching on a bounded preview; never recurse through book-length notes.
 function fuzzy(title,query){let at=0,first=-1,last=-1;for(const char of query){if(char===' ')continue;at=title.indexOf(char,at);if(at<0)return 0;if(first<0)first=at;last=at++;}return first<0?0:300-Math.min(150,last-first)-Math.min(100,first);}
 export function searchPaletteNotes(rows,query,limit=LIMIT){

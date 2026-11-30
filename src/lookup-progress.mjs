@@ -1,3 +1,4 @@
+import {contentIndex,contentEditChanges} from './content-index.mjs';
 // Episode and track lists for lookup notes (see docs/LOOKUP.md, "Episode and track lists").
 //
 //   Breaking Bad                 ← the lookup note (a child of a TV collection)
@@ -87,16 +88,20 @@ export function listItemIds(doc){
  */
 export function syncListProgress(prev,next,make=uuid){
  const before=prev?.tables?.bullets,after=next?.tables?.bullets;if(!before||!after||before===after)return next;
- const old=new Set(before),changed=after.filter(n=>!old.has(n));
+ const content=contentEditChanges(before,after),old=content?null:new Set(before);
+ const changed=content||after.filter(n=>!old.has(n));
  if(!changed.length&&before.length===after.length)return next;
- const idx=index(after),was=new Map(before.map(n=>[n.id,n])),alive=new Set(after.map(n=>n.id)),candidates=new Set();
+ const slots=content?contentIndex(after).slots:null;
+ const was=slots?null:new Map(before.map(n=>[n.id,n])),now=slots?null:new Map(after.map(n=>[n.id,n]));
+ const candidates=new Set();
  // A note is a candidate when a list item or container under it changed, now or before the edit.
  const note=(node,byId)=>{if(!node)return;if(isListContainer(node.text))candidates.add(node.parentId);const p=byId(node.parentId);if(p&&isListContainer(p.text))candidates.add(p.parentId);};
- const prevById=id=>was.get(id),nowById=id=>idx.byId.get(id)||was.get(id);
- for(const n of changed){note(n,nowById);const w=was.get(n.id);if(w&&(w.parentId!==n.parentId||w.text!==n.text))note(w,prevById);}
- if(before.length>after.length)for(const n of before)if(!alive.has(n.id))note(n,prevById);
+ const prevById=id=>slots?(slots.has(id)?before[slots.get(id)]:undefined):was.get(id);
+ const nowById=id=>slots?(slots.has(id)?after[slots.get(id)]:undefined):now.get(id)||was.get(id);
+ for(const n of changed){note(n,nowById);const w=prevById(n.id);if(w&&(w.parentId!==n.parentId||w.text!==n.text))note(w,prevById);}
+ if(before.length>after.length)for(const n of before)if(!now.has(n.id))note(n,prevById);
  if(!candidates.size)return next;
- const kinds=new Map();let doc=next;
+ const idx=index(after),kinds=new Map();let doc=next;
  for(const id of candidates){const owner=idx.byId.get(id),collection=owner&&idx.byId.get(owner.parentId);if(!collection)continue;
   if(!kinds.has(collection.id))kinds.set(collection.id,progressKind(next,collection));const kind=kinds.get(collection.id);
   if(kind)doc=recount(doc,id,kind,make);}

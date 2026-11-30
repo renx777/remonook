@@ -1,3 +1,4 @@
+import {useRememberedScroll} from './ViewMemory';
 import {endTimer} from './focus-break.mjs';
 import {ReadingWidget} from './ReadingWidget';
 import {GoogleTasksWidget} from './GoogleTasksWidget';
@@ -151,6 +152,7 @@ function WidgetSettings({widget,disabled,onSave,onClose}:{widget:Widget;disabled
 
 export function Dashboard({doc,disabled,onChange,onCapture,onNote,onStudy,onCalendar,onTask,onRead=()=>{},onLibrary=()=>{}}:Props){
  const value=readDashboard(doc) as DashboardData,tabs=dashboardTabs(value),[selectedTab,setSelectedTab]=useState(()=>{try{return localStorage.getItem(accountLocalKey('dashboard-tab'))||'today';}catch{return 'today';}}),activeTab=tabs.some(t=>t.id===selectedTab)?selectedTab:tabs[0]?.id||'today',widgets=visibleWidgets(value,activeTab) as Widget[],now=useNow(),today=localDate(new Date(now));
+ const pageScroll=useRememberedScroll('dashboard:'+activeTab);
  const [tabEditor,setTabEditor]=useState<string|null>(null),[tabTitle,setTabTitle]=useState(''),[removedTab,setRemovedTab]=useState<string|null>(null);
  const selectTab=(id:string)=>{setSelectedTab(id);setEditing(false);setMenu(null);try{localStorage.setItem(accountLocalKey('dashboard-tab'),id);}catch{}};
  const [editing,setEditing]=useState(false),[library,setLibrary]=useState(false),[settingsId,setSettingsId]=useState<string|null>(null),[menu,setMenu]=useState<string|null>(null),[removed,setRemoved]=useState<string|null>(null),[announcement,setAnnouncement]=useState(''),[error,setError]=useState('');
@@ -171,7 +173,7 @@ export function Dashboard({doc,disabled,onChange,onCapture,onNote,onStudy,onCale
   const ordered=[...layout].sort((a,b)=>a.y-b.y||a.x-b.x).map(item=>value.widgets[item.i]);
   saveLayout(packWidgets(ordered,bp,Object.fromEntries(layout.map(current=>[current.i,current.i===item.i?{w,h}:{w:current.w,h:current.h}]))));setMenu(null);
  };
- return <section className={`dashboard ${editing?'is-editing':''}`} aria-label="Dashboard">
+ return <section ref={pageScroll} className={`dashboard ${editing?'is-editing':''}`} aria-label="Dashboard">
   <div className="dash-page-heading"><div><span className="rn-label dash-date">{new Date(now).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</span><h1 className="rn-display">{(h=>h<12?'Good morning':h<18?'Good afternoon':'Good evening')(new Date(now).getHours())}</h1></div><div className="dash-page-actions"><button className={`dash-quiet ${editing?'is-active':''}`} aria-pressed={editing} disabled={disabled} onClick={()=>{setEditing(!editing);setMenu(null);}}>{editing?'Done editing':'Edit'}</button><button className="rn-icon-btn" title="Add widget" disabled={disabled||widgets.length>=WIDGET_LIMIT} onClick={()=>setLibrary(true)}><Icon name="plus" size={18}/><span className="sr-only">Add widget</span></button></div></div>
 
   {(tabs.length>1||editing)&&<div className="dashboard-tabs-bar"><div className="dashboard-tabs" role="tablist" aria-label="Dashboard tabs">{tabs.map(t=><button key={t.id} role="tab" id={'dashboard-tab-'+t.id} aria-controls="dashboard-panel" aria-selected={activeTab===t.id} tabIndex={activeTab===t.id?0:-1} onClick={()=>selectTab(t.id)} onKeyDown={event=>{const at=tabs.findIndex(tab=>tab.id===activeTab);if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();const next=tabs[(at+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];selectTab(next.id);event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role=tab]')[tabs.indexOf(next)]?.focus();}}}>{t.title}</button>)}</div>{editing&&<><button className="dash-quiet" aria-label="Rename or manage dashboard tab" disabled={disabled} onClick={()=>{setTabEditor(activeTab);setTabTitle(tabs.find(t=>t.id===activeTab)?.title||'');}}>Edit tab</button><button className="dash-quiet" aria-label="Add dashboard tab" disabled={disabled||tabs.length>=8} onClick={()=>{setTabEditor('new');setTabTitle('');}}>＋</button></>}</div>}
