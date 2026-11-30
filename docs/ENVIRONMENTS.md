@@ -2,6 +2,28 @@
 
 ## Current state
 
+### main (Codex and Claude work combined) on web staging — 30 November 2026
+
+Web staging runs `main` at `2751ea9e6b5d67dae50f13677330fba1ab2e4d68`, release
+`2026-11-14.1`, confirmed by staging-source.json. `main` now holds both lines of work:
+[PR #133](https://github.com/renx777/remonook/pull/133) merged Codex's startup, navigation,
+typing, command-search and popup performance work with Claude's themes, system and pinned
+tags, dialog consistency, Gemini handoff, episode/track lists and the new MCP tools
+(including image insertion). [PR #134](https://github.com/renx777/remonook/pull/134)
+made the sync check's "offline task planning remains pending" step wait up to 6 s for
+the status instead of reading it once after 800 ms. That step had flaked on the first
+main run (46378312295, every note kept), and its requirement is unchanged.
+
+- [CI](https://github.com/renx777/remonook/actions/runs/46381390098) passed its build and tests on the deployed commit.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46381388344)
+  passed every step. All **22 signed-in sync checks** passed and preserved
+  **5,403/5,403 baseline notes**. Frontend Worker version: `6156a4bb-21f4-4cdd-b334-a353fff723b9`.
+- **Not deployed:**
+  - The sync server is unchanged, so the new cloud MCP tools and `add_image` reach staging only after an authorized staging sync server deploy.
+  - The local MCP 4 MiB body limit needs a desktop staging build.
+  - Production is parked.
+- This release-record commit changes documentation only.
+
 ### Startup and navigation context on web staging — 30 November 2026
 
 Web staging runs `codex/startup-navigation-performance` at
