@@ -2,6 +2,89 @@
 
 ## Current state
 
+### Pinboard reference redesign on web staging — 30 November 2026
+
+Web staging runs `codex/pinboard-reference` at
+`7d412801eec89df8df1c30499016806e6a814dc5`, release `2026-11-14.1`.
+[PR #138](https://github.com/renx777/remonook/pull/138) includes the original
+Pinboard from PR #137 and the owner's reference-based redesign: inline text,
+checklist/image/drawing capture; taller paper cards; upper-right pins; stronger
+colour fills; hover/focus actions; and a compact editor with bottom tools.
+Mobile search has its own row; toolbar actions scroll with viewport-aware menus
+and a separate Close row. [Reference analysis](PINBOARD-REFERENCE.md) includes
+synthetic screenshots and the functional mapping. No reference-image private
+content is used in source, tests or screenshots.
+
+- Local full suite: **877/877 tests**, plus the type check and staging build passed.
+  Focused domain/UI checks cover draft formatting/colour/pin state and retries,
+  checkbox editing, caret splits, multiline paste, empty-item removal and history.
+- Built-bundle browser acceptance passed desktop/light and phone/dark: capture and
+  draft recovery, source title/child edits, formatting, source undo/redo, scheduling,
+  links, colour/order/archive, actual image upload/removal and note preservation.
+- Captures remain ordinary Inbox notes. Existing cards edit original branches;
+  body formatting maps into ordinary child marks, without flattening an outline.
+  Per-card metadata still uses existing sync v3. The reference collaborator icon
+  is omitted because account sync does not provide multi-user shared editing.
+- [CI](https://github.com/renx777/remonook/actions/runs/46448442358) passed the
+  build and **877/877 tests** on the deployed commit.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46448554222)
+  passed every step: **449 targeted + 52 compatibility tests**, **22/22 signed-in
+  sync checks**, and **5,404/5,404 baseline notes kept**. All hosted browser
+  checks, including Pinboard desktop/light and phone/dark, passed.
+- Frontend Worker version: `b542532e-3e00-408a-8381-6c98c651d883`.
+  `staging-source.json` confirms the branch/full SHA above. No sync-server deploy;
+  health remains ok, syncProtocol 3, workdaysSchema 2, aiAssist 1, aiEnabled true,
+  bookmarkReader 1 and googleTasksConfigured true.
+- An initial deployment run was cancelled for final mobile layout polish. The next
+  run published successfully but stopped at an existing mobile emoji offline test:
+  that earlier offline step reloaded before waiting for the installed app shell.
+  The later fresh-offline test already used that readiness precondition. The
+  test-only correction now waits for installation and asserts worker control
+  before going offline, retaining every insertion, persistence and offline reuse
+  assertion. Both local/hosted checks and the final full workflow passed.
+- Physical phone keyboard behavior remains unverified by browser emulation.
+  Production, backend and native apps were not deployed. This release-record
+  follow-up changes documentation only and is not deployed.
+
+
+### Pinboard on web staging — 30 November 2026
+
+Web staging runs `codex/pinboard` at
+`db30564db2dbe528ef97838b830487b7109808c9`, release `2026-11-14.1`.
+[PR #137](https://github.com/renx777/remonook/pull/137) adds one Keep-style board
+of existing `#pin` outline branches, live original-branch editing, Inbox capture,
+local text draft recovery, card colours, ordering, search/tags and archive/restore.
+Mirrors resolve to sources; unpin and archive never delete notes. Presentation
+uses existing sync v3 and full backups. See [PINBOARD.md](PINBOARD.md) for the
+short tutorial, screenshots and data model. The performance backlog remains
+parked in PERFORMANCE-BACKLOG.md.
+
+- [CI](https://github.com/renx777/remonook/actions/runs/46421067997) passed the
+  build and **874/874 tests**. The local staging build and full suite also passed.
+- Guest desktop/light and phone/dark browser checks passed against the built
+  bundle: heading/child editing, checklist persistence, force-outline #views,
+  search/tags, colours, menu and keyboard ordering, archive/restore, recovered
+  draft → Inbox insertion, and unpin. UI/domain tests cover failed saves,
+  duplicate clicks, deleted open sources, backups and simultaneous sync edits.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46421120146)
+  passed every step: **446 targeted + 52 compatibility tests**, **22/22 signed-in
+  sync checks**, and **5,403/5,403 baseline notes kept**. All hosted browser checks,
+  including Pinboard desktop/light and phone/dark, passed.
+- Frontend Worker version: `95ab23a9-8f96-4fb7-ad90-8de593ca83e8`.
+  `staging-source.json` confirms the branch/full SHA above. No backend deploy;
+  health remains ok, syncProtocol 3, workdaysSchema 2, aiAssist 1, aiEnabled true,
+  bookmarkReader 1 and googleTasksConfigured true.
+- The first frontend run published successfully but its final keyboard acceptance
+  step raced dnd-kit's deferred listener attachment. A follow-up run was cancelled
+  during investigation. Test-only changes now wait for activation and an announced
+  destination before dropping, while still asserting that card order changes.
+  Repeated checks in the runner's bundled Chromium and the final full workflow pass.
+  Application code is unchanged by these test corrections.
+- Production, backend and native apps were not deployed. Physical phone keyboard
+  behavior has not been verified; mobile checks use browser emulation. This
+  release-record follow-up changes documentation only and is not deployed.
+
+
 ### Sync server with the new MCP tools on staging — 30 November 2026
 
 The staging sync server (`remo-sync-staging`) runs `main` at `af4c236`, deployed by

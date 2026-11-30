@@ -37,6 +37,7 @@ import {searchMatcher} from "./search.mjs";
 import { readerSelection } from "./outline-selection";
 import { bulletColorOf } from "./BulletColors";
 type Props = {
+  forceOutline?:boolean;
   positionKey?:string;
   hideTitle?: boolean;
   /** Size the canvas to its rows so a parent page can scroll it (short outlines only). */
@@ -147,7 +148,7 @@ function OutlineCanvas(p:Props){
       [idx, p.scope, p.search, p.showCompleted, p.editing,matches,p.rootIds,p.excludedIds],
     );
   // Collection layouts require #views explicitly.
-  const viewsTagged=!!p.scope&&hasTag(String(idx.byId.get(p.scope)?.text||''),'views');
+  const viewsTagged=!p.forceOutline&&!!p.scope&&hasTag(String(idx.byId.get(p.scope)?.text||''),'views');
   const viewMode=viewsTagged&&galleryContext?bulletView(galleryContext.doc,p.scope!):'outline';
   const collectionActive=viewMode!=='outline'&&!p.search&&!p.editing;
   // Publish the complete filtered outline, not just the virtualised viewport.

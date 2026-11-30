@@ -48,3 +48,10 @@ Tests: `tests/tag-menu.test.mjs`.
 
 - A Dashboard widget for `#pin` bullets.
 - Hiding the tag text and showing only its effect.
+
+## Pinboard
+
+`#pin` shows the original bullet and its children as a live Pinboard card. The
+bullet action menu can add or remove it. Mirrored pins resolve to their original.
+Archived cards retain the tag and source but leave sidebar Pinned shortcuts;
+restore from Pinboard's Archive section. See [PINBOARD.md](PINBOARD.md).
