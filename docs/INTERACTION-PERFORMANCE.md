@@ -402,3 +402,11 @@ The full integration checks also found that opening a Mindmap overwrote the
 Notes pane's scope even though Mindmaps has its own target. Those transitions
 now leave the Notes scope alone. The Mindmap test verifies returning to the real
 Notes branch and uses the breadcrumb when it needs the root explicitly.
+
+Release verification: final CI passed all 859 tests, and the complete staging
+workflow passed every hosted acceptance step and all 22 sync checks, preserving
+5,403/5,403 baseline notes. The first workflow stopped because the older citation
+test assumed Notes returned to the root; the test now uses the My notes breadcrumb
+explicitly and preserves its original citation assertions. Desktop/light and
+phone/dark review/citation checks and desktop/phone-width navigation checks passed.
+See ENVIRONMENTS.md for the deployed commit, Worker version and workflow links.

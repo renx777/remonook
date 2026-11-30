@@ -2,6 +2,50 @@
 
 ## Current state
 
+### Startup and navigation context on web staging — 30 November 2026
+
+Web staging runs `codex/startup-navigation-performance` at
+`fd6acb8c81c1324d1a57a124ad6c4a535ed14f0f`, release `2026-11-14.1`,
+confirmed by staging-source.json. [PR #132](https://github.com/renx777/remonook/pull/132)
+retains preceding typing, command-search, popup/catalog and scrolling work.
+
+- Startup skips already-correct daily-page hierarchies with one candidate index.
+  Legacy repairs retain the existing alias selection, headings and content.
+  Notes retains its lazy catalog until its actual dependencies change.
+- Main navigation resumes the Notes branch and position. Mindmap transitions
+  leave the real Notes scope alone. Bounded account-local memory retains outline
+  anchors/measured heights, collection search/loaded rows and Dashboard/Calendar
+  scroll. Views still unmount normally; note data, save, undo and sync paths are
+  unchanged. Dashboard capture drafts retain their existing local recovery.
+- Controlled cached-asset, 6,000-note/365-daily-page, 4× CPU samples: populated
+  notebook reload 1.70 → 1.24 s; repeat return to Notes 208 → 149 ms. First
+  Dashboard opening was unchanged and first Calendar opening regressed in that
+  sample; no improvement is claimed for those paths. See
+  docs/INTERACTION-PERFORMANCE.md for the full table, method and limits.
+- Final local staging build, all **859 tests**, and packaged desktop/phone-width
+  view-state acceptance passed. Independent hosted navigation and review/citation
+  checks passed too; the agent browser needed a test-only TLS interception exception.
+- [CI](https://github.com/renx777/remonook/actions/runs/46375022959)
+  passed its build and all **859 tests** on the deployed commit.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46375015164)
+  passed every step, including review/citations, emoji offline reuse, command
+  search, large-note editing, and startup/navigation on desktop and phone layouts.
+  All **22 signed-in sync checks** passed and preserved **5,403/5,403 baseline notes**.
+  Frontend Worker version: `ad172d51-b770-4d79-b278-dbe26c8e779a`.
+- The first deployment (fdcf126, Worker
+  `186d2eb3-3c8b-4be0-b4ba-3ca620577de2`, run 46351865656) passed sync, preserving
+  5,186/5,186 baseline notes, but stopped in the review/citation test. That test
+  assumed Notes always opened at the root. It now navigates through the My notes
+  breadcrumb explicitly; its citation assertions are unchanged. The final
+  deployed commit adds only this test correction to the original application code.
+- Backend health remains healthy: syncProtocol 3, workdaysSchema 2, aiAssist 1,
+  aiEnabled true, bookmarkReader 1 and googleTasksConfigured true. No backend,
+  production, main merge or native release was performed. Physical-device timing,
+  cold-network startup and real Android keyboard/WebView acceptance remain unverified.
+- This release-record commit changes documentation only. The deployed application
+  remains the exact tested commit above.
+
+
 ### Large-note typing and caret visibility on web staging — 30 November 2026
 
 Web staging runs `codex/large-note-editing` at
