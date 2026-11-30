@@ -2,6 +2,47 @@
 
 ## Current state
 
+### Command search performance on web staging — 30 November 2026
+
+Web staging runs `codex/command-search-performance` at
+`c19e797250aa360c2c7281fc36a5139a9d9e87ce`, release `2026-11-14.1`,
+confirmed by staging-source.json. [PR #130](https://github.com/renx777/remonook/pull/130)
+retains the preceding popup/catalog and buffered-scroll staging work.
+
+- Command search uses native modality with the existing fallback, defers default
+  note rows behind input/actions, avoids empty-query full-text preparation and
+  workers, reuses the immutable lookup, and bounds displayed labels while keeping
+  complete note bodies searchable. Keyboard selection, focus restoration and
+  phone Back are covered. Failed/stale workers recover without leaking old results.
+- The controlled 6,000-note, 4× CPU comparison measured cold input focus at
+  114 ms versus 222 ms, and default notes ready at 240 ms versus 360 ms.
+  A final run after the environment restarted measured 125/220 ms for these two
+  milestones, with repeat medians 64/150 ms. These are lab samples, not physical
+  phone timings or field INP. See docs/INTERACTION-PERFORMANCE.md.
+- Final local staging build and all **853 tests** passed. Desktop/light and
+  phone/dark packaged command-search acceptance passed. Independent hosted
+  command-search acceptance also passed.
+- [CI](https://github.com/renx777/remonook/actions/runs/46343321405)
+  passed the build and all **853 tests** on the deployed commit.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46343339781)
+  passed every step, including command search and emoji offline acceptance.
+  All **22 signed-in sync checks** passed and preserved **5,186/5,186 baseline notes**.
+  Frontend Worker version: `749c9e95-c096-47de-96b6-1562f2b490dc`.
+- The first staging run (46342097221, app commit a95fcb9) passed sync but stopped
+  in the emoji test: its offline insertion path pressed Escape before saving
+  restored editable focus. The test now waits for that focus, matching its online
+  path. This follow-up changes no application behavior. Complete local emoji
+  acceptance and the final hosted workflow passed. An independent hosted emoji
+  retry in this agent environment stalled earlier at offline picker opening;
+  this environment uses TLS interception. That retry is not counted as passed.
+- Backend health remains healthy: syncProtocol 3, workdaysSchema 2, aiAssist 1,
+  aiEnabled true, bookmarkReader 1 and googleTasksConfigured true. No backend,
+  production, main merge or native release was performed. Physical-device
+  timing and assistive-technology testing remain separate verification.
+- This release-record commit changes documentation only. The deployed application
+  remains the exact tested commit above.
+
+
 ### Popup and catalog performance on web staging — 29 November 2026
 
 Web staging runs `codex/popup-catalog-performance` at
