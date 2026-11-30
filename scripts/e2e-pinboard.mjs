@@ -36,6 +36,8 @@ try{for(const mobile of [false,true]){
  if(!mobile){
   const before=await page.locator('.pin-card-wrap').evaluateAll(els=>els.map(el=>el.dataset.pinId)),handle=card('reading').getByRole('button',{name:/^Reorder Reading list/});
   await handle.focus();await page.keyboard.press('Space');await page.locator('[data-pin-id="reading"].is-dragging').waitFor();
+  // KeyboardSensor installs its document listener in the next task, after activation.
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0))));
   // Masonry has no fixed rows. Wait for the sensor to announce an actual target,
   // rather than assuming a particular neighbour or dropping during activation.
   let moved=false;
