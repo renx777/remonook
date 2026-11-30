@@ -620,6 +620,7 @@ export async function parseArchive(
     ...b,
     collapsed: !!b.collapsed,
     autoHighlight: !!b.autoHighlight,
+    ...((b.traitsBlock===0||b.traitsBlock===1)?{traitsBlock:!!b.traitsBlock}:{}),
   }));
   validate(doc.tables.bullets);
   validateMirrors(doc.tables.bullets);
