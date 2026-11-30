@@ -2,6 +2,25 @@
 
 ## Current state
 
+### Sync server with the new MCP tools on staging — 30 November 2026
+
+The staging sync server (`remo-sync-staging`) runs `main` at `af4c236`, deployed by
+[CI run 46398294295](https://github.com/renx777/remonook/actions/runs/46398294295)
+(`sync_staging` only, owner-authorized), Worker version `8aafd2a4-70ed-4c74-aed9-1725d9314aca`.
+It adds the newer MCP tools (`set_traits`, collections, episode lists, tags, templates,
+calendar events and `add_image`) and the 4 MB MCP request limit. Images from AI apps are
+checked, counted against the account's attachment space, and stored like device uploads.
+No D1 migration; the change since the last staging server deploy (95be971) is in `cloud/mcp.mjs`,
+`cloud/sync-v2.mjs` and `cloud/sync-v3.mjs`.
+
+- Before deploying, the full local suite (**865 tests**) and the type check passed.
+- `/health` is healthy: syncProtocol 3, attachments true, mcp 1, mcpOAuth 1, aiEnabled true.
+  `/mcp` without a token returns 401.
+- [Staging frontend re-run](https://github.com/renx777/remonook/actions/runs/46398888403)
+  against the new server passed every step: **22/22 sync checks**, **5,403/5,403 notes kept**.
+- An AI app has not yet called `add_image` on staging; it is covered by the unit test
+  that runs it end to end through `/mcp`. Production is unchanged and parked.
+
 ### main (Codex and Claude work combined) on web staging — 30 November 2026
 
 Web staging runs `main` at `2751ea9e6b5d67dae50f13677330fba1ab2e4d68`, release
