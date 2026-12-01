@@ -47,7 +47,7 @@ export function saveSuperField(doc,id,patch,make=uid){
  if(typeof next.name!=='string'||!next.name.trim()||next.name.length>64||next.name.includes(':')||!SUPER_TYPES.includes(next.type))throw Error('Choose a field name up to 64 characters and a supported type.');
  if(next.options&&(!Array.isArray(next.options)||next.options.length>128||next.options.some(x=>typeof x!=='string'||!x.trim()||x.length>120)))throw Error('Use up to 128 named options.');
  // Capture unambiguous legacy rows before a name change so their identity survives it.
- if(prev&&'name'in patch&&patch.name!==prev.name){let nodes=doc.tables.bullets;const bindings=new Map();for(const n of nodes){if(!n.text.includes('#'))continue;const f=superFields(doc,n.id).find(f=>f.id===id);if(f?.row&&!f.row.traitFieldId)bindings.set(f.row.id,id);}if(bindings.size)doc=withSuperRows(doc,nodes.map(n=>bindings.has(n.id)?{...n,traitFieldId:bindings.get(n.id)}:n));}
+ if(prev&&'name'in patch&&patch.name!==prev.name){let nodes=doc.tables.bullets;const bindings=new Map();for(const n of nodes){const f=superFields(doc,n.id).find(f=>f.id===id);if(f?.row&&!f.row.traitFieldId)bindings.set(f.row.id,id);}if(bindings.size)doc=withSuperRows(doc,nodes.map(n=>bindings.has(n.id)?{...n,traitFieldId:bindings.get(n.id)}:n));}
  return revise(doc,'fields',id,{...patch,...('name'in patch?{name:patch.name.trim()}:{})},make);
 }
 /** @returns {any} */
@@ -86,11 +86,18 @@ export function nodeSupertags(doc,node){
  const reg=superRegistry(doc),code=marks(node.formatting||'',node.text.length).filter(m=>m.style==='CODE');
  return tagsInText(node.text).filter(t=>!code.some(m=>m.start<=t.start&&m.end>=t.end)).flatMap(t=>reg.byKey.has(t.key)?[reg.byKey.get(t.key)]:[]).sort((a,b)=>a.id.localeCompare(b.id));
 }
+// A shelf lends its schema one level down. No literal tag or template is copied.
+function childTraitTags(doc,node){
+ if(!node?.parentId || !node.text.trim() || node.mirrorSourceId || node.supertagSeed || node.codeLanguage || node.blockStyle==='divider' || block(node))return [];
+ const parent=snapshotIndex(doc.tables.bullets).byId.get(node.parentId);
+ return nodeSupertags(doc,parent).filter(tag=>tag.childTraits!==false && !effectiveSuper(doc,tag.id).defaultChild);
+}
 /** @returns {any[]} */
 export function superFields(doc,id){
  const store=superStore(doc);if(!store)return [];let stores=fieldCache.get(doc.tables.bullets);if(!stores){stores=new WeakMap();fieldCache.set(doc.tables.bullets,stores);}let cached=stores.get(store);if(!cached){cached=new Map();stores.set(store,cached);}if(cached.has(id))return cached.get(id);
  const idx=snapshotIndex(doc.tables.bullets),n=idx.byId.get(id);if(!n)return [];const owner=idx.byId.get(n.mirrorSourceId||id);if(!owner)return [];const fields=new Map();
- for(const t of nodeSupertags(doc,owner))for(const f of effectiveSuper(doc,t.id).fields)if(!fields.has(f.id))fields.set(f.id,{...f,origin:t.key});
+ const direct=nodeSupertags(doc,owner);
+ for(const t of [...direct,...childTraitTags(doc,owner)])for(const f of effectiveSuper(doc,t.id).fields)if(!fields.has(f.id))fields.set(f.id,{...f,origin:t.key,fromParent:!direct.includes(t)});
  const rows=(idx.children.get(owner.id)||[]).filter(block).flatMap(b=>idx.children.get(b.id)||[]),names=new Map();for(const f of fields.values())names.set(keyOf(f.name),(names.get(keyOf(f.name))||0)+1);
  const result=[...fields.values()].map(f=>{const bound=rows.filter(r=>r.traitFieldId===f.id),unbound=rows.filter(r=>!r.traitFieldId&&keyOf(superRow(r)?.name)===keyOf(f.name));const row=bound[0]||((names.get(keyOf(f.name))===1&&unbound.length===1)?unbound[0]:null);const value=row?superRow(row)?.value??row.text:'';return {...f,row:row||null,value,valid:validSuperValue(f,value),ambiguous:!row&&unbound.length>0};});cached.set(id,result);return result;
 }
@@ -150,13 +157,16 @@ function addTemplate(doc,n,tagId,template,nodes){
 export function applySupertags(doc,ids,{fillMissing=false,now=Date.now()}={}){
  if(!superStore(doc))return doc;if(ids.length>500)throw Error('Choose up to 500 notes per bulk action.');let next=doc;const seen=new Set();let addedBytes=0,addedCount=0;
  for(const input of ids){const idx=snapshotIndex(next.tables.bullets),ref=idx.byId.get(input),id=ref?.mirrorSourceId||input;if(seen.has(id))continue;seen.add(id);const n=idx.byId.get(id);if(!n)continue;
-  const tags=nodeSupertags(next,n);if(!tags.length)continue;let receipts=appliedReceipts(n),nodes=next.tables.bullets.slice(),changed=false;
-  for(const t of tags){if(receipts[t.id]&&!fillMissing)continue;const effective=effectiveSuper(next,t.id);
+  const direct=nodeSupertags(next,n);
+  const inherited=childTraitTags(next,n);
+  const tags=[...direct,...inherited.filter(t=>!direct.some(d=>d.id===t.id))];if(!tags.length)continue;let receipts=appliedReceipts(n),nodes=next.tables.bullets.slice(),changed=false;
+  for(const t of tags){const own=direct.includes(t),receipt=own?t.id:'child:'+t.id;
+   if(receipts[receipt]&&!fillMissing)continue;const effective=effectiveSuper(next,t.id);
    for(const f of effective.fields){const view=superFields({...next,tables:{...next.tables,bullets:nodes}},id).find(x=>x.id===f.id);if(view?.row){if(!view.row.traitFieldId)nodes=nodes.map(n=>n.id===view.row.id?{...n,traitFieldId:f.id}:n);continue;}if(view?.ambiguous)continue;
-    const value=initialized(next,n,f,now);if(value!==''){const b=ensureBlock(nodes,id),fid=stableId(id,'field',f.id);if(!nodes.some(x=>x.id===fid))nodes.push({...generated(fid,{parentId:b.id,position:nodes.filter(x=>x.parentId===b.id).length,text:f.name+': '+value}),traitFieldId:f.id});}
+    const value=initialized(next,n,f,now);if(!own||value!==''){const b=ensureBlock(nodes,id),fid=stableId(id,'field',f.id);if(!nodes.some(x=>x.id===fid))nodes.push({...generated(fid,{parentId:b.id,position:nodes.filter(x=>x.parentId===b.id).length,text:f.name+': '+value}),traitFieldId:f.id});}
    }
-   for(const template of effective.templates)addTemplate(next,n,template.id,template.nodes,nodes);
-   receipts[t.id]=true;changed=true;
+   if(own)for(const template of effective.templates)addTemplate(next,n,template.id,template.nodes,nodes);
+   receipts[receipt]=true;changed=true;
   }
   if(changed){const before=new Set(next.tables.bullets.map(n=>n.id));for(const row of nodes)if(!before.has(row.id)){addedCount++;addedBytes+=new TextEncoder().encode(JSON.stringify(row)).length;}if(addedCount>2000||addedBytes>256*1024)throw Error('This structure is too large for one safe change. Use a smaller template or select fewer notes.');nodes=nodes.map(x=>x.id===id?{...x,supertagApplied:JSON.stringify(receipts)}:x);next=withSuperRows(next,nodes);}
  }
@@ -167,16 +177,30 @@ export function applySupertags(doc,ids,{fillMissing=false,now=Date.now()}={}){
 export function applyNewSupertags(doc,before){
  if(!superStore(doc))return doc;const old=snapshotIndex(before),nodes=doc.tables.bullets;let next=doc,ids=[];
  for(const n of nodes){if(n.mirrorSourceId||old.byId.get(n.id)===n)continue;const prev=old.byId.get(n.id);
-  if(!prev&&n.parentId){const p=snapshotIndex(next.tables.bullets).byId.get(n.parentId);const child=nodeSupertags(next,p).map(t=>effectiveSuper(next,t.id).defaultChild).find(Boolean),t=superRegistry(next).byId.get(child);if(t&&!tagsInText(n.text).some(x=>x.key===t.key)){next={...next,tables:{...next.tables,bullets:next.tables.bullets.map(x=>x.id===n.id?{...x,text:(x.text+' #'+t.key).trim()}:x)}};}}
-  if((!prev||/\s$/.test(n.text))&&nodeSupertags(next,snapshotIndex(next.tables.bullets).byId.get(n.id)).length)ids.push(n.id);
+  if(!prev&&n.parentId&&!block(n)&&!n.traitFieldId&&!n.supertagSeed){const p=snapshotIndex(next.tables.bullets).byId.get(n.parentId);const child=nodeSupertags(next,p).map(t=>effectiveSuper(next,t.id).defaultChild).find(Boolean),t=superRegistry(next).byId.get(child);if(t&&!tagsInText(n.text).some(x=>x.key===t.key)){next={...next,tables:{...next.tables,bullets:next.tables.bullets.map(x=>x.id===n.id?{...x,text:(x.text+' #'+t.key).trim()}:x)}};}}
+  const current=snapshotIndex(next.tables.bullets).byId.get(n.id);
+  const finishedTag=(!prev||/\s$/.test(n.text))&&nodeSupertags(next,current).length;
+  const enteredShelf=!prev||prev.parentId!==n.parentId||!prev.text.trim();
+  if(finishedTag||(enteredShelf&&childTraitTags(next,current).length))ids.push(n.id);
  }
  return applySupertags(next,ids);
 }
 export function superMembers(doc,tagId,exact=false){const reg=superRegistry(doc),tag=reg.byId.get(tagId),store=superStore(doc);if(!tag||!store)return [];
  let stores=memberCache.get(doc.tables.bullets);if(!stores){stores=new WeakMap();memberCache.set(doc.tables.bullets,stores);}let cached=stores.get(store);
- if(!cached){cached=new Map();for(const n of doc.tables.bullets)for(const t of nodeSupertags(doc,n)){const own='exact:'+t.id;if(!cached.has(own))cached.set(own,[]);cached.get(own).push(n);}stores.set(store,cached);}
+ if(!cached){
+  cached=new Map();
+  const index=(key,n)=>{if(!cached.has(key))cached.set(key,[]);cached.get(key).push(n);};
+  for(const n of doc.tables.bullets){
+   for(const t of nodeSupertags(doc,n))index('exact:'+t.id,n);
+   for(const t of childTraitTags(doc,n))index('children:'+t.id,n);
+  }
+  stores.set(store,cached);
+ }
  if(exact)return cached.get('exact:'+tagId)||[];if(cached.has(tagId))return cached.get(tagId);
- const members=new Map();for(const t of reg.tags)if(t.id===tagId||effectiveSuper(doc,t.id).ancestors.has(tagId))for(const n of cached.get('exact:'+t.id)||[])members.set(n.id,n);
+ const members=new Map();
+ for(const t of reg.tags)if(t.id===tagId||effectiveSuper(doc,t.id).ancestors.has(tagId)){
+  for(const prefix of ['exact:','children:'])for(const n of cached.get(prefix+t.id)||[])members.set(n.id,n);
+ }
  const result=[...members.values()].sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id));cached.set(tagId,result);return result;
 }
 /** @returns {any} */

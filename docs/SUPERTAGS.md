@@ -27,7 +27,17 @@ receipts record completed applications as JSON strings, compatible with the
 backup's primitive table cells. Application only adds missing content,
 never rewrites an existing value. Mirrors resolve to their canonical source.
 
-Empty schema fields are projected by the UI without creating bullets. Defaults
+A tagged shelf shares its field definitions with direct child notes by default.
+For example, tag MovieShelf with `#Movie` and add Interstellar underneath.
+New and moved entries receive editable Traits bullets. Entries already on a shelf
+show the inherited fields immediately and store a bullet when a value is entered.
+Their titles stay intact. Grandchildren do not inherit through an untagged child.
+An explicit default child tag takes precedence. Disable **Share traits with
+direct children** in a definition to use it only on tagged notes. The tag
+collection includes inherited entries. **Exact tag only** lists explicitly tagged
+notes. Moving an entry or changing the setting preserves stored trait values.
+
+On explicitly tagged notes, empty optional fields appear under **Add trait**. Defaults
 and templates initialize on application. Changing a definition changes available
 fields immediately, but filling old notes requires the explicit, undoable
 "Apply missing structure" action. Untagging retains fields and template children.
@@ -63,7 +73,7 @@ API actions, arbitrary scripts and background event automation are deferred.
 3. Type `Inception #movie` in any ordinary note and leave the bullet. Status starts
    as Watchlist. Director, Year, Rating and Cover are available without creating
    empty bullets. Paste an image URL into Cover to use it in a grid.
-4. Click the tag or **Open notes** in its configuration. Choose Table or Grid,
+4. Click the tag or **Open collection** in its configuration. Choose Table or Grid,
    sort/filter/group, and save a named view such as Watchlist. All edits affect
    the original notes; mirrors appear once.
 5. The heading's eye hides typed controls and the original Traits branch on that
