@@ -2,6 +2,43 @@
 
 ## Current state
 
+### YouTube details, playlists and chapters on staging — 1 December 2026
+
+Web staging and the staging sync server run `main` at `9e9d047`. Web staging was confirmed by
+staging-source.json.
+- [PR #142](https://github.com/renx777/remonook/pull/142) added YouTube through the sync server
+  ([docs/YOUTUBE.md](YOUTUBE.md)).
+- The key is the owner-added Worker secret `YOUTUBE_API_KEY` on `remo-sync-staging`. It is never in
+  code or config.
+- Videos are ordinary notes with the new `video` Trait recipe, so `#views` collections sort, filter,
+  group and total them. The new pieces are:
+  - a details card under YouTube players, with Save as Traits and Add chapters;
+  - `#YouTubeSearch` lookups;
+  - playlists imported as collections, with saved views, a Watched count and Get new videos.
+
+**Deploys and checks**
+- Sync server: [CI run 46741101912](https://github.com/renx777/remonook/actions/runs/46741101912)
+  deployed with `sync_staging` only (owner-authorized). `/health` reports `youtube: true`. No D1
+  migration and no new bindings.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46754286061) passed every step.
+  Frontend Worker version: `2bdb88ac-b1eb-49b6-9592-de6d85a57316`.
+  - **23/23 signed-in sync checks** passed, including the new "YouTube video details come through the
+    sync server" (a real call: "Me at the zoo", 19 s).
+  - **5,799/5,799 notes kept**.
+- **882 tests** pass and the type check passes. The card, Add video, search on Enter and playlist
+  import were checked in a browser against a mocked server on desktop and phone.
+
+**Fixes needed to get the run green** (PRs #143–#145, test changes only)
+- The YouTube check sent a doubled `Bearer` prefix.
+- The offline emoji step went offline before the new deploy's service worker was ready. This was
+  Codex's fix 7d41280, cherry-picked.
+- The first device's sign-in limit rose from 90 s to 180 s: the baseline read of the shared account
+  now takes about 45 s.
+
+**Not done:** production (parked) and native builds.
+
+This release-record commit changes documentation only.
+
 ### Sync server with the new MCP tools on staging — 30 November 2026
 
 The staging sync server (`remo-sync-staging`) runs `main` at `af4c236`, deployed by
