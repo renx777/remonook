@@ -2,6 +2,51 @@
 
 ## Current state
 
+### Supertags on web staging — verified 1 December 2026
+
+Web staging runs `codex/supertags` at
+`07e48d605544b94a7f66b16958a9e7cdc4d02e8c`, release marker `2026-11-14.1`.
+[PR #139](https://github.com/renx777/remonook/pull/139) adds the opt-in
+**Settings → Supertags** preview: reusable typed Traits, defaults, text templates,
+explicit inheritance, saved tag views, contextual initialization and local/bulk
+user-invoked actions. Ordinary tags remain lightweight; no `#views` tag is added
+implicitly. Existing staging Pinboard work from #137/#138 is preserved.
+[Guide and screenshots](SUPERTAGS.md).
+
+- Local full suite and [CI](https://github.com/renx777/remonook/actions/runs/46524069091):
+  **907/907 tests passed**; type check and staging builds passed.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46524059838)
+  passed every step: targeted regressions, Workdays compatibility, backend
+  integration, signed-in sync, Supertags desktop/light and phone/dark, existing
+  collections, Inbox, Tasks, calendar, portability, discovery, review, emoji,
+  command search, large-note editing, view/startup performance and Pinboard.
+- Built-bundle offline reload/edit checks passed on desktop and emulated phone.
+  An additional browser check verified that oversized bulk replacements queue
+  nothing, retain the draft and succeed after selecting fewer notes.
+- Domain/server coverage includes simultaneous offline starter creation,
+  application and edits; inheritance cycles; stable field identity; mirrors;
+  schema changes; defaults; formatting; required fields; and backup/portable
+  round trips. A 50,000-bullet domain benchmark is available at
+  `scripts/bench-supertags.mjs` after test preparation.
+- Backend `remo-sync-staging` was deployed separately from
+  `4746ef3ca42c4d8f6f7a234f6dd55f04434ca8e2` by
+  [CI staging deployment](https://github.com/renx777/remonook/actions/runs/46521680971),
+  Worker version **`a7610259-bdc9-4c39-8a58-0b21d7f432a6`**. Later frontend
+  commits change client UI and acceptance only; shared backend code is unchanged.
+  Live bindings, variables, secret names and schedules were verified preserved.
+- Final health is ok: `syncProtocol: 3`, `workdaysSchema: 2`, `aiAssist: 1`,
+  `aiEnabled: true`, `bookmarkReader: 1`, `googleTasksConfigured: true`;
+  attachment recovery, calendar/task planning, books, capture and MCP remain enabled.
+- The initial hosted Supertags test dispatched its Settings event before the
+  restored app was ready. The acceptance now waits for the outline before that
+  event, retaining all assertions; the final hosted workflow passes. Product
+  code is unchanged by that test correction.
+- Physical-device keyboard/IME behavior remains unverified; phone checks use
+  browser emulation. Formula fields, rollups and external automation are deferred
+  as agreed. Production and native apps were not deployed, and nothing was
+  merged into main. This release-record/screenshot follow-up is documentation
+  only and is not deployed.
+
 ### Pinboard reference redesign on web staging — 30 November 2026
 
 Web staging runs `codex/pinboard-reference` at

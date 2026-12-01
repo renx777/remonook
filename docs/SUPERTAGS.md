@@ -98,3 +98,14 @@ typed-schema guarantee.
 **Native:** this release does not build native installers. The preview UI is
 hidden in production builds. Existing clients continue to see ordinary tags and
 Traits, and preserve unfamiliar metadata through the current sync protocol.
+
+## Screenshots
+
+| Desktop, light | Phone, dark |
+| --- | --- |
+| [Configuration](supertags/desktop-light-config.png) | [Configuration](supertags/phone-dark-config.png) |
+| [Table](supertags/desktop-light-table.png) | [Table](supertags/phone-dark-table.png) |
+| [Outline](supertags/desktop-light-outline.png) | [Outline](supertags/phone-dark-outline.png) |
+
+Images use isolated guest examples, not an owner's signed-in notes. Hosted
+acceptance passes in the release workflow; physical device testing is separate.
