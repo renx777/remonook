@@ -2,6 +2,18 @@
 
 ## Current state
 
+### Supertag shelf traits on web staging — 1 December 2026
+
+Web staging serves `feature/supertag-child-traits` at
+`428a84624ff354755f0e9d62cb1883acc4743820`, release marker `2026-11-14.1`,
+confirmed by the hosted source marker. The frontend adds one-level child traits,
+outline editing and named collection views. The previous staging app was
+`007ceb4fb9afeec9d8d0de747560ffbaa5090a23`.
+
+[PR #141](https://github.com/renx777/remonook/pull/141) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46697686862) ·
+[Staging workflow](https://github.com/renx777/remonook/actions/runs/46697721072).
+
 ### Calendar/Dashboard cold-opening improvements on web staging — 1 December 2026
 
 Web staging runs `codex/cold-view-performance` at
