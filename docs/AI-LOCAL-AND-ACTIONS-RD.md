@@ -5,7 +5,7 @@ November 2026. Status: research and proposal; nothing here is built yet unless m
 ## Questions
 
 1. The cloud MCP (`docs/MCP.md`) reaches synced accounts. How can AI apps reach **local vaults**? These are device-only workspaces, folder workspaces, and phone and iPad vaults.
-2. Can a note **trigger an action**? For example: put a YouTube link on a bullet, then choose "Summarize" or "Make a Q&A deck".
+2. Can a note **trigger an action**? For example: put a YouTube link on a bullet, then choose "Summarize" or "Make a Q&A deck". (YouTube details, playlists and chapters as Traits are built: see [YOUTUBE.md](YOUTUBE.md).)
 
 ## What already exists
 

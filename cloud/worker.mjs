@@ -13,6 +13,7 @@ import {syncV2,loadStored} from './sync-v2.mjs';
 import {syncV3,SyncSpace,reserveV3Attachment,finishV3Attachment,isV3Account} from './sync-v3.mjs';
 export {SyncSpace};
 import {mcpEndpoint,mcpManage} from './mcp.mjs';
+import {youtubeRoute} from './youtube.mjs';
 import {oauthPublic,oauthConsent,cleanupOAuth} from './mcp-oauth.mjs';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 // This cache contains only Google's public verification keys, never user data.
@@ -46,7 +47,7 @@ export function validatePayload(value) {
 export async function route(request, env, authenticate=(token)=>verifyUser(token,env.FIREBASE_PROJECT_ID),ctx) {
   const url=new URL(request.url);
   if(request.method==='OPTIONS')return new Response(null,{status:204});
-  if(url.pathname==='/health'&&request.method==='GET')return json({ok:true,attachments:!!env.FILES,attachmentRecovery:1,syncProtocol:env.SYNC_SPACE?3:2,workdaysSchema:2,taskPlanning:1,calendarPlanning:1,taskRecurrence:1,calendarDaily:1,backgroundReminders:1,authProviders:['google.com','password'],bookStorage:1,bookReader:1,aiAssist:1,aiImage:1,aiEnabled:aiEnabled(env),bookmarkReader:1,mcp:1,mcpOAuth:1,bookmarkCapture:!!env.ARTICLE_CAPTURE&&!!env.ARTICLE_RATE_LIMITER,googleTasksConfigured:googleTasksConfigured(env)});
+  if(url.pathname==='/health'&&request.method==='GET')return json({ok:true,attachments:!!env.FILES,attachmentRecovery:1,syncProtocol:env.SYNC_SPACE?3:2,workdaysSchema:2,taskPlanning:1,calendarPlanning:1,taskRecurrence:1,calendarDaily:1,backgroundReminders:1,authProviders:['google.com','password'],bookStorage:1,bookReader:1,aiAssist:1,aiImage:1,aiEnabled:aiEnabled(env),bookmarkReader:1,mcp:1,mcpOAuth:1,bookmarkCapture:!!env.ARTICLE_CAPTURE&&!!env.ARTICLE_RATE_LIMITER,googleTasksConfigured:googleTasksConfigured(env),youtube:!!env.YOUTUBE_API_KEY});
   // Desktop app updates (public: the app checks before anyone signs in). Files are uploaded by
   // the Desktop app workflow to R2 under desktop/<channel>/; builds are signed, and the app only
   // installs updates whose signature matches the key built into it.
@@ -68,6 +69,7 @@ export async function route(request, env, authenticate=(token)=>verifyUser(token
   if(url.pathname.startsWith('/ai/'))return aiRoute(request,env,uid,{readLimited,waitUntil:ctx?p=>ctx.waitUntil(p):undefined});
   if(url.pathname==='/storage'||url.pathname==='/books'||url.pathname.startsWith('/books/'))return booksRoute(request,env,uid,{readLimited});
   if(url.pathname.startsWith('/integrations/google-tasks/'))return googleTasksRoute(request,env,uid,{readLimited});
+  if(url.pathname.startsWith('/youtube/'))return youtubeRoute(request,env,uid);
   if(url.pathname.startsWith('/bookmarks/'))return bookmarksRoute(request,env,uid,{readLimited});
   if(url.pathname.startsWith('/mcp/'))return mcpManage(request,env,uid,{readLimited});
   if(url.pathname.startsWith('/oauth/requests/')){const r=await oauthConsent(request,env,uid,{readLimited});if(r)return r;}
