@@ -279,11 +279,15 @@ function OutlineCanvas(p:Props){
     });
   }, [rs, view.width, measure, mediaByNode, scopedNode, headerHeight, readingSize, p.hideTitle]);
   const measuredBaseline=useRef(idx.byId);
+  const lastScrollTop=useRef(restored.current?.search===p.search?restored.current.top:0);
+  // Capture scroll events while mounted, before React removes sibling DOM. Reading
+  // scrollTop during unmount otherwise forces layout in the destination commit.
+  useLayoutEffect(()=>{const el=scroller.current;if(!el)return;const save=()=>{lastScrollTop.current=el.scrollTop;};el.addEventListener('scroll',save);return()=>el.removeEventListener('scroll',save);},[collectionActive]);
   const remembered=useRef({view,search:p.search,layout,size:readingSize});
   remembered.current={view,search:p.search,layout,size:readingSize};
   useLayoutEffect(()=>()=>{
     const current=remembered.current;
-    const top=scroller.current?.scrollTop||0,anchor=current.layout.find(row=>row.top+row.height>top);
+    const top=lastScrollTop.current,anchor=current.layout.find(row=>row.top+row.height>top);
     memory?.set(memoryKey,{view:current.view,search:current.search,size:current.size,top,anchor:anchor?{id:anchor.bullet.id,offset:top-anchor.top}:null,rows:[...heights.current].map(([id,height])=>[id,measuredBaseline.current.get(id),height])});
   },[]);
   const nextTop = layout.length
@@ -292,7 +296,7 @@ function OutlineCanvas(p:Props){
   const total = nextTop + rowHeight;
   const previousSize=useRef(readingSize);
   useEffect(() => { if(previousSize.current===readingSize)return;previousSize.current=readingSize;heights.current.clear();setMeasure(value=>value+1); }, [readingSize]);
-  useLayoutEffect(()=>{if(scroller.current&&restored.current?.search===p.search){const saved=restored.current,anchor=layout.find(row=>row.bullet.id===saved.anchor?.id),top=anchor?anchor.top+saved.anchor.offset:saved.top;saved.top=top;scroller.current.scrollTop=top;setView(v=>({...v,top}));}},[]);
+  useLayoutEffect(()=>{if(scroller.current&&restored.current?.search===p.search){const saved=restored.current,anchor=layout.find(row=>row.bullet.id===saved.anchor?.id),top=anchor?anchor.top+saved.anchor.offset:saved.top;saved.top=top;lastScrollTop.current=top;if(top)scroller.current.scrollTop=top;setView(v=>v.top===top?v:{...v,top});}},[]);
   // Keep a buffered window until the viewport approaches its edge. Native scrolling
   // continues every frame without reconciling the entire row tree for every pixel.
   const renderedTop = useRef(view.top);
@@ -381,9 +385,12 @@ function OutlineCanvas(p:Props){
     window.visualViewport?.addEventListener('resize',resized);
     return()=>{cancelAnimationFrame(frame);window.visualViewport?.removeEventListener('resize',resized);};
   }, [p.editing,view.height,view.width]);
+  const scrollInitialized=useRef(false);
   useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = restored.current?.search===p.search?restored.current.top:0;
-    restored.current=null;
+    // The mount layout effect already restored the position. A fresh element
+    // starts at zero; writing it again forces another layout for no change.
+    if(scrollInitialized.current&&scroller.current){scroller.current.scrollTop=0;lastScrollTop.current=0;}
+    scrollInitialized.current=true;restored.current=null;
   }, [p.scope, p.search, viewMode]);
   useEffect(() => {
     if (!drag) return;

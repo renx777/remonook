@@ -1,0 +1,269 @@
+{
+  "date": "2026-12-01",
+  "baseline": "716c0cfe38a532ecc24bcca57a30a8898ae2f4a2",
+  "branch": "codex/cold-view-performance",
+  "browser": "Chromium 154.0.8037.57",
+  "cpuThrottle": 4,
+  "serviceWorkers": "blocked",
+  "fixture": {
+    "ordinaryNotes": 6000,
+    "tags": 80,
+    "savedDays": 365
+  },
+  "desktop": {
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "baseline": [
+      {
+        "readiness": "planner and all five default widgets",
+        "startupMs": 1552.1,
+        "timings": [
+          {
+            "view": "calendar",
+            "ms": 574.1
+          },
+          {
+            "view": "dashboard",
+            "ms": 462.8
+          },
+          {
+            "view": "notes",
+            "ms": 273.1
+          },
+          {
+            "view": "calendar",
+            "ms": 263.2
+          },
+          {
+            "view": "dashboard",
+            "ms": 129.1
+          },
+          {
+            "view": "notes",
+            "ms": 203.4
+          }
+        ]
+      },
+      {
+        "readiness": "planner and all five default widgets",
+        "startupMs": 1362.2,
+        "timings": [
+          {
+            "view": "calendar",
+            "ms": 515
+          },
+          {
+            "view": "dashboard",
+            "ms": 588.7
+          },
+          {
+            "view": "notes",
+            "ms": 277.1
+          },
+          {
+            "view": "calendar",
+            "ms": 213.3
+          },
+          {
+            "view": "dashboard",
+            "ms": 120.2
+          },
+          {
+            "view": "notes",
+            "ms": 201.7
+          }
+        ]
+      },
+      {
+        "readiness": "planner and all five default widgets",
+        "startupMs": 1260.3,
+        "timings": [
+          {
+            "view": "calendar",
+            "ms": 517.1
+          },
+          {
+            "view": "dashboard",
+            "ms": 448
+          },
+          {
+            "view": "notes",
+            "ms": 254.4
+          },
+          {
+            "view": "calendar",
+            "ms": 200.1
+          },
+          {
+            "view": "dashboard",
+            "ms": 114.9
+          },
+          {
+            "view": "notes",
+            "ms": 209.5
+          }
+        ]
+      }
+    ],
+    "after": [
+      {
+        "readiness": "planner and all five default widgets",
+        "startupMs": 1399.4,
+        "timings": [
+          {
+            "view": "calendar",
+            "ms": 330.7
+          },
+          {
+            "view": "dashboard",
+            "ms": 204.8
+          },
+          {
+            "view": "notes",
+            "ms": 269.7
+          },
+          {
+            "view": "calendar",
+            "ms": 179.6
+          },
+          {
+            "view": "dashboard",
+            "ms": 126.9
+          },
+          {
+            "view": "notes",
+            "ms": 334.7
+          }
+        ]
+      },
+      {
+        "readiness": "planner and all five default widgets",
+        "startupMs": 1472.3,
+        "timings": [
+          {
+            "view": "calendar",
+            "ms": 451.9
+          },
+          {
+            "view": "dashboard",
+            "ms": 234.6
+          },
+          {
+            "view": "notes",
+            "ms": 270.8
+          },
+          {
+            "view": "calendar",
+            "ms": 166.2
+          },
+          {
+            "view": "dashboard",
+            "ms": 91.7
+          },
+          {
+            "view": "notes",
+            "ms": 167.4
+          }
+        ]
+      },
+      {
+        "readiness": "planner and all five default widgets",
+        "startupMs": 1357.5,
+        "timings": [
+          {
+            "view": "calendar",
+            "ms": 511.6
+          },
+          {
+            "view": "dashboard",
+            "ms": 514.4
+          },
+          {
+            "view": "notes",
+            "ms": 294.5
+          },
+          {
+            "view": "calendar",
+            "ms": 161.5
+          },
+          {
+            "view": "dashboard",
+            "ms": 116.6
+          },
+          {
+            "view": "notes",
+            "ms": 200.5
+          }
+        ]
+      }
+    ]
+  },
+  "phone": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "baseline": {
+      "readiness": "planner and all five default widgets",
+      "startupMs": 1296.4,
+      "timings": [
+        {
+          "view": "calendar",
+          "ms": 526.5
+        },
+        {
+          "view": "dashboard",
+          "ms": 463.1
+        },
+        {
+          "view": "notes",
+          "ms": 258.6
+        },
+        {
+          "view": "calendar",
+          "ms": 235.7
+        },
+        {
+          "view": "dashboard",
+          "ms": 133.5
+        },
+        {
+          "view": "notes",
+          "ms": 201.8
+        }
+      ]
+    },
+    "after": {
+      "readiness": "planner and all five default widgets",
+      "startupMs": 1243.6,
+      "timings": [
+        {
+          "view": "calendar",
+          "ms": 383.2
+        },
+        {
+          "view": "dashboard",
+          "ms": 231.7
+        },
+        {
+          "view": "notes",
+          "ms": 197.1
+        },
+        {
+          "view": "calendar",
+          "ms": 118.5
+        },
+        {
+          "view": "dashboard",
+          "ms": 79.9
+        },
+        {
+          "view": "notes",
+          "ms": 186.8
+        }
+      ]
+    }
+  }
+}

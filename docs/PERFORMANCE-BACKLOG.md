@@ -1,10 +1,10 @@
 # Performance backlog — parked by the owner
 
-Parked on 30 November 2026 while Pinboard is implemented. Do not resume these items
-as part of the Pinboard work.
+Parked on 30 November 2026 while Pinboard was implemented. The owner resumed
+items 1 and 2 on 1 December; the remaining items stay parked.
 
-1. First Calendar opening: profile daily notes, task planning and agenda readiness.
-2. First Dashboard opening: profile module loading, grid and widget initialization.
+1. Completed: first Calendar opening — profiled daily notes, task planning and agenda readiness.
+2. Completed: first Dashboard opening — profiled module loading, grid and widget initialization.
 3. Broader mobile loading/focus/layout-shift and keyboard transition checks.
 4. Real Android validation of typing, long bullets, scrolling, startup and view switches.
 5. Heavy-content performance: image-rich notes, large collections, PDFs and previews.

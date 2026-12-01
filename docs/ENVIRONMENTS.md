@@ -2,6 +2,40 @@
 
 ## Current state
 
+### Calendar/Dashboard cold-opening improvements on web staging — 1 December 2026
+
+Web staging runs `codex/cold-view-performance` at
+`007ceb4fb9afeec9d8d0de747560ffbaa5090a23`, release marker `2026-11-14.1`.
+[PR #140](https://github.com/renx777/remonook/pull/140) is based on
+`codex/supertags` (#139), preserving the live Pinboard and Supertags work.
+The deployed source marker independently confirms this branch and full SHA.
+
+- First Calendar/Dashboard navigation keeps the current page visible while its
+  module loads. The outgoing outline saves scroll state without synchronous
+  teardown layout; Calendar reuses its index/draft projection; Dashboard measures
+  its real width before mounting the grid.
+- Controlled desktop medians: first Calendar **517.1 → 451.9 ms**, first Dashboard
+  **462.8 → 234.6 ms**. The harness waits for the planner and all five default
+  widgets. [Method, raw samples and limits](INTERACTION-PERFORMANCE.md#first-calendar-and-dashboard-opening--1-december-2026).
+- Local full suite **908/908**, type check and packaged staging build passed.
+  Desktop and emulated phone checks passed for scroll/branch/search restoration,
+  capture drafts across resizing/layout editing, slow first module loads, newer
+  navigation winning, Calendar planning/undo and large-note editing/composition.
+- [CI](https://github.com/renx777/remonook/actions/runs/46595931657) passed on the
+  deployed commit. [Staging frontend](https://github.com/renx777/remonook/actions/runs/46595928578)
+  passed every step: targeted regressions, Workdays compatibility, backend
+  health, signed-in cross-device sync, all existing hosted feature checks,
+  large-note editing and the extended view/startup checks on both layouts.
+  Additional isolated-guest checks of the deployed app passed on desktop and
+  emulated phone, including deliberate slow loading and late-navigation handling.
+- No backend deploy or schema/sync/outbox changes. Health remains ok with
+  `syncProtocol: 3`, `workdaysSchema: 2`, `aiAssist: 1`, `aiEnabled: true`,
+  `bookmarkReader: 1`, `googleTasksConfigured: true` and existing feature flags.
+- Physical-device keyboard/IME remains unverified. Production, native apps and
+  main were not deployed or merged. The other parked performance items remain
+  parked. This release-record follow-up is documentation only.
+
+
 ### Supertags on web staging — verified 1 December 2026
 
 Web staging runs `codex/supertags` at
