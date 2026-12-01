@@ -36,3 +36,26 @@ test('template substitutions preserve rich-text ranges when replacement lengths 
 test('oversized template and bulk initialization are refused before changing any note',()=>{const {doc,tag}=example();assert.throws(()=>saveSupertag(doc,tag,{template:[{key:'large',text:'x'.repeat(65000)}]},make),/64 KB/);assert.throws(()=>applySupertags(doc,Array(501).fill('movie')),/500/);assert.equal(doc.tables.bullets.length,1);});
 test('installing the same starter on two offline devices converges to one tag and one set of fields',()=>{const doc=empty(),a=installSuperStarter(doc,'movie'),b=installSuperStarter(doc,'movie');assert.equal(a.id,b.id);const left=seed(a.doc),right=seed(b.doc);Y.applyUpdate(left,Y.encodeStateAsUpdate(right));const result=superRegistry(project(left).doc);assert.equal(result.tags.length,1);assert.equal(result.fields.length,5);assert.equal(result.byId.get(a.id).fields.length,5);});
 test('creating a tag with a previously renamed name does not reuse the renamed definition identity',()=>{let {doc,tag}=example();doc=renameSupertags(doc,'movie','film');const r=installSuperStarter(doc,'movie');assert.notEqual(r.id,tag);assert.equal(superRegistry(r.doc).byId.get(tag).key,'film');assert.equal(superRegistry(r.doc).byId.get(r.id).key,'movie');});
+
+test('a shelf lends existing, moved and new children ordinary Movie traits exactly one level down',()=>{
+ let {doc,tag}=example();
+ const shelf=bullet('shelf',{text:'MovieShelf #Movie'});
+ const movie=bullet('interstellar',{text:'Interstellar',parentId:'shelf'});
+ const detail=bullet('scene',{text:'Docking sequence',parentId:'interstellar'});
+ doc={...doc,tables:{...doc.tables,bullets:[shelf,movie,detail]}};
+ assert.equal(superFields(doc,movie.id).length,5);
+ assert.ok(superMembers(doc,tag).some(n=>n.id===movie.id));
+ assert.ok(!superMembers(doc,tag,true).some(n=>n.id===movie.id));
+ assert.equal(superFields(doc,detail.id).length,0);
+ doc=setNoteTrait(doc,movie.id,'Director','Christopher Nolan',make);
+ const arrival=bullet('arrival',{text:'Arrival',parentId:'shelf'});
+ doc=withNodes(doc,[...doc.tables.bullets,arrival]);
+ assert.equal(superFields(doc,arrival.id).filter(f=>f.row).length,5);
+ assert.equal(superFields(doc,arrival.id).find(f=>f.name==='Status').value,'Watchlist');
+ assert.equal(doc.tables.bullets.find(n=>n.id===arrival.id).text,'Arrival');
+ const moved=withNodes(doc,doc.tables.bullets.map(n=>n.id===detail.id?{...n,parentId:'shelf'}:n));
+ assert.equal(superFields(moved,detail.id).filter(f=>f.row).length,5);
+ doc=saveSupertag(doc,tag,{childTraits:false},make);
+ assert.equal(superFields(doc,movie.id).length,0);
+ assert.ok(doc.tables.bullets.some(n=>n.text==='Director: Christopher Nolan'));
+});

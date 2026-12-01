@@ -31,21 +31,36 @@ function FieldInput({doc,field,onChange,onBlur,disabled}:{doc:Workspace;field:an
  // Invalid raw values remain visible instead of being hidden by native date inputs.
  return <input {...common} type={!field.valid&&field.value?'text':type} inputMode={field.type==='number'?'decimal':undefined} value={field.value} placeholder={field.required?'Required':'Not set'} onChange={e=>onChange(e.target.value)}/>;
 }
-export function FieldEditor({id,field}:{id:string;field:any}){
+export function FieldEditor({id,field,focus=false}:{id:string;field:any;focus?:boolean}){
  const ctx=useContext(NoteMetadataContext)!,[value,setValue]=useState(field.value),[error,setError]=useState(''),[busy,setBusy]=useState(false),lock=useRef(false),dirty=useRef(false);
+ const inputRoot=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(focus)inputRoot.current?.querySelector<HTMLElement>('input,select,textarea')?.focus();},[focus]);
  useEffect(()=>{if(!dirty.current)setValue(field.value);},[field.value]);
  const save=async(next=value)=>{if(lock.current||!dirty.current||!ctx.save)return;lock.current=true;setBusy(true);setError('');try{await ctx.save(d=>{const result=setSuperValue(d,id,field.id,next);return withNodes(result,result.tables.bullets as Node[]);});dirty.current=false;}catch(e){setError((e as Error).message);}finally{lock.current=false;setBusy(false);}};
  const immediate=['checkbox','select','multiselect','note'].includes(field.type);
- return <div className="super-field"><label>{field.name}{field.required&&<span title="Required"> *</span>}<small>#{field.origin}</small></label><div onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey&&e.target instanceof HTMLInputElement){e.preventDefault();void save();}}}><FieldInput doc={ctx.doc} field={{...field,value}} disabled={ctx.disabled||busy||!!field.ambiguous} onChange={v=>{dirty.current=true;setValue(v);if(immediate)void save(v);}} onBlur={()=>void save()}/>{field.ambiguous?<small role="status">Existing fields share this name. Edit the original Traits bullets.</small>:!field.valid&&<small role="status">{field.value?'Value kept. Enter a valid '+field.type+'.':field.required?'Required field is empty.':''}</small>}{error&&<small role="alert">{error} <button type="button" onClick={()=>void save()}>Retry</button></small>}</div></div>;
+ return <div ref={inputRoot} className="super-field"><label>{field.name}{field.required&&<span title="Required"> *</span>}</label><div onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey&&e.target instanceof HTMLInputElement){e.preventDefault();void save();}}}><FieldInput doc={ctx.doc} field={{...field,value}} disabled={ctx.disabled||busy||!!field.ambiguous} onChange={v=>{dirty.current=true;setValue(v);if(immediate)void save(v);}} onBlur={()=>void save()}/>{field.ambiguous?<small role="status">Existing fields share this name. Edit the original Traits bullets.</small>:!field.valid&&<small role="status">{field.value?'Value kept. Enter a valid '+field.type+'.':field.required?'Required field is empty.':''}</small>}{error&&<small role="alert">{error} <button type="button" onClick={()=>void save()}>Retry</button></small>}</div></div>;
 }
 export function SuperCell({id,fieldId}:{id:string;fieldId:string}){const ctx=useContext(NoteMetadataContext),enabled=useSupertagsEnabled();const field=ctx&&enabled?superFields(ctx.doc,id).find((f:any)=>f.id===fieldId):null;return field?<FieldEditor id={id} field={field}/>:null;}
-export function SuperFields({id}:{id:string}){
- const ctx=useContext(NoteMetadataContext),enabled=useSupertagsEnabled(),[visible]=useVisible(id),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+export function SuperFields({id,summary=false}:{id:string;summary?:boolean}){
+ const ctx=useContext(NoteMetadataContext),enabled=useSupertagsEnabled(),[visible]=useVisible(id),[editingField,setEditingField]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const fields=useMemo(()=>ctx&&enabled?superFields(ctx.doc,id):[],[ctx?.doc.tables.bullets,ctx?.doc.web.supertags,id,enabled]);
  if(!ctx||!enabled||!visible||!fields.length)return null;
- const node=ctx.doc.tables.bullets.find((n:any)=>n.id===id),owner=ctx.doc.tables.bullets.find((n:any)=>n.id===(node?.mirrorSourceId||id)),tags=nodeSupertags(ctx.doc,owner);
+ const idx=snapshotIndex(ctx.doc.tables.bullets),node=idx.byId.get(id),owner=idx.byId.get(node?.mirrorSourceId||id),tags=nodeSupertags(ctx.doc,owner);
  const run=async(t:any,a:any)=>{if(busy||!ctx.save)return;setBusy(true);setError('');try{let open:string|null=null;await ctx.save(d=>{const r=runSuperAction(d,[owner!.id],t.id,a.id);open=r.open;return withNodes(r.doc,r.doc.tables.bullets as Node[]);});if(open)ctx.openNote?.(open);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
- return <section className="super-fields" aria-label="Supertag fields" onClick={e=>e.stopPropagation()}>{fields.map((f:any)=><FieldEditor key={f.id} id={id} field={f}/>)}<div className="super-inline-actions">{tags.flatMap((t:any)=>effectiveSuper(ctx.doc,t.id).actions.map((a:any)=><button key={t.id+a.id} type="button" disabled={ctx.disabled||busy} onClick={()=>void run(t,a)}>{a.label||'Run action'}</button>))}</div>{error&&<p role="alert">{error}</p>}</section>;
+ const missing=fields.filter(f=>!f.row&&!f.ambiguous);
+ const inherited=missing.filter(f=>f.fromParent);
+ const optional=missing.filter(f=>!f.fromParent);
+ if(!summary&&!missing.length&&!error&&!tags.some(t=>effectiveSuper(ctx.doc,t.id).actions.length))return null;
+ return <section className="super-fields super-outline-tools" aria-label="Supertag traits" onClick={e=>e.stopPropagation()}>
+  {summary&&fields.filter(f=>f.row).map(f=><div key={f.id}>{f.name}: {f.value}</div>)}
+  {inherited.length>0&&<details className="super-inherited-rows" open><summary>Inherited traits</summary>
+   {inherited.map(f=>editingField===f.id?<FieldEditor key={f.id} id={id} field={f} focus/>:
+    <button type="button" key={f.id} disabled={busy||ctx.disabled} onClick={()=>setEditingField(f.id)}>{f.name}: <span>Add value</span></button>)}
+  </details>}
+  {optional.length>0&&<details><summary>Add trait</summary><div className="super-trait-choices">
+   {optional.map(f=>editingField===f.id?<FieldEditor key={f.id} id={id} field={f} focus/>:<button type="button" key={f.id} disabled={busy||ctx.disabled} onClick={()=>setEditingField(f.id)}>{f.name}</button>)}
+  </div></details>}
+ <div className="super-inline-actions">{tags.flatMap((t:any)=>effectiveSuper(ctx.doc,t.id).actions.map((a:any)=><button key={t.id+a.id} type="button" disabled={ctx.disabled||busy} onClick={()=>void run(t,a)}>{a.label||'Run action'}</button>))}</div>{error&&<p role="alert">{error}</p>}</section>;
 }
 export function SupertagPage({tag,onConfigure,onOpen,assets}:{tag:string;onConfigure:(id:string)=>void;onOpen:(id:string)=>void;assets:Map<string,Blob>}){
  const ctx=useContext(NoteMetadataContext)!,enabled=useSupertagsEnabled(),definition=superRegistry(ctx.doc).byKey.get(tag.replace(/^#/,'').toLowerCase()),[exact,setExact]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selection,setSelection]=useState<string[]>([]),[bulkField,setBulkField]=useState(''),[bulkValue,setBulkValue]=useState(''),[preview,setPreview]=useState<'fill'|'field'|'tag'|'action'|null>(null),[applyTag,setApplyTag]=useState(''),[bulkAction,setBulkAction]=useState(''),[bulkLimit,setBulkLimit]=useState(50);
