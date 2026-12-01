@@ -6,7 +6,8 @@ import {QuotesWidget} from './QuotesWidget';
 import {ActionMenu,ActionMenuItem} from './ActionMenu';
 import {DashboardBoard,DashboardDragHandle} from './DashboardBoard';
 import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
-import {useContainerWidth,type Layout} from 'react-grid-layout';
+import type {Layout} from 'react-grid-layout';
+import {useDashboardWidth} from './useDashboardWidth';
 import {Icon} from './icons';
 import {LibraryDialog} from './StudyFolders';
 import type {Node as NoteNode,Workspace} from './data';
@@ -156,7 +157,7 @@ export function Dashboard({doc,disabled,onChange,onCapture,onNote,onStudy,onCale
  const [tabEditor,setTabEditor]=useState<string|null>(null),[tabTitle,setTabTitle]=useState(''),[removedTab,setRemovedTab]=useState<string|null>(null);
  const selectTab=(id:string)=>{setSelectedTab(id);setEditing(false);setMenu(null);try{localStorage.setItem(accountLocalKey('dashboard-tab'),id);}catch{}};
  const [editing,setEditing]=useState(false),[library,setLibrary]=useState(false),[settingsId,setSettingsId]=useState<string|null>(null),[menu,setMenu]=useState<string|null>(null),[removed,setRemoved]=useState<string|null>(null),[announcement,setAnnouncement]=useState(''),[error,setError]=useState('');
- const {width,containerRef,mounted}=useContainerWidth({initialWidth:1040,debounceTimeout:60});
+ const {width,containerRef,mounted}=useDashboardWidth();
  const bp=width>=1000?'lg':width>=650?'md':'sm',mobile=bp==='sm',mobileWidgets=phoneWidgets(value,activeTab) as Widget[],displayWidgets=mobile?mobileWidgets:widgets,layout=useMemo(()=>widgetLayout(widgets,bp),[value.widgets,bp,activeTab]) as Layout;
  useEffect(()=>{const open=()=>{const id=(window as any).remoWidgetFocus;const target=value.widgets[id];if(target&&!target.removed){selectTab(target.tabId||'today');delete (window as any).remoWidgetFocus;}};open();window.addEventListener('remo-widget-focus',open);return()=>window.removeEventListener('remo-widget-focus',open);},[value.widgets]);
  const settingsWidget=settingsId?value.widgets[settingsId]:null;

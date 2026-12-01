@@ -2000,7 +2000,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                 onClick={() => {
                   if(id==='mindmap')setMindmapTarget(null);
                   if(id==='notes'&&tab==='notes'){setScope(null);setSearch('');}
-                  setTab(id);setEditing(null);
+                  if(id==='calendar'||id==='dashboard')startTransition(()=>{setTab(id);setEditing(null);});else{setTab(id);setEditing(null);}
                   void flush();
                 }}
               >
@@ -2181,6 +2181,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             </button>
           </div>
         )}
+        <React.Suspense fallback={<section className="secondary-page" role="status">Opening view…</section>}>
         {tab === "notes" || dedicatedOutline ? (
           <>
             <section className="page-heading page-heading-hidden" aria-hidden="true"><h1>{current?.text||"My notes"}</h1><button className="primary" disabled={disabled} onClick={()=>add()}>Add bullet</button></section>
@@ -2316,10 +2317,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             </>;}}
           /></React.Suspense>
         ) : tab === "dashboard" ? (
-          <React.Suspense fallback={<section className="secondary-page" role="status">Loading dashboard…</section>}><Dashboard doc={doc} disabled={disabled} onRead={openReader} onLibrary={()=>{setTab('bookshelf');setEditing(null);}} onChange={update=>commit(update(docRef.current!),undefined,false)} onCapture={text=>{
+          <Dashboard doc={doc} disabled={disabled} onRead={openReader} onLibrary={()=>{setTab('bookshelf');setEditing(null);}} onChange={update=>commit(update(docRef.current!),undefined,false)} onCapture={text=>{
             if(disabled||failed.current)throw Error('Resolve the saving error before adding a note.');
             const result=startInboxCapture(docRef.current!,crypto.randomUUID(),text);commit(result.doc);return result.id;
-          }} onNote={id=>navigateTo(id||null)} onStudy={()=>{setTab('study');setEditing(null);}} onCalendar={date=>{setTab('calendar');setCalendarDate(date);setEditing(null);}} onTask={id=>mutate(ns=>ns.map(node=>node.id===id?{...node,taskState:'DONE'}:node))}/></React.Suspense>
+          }} onNote={id=>navigateTo(id||null)} onStudy={()=>{setTab('study');setEditing(null);}} onCalendar={date=>{setTab('calendar');setCalendarDate(date);setEditing(null);}} onTask={id=>mutate(ns=>ns.map(node=>node.id===id?{...node,taskState:'DONE'}:node))}/>
         ) : tab === "bookmarks" ? (
           <React.Suspense fallback={<p role="status">Loading bookmarks…</p>}><Bookmarks onSaveSocialNote={async(bookmarkId,text,id)=>{
             const owner=storageAccountKey();if(failed.current)throw Error('Saving needs attention. Your draft is kept.');
@@ -2340,7 +2341,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         ) : (
           <>
           <CalendarView
-            dayPlan={<React.Suspense fallback={null}><CalendarTasks doc={doc} date={calendarDate} disabled={disabled||failed.current} onOpen={id=>navigateTo(id)} onChange={update=>{if(disabled||failed.current)throw Error('Saving needs attention.');const current=docRef.current!,next=update(current);if(next!==current)commit(next);}}/></React.Suspense>}
+            dayPlan={<CalendarTasks doc={doc} date={calendarDate} disabled={disabled||failed.current} onOpen={id=>navigateTo(id)} onChange={update=>{if(disabled||failed.current)throw Error('Saving needs attention.');const current=docRef.current!,next=update(current);if(next!==current)commit(next);}}/>}
             autoOpen={false}
             workdayMarker={calendarWorkdays.enabled?date=><WorkdayMarker w={calendarWorkdays} date={date}/>:undefined}
             trackers={<CalendarTrackers workModeInHeader workspaceOpen={workdaysOpen} onWorkspace={setWorkdaysOpen} onDate={date=>{setCalendarDate(date);setEditing(null);}} doc={doc} date={calendarDate} disabled={disabled} onChange={update=>commit(update(docRef.current!))}/>}
@@ -2422,9 +2423,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           {selected && <SelectionFormatting editor={activeEditor} disabled={disabled || unsupportedFormatting(selected)} blockStyle={selected.blockStyle || 'paragraph'} onBlock={type => command('block:' + type, selected.id, 0, 0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style => command('dividerStyle:' + style, selected.id, 0, 0)} onDividerColor={color => command('dividerColor:' + color, selected.id, 0, 0)} />}
           </>
         )}
+        </React.Suspense>
         <WorkspaceOverlaySurface store={overlayStore}>{({dialog: isolatedDialog}) => selected && (dedicatedOutline||(tab!=="pinboard" && tab!=="study" && tab!=="dashboard" && tab!=="bookshelf" && tab!=="bookmarks" && tab!=="mindmap" && tab!=="canvas")) && !dialog && !isolatedDialog && !mcqEditing && !bulkMcqEditing && <MobileEditToolbar editor={activeEditor} disabled={disabled} formattingDisabled={unsupportedFormatting(selected)||!!selected.codeLanguage} blockStyle={selected.blockStyle||'paragraph'} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onCommand={action=>command(action,selected.id,0,0)} onDone={()=>{if(activeEditor&&!activeEditor.isDestroyed)activeEditor.commands.blur();command('stop',selected.id,0,0);}} onImages={files=>{void attachImages(selected.id,files);}}/>}</WorkspaceOverlaySurface>
         {doc&&<NowBar placement="phone" doc={doc} disabled={disabled} onChange={update=>{const current=docRef.current!,next=update(current);if(next!==current)commit(next,undefined,false);}} onManage={()=>{setTab('calendar');setEditing(null);setSearch('');}} onOpen={(id,date)=>{setTab('calendar');setCalendarDate(date);setEditing(null);setSearch('');setReminderEditor({id,date});}}/>}
-        <MobileNav canvas={canvasEnabled} tab={tab} onTab={id=>{if(id==='mindmap')setMindmapTarget(null);setTab(id);setEditing(null);}}/>
+        <MobileNav canvas={canvasEnabled} tab={tab} onTab={id=>{if(id==='mindmap')setMindmapTarget(null);if(id==='calendar'||id==='dashboard')startTransition(()=>{setTab(id);setEditing(null);});else{setTab(id);setEditing(null);}}}/>
       </main>
       {superEditor&&<Dialog title="Supertags" className="supertag-dialog" onClose={()=>setSuperEditor(null)}><React.Suspense fallback={<p role="status">Loading supertags…</p>}><SupertagConfig initialId={superEditor.id} initialKey={superEditor.key} sourceId={superEditor.source} onClose={()=>setSuperEditor(null)} onNavigate={tag=>{setSuperEditor(null);setDialog(null);navigateTo(null);setSearch(tag);}}/></React.Suspense></Dialog>}
       {tagEditor&&<Dialog title={`Tag settings · #${tagEditor}`} onClose={()=>setTagEditor(null)}><TagSettingsForm key={tagEditor} nodes={nodes} tag={tagEditor} settings={tagSettings} disabled={disabled} onSave={saveTagSetting} onRename={renameTag} onSupertag={superEnabled?()=>{const id=superRegistry(doc).byKey.get(tagKey(tagEditor))?.id;const key=tagKey(tagEditor);setTagEditor(null);setSuperEditor({id,key});}:undefined} onClose={()=>setTagEditor(null)}/></Dialog>}

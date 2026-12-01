@@ -29,4 +29,20 @@ test('remembered collection input survives remounts and keys, but never crosses 
   const cache=createViewMemory();for(let i=0;i<40;i++)cache.set('view-'+i,i);assert.equal(cache.get('view-0'),undefined);assert.equal(cache.get('view-39'),39);
  }finally{await act(()=>root.unmount());}
 });
+test('dashboard waits for its real content width and responds to resizing without remounting content',async()=>{
+ const {useDashboardWidth}=await import('./.build/useDashboardWidth.mjs');
+ let deliver,disconnected=false,mounts=0;
+ globalThis.ResizeObserver=class {constructor(callback){deliver=callback;}observe(){}disconnect(){disconnected=true;}};
+ const widths=[];
+ function Widget(){React.useEffect(()=>{mounts++;},[]);return React.createElement('textarea',{defaultValue:'Draft stays here'});}
+ function Board(){const {containerRef,width}=useDashboardWidth();widths.push(width);return React.createElement('div',{ref:containerRef},width>0&&React.createElement(Widget));}
+ const root=createRoot(document.getElementById('root'));
+ try{
+  await act(()=>root.render(React.createElement(Board)));assert.deepEqual(widths,[0]);assert.equal(document.querySelector('textarea'),null);
+  await act(()=>deliver([{contentRect:{width:1040}}]));assert.equal(widths.at(-1),1040);const input=document.querySelector('textarea');input.value='Unsaved capture';
+  await act(()=>deliver([{contentRect:{width:880.4}}]));assert.equal(widths.at(-1),880);assert.equal(document.querySelector('textarea'),input);assert.equal(input.value,'Unsaved capture');assert.equal(mounts,1);
+  await act(()=>deliver([{contentRect:{width:0}}]));assert.equal(document.querySelector('textarea'),null);
+ }finally{await act(()=>root.unmount());delete globalThis.ResizeObserver;}
+ assert.equal(disconnected,true);
+});
 test.after(()=>dom.window.close());
