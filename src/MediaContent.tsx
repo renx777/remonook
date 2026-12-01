@@ -8,6 +8,7 @@ import {useContext} from 'react';
 import { ImageViewer, useImageUrl } from "./ImageTools";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { mediaLinks } from "./media.mjs";
+import { YoutubeDetails } from "./YoutubeDetails";
 import { Icon } from "./icons";
 import { copyImage, imageBlob } from "./copy-image";
 import type { RecordData } from "./data";
@@ -49,6 +50,7 @@ function Embed({ item,onEdit,nodeId }: { nodeId:string;item: ReturnType<typeof m
     {item.kind==='image'&&loaded&&!failed&&visual.ocr&&<div className="image-tools"><button type="button" className="image-extract-text" onClick={()=>visual.ocr?.({bulletId:nodeId,url:item.href})}>Extract text</button></div>}
     {item.kind==='image'&&showText&&<div className="image-embed-caption"><code>{`![](${item.href})`}</code><button onClick={()=>setFull(true)}>Full screen</button></div>}
     {(item.kind!=="image" || failed)&&<a className="embed-source" href={item.href} target="_blank" rel="noopener noreferrer">Open on {new URL(item.href).hostname}<Icon name="link" size={12} /></a>}
+    {item.kind === "youtube" && <YoutubeDetails href={item.href} nodeId={nodeId}/>}
     {loaded && item.kind === "instagram" && <small className="embed-note">Public posts only. If the player is blocked, open the original.</small>}
   </div>;
 }

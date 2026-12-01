@@ -3,7 +3,11 @@
 // A source: {id, name, kind, key (connection it needs, or null), credit, idTrait, link(id), idFromLink(v),
 //            search(query, year, key, signal) -> results, details(id, key, signal) -> record, fields}.
 // A field: {id, trait, label, prop}. Preferences store field ids, so they carry across sources.
-import {noteTrait,setNoteTrait,newCollectionItem,isTraitsBlock} from './traits-block.mjs';
+import {noteTrait,setNoteTrait,newCollectionItem,isTraitsBlock,traitView,setTraitView,addTraitTab,switchTraitTab,parseTraitRow} from './traits-block.mjs';
+import {bulletView,setBulletView} from './bullet-views.mjs';
+import {bullet,uuid} from './domain.mjs';
+import {youtubeRef,youtubeGet,youtubeVideo,videoRecordToLookup,videoLink,playlistLink,formatLength,formatMinutes,chaptersFrom} from './youtube.mjs';
+import {recountStatus} from './lookup-progress.mjs';
 import {withNodes} from './workspace-nodes.mjs';
 import {getJson,searchMovies,movieDetails,movieSearchEnabled,testMovieKey} from './movie-search.mjs';
 
@@ -16,6 +20,7 @@ export const KINDS={
  manga:{noun:'manga',nouns:'manga',add:'Add manga',tag:'mangasearch',recipe:'manga',placeholder:'Title, e.g. Berserk'},
  game:{noun:'game',nouns:'games',add:'Add game',tag:'gamesearch',recipe:'game',placeholder:'Title, e.g. Hades'},
  podcast:{noun:'podcast',nouns:'podcasts',add:'Add podcast',tag:'podcastsearch',recipe:'podcast',placeholder:'Name, e.g. Radiolab'},
+ video:{noun:'video',nouns:'videos',add:'Add video',tag:'youtubesearch',recipe:'video',placeholder:'Paste a YouTube link, or search and press Enter'},
 };
 /** Which lookup a note's text turns on: #MovieSearch, #TVSearch, #BookSearch, #MusicSearch, #AnimeSearch or #MangaSearch. */
 export function kindFromTags(text){const t=String(text||'').toLowerCase();for(const [kind,k] of Object.entries(KINDS))if(new RegExp(`(?:^|\\s)#${k.tag}(?=$|\\s|[.,!?])`).test(t))return kind;return null;}
@@ -221,6 +226,78 @@ lastFm.episodes=async(id,key,signal)=>{const [a,b]=String(id).split('/').map(p=>
  return trackGroups([{tracks:list.map((x,i)=>({number:String(x['@attr']?.rank||i+1),title:s(x.name),ms:(Number(x.duration)||0)*1000}))}]);};
 
 /** Checks a key with one small request before it is saved. */
+// ── YouTube: through RemoNook's sync server (it holds the key; docs/YOUTUBE.md) ──
+// Videos and playlists are ordinary bullets with `video` recipe Traits, so #views collections can
+// sort by Minutes, filter by Status, group by Channel and total a course's length.
+const YT_CREDIT='Data from YouTube. Searches use RemoNook’s shared daily YouTube allowance; pasting a link uses almost none.';
+const enc=encodeURIComponent;
+const youtubeVideos={id:'youtube',name:'YouTube',kind:'video',key:null,server:true,submitSearch:true,noTitleSearch:true,idTrait:'YouTube',credit:YT_CREDIT,
+ link:id=>videoLink(id),idFromLink:v=>{const r=youtubeRef(v);return r?.video||'';},instant:q=>!!youtubeRef(q),
+ async search(q,y,key,signal){const ref=youtubeRef(q);
+  if(ref?.video)return [videoRecordToLookup(await youtubeVideo(ref.video))];
+  if(ref?.list)throw Error('That is a playlist link. Switch to YouTube playlists to import it.');
+  const d=await youtubeGet('/youtube/search?type=video&q='+enc(q),signal);
+  return (d.results||[]).map(r=>({id:r.id,title:r.title,year:String(r.published||'').slice(0,4),poster:r.thumbnail||`https://i.ytimg.com/vi/${r.id}/hqdefault.jpg`,subtitle:r.channel,popularity:0}));},
+ async details(id){return videoRecordToLookup(await youtubeVideo(id));},
+ // New items start as To watch; refreshing never touches Status, so Watched is never undone.
+ afterCreate(doc,noteId,record,make=uuid){return noteTrait(doc,noteId,'Status')?doc:setNoteTrait(doc,noteId,'Status','To watch',make);},
+ fields:[F('poster','Cover','Thumbnail'),F('channel','Channel'),F('minutes','Minutes','Length in minutes (for sorting and totals)'),F('length','Length','Length as 1:02:15'),F('published','Published','Upload date'),F('url','YouTube','Link to the video')]};
+const youtubePlaylists={id:'youtube-playlists',name:'YouTube playlists',kind:'video',key:null,server:true,submitSearch:true,noTitleSearch:true,idTrait:'YouTube',credit:YT_CREDIT,
+ link:id=>playlistLink(id),idFromLink:v=>{const r=youtubeRef(v);return r&&!r.video?r.list:'';},instant:q=>!!youtubeRef(q)?.list,
+ async search(q,y,key,signal){const ref=youtubeRef(q);
+  if(ref?.list){const p=await youtubePlaylist(ref.list,signal);return [{id:p.id,title:p.title,year:'',poster:p.poster,subtitle:p.subtitle,popularity:0}];}
+  if(ref?.video)throw Error('That is a video link. Switch to YouTube to add a single video.');
+  const d=await youtubeGet('/youtube/search?type=playlist&q='+enc(q),signal);
+  return (d.results||[]).map(r=>({id:r.id,title:r.title,year:'',poster:r.thumbnail,subtitle:[r.channel,'playlist'].filter(Boolean).join(' · '),popularity:0}));},
+ async details(id,key,signal){return youtubePlaylist(id,signal);},
+ afterCreate(doc,noteId,record,make=uuid){return record.playlist?importPlaylist(doc,noteId,record.playlist,make):doc;},
+ fields:[F('poster','Cover','Thumbnail'),F('channel','Channel'),F('videos','Videos','Number of videos'),F('url','YouTube','Link to the playlist')]};
+// A playlist found by search is usually added right after: keep it a few minutes (the server caches too).
+const playlists=new Map();
+async function youtubePlaylist(id,signal){
+ const hit=playlists.get(id);let p=hit&&hit.at>Date.now()-300000?hit.p:null;
+ if(!p){p=(await youtubeGet('/youtube/playlist?id='+enc(id),signal)).playlist;playlists.set(id,{p,at:Date.now()});}const total=p.items.reduce((n,x)=>n+(x.durationSeconds||0),0);
+ return {id:p.id,title:p.title||'Untitled playlist',year:'',poster:p.thumbnail||p.items[0]?.thumbnail||'',channel:p.channel,videos:String(p.items.length),url:playlistLink(p.id),
+  subtitle:[p.channel,p.items.length+(p.items.length===1?' video':' videos'),formatLength(total)].filter(Boolean).join(' · '),playlist:p};
+}
+/**
+ * A playlist as a #views collection: the note gets #views and the `video` recipe (Table by default),
+ * one item per video not already in it (matched by its YouTube link), a Watched count kept in step with
+ * the items' Status, and two saved views on the first import. Existing items are never rewritten.
+ */
+export function importPlaylist(doc,noteId,playlist,make=uuid){
+ let next=doc;const node=next.tables.bullets.find(n=>n.id===noteId);if(!node)throw Error('This note was removed.');
+ // The playlist's own Traits (and its Watched count) go in first: once tagged #views, a note's Traits
+ // block can't be added any more (items carry Traits), though an existing one stays.
+ if(noteTrait(next,noteId,'Watched')==null)next=setNoteTrait(next,noteId,'Watched','0/0',make);
+ if(!noteTrait(next,noteId,'YouTube')&&playlist.id)next=setNoteTrait(next,noteId,'YouTube',playlistLink(playlist.id),make);
+ if(!noteTrait(next,noteId,'Channel')&&playlist.channel)next=setNoteTrait(next,noteId,'Channel',playlist.channel,make);
+ if(!/(?:^|\s)#views(?=$|\s|[.,!?])/i.test(node.text))next=withNodes(next,next.tables.bullets.map(n=>n.id===noteId?{...n,text:(n.text.trimEnd()+' #views').trim()}:n));
+ const first=traitView(next,noteId).recipe!=='video';
+ if(first){next=setTraitView(next,noteId,{recipe:'video'},make);if(bulletView(next,noteId)==='outline')next=setBulletView(next,noteId,'table');}
+ const have=new Set();for(const n of next.tables.bullets)if(n.parentId===noteId&&!isTraitsBlock(n)){const v=youtubeRef(String(noteTrait(next,n.id,'YouTube')||''))?.video;if(v)have.add(v);}
+ for(const it of (playlist.items||[]).slice(0,500)){if(have.has(it.id))continue;have.add(it.id);
+  const rec=videoRecordToLookup({id:it.id,title:it.title,channel:it.channel||playlist.channel||'',published:it.published||'',durationSeconds:it.durationSeconds||0,thumbnail:it.thumbnail||''});
+  const r=createLookupNote(next,noteId,youtubeVideos,rec,defaultFieldIds(youtubeVideos),make);next=youtubeVideos.afterCreate(r.doc,r.id,rec,make);}
+ if(first&&traitView(next,noteId).tabs.length===1){const all=traitView(next,noteId).tabs[0].id;
+  let t=addTraitTab(next,noteId,'To watch',make);next=setTraitView(t.doc,noteId,{conditions:[{key:'Status',op:'is',value:'To watch'}],match:'all'},make);
+  t=addTraitTab(next,noteId,'Short ones',make);next=setTraitView(t.doc,noteId,{conditions:[{key:'Minutes',op:'lt',value:'15'}],match:'all',sort:'Minutes',dir:'asc'},make);
+  next=switchTraitTab(next,noteId,all,make);}
+ const count=String((playlist.items||[]).length);if(noteTrait(next,noteId,'Videos')!==count&&noteTrait(next,noteId,'Videos')!=null)next=setNoteTrait(next,noteId,'Videos',count,make);
+ return recountStatus(next,noteId,make);
+}
+/**
+ * Chapters as plain child bullets ("0:00 Intro"), so each can hold notes without becoming another
+ * player (a link in bullet text would embed one). The video card links each time. Existing ones are kept.
+ */
+export function addChapters(doc,noteId,chapters,make=uuid){
+ const kids=doc.tables.bullets.filter(n=>n.parentId===noteId),have=new Set(kids.map(n=>String(n.text||'').trim()));
+ let pos=kids.reduce((m,n)=>Math.max(m,n.position),-1)+1;const add=[];
+ for(const c of chapters){const label=`${c.stamp} ${c.title}`;if(have.has(label))continue;have.add(label);add.push(bullet(make(),{parentId:noteId,position:pos++,text:label}));}
+ return add.length?{doc:withNodes(doc,[...doc.tables.bullets,...add]),added:add.length}:{doc,added:0};
+}
+export {chaptersFrom};
+
 export async function testProviderKey(provider,key,signal){
  if(!String(key||'').trim())throw Error('Paste a key first.');
  if(provider==='tmdb'||provider==='omdb')return testMovieKey(provider,key,signal);
@@ -231,7 +308,7 @@ export async function testProviderKey(provider,key,signal){
  return true;
 }
 
-export const SOURCES=[tmdbMovie,omdbMovie,tmdbTv,tvmaze,openLibrary,musicBrainz,lastFm,anilist('anime'),anilist('manga'),rawg,applePodcasts,podcastIndex];
+export const SOURCES=[tmdbMovie,omdbMovie,tmdbTv,tvmaze,openLibrary,musicBrainz,lastFm,anilist('anime'),anilist('manga'),rawg,applePodcasts,podcastIndex,youtubeVideos,youtubePlaylists];
 export const sourcesFor=kind=>SOURCES.filter(x=>x.kind===kind);
 export const sourceById=id=>SOURCES.find(x=>x.id===id)||null;
 

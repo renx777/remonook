@@ -93,6 +93,7 @@ import {useEntranceMotion} from './useEntranceMotion';
 import {AuthGate,openAccountSignIn,AccountSecurity,googleSignOut,setAccountTransitionHandler,type User,authenticatedUid} from './CloudAccount';
 import {useCloudSync} from './useCloudSync';
 import './cloud.css';
+import './youtube-client';
 import './settings.css';
 import {checkUploadFile,checkAttachmentBudget,checkNewAssets,attachmentBytes,MAX_ATTACHMENT_BYTES} from './upload-limits.mjs';
 import {MusicProvider} from './Music';

@@ -2,10 +2,11 @@ import {type ReactNode,useContext,useEffect,useMemo,useRef,useState} from 'react
 import {NoteMetadataContext} from './NoteMetadataContext';
 import {Sheet} from './Sheet';
 import {Icon} from './icons';
-import {Clapperboard,Tv,BookOpen,Disc3,Sparkles,BookMarked,Gamepad2,Podcast} from 'lucide-react';
-import {traitView} from './traits-block.mjs';
+import {Clapperboard,Tv,BookOpen,Disc3,Sparkles,BookMarked,Gamepad2,Podcast,MonitorPlay} from 'lucide-react';
+import {traitView,noteTrait} from './traits-block.mjs';
+import {youtubeRef} from './youtube.mjs';
 import {movieQuery,movieTargets,bestMatch,normTitle,applyMoviePlans} from './movie-search.mjs';
-import {KINDS,sourcesFor,lookupKind,kindFromRecipe,planTraits,createLookupNote,savedLookupId,defaultFieldIds} from './lookup-sources.mjs';
+import {KINDS,sourcesFor,sourceById,lookupKind,kindFromRecipe,planTraits,createLookupNote,savedLookupId,defaultFieldIds,importPlaylist} from './lookup-sources.mjs';
 import {accountLocalKey} from './data';
 import {PROGRESS,mergeList} from './lookup-progress.mjs';
 import {movieKey,useMovieKeys,movieFieldPrefs,type MovieProvider} from './movie-keys';
@@ -15,13 +16,15 @@ type Kind=keyof typeof KINDS;
 type Field={id:string;trait:string;label:string;prop:string};
 type Source={id:string;name:string;kind:Kind;key:MovieProvider|null;credit:string;idTrait:string;fields:Field[];
  search:(q:string,y:string,key:string,signal?:AbortSignal)=>Promise<Item[]>;details:(id:string,key:string,signal?:AbortSignal)=>Promise<Item>;
- episodes?:(id:string,key:string,signal?:AbortSignal)=>Promise<Group[]>};
+ episodes?:(id:string,key:string,signal?:AbortSignal)=>Promise<Group[]>;
+ // YouTube: searches cost shared quota, so they run on Enter (links run at once); never searched by title on update.
+ submitSearch?:boolean;instant?:(q:string)=>boolean;noTitleSearch?:boolean;afterCreate?:(doc:any,id:string,record:Item)=>any};
 type Group={name:string;items:{text:string}[]};
 type Item={id:string;title:string;year:string;poster:string;url?:string;subtitle?:string;popularity?:number;[k:string]:any};
 type Change={key:string;before:string;after:string};
 type Row={id:string;text:string;status:'checking'|'exact'|'likely'|'ambiguous'|'none'|'current'|'error';item?:Item;candidates?:Item[];changes?:Change[];error?:string;groups?:Group[];added?:number;listError?:string};
-const ICON:Record<Kind,typeof Clapperboard>={movie:Clapperboard,tv:Tv,book:BookOpen,album:Disc3,anime:Sparkles,manga:BookMarked,game:Gamepad2,podcast:Podcast};
-const EMOJI:Record<Kind,string>={movie:'🎬',tv:'📺',book:'📘',album:'💿',anime:'✨',manga:'📖',game:'🎮',podcast:'🎙️'};
+const ICON:Record<Kind,typeof Clapperboard>={movie:Clapperboard,tv:Tv,book:BookOpen,album:Disc3,anime:Sparkles,manga:BookMarked,game:Gamepad2,podcast:Podcast,video:MonitorPlay};
+const EMOJI:Record<Kind,string>={movie:'🎬',tv:'📺',book:'📘',album:'💿',anime:'✨',manga:'📖',game:'🎮',podcast:'🎙️',video:'▶️'};
 const cap=(s:string)=>s[0].toUpperCase()+s.slice(1);
 const count=(n:number,k:Kind)=>`${n} ${n===1?KINDS[k].noun:KINDS[k].nouns}`;
 const keyFor=(s:Source)=>s.key?movieKey(s.key):'';
@@ -75,7 +78,7 @@ const meta=(m:Item)=>[m.year||'Year unknown',m.subtitle].filter(Boolean).join(' 
  */
 export function MovieSearch({id,compact=false}:{id:string;compact?:boolean}){
  const ctx=useContext(NoteMetadataContext),keys=useMovieKeys(),[picked,setPicked]=useState<string|null>(null);
- const [sheet,setSheet]=useState<'add'|'update'|'match'|null>(null),anchor=useRef<HTMLButtonElement>(null);
+ const [sheet,setSheet]=useState<'add'|'update'|'match'|null>(null),anchor=useRef<HTMLButtonElement>(null),[fetching,setFetching]=useState(''),[fetchError,setFetchError]=useState('');
  const node=ctx?.doc.tables.bullets.find(n=>n.id===id);
  const recipe=useMemo(()=>{try{return ctx?traitView(ctx.doc,id).recipe:'';}catch{return '';}},[ctx?.doc,id]);
  const parent=node?.parentId?ctx?.doc.tables.bullets.find(n=>n.id===node.parentId):undefined;
@@ -95,12 +98,19 @@ export function MovieSearch({id,compact=false}:{id:string;compact?:boolean}){
  // More than one usable source: a quick switch at the top of each sheet. The movie default lives in Settings.
  const switcher=usable.length>1&&source?<div className="rn-seg movie-source" role="group" aria-label={kind==='movie'?'Movie database':`${cap(k.noun)} source`}>{usable.map(s=><button type="button" key={s.id} aria-pressed={source.id===s.id} onClick={()=>choose(s)}>{s.name}</button>)}</div>:null;
  const close=()=>{setSheet(null);if(kind==='movie')setPicked(null);};
+ // A playlist imported from YouTube keeps its link, so new videos can be fetched later (append only).
+ const playlistRef=kind==='video'&&collection?youtubeRef(String(noteTrait(ctx.doc,id,'YouTube')||'')):null,playlistId=playlistRef&&!playlistRef.video?playlistRef.list:'';
+ const refreshPlaylist=async()=>{setFetchError('');setFetching('busy');try{const before=movieTargets(ctx.doc,id).length;const rec:any=await (sourceById('youtube-playlists') as any).details(playlistId,'');let added=0;
+  await ctx.save!(d=>{const next=importPlaylist(d,id,rec.playlist);added=movieTargets(next,id).length-before;return next;});setFetching(added?`Added ${added} ${added===1?'video':'videos'}`:'Up to date');setTimeout(()=>setFetching(''),2500);}
+  catch(e:any){setFetching('');setFetchError(e.message);}};
  const body=(el:ReactNode)=>source?<>{switcher}{el}</>:<ConnectFirst kind={kind}/>;
  return <section className={compact?"movie-bar is-compact":"movie-bar"} aria-label={`${cap(k.noun)} lookups`}>
   {collection?<>
    <button className="movie-btn movie-add" aria-label={k.add} title={`${k.add} from search`} disabled={off} onClick={e=>{anchor.current=e.currentTarget;setSheet('add');}}>{compact?<KindIcon size={15}/>:<Icon name="plus" size={15}/>}<span>{k.add}</span></button>
    <button className="movie-btn movie-update" title={`Update from ${name}`} disabled={off||!children} onClick={e=>{anchor.current=e.currentTarget;setSheet('update');}}><Icon name="refresh" size={15}/>{compact?<span className="sr-only">Update from {name}</span>:<>Update from {name}</>}</button>
+   {playlistId&&<button className="movie-btn" disabled={off||fetching==='busy'} title="Add videos added to this YouTube playlist since the last import" onClick={()=>void refreshPlaylist()}><Icon name="refresh" size={15}/>{fetching==='busy'?'Checking…':fetching||'Get new videos'}</button>}
   </>:<button className="movie-btn" disabled={off} onClick={e=>{anchor.current=e.currentTarget;setSheet('match');}}><Icon name="search" size={15}/>Match on {name}</button>}
+  {fetchError&&<span role="alert" className="movie-error">{fetchError}</span>}
   {!source&&!compact&&<button className="movie-link" onClick={openConnections}>{(NEEDS[kind]||NEEDS.movie!).title}</button>}
   {sheet==='add'&&<Sheet wide anchor={anchor.current} label={k.add} onClose={close}><div className="movie-sheet">{body(<AddItem key={source?.id} id={id} kind={kind} source={source!}/>)}</div></Sheet>}
   {sheet==='update'&&<Sheet wide anchor={anchor.current} label={`Update ${k.nouns}`} onClose={close}><div className="movie-sheet">{body(<UpdateItems key={source?.id} id={id} kind={kind} source={source!} onDone={()=>setSheet(null)}/>)}</div></Sheet>}
@@ -108,6 +118,9 @@ export function MovieSearch({id,compact=false}:{id:string;compact?:boolean}){
  </section>;
 }
 
+/** For sources that search on Enter: the text to search now (a pasted link searches at once). */
+function useSubmitted(source:Source,query:string){const [submitted,setSubmitted]=useState('');const live=!source.submitSearch||!!source.instant?.(query);
+ return {query:live?query:submitted,onKeyDown:(e:{key:string;preventDefault:()=>void})=>{if(e.key==='Enter'&&source.submitSearch){e.preventDefault();setSubmitted(query);}},hint:source.submitSearch&&!live&&query.trim()!==submitted.trim()&&query.trim().length>1};}
 function useSearch(source:Source,kind:Kind,query:string,year:string){
  const [results,setResults]=useState<Item[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{const q=query.trim();if(q.length<2){setResults([]);setError('');return;}const c=new AbortController();setBusy(true);
@@ -118,16 +131,17 @@ function useSearch(source:Source,kind:Kind,query:string,year:string){
 
 function AddItem({id,kind,source}:{id:string;kind:Kind;source:Source}){
  const ctx=useContext(NoteMetadataContext)!,k=KINDS[kind],[query,setQuery]=useState(''),[fields,setFields]=useState(()=>fieldPrefs(kind,source)),[added,setAdded]=useState<Record<string,string>>({}),[error,setError]=useState(''),[lists,setLists]=useState(()=>listsOn(kind,source));
- const {results,busy,error:searchError}=useSearch(source,kind,query,'');
+ const submit=useSubmitted(source,query),{results,busy,error:searchError}=useSearch(source,kind,submit.query,'');
  // Items already in this list, by title and year, so a mistaken add can be removed from here too.
  const existing=useMemo(()=>{const m=new Map<string,string>();for(const n of movieTargets(ctx.doc,id) as any[]){const q=movieQuery(n,ctx.doc);m.set(normTitle(q.title)+'|'+q.year,n.id);}return m;},[ctx.doc,id]);
  const remove=(noteId:string,itemId:string)=>{if(!ctx.trash||ctx.disabled)return;ctx.trash([noteId]);setAdded(a=>{const n={...a};delete n[itemId];return n;});};
  const add=async(m:Item)=>{setError('');setAdded(a=>({...a,[m.id]:'adding'}));try{const full=await source.details(m.id,keyFor(source));let created='',groups:Group[]=[],warn='';
   if(lists&&source.episodes){try{groups=await source.episodes(full.id,keyFor(source));}catch(e:any){warn=e.message;}}
-  await ctx.save!(d=>{const r=createLookupNote(d,id,source,full,fields);created=r.id;return groups.length?mergeList(r.doc,r.id,kind,groups).doc:r.doc;});setAdded(a=>({...a,[m.id]:'added:'+created}));if(warn)setError(`Added without the ${listName(kind)}: ${warn}`);}catch(e:any){setAdded(a=>{const n={...a};delete n[m.id];return n;});setError(e.message);}};
+  await ctx.save!(d=>{const r=createLookupNote(d,id,source,full,fields);created=r.id;const made=source.afterCreate?source.afterCreate(r.doc,r.id,full):r.doc;return groups.length?mergeList(made,r.id,kind,groups).doc:made;});setAdded(a=>({...a,[m.id]:'added:'+created}));if(warn)setError(`Added without the ${listName(kind)}: ${warn}`);}catch(e:any){setAdded(a=>{const n={...a};delete n[m.id];return n;});setError(e.message);}};
  return <>
   <h2>{kind==='anime'||kind==='manga'?k.add:`Add ${kind==='album'?'an':'a'} ${k.noun}`}</h2>
-  <label className="movie-search-box"><Icon name="search" size={16}/><input autoFocus aria-label={`Search ${k.nouns}`} placeholder={k.placeholder} value={query} onChange={e=>setQuery(e.target.value)}/></label>
+  <label className="movie-search-box"><Icon name="search" size={16}/><input autoFocus aria-label={`Search ${k.nouns}`} placeholder={k.placeholder} value={query} onKeyDown={submit.onKeyDown} onChange={e=>setQuery(e.target.value)}/></label>
+  {submit.hint&&<p className="movie-muted">Press Enter to search. Each search uses part of RemoNook’s shared daily YouTube allowance; pasting a link uses almost none.</p>}
   <FieldChips kind={kind} source={source} fields={fields} onChange={setFields}/>
   <ListToggle kind={kind} source={source} value={lists} onChange={setLists}/>
   {(searchError||error)&&<p role="alert" className="movie-error">{error||searchError}</p>}
@@ -150,7 +164,7 @@ async function lookup(doc:any,source:Source,kind:Kind,target:any,fields:string[]
   const saved=savedLookupId(doc,target.id,source);
   let match:Item|null=null,confidence:Row['status']='exact',candidates:Item[]=[];
   if(saved)match=await source.details(saved,key,signal);
-  else{const q=movieQuery(target,doc);if(!q.title)return {...base,status:'none'};const found=await source.search(q.title,'',key,signal);const r=bestMatch(found,q);candidates=r.candidates as Item[];if(!r.match)return {...base,status:r.confidence as Row['status'],candidates};confidence=r.confidence as Row['status'];match=await source.details(r.match.id,key,signal);}
+  else{const q=movieQuery(target,doc);if(!q.title||source.noTitleSearch)return {...base,status:'none'};const found=await source.search(q.title,'',key,signal);const r=bestMatch(found,q);candidates=r.candidates as Item[];if(!r.match)return {...base,status:r.confidence as Row['status'],candidates};confidence=r.confidence as Row['status'];match=await source.details(r.match.id,key,signal);}
   const changes=planTraits(doc,target.id,source,match,fields,overwrite) as Change[];
   return withList({...base,status:changes.length?confidence:'current',item:match!,changes,candidates},doc,source,kind,lists,signal);
  }catch(e:any){if(e.name==='AbortError')throw e;return {...base,status:'error',error:e.message};}
@@ -195,17 +209,17 @@ function MatchItem({id,kind,source,onDone}:{id:string;kind:Kind;source:Source;on
  const ctx=useContext(NoteMetadataContext)!,node=ctx.doc.tables.bullets.find(n=>n.id===id)!,initial=movieQuery(node,ctx.doc);
  const [query,setQuery]=useState(initial.title),[year,setYear]=useState(initial.year),[fields,setFields]=useState(()=>fieldPrefs(kind,source)),[overwrite,setOverwrite]=useState(true),[lists,setLists]=useState(()=>listsOn(kind,source)),[groups,setGroups]=useState<Group[]|null>(null);
  const [chosen,setChosen]=useState<Item|null>(null),[error,setError]=useState(''),[saving,setSaving]=useState(false);
- const {results,busy,error:searchError}=useSearch(source,kind,query,year);
- const changes=chosen?planTraits(ctx.doc,id,source,chosen,fields,overwrite) as Change[]:[],added=chosen&&lists&&groups?mergeList(ctx.doc,id,kind,groups).added:0,total=changes.length+added;
+ const submit=useSubmitted(source,query),{results,busy,error:searchError}=useSearch(source,kind,submit.query,year);
+ const changes=chosen?planTraits(ctx.doc,id,source,chosen,fields,overwrite) as Change[]:[],added=chosen&&lists&&groups?mergeList(ctx.doc,id,kind,groups).added:0,total=changes.length+added+(chosen&&source.afterCreate&&chosen.playlist?1:0);
  // Load the list once a match is chosen (or the toggle is turned on afterwards).
  useEffect(()=>{if(!chosen||!lists||!source.episodes||groups)return;let live=true;source.episodes(chosen.id,keyFor(source)).then(g=>{if(live)setGroups(g);}).catch(e=>{if(live)setError(`The ${listName(kind)} could not be loaded: ${e.message}`);});return ()=>{live=false;};},[chosen,lists]);
  const pick=async(m:Item)=>{setError('');setGroups(null);try{setChosen(await source.details(m.id,keyFor(source)));}catch(e:any){setError(e.message);}};
- const apply=async()=>{setSaving(true);try{await ctx.save!(d=>{const next=applyMoviePlans(d,[{id,text:node.text,changes}]);return added&&groups?mergeList(next,id,kind,groups).doc:next;});onDone();}catch(e:any){setError(e.message);setSaving(false);}};
+ const apply=async()=>{setSaving(true);try{await ctx.save!(d=>{let next=applyMoviePlans(d,[{id,text:node.text,changes}]);if(source.afterCreate&&chosen)next=source.afterCreate(next,id,chosen);return added&&groups?mergeList(next,id,kind,groups).doc:next;});onDone();}catch(e:any){setError(e.message);setSaving(false);}};
  const who=chosen&&(chosen.director||chosen.creator||chosen.author||chosen.artist||chosen.studio);
  return <>
   <h2>Match “{initial.title||node.text}”</h2>
   {!chosen?<>
-   <div className="movie-query"><label className="movie-search-box"><Icon name="search" size={16}/><input autoFocus aria-label={`${cap(KINDS[kind].noun)} title`} value={query} onChange={e=>setQuery(e.target.value)}/></label><input className="movie-year" aria-label="Year" placeholder="Year" inputMode="numeric" maxLength={4} value={year} onChange={e=>setYear(e.target.value.replace(/\D/g,''))}/></div>
+   <div className="movie-query"><label className="movie-search-box"><Icon name="search" size={16}/><input autoFocus aria-label={`${cap(KINDS[kind].noun)} title`} value={query} onKeyDown={submit.onKeyDown} onChange={e=>setQuery(e.target.value)}/></label><input className="movie-year" aria-label="Year" placeholder="Year" inputMode="numeric" maxLength={4} value={year} onChange={e=>setYear(e.target.value.replace(/\D/g,''))}/></div>
    {(searchError||error)&&<p role="alert" className="movie-error">{error||searchError}</p>}
    <ul className="movie-results" aria-busy={busy}>{results.map(m=><li key={m.id}><Thumb kind={kind} src={m.poster}/><span className="movie-result-text"><b>{m.title}</b><small>{meta(m)}</small></span><button className="movie-btn" onClick={()=>void pick(m)}>Choose</button></li>)}</ul>
   </>:<>

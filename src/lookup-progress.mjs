@@ -12,7 +12,7 @@ import {contentIndex,contentEditChanges} from './content-index.mjs';
 // Their checkboxes stay off the Tasks page, like checkboxes inside a Traits block.
 import {bullet,index,uuid} from './domain.mjs';
 import {withNodes} from './workspace-nodes.mjs';
-import {noteTrait,setNoteTrait,traitView} from './traits-block.mjs';
+import {noteTrait,setNoteTrait,traitView,isTraitsBlock,parseTraitRow} from './traits-block.mjs';
 
 /** Kinds with lists, the Trait that counts ticked items, and the opt-in label shown in the sheets. */
 export const PROGRESS={
@@ -98,9 +98,15 @@ export function syncListProgress(prev,next,make=uuid){
  const note=(node,byId)=>{if(!node)return;if(isListContainer(node.text))candidates.add(node.parentId);const p=byId(node.parentId);if(p&&isListContainer(p.text))candidates.add(p.parentId);};
  const prevById=id=>slots?(slots.has(id)?before[slots.get(id)]:undefined):was.get(id);
  const nowById=id=>slots?(slots.has(id)?after[slots.get(id)]:undefined):now.get(id)||was.get(id);
- for(const n of changed){note(n,nowById);const w=prevById(n.id);if(w&&(w.parentId!==n.parentId||w.text!==n.text))note(w,prevById);}
- if(before.length>after.length)for(const n of before)if(!now.has(n.id))note(n,prevById);
- if(!candidates.size)return next;
+ // YouTube playlists (and any collection that keeps a Watched count from its items' Status Trait):
+ // a changed, added or removed Status row two levels below an item marks the collection.
+ const statusOwners=new Set();
+ const status=(node,byId)=>{if(!node||parseTraitRow(node.text)?.key.toLocaleLowerCase()!=='status')return;const block=byId(node.parentId);if(!isTraitsBlock(block))return;const item=byId(block.parentId);if(item?.parentId)statusOwners.add(item.parentId);};
+ for(const n of changed){note(n,nowById);status(n,nowById);const w=prevById(n.id);if(w&&(w.parentId!==n.parentId||w.text!==n.text)){note(w,prevById);status(w,prevById);}}
+ if(before.length>after.length)for(const n of before)if(!now.has(n.id)){note(n,prevById);status(n,prevById);}
+ if(!candidates.size&&!statusOwners.size)return next;
+ let counted=next;for(const id of statusOwners)if(noteTrait(counted,id,'Watched')!=null)counted=recountStatus(counted,id,make);
+ if(!candidates.size)return counted;next=counted;
  const idx=index(after),kinds=new Map();let doc=next;
  for(const id of candidates){const owner=idx.byId.get(id),collection=owner&&idx.byId.get(owner.parentId);if(!collection)continue;
   if(!kinds.has(collection.id))kinds.set(collection.id,progressKind(next,collection));const kind=kinds.get(collection.id);
@@ -113,3 +119,14 @@ function recount(doc,noteId,kind,make){
  if(!total&&current==null)return doc;const value=`${done}/${total}`;
  return current===value?doc:setNoteTrait(doc,noteId,p.trait,value,make);
 }
+
+/** Items directly under a collection, without its own Traits block. */
+const itemsOf=(doc,id,idx=index(doc.tables.bullets))=>(idx.children.get(id)||[]).filter(n=>!isTraitsBlock(n));
+/** Watched: done/total for a collection whose items carry Status (YouTube playlists). Only collections
+ * that already keep a Watched Trait are maintained, so ordinary collections are never given one. */
+export function statusProgress(doc,id){
+ const idx=index(doc.tables.bullets),items=itemsOf(doc,id,idx);let done=0;
+ for(const item of items){const v=String(noteTrait(doc,item.id,'Status')||'').trim().toLocaleLowerCase();if(v==='watched'||v==='done'||v==='finished')done++;}
+ return {done,total:items.length};
+}
+export function recountStatus(doc,id,make=uuid){const {done,total}=statusProgress(doc,id),value=`${done}/${total}`;return noteTrait(doc,id,'Watched')===value?doc:setNoteTrait(doc,id,'Watched',value,make);}

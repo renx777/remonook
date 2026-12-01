@@ -243,6 +243,11 @@ try{
   await search(C,secret);check('the main workspace never shows device-only notes',!(await rows(C)).some(t=>t.includes(secret))&&!(await server()).doc.tables.bullets.some(n=>n.text.includes(secret)));
  }
  await preserved('after workspace isolation');
+ // YouTube details come through the sync server (it holds the key), only when the server has one.
+ {const health=await (await fetch(API+'/health')).json().catch(()=>({}));
+  if(!health.youtube)console.log('NOTE  YouTube is not set up on this sync server; its check is skipped');
+  else{const r=await fetch(API+'/youtube/videos?ids=jNQXAC9IVRw',{headers:{Authorization:'Bearer '+token}}),body=await r.json().catch(()=>({}));
+   check('YouTube video details come through the sync server',r.ok&&body.videos?.[0]?.id==='jNQXAC9IVRw'&&!!body.videos[0].title&&body.videos[0].durationSeconds>0,r.ok?`"${body.videos?.[0]?.title}" ${body.videos?.[0]?.durationSeconds}s`:`${r.status} ${body.error||''}`);}}
  const errors=[A,B,C].flatMap(d=>d.errors.map(e=>`${d.name}: ${e}`));
  check('no app errors on any device',!errors.length,errors.slice(0,3).join(' | '));
 }catch(e){check('check completed',false,String(e?.message||e).slice(0,300));try{for(const pg of browser.contexts().flatMap(c=>c.pages()))await pg.screenshot({path:`e2e-failure-${browser.contexts().indexOf(pg.context())}.png`});}catch{}}

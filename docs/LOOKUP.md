@@ -1,4 +1,4 @@
-# Lookups: movies, TV, books, albums, anime, manga, games and podcasts
+# Lookups: movies, TV, books, albums, anime, manga, games, podcasts and YouTube
 
 Fill notes from public databases, and add new items by searching. Movies are covered in more detail in docs/MOVIE-SEARCH.md; everything there applies to the other kinds too.
 
@@ -16,6 +16,7 @@ A collection gets lookups from a tag on its bullet or from its Trait recipe (Con
 | Manga | `#MangaSearch` | Manga | AniList (no key) |
 | Games | `#GameSearch` | Games | RAWG (your key) |
 | Podcasts | `#PodcastSearch` | Podcasts | Apple Podcasts (no key), or Podcast Index (your key and secret) |
+| YouTube | `#YouTubeSearch` | Video | YouTube videos or YouTube playlists, through RemoNook's server (sign-in; see [YOUTUBE.md](YOUTUBE.md)) |
 
 The collection then shows **Add show / Add book / Add game / …** and **Update from {source}**. Any note inside it shows **Match on {source}**.
 
@@ -33,6 +34,8 @@ Existing Book shelf collections get **Add book** and **Update from Open Library*
 | Last.fm | Cover, Artist, Genre (top tags), Last.fm listeners, link |
 | RAWG | Cover, Year, Developer, Publisher, Platforms, Genre, Metacritic, Playtime, RAWG rating (out of 5), link |
 | Apple Podcasts, Podcast Index | Cover, Host, Genre, Episodes, Latest episode, Feed (RSS address), link |
+| YouTube | Cover (thumbnail), Channel, Minutes (a number), Length, Published, YouTube link; new items also get Status: To watch |
+| YouTube playlists | Cover, Channel, Videos, YouTube link; the playlist becomes its own collection (see [YOUTUBE.md](YOUTUBE.md)) |
 
 The link Trait (for example `TVmaze: https://www.tvmaze.com/shows/44933/severance`) makes later updates exact. Your own `Rating` Trait is never touched. An existing `Poster` Trait is updated instead of adding `Cover`.
 
@@ -91,7 +94,7 @@ The same as movies: saved link first; then title (also alternate titles, such as
 
 ## Limits and good manners
 
-- Requests go straight from the device to each provider, with credentials omitted and no referrer. Nothing passes through RemoNook.
+- Requests go straight from the device to each provider, with credentials omitted and no referrer. Nothing passes through RemoNook, except YouTube: its key stays on RemoNook's sync server, so YouTube requests go through it (signed in; see [YOUTUBE.md](YOUTUBE.md)).
 - Apple allows about 20 podcast searches a minute, so its requests are spaced three seconds apart.
 - Open Library and MusicBrainz ask for about one request a second. RemoNook queues their requests per host and retries a "busy" reply (503/429) with a pause. An update of 50 albums therefore takes about a minute.
 - **Update** runs two lookups at a time for keyless sources (three for keyed ones) and stops if a provider says it is busy or rejects a key.
