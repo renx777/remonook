@@ -97,8 +97,9 @@ async function device(browser,name,hold){
  await page.click('[aria-label="Account: not signed in"]');await page.getByText(/Sign in or create account/i).first().click();
  await page.fill('input[type=email]',EMAIL);await page.fill('input[type=password]',PASSWORD);
  await page.getByRole('button',{name:'Sign in',exact:true}).click();
- // Signed in and synced, or a visible sign-in error (for example a wrong password secret).
- const outcome=await page.waitForFunction(()=>{const e=document.querySelector('.access-error');if(e&&e.offsetParent)return 'error:'+e.textContent.trim();return document.querySelector('.save-status')?.title.includes('Cloud: Synced')?'synced':false;},null,{timeout:90000}).then(h=>h.jsonValue(),async()=>'timeout: '+await describe(page));
+ // Signed in and synced, or a visible sign-in error (for example a wrong password secret). The first device
+ // waits while the whole account is read for the baseline (about 45 s for 5,800 notes), so allow 3 minutes.
+ const outcome=await page.waitForFunction(()=>{const e=document.querySelector('.access-error');if(e&&e.offsetParent)return 'error:'+e.textContent.trim();return document.querySelector('.save-status')?.title.includes('Cloud: Synced')?'synced':false;},null,{timeout:180000}).then(h=>h.jsonValue(),async()=>'timeout: '+await describe(page));
  if(outcome!=='synced'){await page.screenshot({path:`e2e-failure-${name}.png`}).catch(()=>{});throw Error(`device ${name} sign-in ${outcome}`);}
  await sleep(1500);
  return {name,ctx,page,errors};
@@ -152,8 +153,8 @@ try{
  let release;const hold=new Promise(r=>release=r);
  const signingIn=device(browser,'A',hold);
  let signInError=null;signingIn.catch(e=>{signInError=e;});
- for(let i=0;i<900&&!token&&!signInError;i++)await sleep(100);
- if(!token)throw signInError||Error('device A did not reach the sync server within 90 s');
+ for(let i=0;i<1800&&!token&&!signInError;i++)await sleep(100);
+ if(!token)throw signInError||Error('device A did not reach the sync server within 180 s');
  if(APP==='https://staging.remonook.com' && API==='https://remo-sync-staging.remo-978fb.workers.dev') await removeLegacyBaseline();
  const baseline=(await server()).doc.tables.bullets.filter(n=>!n.text.startsWith(MARK));baselineRows=new Map(baseline.map(n=>[n.id,n]));before=baseline.map(n=>n.id).sort();
  console.log(`account has ${before.length} notes`);
