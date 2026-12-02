@@ -192,11 +192,12 @@ test("DOM integration: blank persistence, keyboard split, nesting, undo and Tras
   assert.equal(document.querySelector(".calendar-popover"), null);
 
   // Date browsing and an untouched inline bullet must not create notes.
-  assert.equal(document.querySelector('.calendar-notes-section .tiptap'),null);
+  assert.equal(document.querySelector('.calendar-notes-section .outline-row'),null);
   await click(document.querySelector('[aria-label="Next day"]'));
   await act(async()=>new Promise(r=>setTimeout(r,300)));
   stored=await load();assert.equal(stored.tables.bullets.filter(n=>n.journalDate).length,0);
-  await click(document.querySelector('.calendar-notes-section .text-button'));
+  assert.equal(document.querySelector('.calendar-notes-section .outline-row'), null, 'an empty day does not recreate a draft bullet');
+  await click(document.querySelector('.calendar-notes-section [aria-label="Add bullet"]'));
   const draft=document.querySelector('.calendar-notes-section .tiptap');
   assert.ok(draft);assert.equal(document.querySelector('.calendar-draft'),null,'daily notes use the normal bullet editor');assert.equal((await load()).tables.bullets.filter(n=>n.journalDate).length,0);
   await act(async()=>draft.editor.commands.insertContent('A meaningful daily note'));
@@ -210,7 +211,7 @@ test("DOM integration: blank persistence, keyboard split, nesting, undo and Tras
 
   // Pasting into a pristine date must materialize its provisional bullet first.
   await click(document.querySelector('[aria-label="Next day"]'));
-  await click(document.querySelector('.calendar-notes-section .text-button'));
+  await click(document.querySelector('.calendar-notes-section [aria-label="Add bullet"]'));
   await act(async()=>{const event=new window.Event('paste',{bubbles:true,cancelable:true});Object.defineProperty(event,'clipboardData',{value:{files:[],getData:type=>type==='text/plain'?'First pasted daily bullet\nSecond pasted daily bullet':''}});document.querySelector('.calendar-notes-section .tiptap').dispatchEvent(event);});
   await act(async()=>new Promise(r=>setTimeout(r,350)));
   stored=await load();const pasted=stored.tables.bullets.filter(n=>['First pasted daily bullet','Second pasted daily bullet'].includes(n.text));assert.equal(pasted.length,2);assert.equal(pasted[0].parentId,pasted[1].parentId);assert.notEqual(pasted[0].parentId,firstDaily.parentId);

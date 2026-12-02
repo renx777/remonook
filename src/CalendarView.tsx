@@ -286,7 +286,13 @@ export function CalendarView(props: CalendarViewProps) {
   const dailyRoot = idx.byId.get(rootId);
   const dailyBullets = dailyRoot ? idx.children.get(rootId) || [] : [];
   const hasBulletsForDay = dailyBullets.length > 0;
-  const noteNodes=useMemo(()=>hasBulletsForDay?nodes:[...nodes,...(!dailyRoot?[bullet(rootId,{text:formatDatePill(selectedDate),journalDate:selectedDate}) as Node]:[]),draftValue.current],[nodes,hasBulletsForDay,dailyRoot,rootId,selectedDate,draftValue.current]);
+  // An empty day keeps its add affordance without displaying a deletable-looking draft.
+  const activeDraft = props.editing === draft.id ? draftValue.current : null;
+  const noteNodes=useMemo(()=>hasBulletsForDay||!activeDraft?nodes:[
+    ...nodes,
+    ...(!dailyRoot?[bullet(rootId,{text:formatDatePill(selectedDate),journalDate:selectedDate}) as Node]:[]),
+    activeDraft,
+  ],[nodes,hasBulletsForDay,dailyRoot,rootId,selectedDate,activeDraft]);
 
   // Generate 45 days for horizontal date strip centered around selectedDate
   const stripDays = useMemo(() => {

@@ -1,3 +1,4 @@
+import {EmojiText} from './AnimatedEmoji';
 import {pinPresentation} from './pinboard.mjs';
 import * as Sheet from '@radix-ui/react-dialog';
 import * as Popover from '@radix-ui/react-popover';
@@ -103,12 +104,12 @@ export function OutlineSidebar({ nodes, scope, starred, savedSearches, search = 
     {heading('starred', 'Starred')}
     {!folded.has('starred') && <>
     {!starred.some(id => idx.byId.has(id)) && !savedSearches.length && <p className="sidebar-empty">Star a page or search for quick access.</p>}
-    {starred.filter(id => idx.byId.has(id)).map(id => <button key={id} className={scope === id ? "root-active" : ""} onClick={() => onNavigate(id)}><Icon name="star" size={12} /><span>{displayText(idx.byId.get(id).text) || "Untitled"}</span></button>)}
-    {savedSearches.map(query => <button key={query} className={search.trim() === query ? "root-active" : ""} onClick={() => onSearch(query)}><Icon name="search" size={12} /><span>{query}</span></button>)}
+    {starred.filter(id => idx.byId.has(id)).map(id => <button key={id} className={scope === id ? "root-active" : ""} onClick={() => onNavigate(id)}><Icon name="star" size={12} /><span><EmojiText text={displayText(idx.byId.get(id).text) || "Untitled"}/></span></button>)}
+    {savedSearches.map(query => <button key={query} className={search.trim() === query ? "root-active" : ""} onClick={() => onSearch(query)}><Icon name="search" size={12} /><span><EmojiText text={query}/></span></button>)}
     </>}
     {pinnedBullets.length > 0 && <>
       <div className="sidebar-section-heading"><span aria-hidden="true">📌</span><button type="button" onClick={onPinboard}>Pinned</button></div>
-      {pinnedBullets.map(n => <button key={n.id} className={`sidebar-pinned ${scope === n.id ? "root-active" : ""}`} title={displayText(n.text)} onClick={() => onNavigate(n.id)}><span>{displayText(n.text).replace(/(^|\s)#pin(?![\p{L}\p{N}_/-])/giu, "").trim() || "Untitled"}</span></button>)}
+      {pinnedBullets.map(n => <button key={n.id} className={`sidebar-pinned ${scope === n.id ? "root-active" : ""}`} title={displayText(n.text)} onClick={() => onNavigate(n.id)}><span><EmojiText text={displayText(n.text).replace(/(^|\s)#pin(?![\p{L}\p{N}_/-])/giu, "").trim() || "Untitled"}/></span></button>)}
     </>}
     {heading('tags', 'Tags', tags.size > 1 && <select className="sidebar-tag-sort" aria-label="Sort tags" value={sort} onChange={e => changeSort(e.target.value)}><option value="used">Most used</option><option value="recent">Recent</option><option value="az">A–Z</option></select>)}
     {!folded.has('tags') && <>
