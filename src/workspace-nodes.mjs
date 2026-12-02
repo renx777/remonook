@@ -2,11 +2,16 @@ import {advanceRecurringTasks} from './recurring-tasks.mjs';
 import {TASK_FIELDS} from './task-fields.mjs';
 import {syncMirrors} from './relations.mjs';
 import {validate,refreshCards,uuid} from './domain.mjs';
+import {applyNewSupertags,superCreationRow} from './supertags.mjs';
 
 /** Replaces a workspace's bullets: mirrors, note times, validation, media, decks and derived cards. */
 export function withNodes(doc, nodes) {
   const original=doc;
+  const structured=applyNewSupertags({...doc,tables:{...doc.tables,bullets:nodes}},doc.tables.bullets);
+  nodes=structured.tables.bullets;
   nodes = syncMirrors(doc.tables.bullets, nodes);
+  // Mirrors and copied branches are new rows, not the source's frozen creation.
+  nodes=nodes.map(n=>{const seed=n.supertagSeed&&superCreationRow(n.supertagSeed);if(seed&&seed.id!==n.id){const {supertagSeed,...copy}=n;return copy;}return n;});
   const oldNodes=new Map(original.tables.bullets.map(n=>[n.id,n]));
   doc=advanceRecurringTasks(doc,nodes,oldNodes);nodes=doc.tables.bullets;
   const noteTimes={...doc.web.noteTimes},now=Date.now();
@@ -27,7 +32,7 @@ export function withNodes(doc, nodes) {
     ...doc,
     columns: { ...doc.columns,
       media: media.some(item=>item.displayWidth!==undefined) && !doc.columns.media.includes("displayWidth") ? [...doc.columns.media,"displayWidth"] : doc.columns.media,
-      bullets: [...new Set([...doc.columns.bullets.filter(field=>nodes.some(n=>n.mirrorSourceId)||!['mirrorSourceId','mirrorRootId'].includes(field)), ...nodes.flatMap(node => node.mirrorSourceId ? ['mirrorSourceId','mirrorRootId'] : []), ...(nodes.some(node=>node.mindmap)?['mindmap']:[]), ...(nodes.some(node=>node.blockStyle&&node.blockStyle!=='paragraph')?['blockStyle']:[]), ...(nodes.some(node=>node.dividerStyle)?['dividerStyle']:[]), ...(nodes.some(node=>node.dividerColor)?['dividerColor']:[]), ...TASK_FIELDS.filter(key=>nodes.some(n=>n[key]!=null))])],
+      bullets: [...new Set([...doc.columns.bullets.filter(field=>nodes.some(n=>n.mirrorSourceId)||!['mirrorSourceId','mirrorRootId'].includes(field)), ...nodes.flatMap(node => node.mirrorSourceId ? ['mirrorSourceId','mirrorRootId'] : []), ...(nodes.some(node=>node.mindmap)?['mindmap']:[]), ...(nodes.some(node=>node.blockStyle&&node.blockStyle!=='paragraph')?['blockStyle']:[]), ...(nodes.some(node=>node.dividerStyle)?['dividerStyle']:[]), ...(nodes.some(node=>node.dividerColor)?['dividerColor']:[]), ...TASK_FIELDS.filter(key=>nodes.some(n=>n[key]!=null)), ...['supertagSeed','supertagApplied','traitFieldId','traitsBlock'].filter(key=>nodes.some(n=>n[key]!=null))])],
       decks: doc.tables.decks.some(deck => deck.layout) && !doc.columns.decks.includes('layout') ? [...doc.columns.decks, 'layout'] : doc.columns.decks,
     },
     tables: {

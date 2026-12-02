@@ -6,7 +6,7 @@ const ICONS=['💡','📌','⭐','🔥','📚','🎯','🧠','✅','❓','🏏',
 const RENAME_PATTERN=/^#?[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*$/u;
 
 /** Settings for one tag: look, behaviour, and rename / merge / remove everywhere. */
-export function TagSettingsForm({nodes,tag,settings,disabled,onSave,onRename,onClose}:{nodes:Node[];tag:string;settings:Record<string,any>;disabled:boolean;onSave:(key:string,patch:Record<string,any>)=>void;onRename:(from:string,to:string|null)=>void;onClose:()=>void}){
+export function TagSettingsForm({nodes,tag,settings,disabled,onSave,onRename,onClose,onSupertag}:{nodes:Node[];tag:string;settings:Record<string,any>;disabled:boolean;onSave:(key:string,patch:Record<string,any>)=>void;onRename:(from:string,to:string|null)=>void;onClose:()=>void;onSupertag?:()=>void}){
   const key=tagKey(tag),idx=useMemo(()=>tagIndex(nodes),[nodes]),info=idx.get(key),own=settings[key]||{},eff=effective(key,settings),builtin=(BUILTIN_TAGS as Record<string,any>)[key];
   const [name,setName]=useState(info?.label||key),[confirmRemove,setConfirmRemove]=useState(false),[iconText,setIconText]=useState(own.icon||'');
   const target=name.trim().replace(/^#/,''),targetKey=target.toLowerCase(),valid=RENAME_PATTERN.test(target),changedName=valid&&target!==(info?.label||key),merge=changedName&&targetKey!==key&&idx.has(targetKey),nested=targetKey.startsWith(key+'/');
@@ -39,6 +39,7 @@ export function TagSettingsForm({nodes,tag,settings,disabled,onSave,onRename,onC
     </fieldset>
     <label className="tag-settings-toggle"><input type="checkbox" checked={!!own.pinned} disabled={disabled} onChange={e=>save({pinned:e.target.checked||null})}/>Pin to the top of the sidebar</label>
     <label className="tag-settings-desc">Description<textarea rows={2} defaultValue={own.description||''} maxLength={500} disabled={disabled} placeholder="What this tag is for (optional)" onBlur={e=>save({description:e.target.value.trim()||null})}/></label>
+    {onSupertag&&<button type="button" disabled={disabled} onClick={onSupertag}>Make or configure supertag…</button>}
     <div className="tag-settings-danger">
       {!confirmRemove?<button type="button" disabled={disabled||!info?.count} onClick={()=>setConfirmRemove(true)}>Remove from {info?.count||0} bullet{info?.count===1?'':'s'}…</button>
       :<><span>Remove #{info?.label||key} and its sub-tags from every bullet? The bullets stay. You can undo this.</span><button type="button" className="danger" disabled={disabled} onClick={()=>{onRename(key,null);onClose();}}>Remove tag</button><button type="button" onClick={()=>setConfirmRemove(false)}>Cancel</button></>}

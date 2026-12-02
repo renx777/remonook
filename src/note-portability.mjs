@@ -4,6 +4,7 @@ import {
   portableMime,
 } from "./portable-emoji.mjs";
 import JSZip from "jszip";
+import {importSuperDefinitions} from './supertags.mjs';
 import { applyDocument } from "./sync-buckets.mjs";
 import { inspectZip } from "./zip-safety.ts";
 import { bullet, uuid, validate, marks, encode, index } from "./domain.mjs";
@@ -232,6 +233,7 @@ export async function exportPortable(doc, assets) {
       bullets: doc.tables.bullets,
       media,
       emojis: exportedEmojis,
+      ...(doc.web.supertags?{supertags:doc.web.supertags}:{}),
     }),
   );
   zip.file("report.json", JSON.stringify({ warnings }, null, 2));
@@ -248,6 +250,7 @@ export async function preparePortable(
 ) {
   if (file.size > MAX) throw Error("Import file exceeds 64 MiB.");
   let nodes = [],
+    supertags = null,
     media = [],
     emojis = [],
     warnings = [],
@@ -299,6 +302,7 @@ export async function preparePortable(
       )
         throw Error("Unsupported portable notes.");
       nodes = m.bullets;
+      supertags=m.supertags||null;
       media = m.media;
       emojis = mergePortableEmojis([], m.emojis || []);
       validate(nodes);
@@ -351,6 +355,8 @@ export async function preparePortable(
       id: ids.get(n.id),
       parentId: ids.get(n.parentId) || root.id,
     };
+    // Copies get new identities; immutable creation seeds belong to their source.
+    delete next.supertagSeed;
     if (n.mirrorSourceId && !ids.has(n.mirrorSourceId)) {
       delete next.mirrorSourceId;
       delete next.mirrorRootId;
@@ -497,6 +503,7 @@ export async function preparePortable(
     nodes: [root, ...newNodes, report, ...reportRows],
     media: newMedia,
     emojis,
+    supertags,
     assets: blobs,
     warnings: [...new Set(warnings)],
     name,
@@ -522,13 +529,15 @@ export function applyPortable(doc, prepared, parentId = null) {
         .filter((n) => n.parentId === parentId)
         .map((n) => n.position),
     ) + 1;
+  const imported=importSuperDefinitions(doc,prepared.supertags,prepared.nodes);
+  doc=imported.doc;
   return {
     ...doc,
     tables: {
       ...doc.tables,
       bullets: [
         ...doc.tables.bullets,
-        ...prepared.nodes.map((n) =>
+        ...imported.nodes.map((n) =>
           n.id === prepared.id ? { ...n, parentId, position } : n,
         ),
       ],

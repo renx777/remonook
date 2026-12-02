@@ -1,3 +1,5 @@
+import {superRegistry} from './supertags.mjs';
+import {SuperCell,SuperEye,SuperFields,useSupertagsEnabled} from './Supertags';
 import {useRememberedState} from './ViewMemory';
 import {EmojiText} from './AnimatedEmoji';
 import {CardDetailsButton} from './CardDetailsDialog';
@@ -45,7 +47,7 @@ const TrashButton=({node,title,onTrash}:{node:Node;title:string;onTrash?:(id:str
 function Stars({doc,node,k}:{doc:Workspace;node:Node;k:string}){
  const ctx=useContext(NoteMetadataContext),row=noteTraits(doc,node.mirrorSourceId||node.id).find((t:any)=>!t.duplicate&&t.key.toLocaleLowerCase()===k.toLocaleLowerCase());
  const r=row?ratingOf(row.key,row.value):null;if(!row||!r)return null;const off=!ctx?.save||ctx.disabled;
- const set=(n:number)=>{if(!off)void ctx!.save!(d=>setTraitValue(d,row.id,ratingText(n===r.value?0:n,row.value))).catch(()=>{});};
+ const set=(n:number)=>{if(!off)void ctx!.save!(d=>setNoteTrait(d,node.mirrorSourceId||node.id,k,ratingText(n===r.value?0:n,row.value))).catch(()=>{});};
  return <span className="trait-stars" role="group" aria-label={`${row.key}: ${r.value} of ${r.max}`}>{Array.from({length:r.max},(_,i)=><button type="button" key={i} disabled={off} aria-label={`${i+1} of ${r.max}`} aria-pressed={i<r.value} onClick={e=>{e.stopPropagation();set(i+1);}}>{i<Math.round(r.value)?'★':'☆'}</button>)}</span>;
 }
 const isRating=(doc:Workspace,node:Node,k:string)=>{const v=noteTrait(doc,node.mirrorSourceId||node.id,k);return v!==null&&!!ratingOf(k,v);};
@@ -79,7 +81,7 @@ function CollectionTableRow({doc,node,assets,onOpen,traitKeys,links,cover,source
 async function addCollectionNote(ctx:MetadataContext|null,parent:string,names:string[],onOpen:(id:string)=>void){
  if(!ctx?.save||ctx.disabled)return;let id='';await ctx.save(d=>{const r=newSmartCollectionItem(d,parent,names);id=r.id;return r.doc;});if(id)onOpen(id);
 }
-export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentId,extras}:{doc:Workspace;parentId?:string;nodes:Node[];mode:string;assets:Map<string,Blob>;onOpen:(id:string)=>void;onAdd?:()=>void;extras?:ReactNode}){
+export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentId,extras,membersOverride}:{doc:Workspace;membersOverride?:Node[];parentId?:string;nodes:Node[];mode:string;assets:Map<string,Blob>;onOpen:(id:string)=>void;onAdd?:()=>void;extras?:ReactNode}){
  const stateKey='collection:'+parentId+':'+mode;
  const [search,setSearch]=useRememberedState(stateKey+':search','');
  const metadata=useContext(NoteMetadataContext),[addError,setAddError]=useState('');
@@ -89,7 +91,7 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
  const view=(parent?traitView(doc,parent):traitView(doc,'')) as unknown as View;
  const pageKey=JSON.stringify([parent,mode,view.active,view.source,view.sourceBranch,view.filterKey,view.filter,view.conditions,view.match,search]),limit=paging.key===pageKey?paging.limit:24;
  // Smart members come from the document; the passed rows only matter without a parent (and are a new array on every render).
- const members=useMemo(()=>parentId?smartMembers(doc,parentId,view):all.filter(n=>!isTraitsBlock(n)),[doc.tables.bullets,doc.tables.media,parentId,parentId?null:all,view.source,view.sourceBranch]);
+ const members=useMemo(()=>membersOverride|| (parentId?smartMembers(doc,parentId,view):all.filter(n=>!isTraitsBlock(n))),[membersOverride,doc.tables.bullets,doc.tables.media,parentId,parentId?null:all,view.source,view.sourceBranch]);
  const available=useMemo(()=>collectionTraitKeys(doc,members.map(n=>n.mirrorSourceId||n.id),idx),[doc,members,idx]);
  const imageNames=useMemo(()=>imageTraitNames(doc,members.map(n=>n.mirrorSourceId||n.id),idx).filter((k:string)=>!available.some(a=>a.toLocaleLowerCase()===k.toLocaleLowerCase())),[doc,members,idx,available]);
  const [closed,setClosed]=useState<Set<string>>(new Set());
@@ -97,7 +99,7 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
  const arranged:Node[]=useMemo(()=>arrangeCollection(doc,members,view,idx) as Node[],[doc,members,idx,JSON.stringify(view)]);
  const nodes:Node[]=useMemo(()=>searchCollection(doc,arranged,search,idx) as Node[],[doc,arranged,search,idx]);
  const traitKeys:string[]=useMemo(()=>shownTraits(view,available),[JSON.stringify(view.fields),available]);
- const smartAdd=!!parentId&&(view.source!=='children'||!!view.recipe||available.length>0),add=smartAdd?()=>{setAddError('');void addCollectionNote(metadata,parent,available,onOpen).catch(e=>setAddError(e.message));}:onAdd;
+ const smartAdd=!membersOverride&&!!parentId&&(view.source!=='children'||!!view.recipe||available.length>0),add=smartAdd?()=>{setAddError('');void addCollectionNote(metadata,parent,available,onOpen).catch(e=>setAddError(e.message));}:onAdd;
  const sourceUnavailable=view.source==='branch'&&(!idx.byId.has(view.sourceBranch)||traitBulletIds(doc.tables.bullets).has(idx.byId.get(view.sourceBranch)?.mirrorSourceId||view.sourceBranch));
  const links=useMemo(()=>!available.length||members.some(n=>mediaLinks(n.text).length>0),[members,available]);
  const loadMore=()=>setPaging(p=>({key:pageKey,limit:(p.key===pageKey?p.limit:24)+24}));
@@ -106,7 +108,7 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
  const onTrash=useCallback((nodeId:string,title:string)=>{if(!metadata?.trash||metadata.disabled)return;metadata.trash([nodeId]);setToast({id:Date.now(),text:`Moved “${title.slice(0,48)}” to Trash`,undo:!!metadata.undo});},[metadata?.trash,metadata?.disabled]);
  const items=nodes.slice(0,limit),props=(node:Node)=>({doc,node,assets,onOpen,childCount:(idx.children.get(node.id)||[]).filter((c:any)=>!isTraitsBlock(c)).length,traitKeys,links,cover:view.cover,source:view.source!=='children',onTrash:metadata?.trash&&!metadata.disabled?onTrash:undefined});
  const dateKeys:string[]=useMemo(()=>dateTraitKeys(doc,members.map(n=>n.mirrorSourceId||n.id),idx),[doc,members,idx]);
- const renderItems=(list:Node[])=>mode==='board'?<Board doc={doc} parent={parent} view={view} available={available} items={list} assets={assets} onOpen={onOpen}/>
+ const renderItems=(list:Node[])=>mode==='outline'?<div className="super-note-list">{list.map(n=><article key={n.id}><div className="super-note-title"><button onClick={()=>onOpen(n.id)}>{n.text.replace(/\s*#[\p{L}\p{N}_/-]+/gu,'')}</button><SuperEye id={n.id}/></div><SuperFields id={n.id} summary/>{doc.tables.bullets.filter(c=>c.parentId===n.id&&!isTraitsBlock(c)).map(c=><button className="super-child-link" key={c.id} onClick={()=>onOpen(c.id)}>• {c.text}</button>)}</article>)}</div>:mode==='board'?<Board doc={doc} parent={parent} view={view} available={available} items={list} assets={assets} onOpen={onOpen}/>
   :mode==='calendar'?<TraitCalendar doc={doc} view={view} dateKeys={dateKeys} items={list} onOpen={onOpen}/>
   :mode==='table'?<div className="collection-table-scroll" role="region" aria-label="Comparison table" tabIndex={0}><table><caption className={links?undefined:'sr-only'}>{links?'Child notes and page previews. Prices are captured page data and may change.':'Items and their traits'}</caption><thead><tr><th scope="col">Item</th>{traitKeys.map(k=><th scope="col" key={k}>{k}</th>)}{links&&<><th scope="col">Website</th><th scope="col">Price</th><th scope="col">Availability</th></>}<th scope="col"><span className="sr-only">Open note</span></th></tr></thead><tbody>{list.map(node=><CollectionTableRow key={node.id} {...props(node)}/>)}</tbody>{available.length>0&&<Totals doc={doc} parent={parent} view={view} keys={traitKeys} items={list} links={links}/>}</table></div>
   :mode==='grid'&&available.length>0?<div className="poster-grid" style={{'--card':view.cardSize+'px','--ratio':String(view.ratio),'--fit':view.fit} as React.CSSProperties}>{list.map(node=><PosterCard key={node.id} {...props(node)}/>)}</div>
@@ -138,7 +140,7 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,count,tot
  const set=(patch:Partial<View>)=>{setError('');if(!ctx?.save)return;void ctx.save(d=>setTraitView(d,parent,patch)).catch((e:Error)=>setError(e.message));};
  const run=(fn:(d:Workspace)=>Workspace)=>{setError('');if(!ctx?.save)return Promise.resolve();return ctx.save(fn).catch((e:Error)=>setError(e.message));};
  // New item: an empty title with this collection's trait names ready to fill, opened at once.
- const newItem=()=>{setError('');void addCollectionNote(ctx,parent,available,onOpen).catch(e=>setError(e.message));};
+ const newItem=()=>{if(parent.startsWith('supertag:')){onAdd?.();return;}setError('');void addCollectionNote(ctx,parent,available,onOpen).catch(e=>setError(e.message));};
  // Fill from links: each item's page preview adds the traits it is missing (never overwrites).
  const [filling,setFilling]=useState('');
  const fill=async()=>{const doc=ctx?.doc;if(!doc)return;const targets=items.map(n=>({id:n.mirrorSourceId||n.id,url:itemLink(doc,n.mirrorSourceId||n.id,n.text)})).filter(t=>t.url).slice(0,60);
@@ -148,6 +150,15 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,count,tot
  const [branchSearch,setBranchSearch]=useState('');
  const branchChoices=useMemo(()=>{const doc=ctx?.doc;if(!doc)return [];const hidden=traitBulletIds(doc.tables.bullets);const selected=doc.tables.bullets.find(n=>n.id===view.sourceBranch);return [...(selected?[selected]:[]),...doc.tables.bullets.filter(n=>n.id!==view.sourceBranch&&!n.mirrorSourceId&&!hidden.has(n.id)&&n.text.toLocaleLowerCase().includes(branchSearch.toLocaleLowerCase())).slice(0,100)];},[ctx?.doc?.tables.bullets,view.sourceBranch,branchSearch]);
  const [tabName,setTabName]=useState(''),[renaming,setRenaming]=useState('');
+ const [newViewName,setNewViewName]=useState(''),[newLayout,setNewLayout]=useState(mode),savingView=useRef(false);
+ const createView=async()=>{
+  if(!ctx?.save||savingView.current||!newViewName.trim())return;
+  savingView.current=true;setError('');
+  try{
+   await ctx.save(d=>setTraitView(addTraitTab(d,parent,newViewName).doc,parent,{layout:newLayout}));
+   setNewViewName('');setOpen('');
+  }catch(e){setError((e as Error).message);}finally{savingView.current=false;}
+ };
  const conds=view.conditions||[];const setConds=(c:typeof conds)=>set({conditions:c});
  useEffect(()=>{if(filter===view.filter)return;const t=setTimeout(()=>set({filter}),350);return()=>clearTimeout(t);},[filter]);
  // Sliders show their value at once and save when let go (one undo step, not one per pixel).
@@ -163,6 +174,7 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,count,tot
  const options=available.map(k=><option key={k} value={k}>{k}</option>);
  return <div className="collection-bar" ref={root}>
   <div className="collection-bar-left"><button type="button" className="collection-tab-button" aria-expanded={open==='views'} aria-label={'View: '+(view.tabs.find(t=>t.id===view.active)?.name||'All')} onClick={()=>setOpen(open==='views'?'':'views')}><LayoutGrid size={14}/><span>{view.tabs.find(t=>t.id===view.active)?.name||'All'}</span><ChevronDown size={13}/></button>
+  {parent.startsWith('supertag:')&&<button type="button" disabled={off} aria-expanded={open==='new-view'} onClick={()=>{setNewLayout(mode);setOpen(open==='new-view'?'':'new-view');}}><Plus size={14}/>Add view</button>}
   <p className="collection-scope"><span className="collection-count">{count===total?total:count+' of '+total} {total===1?'result':'results'}</span>{view.source!=='children'&&<> from <button type="button" className="scope-chip" aria-label="Change where results come from" onClick={()=>setOpen(open==='config'?'':'config')}>{view.source==='workspace'?'the whole workspace':view.source==='branch'?(view.sourceBranch&&ctx?(()=>{const n=ctx.doc.tables.bullets.find((b:any)=>b.id===view.sourceBranch) as Node|undefined;return 'inside '+(n?.text||'a branch').slice(0,40);})():'a branch — choose one'):'this note’s children'}</button></>}
    {conds.length>0&&<> where {conds.slice(0,2).map((c,i)=><span key={i}>{i>0&&(view.match==='any'?' or ':' and ')}<button type="button" className="scope-chip" onClick={()=>setOpen(open==='filter'?'':'filter')}>{c.key==='title'?'Title':c.key} {(FILTER_OPS.find(([k])=>k===c.op)?.[1]||c.op)}{c.op!=='empty'&&c.op!=='notempty'&&c.value?` “${String(c.value).slice(0,24)}”`:''}</button></span>)}{conds.length>2&&<button type="button" className="scope-chip" onClick={()=>setOpen('filter')}>+{conds.length-2} more</button>}</>}
    {view.filter&&<> matching <button type="button" className="scope-chip" onClick={()=>setOpen('filter')}>“{view.filter.slice(0,24)}”</button></>}</p></div>
@@ -174,6 +186,11 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,count,tot
    {extras}
    {(onAdd||available.length>0)&&<button type="button" className="collection-new" aria-label={available.length||view.recipe||view.source!=='children'?'New item':'Add note or link'} title="New item" disabled={off} onClick={available.length||view.recipe||view.source!=='children'?newItem:onAdd}><Plus size={15}/><span>New</span></button>}
   </div>
+  {open==='new-view'&&<form className="collection-panel collection-panel-left collection-new-tab super-create-view" onSubmit={e=>{e.preventDefault();void createView();}}>
+   <label>Name<input autoFocus aria-label="New view name" placeholder="e.g. Watchlist" maxLength={40} value={newViewName} onChange={e=>setNewViewName(e.target.value)}/></label>
+   <label>Layout<select value={newLayout} onChange={e=>setNewLayout(e.target.value)}>{VIEWS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+   <div><button type="submit" disabled={off||!newViewName.trim()}>Create</button><button type="button" onClick={()=>setOpen('')}>Cancel</button></div>
+  </form>}
   {open==='views'&&<div className="collection-panel collection-panel-left" role="group" aria-label="Saved views">
    <div className="collection-tabs">{view.tabs.map(t=>renaming===t.id?<form key={t.id} onSubmit={e=>{e.preventDefault();void run(d=>renameTraitTab(d,parent,t.id,tabName)).then(()=>setRenaming(''));}}><input autoFocus aria-label="View name" maxLength={40} value={tabName} onChange={e=>setTabName(e.target.value)}/><button type="submit">Save</button></form>
     :<div key={t.id} className={'collection-tab'+(t.id===view.active?' is-active':'')}><button type="button" disabled={off} aria-pressed={t.id===view.active} onClick={()=>void run(d=>switchTraitTab(d,parent,t.id))}>{t.name}</button>
@@ -182,12 +199,12 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,count,tot
    <form className="collection-new-tab" onSubmit={e=>{e.preventDefault();const n=tabName.trim();if(!n||renaming)return;void run(d=>addTraitTab(d,parent,n).doc).then(()=>setTabName(''));}}><input aria-label="New view name" placeholder="New view, e.g. Watchlist" maxLength={40} value={renaming?'':tabName} disabled={off||!!renaming} onChange={e=>setTabName(e.target.value)}/><button type="submit" disabled={off||!!renaming||!tabName.trim()}>Add</button></form>
    <small>A new view starts as a copy of the current one. Each view keeps its own sort, group, filters, traits and layout.</small>
   </div>}
-  {open&&open!=='views'&&<div className="collection-panel" role="group" aria-label={{sort:'Sort',group:'Group',filter:'Filter',props:'Properties',config:'Configure view'}[open]}>
+  {open&&open!=='views'&&open!=='new-view'&&<div className="collection-panel" role="group" aria-label={{sort:'Sort',group:'Group',filter:'Filter',props:'Properties',config:'Configure view'}[open]}>
    {open==='sort'&&<><div className="collection-sort-list" role="radiogroup" aria-label="Sort by">{([['','Outline order'],['title','Title'],...TIME_SORTS,...available.map(k=>[k,k])] as string[][]).map(([k,l])=><button type="button" key={k||'outline'} role="radio" aria-checked={view.sort===k} disabled={off} onClick={()=>set({sort:k,...(k.startsWith('__')&&!view.sort.startsWith('__')?{dir:'desc' as const}:{})})}><span>{l}</span>{view.sort===k&&<Check size={14}/>}</button>)}</div>
     {view.sort&&<div className="rn-seg collection-sort-dir" role="group" aria-label="Sort order"><button type="button" aria-pressed={view.dir!=='desc'} disabled={off} onClick={()=>set({dir:'asc'})}>{timeSort?'Oldest first':'Ascending ↑'}</button><button type="button" aria-pressed={view.dir==='desc'} disabled={off} onClick={()=>set({dir:'desc'})}>{timeSort?'Newest first':'Descending ↓'}</button></div>}</>}
    {open==='group'&&<><label>Group by<select aria-label="Group by" value={view.group} disabled={off} onChange={e=>set({group:e.target.value})}><option value="">No grouping</option>{options}</select></label>
     {view.group&&<label>Group order<select aria-label="Group order" value={view.groupDir} disabled={off} onChange={e=>set({groupDir:e.target.value as 'asc'|'desc'})}><option value="asc">Ascending (A→Z, 1→9)</option><option value="desc">Descending (Z→A, 9→1)</option></select></label>}</>}
-   {open==='filter'&&<><label>Trait<select aria-label="Filter trait" value={view.filterKey} disabled={off} onChange={e=>set({filterKey:e.target.value})}><option value="">Any trait or title</option>{options}</select></label>
+   {open==='filter'&&<>{ctx&&superRegistry(ctx.doc).tags.length>0&&<><label>Supertag<select aria-label="Filter supertag" value={view.supertag} disabled={off} onChange={e=>set({supertag:e.target.value})}><option value="">Any tag</option>{superRegistry(ctx.doc).tags.map((t:any)=><option key={t.id} value={t.id}>#{t.key}</option>)}</select></label>{view.supertag&&<label><input type="checkbox" checked={view.exactTag} onChange={e=>set({exactTag:e.target.checked})}/>Exact tag only</label>}</>}<label>Trait<select aria-label="Filter trait" value={view.filterKey} disabled={off} onChange={e=>set({filterKey:e.target.value})}><option value="">Any trait or title</option>{options}</select></label>
     <label>Contains<input type="search" autoFocus aria-label="Filter text" placeholder="Type to filter" value={filter} disabled={off} onChange={e=>setFilter(e.target.value)}/></label>
     <div className="collection-conditions" role="group" aria-label="Conditions">{conds.length>1&&<label className="collection-match">Show items matching<select aria-label="Match" value={view.match} disabled={off} onChange={e=>set({match:e.target.value as 'all'|'any'})}><option value="all">all conditions</option><option value="any">any condition</option></select></label>}
      {conds.map((c,i)=><div key={i} className="collection-condition"><select aria-label={'Condition '+(i+1)+' trait'} value={c.key} disabled={off} onChange={e=>setConds(conds.map((x,j)=>j===i?{...x,key:e.target.value}:x))}><option value="title">Title</option>{options}</select>
@@ -198,9 +215,9 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,count,tot
    {open==='props'&&<><div className="collection-props">{available.map(k=><label key={k}><input type="checkbox" disabled={off} checked={shown.some(x=>same(x,k))} onChange={()=>toggle(k)}/>{k}</label>)}</div>
     <div className="collection-fill"><button type="button" disabled={off||/^Reading/.test(filling)} onClick={()=>void fill()}><Link2 size={13}/>Fill traits from links</button><small>{filling||'Reads each item\'s link (IMDb, Letterboxd, Goodreads, shops…) and adds Cover, Year, Director, Author or Site where missing.'}</small></div></>}
    {open==='config'&&<>
-    <label>Notes from<select aria-label="Collection source" value={view.source} disabled={off} onChange={e=>set({source:e.target.value as View['source']})}><option value="children">Direct children</option><option value="branch">A note branch</option><option value="workspace">Current workspace</option></select></label>
+    {!parent.startsWith('supertag:')&&<><label>Notes from<select aria-label="Collection source" value={view.source} disabled={off} onChange={e=>set({source:e.target.value as View['source']})}><option value="children">Direct children</option><option value="branch">A note branch</option><option value="workspace">Current workspace</option></select></label>
     {view.source==='branch'&&<><label>Find branch<input aria-label="Find collection branch" value={branchSearch} onChange={e=>setBranchSearch(e.target.value)}/></label><label>Branch<select aria-label="Collection branch" value={view.sourceBranch} disabled={off} onChange={e=>set({sourceBranch:e.target.value})}><option value="">Choose a branch</option>{branchChoices.map(n=><option key={n.id} value={n.id}>{sourcePath(ctx!.doc,n.id)} / {n.text||'Untitled'}</option>)}</select></label></>}
-    <label>Trait recipe for new items<select aria-label="New item Trait recipe" value={view.recipe} disabled={off} onChange={e=>set({recipe:e.target.value})}><option value="">Use this collection’s Trait names</option><option value="book">Book shelf</option><option value="movie">Movie shelf</option><option value="tv">TV shows</option><option value="album">Albums</option><option value="anime">Anime</option><option value="manga">Manga</option><option value="game">Games</option><option value="podcast">Podcasts</option><option value="project">Projects</option></select></label><small>Recipes add ordinary Trait bullets to new items. Existing notes stay as they are.</small>
+    <label>Trait recipe for new items<select aria-label="New item Trait recipe" value={view.recipe} disabled={off} onChange={e=>set({recipe:e.target.value})}><option value="">Use this collection’s Trait names</option><option value="book">Book shelf</option><option value="movie">Movie shelf</option><option value="tv">TV shows</option><option value="album">Albums</option><option value="anime">Anime</option><option value="manga">Manga</option><option value="game">Games</option><option value="podcast">Podcasts</option><option value="project">Projects</option></select></label><small>Recipes add ordinary Trait bullets to new items. Existing notes stay as they are.</small></>}
     {mode==='board'&&<label>Columns from<select aria-label="Board columns from" value={view.boardKey||view.group||available[0]||''} disabled={off} onChange={e=>set({boardKey:e.target.value})}>{options}</select></label>}
     {mode==='calendar'&&<label>Date trait<select aria-label="Calendar date trait" value={view.dateKey||dateKeys[0]||''} disabled={off} onChange={e=>set({dateKey:e.target.value})}>{dateKeys.length?dateKeys.map(k=><option key={k} value={k}>{k}</option>):<option value="">No trait holds a date yet</option>}</select></label>}
     {mode==='grid'&&<label>Card size <output>{draft.cardSize??view.cardSize}</output><input type="range" aria-label="Card size" min={140} max={420} step={10} value={draft.cardSize??view.cardSize} disabled={off} onChange={e=>setDraft({...draft,cardSize:+e.target.value})} onPointerUp={()=>draft.cardSize&&set({cardSize:draft.cardSize})} onKeyUp={()=>draft.cardSize&&set({cardSize:draft.cardSize})}/></label>}
@@ -222,6 +239,7 @@ function CondValue({value,disabled,label,onChange}:{value:string;disabled:boolea
 /** A table cell that edits the trait bullet in place (adding it when the item lacks the trait). */
 function EditableCell({doc,node,k}:{doc:Workspace;node:Node;k:string}){
  const ctx=useContext(NoteMetadataContext),id=node.mirrorSourceId||node.id,value=noteTrait(doc,id,k),[editing,setEditing]=useState(false),[draft,setDraft]=useState(value||''),[error,setError]=useState('');
+ const superEnabled=useSupertagsEnabled(),field=superEnabled?noteTraits(doc,id).find(f=>f.key===k&&f.fieldId):null;if(field)return <SuperCell id={id} fieldId={field.fieldId}/>;
  if(value!==null&&ratingOf(k,value))return <Stars doc={doc} node={node} k={k}/>;
  const off=!ctx?.save||ctx.disabled;
  const commit=()=>{setEditing(false);if(draft===(value||''))return;void ctx!.save!(d=>setNoteTrait(d,id,k,draft.trim())).catch((e:Error)=>setError(e.message));};

@@ -7,6 +7,7 @@ import { Icon } from "./icons";
 import { OutlineView } from "./OutlineView";
 import type { Node } from "./data";
 import { index } from "./domain.mjs";
+import {snapshotIndex} from './outline-snapshot.mjs';
 
 export function getLocalDateString(date = new Date()): string {
   const y = date.getFullYear();
@@ -271,21 +272,21 @@ export function CalendarView(props: CalendarViewProps) {
     return list;
   }, [yearRangeStart]);
 
+  const idx = useMemo(() => snapshotIndex(nodes), [nodes]);
   // Find all dates that have notes
   const datesWithNotes = useMemo(() => {
     const set = new Set<string>();
-    const idx=index(nodes);
-    for(const n of nodes)if(n.journalDate&&(idx.children.get(n.id)||[]).some((child:Node)=>child.text.trim()||props.media?.some(m=>m.bulletId===child.id)))set.add(n.journalDate);
+    const attached=new Set(props.media?.map(m=>m.bulletId));
+    for(const n of nodes)if(n.journalDate&&(idx.children.get(n.id)||[]).some((child:Node)=>child.text.trim()||attached.has(child.id)))set.add(n.journalDate);
     return set;
-  }, [nodes,props.media]);
+  }, [idx,props.media]);
 
   // Find daily root for currently selected date
   const rootId = `journal-${selectedDate}`;
-  const idx = useMemo(() => index(nodes), [nodes]);
   const dailyRoot = idx.byId.get(rootId);
   const dailyBullets = dailyRoot ? idx.children.get(rootId) || [] : [];
   const hasBulletsForDay = dailyBullets.length > 0;
-  const noteNodes=hasBulletsForDay?nodes:[...nodes,...(!dailyRoot?[bullet(rootId,{text:formatDatePill(selectedDate),journalDate:selectedDate}) as Node]:[]),draftValue.current];
+  const noteNodes=useMemo(()=>hasBulletsForDay?nodes:[...nodes,...(!dailyRoot?[bullet(rootId,{text:formatDatePill(selectedDate),journalDate:selectedDate}) as Node]:[]),draftValue.current],[nodes,hasBulletsForDay,dailyRoot,rootId,selectedDate,draftValue.current]);
 
   // Generate 45 days for horizontal date strip centered around selectedDate
   const stripDays = useMemo(() => {

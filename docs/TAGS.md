@@ -48,3 +48,19 @@ Tests: `tests/tag-menu.test.mjs`.
 
 - A Dashboard widget for `#pin` bullets.
 - Hiding the tag text and showing only its effect.
+
+## Pinboard
+
+`#pin` shows the original bullet and its children as a live Pinboard card. The
+bullet action menu can add or remove it. Mirrored pins resolve to their original.
+Archived cards retain the tag and source but leave sidebar Pinned shortcuts;
+restore from Pinboard's Archive section. See [PINBOARD.md](PINBOARD.md).
+
+## Supertags (web staging preview)
+
+Enable **Settings → Supertags** to promote an ordinary tag into a reusable note
+structure. Definitions provide shared typed fields, defaults, text templates and
+explicit inheritance; values remain ordinary Traits bullets. Tag pages offer
+saved Outline/Table/Grid/Compact List views and explicit bulk/local actions.
+`#views` is not inserted automatically. Existing system tags keep their behavior.
+See [SUPERTAGS.md](SUPERTAGS.md) for setup, compatibility and staging validation.
