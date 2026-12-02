@@ -2,6 +2,23 @@
 
 ## Current state
 
+### IGDB game lookup and outline fixes on web staging — 2 December 2026
+
+Web staging serves `feature/igdb-outline-fixes` at
+`a981a85ea56e4b34ebd3db4697e6c7d8fd28fbe7`. The frontend version is
+`04be6ced-5550-478c-af13-6c8189c08495`. It includes IGDB alongside RAWG,
+sidebar emoji rendering, and an Add control for empty Calendar days.
+
+The staging sync Worker was deployed from `a73063581b7d14d477bc415a6909f5e1273a8080`.
+Live Worker version after staging credentials were updated is
+`e3ab7133-a10e-491e-9ae2-ec1362ffa2a4`. Health reports `igdb: true`,
+`youtube: true`, `syncProtocol: 3` and `workdaysSchema: 2`.
+The existing deployment workflow preserved live settings and bindings.
+
+[PR #147](https://github.com/renx777/remonook/pull/147) ·
+[Worker deployment](https://github.com/renx777/remonook/actions/runs/46801302619) ·
+[Frontend deployment](https://github.com/renx777/remonook/actions/runs/46802491989).
+
 ### YouTube details, playlists and chapters on staging — 1 December 2026
 
 Web staging and the staging sync server run `main` at `9e9d047`. Web staging was confirmed by
