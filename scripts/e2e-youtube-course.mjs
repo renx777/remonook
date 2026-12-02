@@ -201,6 +201,7 @@ try {
   await playlist.getByRole('button',{name:'Next lesson'}).click();
   await page.locator('iframe[src*="/embed/bbbbbbbbbbb"]').waitFor();
   await playlist.getByText('2 of 2',{exact:true}).waitFor();
+  await notesRegion.evaluate(el=>el.scrollTop=el.scrollHeight);
   await page.getByText('Review the next example',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   await page.close();
