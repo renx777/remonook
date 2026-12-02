@@ -12,7 +12,7 @@ jobs:
   deploy:
     if: vars.STAGING_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       VITE_REMO_ENV: staging
       NODE_OPTIONS: --max-old-space-size=4096
