@@ -1,4 +1,4 @@
-import {igdb,igdbAvailable} from './igdb-client';
+import {igdb,useIgdbAvailable} from './igdb-client';
 import {type ReactNode,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {NoteMetadataContext} from './NoteMetadataContext';
 import {Sheet} from './Sheet';
@@ -84,15 +84,15 @@ export function MovieSearch({id,compact=false}:{id:string;compact?:boolean}){
  const recipe=useMemo(()=>{try{return ctx?traitView(ctx.doc,id).recipe:'';}catch{return '';}},[ctx?.doc,id]);
  const parent=node?.parentId?ctx?.doc.tables.bullets.find(n=>n.id===node.parentId):undefined;
  const parentRecipe=useMemo(()=>{try{return ctx&&parent?traitView(ctx.doc,parent.id).recipe:'';}catch{return '';}},[ctx?.doc,parent?.id]);
- if(!ctx||!node)return null;
- const own=lookupKind(ctx.doc,id,recipe) as Kind|null,above=parent?lookupKind(ctx.doc,parent.id,parentRecipe) as Kind|null:null;
+ const own=ctx&&node?lookupKind(ctx.doc,id,recipe) as Kind|null:null,above=ctx&&parent?lookupKind(ctx.doc,parent.id,parentRecipe) as Kind|null:null;
  const byRecipe=!!recipe&&own===kindFromRecipe(recipe);
  const collection=!!own&&(byRecipe||!above),kind=(collection?own:above||own) as Kind|null;
- if(!kind)return null;
+ const igdbReady=useIgdbAvailable(kind==='game');
+ if(!ctx||!node||!kind)return null;
  const k=KINDS[kind],children=movieTargets(ctx.doc,id).length,off=!!ctx.disabled||!ctx.save;
  // Keyless sources always work; TMDB and OMDb need a connected key.
  const usable=(sourcesFor(kind) as Source[]).filter(s=>!s.key||keys.keyed.includes(s.key));
- if(kind==='game'&&igdbAvailable())usable.unshift(igdb);
+ if(igdbReady)usable.unshift(igdb);
  const stored=kind==='movie'?usable.find(s=>s.key===keys.provider)?.id:read(SOURCE_PREF(kind));
  const source=usable.find(s=>s.id===picked)||usable.find(s=>s.id===stored)||usable[0]||null;
  const choose=(s:Source)=>{setPicked(s.id);if(kind!=='movie')write(SOURCE_PREF(kind),s.id);};

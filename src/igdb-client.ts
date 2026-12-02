@@ -1,7 +1,27 @@
+import {useEffect,useState} from 'react';
 import {auth} from './auth-service';
 import {APP_ENV,CLOUD_API,CLOUD_ENABLED} from './cloud-config';
 
-export const igdbAvailable = () => APP_ENV === 'staging' && CLOUD_ENABLED && !!auth?.currentUser;
+const igdbAvailable = () => APP_ENV === 'staging' && CLOUD_ENABLED && !!auth?.currentUser;
+
+let availability: {expires: number; result: Promise<boolean>} | undefined;
+export function useIgdbAvailable(isGameLookup: boolean) {
+  const enabled = isGameLookup && igdbAvailable();
+  const [configured,setConfigured] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    if (!availability || availability.expires <= Date.now()) {
+      const check = fetch(CLOUD_API + '/health', {cache: 'no-store', signal: AbortSignal.timeout(5000)})
+        .then(async response => response.ok && (await response.json()).igdb === true)
+        .catch(() => false);
+      availability = {expires: Date.now() + 30_000, result: check};
+    }
+    void availability.result.then(ready => { if (active) setConfigured(ready); });
+    return () => { active = false; };
+  }, [enabled]);
+  return enabled && configured;
+}
 
 async function getGames(params: Record<string,string>, signal?: AbortSignal) {
   const user = auth?.currentUser;
