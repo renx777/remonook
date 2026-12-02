@@ -2,6 +2,35 @@
 
 ## Current state
 
+### Native staging builds from the web release — 2 December 2026
+
+Android, Windows, macOS and iPad staging were built from GitHub `main` at
+`c031302723c1b639b9b5a887db40732f56f8ec28`, the source of web production
+release `2026-12-02.8`.
+
+- **Android 0.1.52.** GitHub Actions verified the APK signing certificate and
+  ran widget pagination tests. The hosted APK includes arm64, armv7 and x86_64,
+  and retained all 325 required widget resources.
+  [Workflow](https://github.com/renx777/remonook/actions/runs/46875107725) ·
+  [APK](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/RemoNook-staging_0.1.52_android.apk).
+- **Windows and macOS 0.1.40.** Both native widget storage test runs passed.
+  The live desktop manifest lists signed updates for Windows x64, Intel Mac and
+  Apple silicon. The downloaded Mac app contains both architectures.
+  [Workflow and installers](https://github.com/renx777/remonook/actions/runs/46875113948) ·
+  [Update manifest](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/latest.json).
+- **iPad 0.1.8.** The hosted IPA identifies as `com.remonook.ipad.staging`
+  and supports iPadOS 16 and later. The SideStore/AltStore feed lists this
+  version. The IPA is distributed for sideloading.
+  [Workflow](https://github.com/renx777/remonook/actions/runs/46875120922) ·
+  [SideStore/AltStore source](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/ipad-source.json).
+
+All four published package URLs returned HTTP 200. The native installs were
+verified as packages. Device installation and signed-in use remain unverified.
+Production native publication is pending. The production sync Worker returns
+HTTP 401 for the native download routes and HTTP 403 for native origin
+preflights. Enabling production native distribution and cloud sync requires a
+separately authorized Worker and allowlist update.
+
 ### YouTube lesson workspace and alternate covers on web staging — 2 December 2026
 
 Web staging serves `feature/lesson-workspace-covers` at
