@@ -46,17 +46,23 @@ try {
   });
   if(!mobile)await page.addInitScript(()=>{
     let handle='';
+    globalThis.shareRequests=0;globalThis.sharingStops=0;
     const devices=navigator.mediaDevices;
     Object.defineProperty(devices,'setCaptureHandleConfig',{value:config=>{handle=config.handle;}});
     Object.defineProperty(devices,'getDisplayMedia',{value:async()=>{
+      globalThis.shareRequests++;
       const canvas=document.createElement('canvas');canvas.width=innerWidth;canvas.height=innerHeight;
       const ctx=canvas.getContext('2d');ctx.fillStyle='blue';ctx.fillRect(0,0,canvas.width,canvas.height);
       const stream=canvas.captureStream(30),track=stream.getVideoTracks()[0];
       track.getCaptureHandle=()=>({handle});
       const timer=setInterval(()=>ctx.fillRect(0,0,canvas.width,canvas.height),33);
-      const stop=track.stop.bind(track);track.stop=()=>{clearInterval(timer);stop();};
+      const stop=track.stop.bind(track);track.stop=()=>{globalThis.sharingStops++;clearInterval(timer);stop();};
       return stream;
     }});
+  });
+  if(mobile)await page.addInitScript(()=>{
+    const devices=navigator.mediaDevices;
+    if(devices)Object.defineProperty(devices,'getDisplayMedia',{value:undefined});
   });
   await page.goto(url+'/#app');
   await page.locator('.outline-scroll').waitFor();
@@ -127,6 +133,10 @@ try {
    assert.ok(video&&notes&&video.y<notes.y,'player is above the notes on phones');
   }
   const playback=page.getByRole('group',{name:'Lesson playback'});
+  const dock=await playback.boundingBox(),notes=await notesRegion.boundingBox();
+  assert.ok(dock&&notes&&dock.y>=notes.y+notes.height-1,'controls sit below the notes viewport');
+  if(!mobile)assert.ok(dock.x>=notes.x,'controls sit on the notes side');
+  if(mobile)await playback.getByRole('button',{name:'Add screenshot',exact:true}).waitFor();
   await playback.getByRole('button',{name:'Play',exact:true}).click();
   await playback.getByRole('button',{name:'Back 10 seconds'}).click();
   await page.getByLabel('Playback speed').selectOption('1.5');
@@ -154,6 +164,22 @@ try {
   await notesRegion.getByText('Review the next example',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Traits',exact:true}).click();
   await page.getByText('Status: To watch',{exact:true}).first().waitFor();
+  if(!mobile){
+   const capture=playback.getByRole('button',{name:'Screenshot',exact:true});
+   await capture.click();
+   await page.getByText('Screenshot added to notes.',{exact:true}).waitFor();
+   await page.waitForFunction(()=>Array.from(document.querySelectorAll('.text-button')).filter(el=>el.textContent?.trim()==='Video screenshot').length===2);
+   assert.deepEqual(await page.evaluate(()=>[globalThis.shareRequests,globalThis.sharingStops]),[1,0]);
+   await playback.getByRole('button',{name:'Stop tab sharing'}).click();
+   await page.getByText('Tab sharing stopped.',{exact:true}).waitFor();
+   assert.deepEqual(await page.evaluate(()=>[globalThis.shareRequests,globalThis.sharingStops]),[1,1]);
+   await capture.click();
+   await page.getByText('Screenshot added to notes.',{exact:true}).waitFor();
+   assert.deepEqual(await page.evaluate(()=>[globalThis.shareRequests,globalThis.sharingStops]),[2,1]);
+   await page.getByRole('button',{name:'Hide video'}).click();
+   await player.waitFor({state:'detached'});
+   assert.deepEqual(await page.evaluate(()=>[globalThis.shareRequests,globalThis.sharingStops]),[2,2]);
+  }
   if(!mobile){
    await page.locator('.sidebar-footer').getByRole('button',{name:'Settings',exact:true}).click();
    const settings=page.getByRole('dialog',{name:'Settings'});

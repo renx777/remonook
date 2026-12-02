@@ -2,6 +2,25 @@
 
 ## Current state
 
+### Lesson capture and controls on web staging — 2 December 2026
+
+Web staging serves `feature/lesson-capture-dock` at
+`f9a2a49b5c607e22ceff98593ecedafefef6e9ee`, release marker `2026-11-14.1`.
+
+Playback and capture controls sit at the bottom of the Notes pane. Chromium
+captures reuse an active share within the lesson. Stopping sharing, hiding the
+player, or leaving the lesson closes the capture stream.
+
+All 932 local tests and TypeScript checks passed. Hosted desktop and mobile
+browser checks passed. Desktop Chromium exercised repeat captures with one
+share, explicit stop, teardown on hide, and the cropped output after a
+controlled pause overlay faded. The signed-in staging check was still running
+when this release was recorded.
+
+[PR #154](https://github.com/renx777/remonook/pull/154) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46924643563) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/46924059719).
+
 ### Collection defaults and lesson playback on web staging — 2 December 2026
 
 Web staging serves `feature/lesson-defaults-playback` at

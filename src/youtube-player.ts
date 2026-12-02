@@ -58,7 +58,7 @@ export function loadYoutubePlayer() {
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const fadeSeconds = 3;
 
-export async function prepareLessonScreenshot(player: LessonPlayer, isActive: () => boolean) {
+export async function prepareLessonScreenshot(player: LessonPlayer, isActive: () => boolean, quietSince: number) {
   const state = player.getPlayerState();
   if (state !== 1 && state !== 2) throw Error('Start the video before taking a screenshot.');
   const wasPaused = state === 2;
@@ -78,7 +78,7 @@ export async function prepareLessonScreenshot(player: LessonPlayer, isActive: ()
       player.playVideo();
     }
     const deadline = performance.now() + 10000;
-    let playingSince = 0;
+    let playingSince = wasPaused ? 0 : quietSince;
     while (performance.now() < deadline) {
       if (!isActive()) throw Error('Reopen the lesson to capture the video.');
       if (player.getPlayerState() === 1) {
