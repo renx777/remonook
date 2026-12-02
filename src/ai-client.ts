@@ -1,11 +1,12 @@
 import type {User} from 'firebase/auth';
 import {authenticatedUid} from './CloudAccount';
 import {CLOUD_API} from './cloud-config';
+import {withProvider} from './ai-provider';
 export async function aiRequest(user:User|null,path:string,body:unknown,signal:AbortSignal,onEvent?:(event:any)=>void){
  if(!user||authenticatedUid()!==user.uid)throw Error('Sign in to use AI assist.');
  const verify=()=>{if(signal.aborted||authenticatedUid()!==user.uid)throw new DOMException('AI request cancelled.','AbortError');};
  const token=await user.getIdToken();verify();
- const response=await fetch(CLOUD_API+'/ai/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal,cache:'no-store'});verify();
+ const response=await fetch(CLOUD_API+'/ai/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(withProvider(path,body)):undefined,signal,cache:'no-store'});verify();
  if(!response.ok){const v=await response.json();verify();throw Object.assign(Error(v.error||'AI is unavailable. Try again.'),{code:v.code,status:response.status});}
  if(path==='image'){
   if(!response.headers.get('Content-Type')?.startsWith('image/jpeg'))throw Error('The image service is unavailable.');

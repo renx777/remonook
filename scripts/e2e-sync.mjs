@@ -249,6 +249,12 @@ try{
   if(!health.youtube)console.log('NOTE  YouTube is not set up on this sync server; its check is skipped');
   else{const r=await fetch(API+'/youtube/videos?ids=jNQXAC9IVRw',{headers:{Authorization:token}}),body=await r.json().catch(()=>({}));
    check('YouTube video details come through the sync server',r.ok&&body.videos?.[0]?.id==='jNQXAC9IVRw'&&!!body.videos[0].title&&body.videos[0].durationSeconds>0,r.ok?`"${body.videos?.[0]?.title}" ${body.videos?.[0]?.durationSeconds}s`:`${r.status} ${body.error||''}`);}}
+ // Opt-in Kado (docs/AI-KADO.md): one small structured request; Kado or a labelled RemoNook AI fallback.
+ {const health=await (await fetch(API+'/health')).json().catch(()=>({}));
+  if(!health.kado)console.log('NOTE  Kado is not set up on this sync server; its check is skipped');
+  else{const r=await fetch(API+'/ai/generate',{method:'POST',headers:{Authorization:token,'Content-Type':'application/json'},body:JSON.stringify({requestId:crypto.randomUUID(),operation:'list',mode:'general',question:'List the three states of matter.',context:'States of matter: solid, liquid, gas.',provider:'kado'})});
+   const events=r.ok?(await r.text()).trim().split('\n').map(l=>{try{return JSON.parse(l);}catch{return {};}}):[],done=events.find(e=>e.type==='done');
+   check('an opt-in Kado request returns a valid list (Kado or a labelled fallback)',!!done&&!!done.result?.text&&(done.provider==='kado'||(done.provider==='remonook'&&!!done.fallback)),done?`${done.provider}${done.fallback?' ('+done.fallback+')':''}: ${JSON.stringify(done.result.text).slice(0,80)}`:`${r.status} ${JSON.stringify(events.at(-1)||{}).slice(0,120)}`);}}
  const errors=[A,B,C].flatMap(d=>d.errors.map(e=>`${d.name}: ${e}`));
  check('no app errors on any device',!errors.length,errors.slice(0,3).join(' | '));
 }catch(e){check('check completed',false,String(e?.message||e).slice(0,300));try{for(const pg of browser.contexts().flatMap(c=>c.pages()))await pg.screenshot({path:`e2e-failure-${browser.contexts().indexOf(pg.context())}.png`});}catch{}}
