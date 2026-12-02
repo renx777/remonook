@@ -17,6 +17,16 @@ const fixture=(await build({
   bundle:true,write:false,format:'iife',platform:'browser',define:{'import.meta.env':'{}'},logLevel:'silent',
 })).outputFiles[0].text;
 
+async function expectBottom(region,locator){
+ const deadline=Date.now()+10000;
+ while(Date.now()<deadline){
+  await region.evaluate(el=>el.scrollTop=el.scrollHeight);
+  if(await locator.count())return;
+  await new Promise(resolve=>setTimeout(resolve,100));
+ }
+ await locator.waitFor({timeout:1000});
+}
+
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
 try {
  for(const mobile of [false,true]){
@@ -136,7 +146,7 @@ try {
   const dock=await playback.boundingBox(),notes=await notesRegion.boundingBox();
   assert.ok(dock&&notes&&dock.y>=notes.y+notes.height-1,'controls sit below the notes viewport');
   if(!mobile)assert.ok(dock.x>=notes.x,'controls sit on the notes side');
-  if(mobile)await playback.getByRole('button',{name:'Add screenshot',exact:true}).waitFor();
+  if(mobile)await playback.getByRole('button',{name:'Attach screenshot from device',exact:true}).waitFor();
   await playback.getByRole('button',{name:'Play',exact:true}).click();
   await playback.getByRole('button',{name:'Back 10 seconds'}).click();
   await page.getByLabel('Playback speed').selectOption('1.5');
@@ -203,6 +213,56 @@ try {
   await playlist.getByText('2 of 2',{exact:true}).waitFor();
   await notesRegion.evaluate(el=>el.scrollTop=el.scrollHeight);
   await page.getByText('Review the next example',{exact:true}).waitFor();
+  if(!mobile){
+   await page.getByRole('button',{name:'Hide video'}).click();
+   await page.evaluate(()=>{
+    globalThis.nativeFrameCount=0;
+    Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'});
+    globalThis.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async command=>{
+     if(command==='plugin:event|listen')return 1;
+     if(command!=='lesson_capture')throw Error('No test handler for '+command);
+     globalThis.nativeFrameCount++;
+     const image=document.createElement('canvas');
+     image.width=innerWidth;image.height=innerHeight;
+     const ctx=image.getContext('2d');
+     ctx.fillStyle='#161616';ctx.fillRect(0,0,image.width,image.height);
+     if(globalThis.nativeFrameCount===1){
+      const {left,top,width,height}=document.querySelector('.youtube-lesson-frame iframe').getBoundingClientRect();
+      ctx.fillStyle='#3b96dc';ctx.fillRect(left,top,width,height);
+      ctx.fillStyle='#13325c';ctx.fillRect(left+width/2,top,width/2,height);
+     }
+     return await (await new Promise(resolve=>image.toBlob(resolve,'image/jpeg'))).arrayBuffer();
+    }};
+   });
+   await page.getByRole('button',{name:'Show video'}).click();
+   await playback.getByRole('button',{name:'Play',exact:true}).click();
+   const capture=playback.getByRole('button',{name:'Screenshot',exact:true});
+   await capture.click();
+   await page.waitForFunction(()=>globalThis.nativeFrameCount===1);
+   const timestamp=notesRegion.getByRole('link',{name:'Jump to 1:00 in the video',exact:true});
+   await expectBottom(notesRegion,timestamp).catch(async error=>{
+    console.error('Native capture status',await page.locator('.youtube-dock-status').allTextContents());
+    console.error('Native capture state',page.url(),(await page.locator('body').textContent()).slice(-1200),errors);
+    throw error;
+   });
+   const screenshot=timestamp.locator('xpath=ancestor::figure').locator('img').first();
+   await screenshot.scrollIntoViewIfNeeded();
+   assert.ok(await screenshot.evaluate(async el=>{
+    await el.decode();
+    return el.naturalWidth>100&&Math.abs(el.naturalWidth/el.naturalHeight-16/9)<.04;
+   }));
+   await playback.getByRole('button',{name:'Forward 10 seconds'}).click();
+   await timestamp.click();
+   assert.deepEqual((await page.evaluate(()=>globalThis.lessonCalls)).at(-1),['seek',60]);
+   await capture.click();
+   await page.getByRole('alert').getByText('This device returned a blank video frame.').waitFor();
+   await playback.getByRole('button',{name:'Add timestamp'}).click();
+   await page.getByText('Timestamp added to notes.',{exact:true}).waitFor();
+   await notesRegion.evaluate(el=>el.scrollTop=el.scrollHeight);
+   await notesRegion.getByText('Video timestamp · 1:00',{exact:true}).waitFor();
+   await notesRegion.getByRole('link',{name:'Jump to video time',exact:true}).click();
+   assert.deepEqual(await page.evaluate(()=>[globalThis.nativeFrameCount,globalThis.shareRequests]),[2,2]);
+  }
   assert.deepEqual(errors,[]);
   await page.close();
   console.log(mobile?'Mobile course flow passed':'Desktop course flow passed');

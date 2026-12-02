@@ -2,6 +2,25 @@
 
 ## Current state
 
+### Native lesson screenshots staging builds — 2 December 2026
+
+Android, Windows, macOS and iPad staging builds were triggered from
+`feature/native-lesson-screenshots` at `f48a6f5f6bd3848e25a81e9e23cfbd0d409fef38`.
+The requested versions are Android `0.1.55`, Windows and macOS `0.1.43`,
+and iPad `0.1.11`. The workflows were still building when recorded.
+The existing web staging release supplies the Apple YouTube embed page.
+
+The native lesson camera captures the visible player into notes. The paperclip
+imports existing images. A timestamp can be saved if the WebView returns a blank
+frame. TypeScript and 933 application tests passed. Browser smoke exercised the
+crop, timestamp seek, and blank-frame fallback with a controlled snapshot.
+Capture from an actual video on physical devices remains unverified.
+
+[PR #156](https://github.com/renx777/remonook/pull/156) ·
+[Android](https://github.com/renx777/remonook/actions/runs/46934532006) ·
+[Desktop](https://github.com/renx777/remonook/actions/runs/46934548755) ·
+[iPad](https://github.com/renx777/remonook/actions/runs/46934554122).
+
 ### YouTube playlist navigation and native staging — 2 December 2026
 
 Web staging and the Android, Windows, macOS and iPad packages were built from

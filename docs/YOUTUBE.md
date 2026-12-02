@@ -33,12 +33,9 @@ Collections, search, and the AI-app tools (`set_traits`, `create_collection` wit
    - The bar at the bottom of Notes plays, pauses, skips 10 seconds, and sets speed. While typing in
      the notes use Alt+Shift with Space to play or pause, Left or Right to skip,
      and Up or Down to change speed.
-   - **Screenshot** asks you to share the RemoNook tab for the first capture in
-     a lesson. More captures reuse the active share. **Stop tab sharing**, hiding
-     the video, or leaving the lesson ends sharing. For a paused lesson it
-     briefly plays around the selected point to let YouTube's controls fade,
-     adds a nearby frame to the notes, then restores the paused timestamp.
-     Browsers without compatible tab capture can attach an image instead.
+   - **Screenshot** adds the video frame to the lesson. For a paused lesson,
+     it briefly plays around the selected point to let YouTube's controls fade
+     and restores the paused timestamp. See [Capture to notes](#capture-to-notes).
 2. **A YouTube collection.** Tag a bullet `#views #YouTubeSearch` (or use the `video` recipe).
    - **Add video** pastes a link (instant, almost free) or searches. A search runs when you press Enter,
      because each search uses part of the shared daily allowance.
@@ -64,6 +61,20 @@ macOS and iPad open the embedded player through RemoNook's HTTPS video page so
 WebKit can send YouTube the site's referrer. The page receives the video ID and
 playback commands. It does not receive the workspace, account session, or notes.
 The player still offers **Open on YouTube** when a video can't be embedded.
+
+## Capture to notes
+
+The camera in the lesson Notes bar captures the visible video and adds it as a
+child bullet with an image. On Windows it uses WebView2 CapturePreview, on
+macOS and iPad it uses the in-app WKWebView snapshot, and on Android 8 and
+later it uses PixelCopy with a supported Android System WebView. Native apps
+crop the snapshot in memory and attach only the player image. A timestamp on
+the attached image seeks the lesson player when it is open.
+
+The paperclip imports an existing image. When capture is unavailable or the
+app receives a blank frame, **Add timestamp** saves the video position as a
+note. On Chromium web, the camera uses permission to share the current tab
+and reuses that permission within the lesson.
 
 ## How it works
 
