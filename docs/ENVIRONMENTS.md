@@ -5,19 +5,19 @@
 ### IGDB game lookup and outline fixes on web staging — 2 December 2026
 
 Web staging serves `feature/igdb-outline-fixes` at
-`a981a85ea56e4b34ebd3db4697e6c7d8fd28fbe7`. The frontend version is
-`04be6ced-5550-478c-af13-6c8189c08495`. It includes IGDB alongside RAWG,
-sidebar emoji rendering, and an Add control for empty Calendar days.
+`bce23b50d64caf738fe7efeec08e1bb9e31f6b62`, release marker `2026-11-14.1`.
+It includes IGDB alongside RAWG, sidebar emoji rendering, and an Add control
+for empty Calendar days.
 
-The staging sync Worker was deployed from `a73063581b7d14d477bc415a6909f5e1273a8080`.
-Live Worker version after staging credentials were updated is
-`e3ab7133-a10e-491e-9ae2-ec1362ffa2a4`. Health reports `igdb: true`,
-`youtube: true`, `syncProtocol: 3` and `workdaysSchema: 2`.
-The existing deployment workflow preserved live settings and bindings.
+The staging sync Worker runs `a635341d9f531d8ca92ae0fe5079e181a6eeb49b` at
+Worker version `f98b0ee0-988f-4f60-81ec-5dc5aba1310b`. Health reports
+`igdb: true`, `youtube: true`, `syncProtocol: 3` and `workdaysSchema: 2`.
+The deployment preserved live settings and bindings. All 929 CI tests passed.
+The signed-in live smoke returned the Hades cover by slug and by title and year.
 
 [PR #147](https://github.com/renx777/remonook/pull/147) ·
-[Worker deployment](https://github.com/renx777/remonook/actions/runs/46801302619) ·
-[Frontend deployment](https://github.com/renx777/remonook/actions/runs/46802491989).
+[Worker deployment and live IGDB check](https://github.com/renx777/remonook/actions/runs/46805271599) ·
+[Frontend deployment](https://github.com/renx777/remonook/actions/runs/46804691867).
 
 ### YouTube details, playlists and chapters on staging — 1 December 2026
 
