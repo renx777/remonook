@@ -2,6 +2,29 @@
 
 ## Current state
 
+### YouTube playlist navigation and native staging — 2 December 2026
+
+Web staging and the Android, Windows, macOS and iPad packages were built from
+`feature/native-youtube-playlist` at `979177545d3f4fd206f61e08d2c9b93e780d0455`.
+The web release marker is `2026-11-14.1`. This includes the latest lesson
+layout, capture and playback changes. Previous and Next open adjacent video
+notes in playlist order. Apple apps load YouTube through the staging site's
+HTTPS embed page so the player receives the referrer required by YouTube.
+
+Native staging published Android `0.1.53`, Windows and universal macOS
+`0.1.41`, and iPad `0.1.9`. All 933 tests and TypeScript checks passed.
+Hosted Chromium checks passed for desktop and mobile playlist navigation and
+verified the HTTPS referrer and playback bridge with a controlled player.
+Playback on physical Apple devices remains unverified. The web staging
+workflow timed out in its broader signed-in sync check after publishing.
+
+[PR #155](https://github.com/renx777/remonook/pull/155) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46931302063) ·
+[Web staging](https://github.com/renx777/remonook/actions/runs/46928741297) ·
+[Android](https://github.com/renx777/remonook/actions/runs/46929166098) ·
+[Desktop](https://github.com/renx777/remonook/actions/runs/46929171654) ·
+[iPad](https://github.com/renx777/remonook/actions/runs/46929178435).
+
 ### Lesson capture and controls on web staging — 2 December 2026
 
 Web staging serves `feature/lesson-capture-dock` at

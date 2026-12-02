@@ -4,6 +4,7 @@ import {empty} from './.build/data.mjs';
 import {bullet} from '../src/domain.mjs';
 import {withNodes} from '../src/workspace-nodes.mjs';
 import {noteTrait,setNoteTrait,traitView,arrangeCollection,smartMembers,TRAIT_RECIPES} from '../src/traits-block.mjs';
+import {youtubeLessonNeighbors} from '../src/youtube-course.mjs';
 import {bulletView} from '../src/bullet-views.mjs';
 import {syncListProgress} from '../src/lookup-progress.mjs';
 import {sourceById,sourcesFor,createLookupNote,defaultFieldIds,planTraits,importPlaylist,addChapters,lookupKind,KINDS} from '../src/lookup-sources.mjs';
@@ -112,4 +113,19 @@ test('an imported playlist lists as an item of its parent collection; plain sub-
  let d=withNodes(empty(),[bullet('wl',{text:'Watch later #views'}),bullet('a',{parentId:'wl',text:'A video'}),bullet('pl',{parentId:'wl',text:'Course',position:1}),bullet('sub',{parentId:'wl',text:'Other #views',position:2})]);
  d=importPlaylist(d,'pl',playlist([v('aaaaaaaaaaa','One',60)]),make);
  assert.deepEqual(smartMembers(d,'wl').map(x=>x.id),['a','pl']);
+});
+
+test('playlist navigation follows bullet order and skips notes without videos',()=>{
+ const doc=withNodes(empty(),[
+   bullet('p',{text:'Playlist #views'}),
+   bullet('b',{parentId:'p',text:'Second',position:2}),
+   bullet('x',{parentId:'p',text:'Notes',position:1}),
+   bullet('a',{parentId:'p',text:'First',position:0}),
+ ]);
+ const withVideos=setNoteTrait(setNoteTrait(doc,'a','YouTube','https://www.youtube.com/watch?v=aaaaaaaaaaa'),
+  'b','YouTube','https://www.youtube.com/watch?v=bbbbbbbbbbb');
+ const first=youtubeLessonNeighbors(withVideos,'a'),last=youtubeLessonNeighbors(withVideos,'b');
+ assert.deepEqual([first.position,first.total,first.previous,first.next.id],[1,2,null,'b']);
+ assert.deepEqual([last.position,last.previous.id,last.next],[2,'a',null]);
+ assert.equal(youtubeLessonNeighbors(withVideos,'x'),null);
 });
