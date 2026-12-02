@@ -63,6 +63,11 @@ jobs:
           SUPERTAGS_URL: https://staging.remonook.com
         run: node scripts/e2e-supertags.mjs
 
+      - name: Verify YouTube course flow on deployed staging
+        env:
+          YOUTUBE_COURSE_URL: https://staging.remonook.com
+        run: node scripts/e2e-youtube-course.mjs
+
       - name: Verify link collections on deployed staging
         env:
           COLLECTION_URL: https://staging.remonook.com

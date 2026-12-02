@@ -54,7 +54,7 @@ test('playlist import: a #views collection with a Watched count, saved views, ap
  let d=withNodes(empty(),[bullet('p',{text:'Rust course'})]);
  d=importPlaylist(d,'p',playlist([v('aaaaaaaaaaa','Part 1',600),v('bbbbbbbbbbb','Part 2',1500),v('ccccccccccc','Part 3',300)]),make);
  const p=d.tables.bullets.find(x=>x.id==='p');assert.match(p.text,/#views$/);
- assert.equal(traitView(d,'p').recipe,'video');assert.equal(bulletView(d,'p'),'table');
+ assert.equal(traitView(d,'p').recipe,'video');assert.equal(bulletView(d,'p'),'list');
  assert.deepEqual(traitView(d,'p').tabs.map(t=>t.name),['All','To watch','Short ones']);assert.equal(traitView(d,'p').active,traitView(d,'p').tabs[0].id);
  const items=d.tables.bullets.filter(x=>x.parentId==='p'&&!x.traitsBlock);assert.deepEqual(items.map(x=>x.text),['Part 1','Part 2','Part 3']);
  assert.equal(noteTrait(d,'p','Watched'),'0/3');

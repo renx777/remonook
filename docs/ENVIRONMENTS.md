@@ -2,6 +2,21 @@
 
 ## Current state
 
+### YouTube course and lesson views on web staging — 2 December 2026
+
+Web staging serves `feature/youtube-course-experience` at
+`52a117398401030c2ab3e9b112d63823d3401c7d`, release marker `2026-11-14.1`.
+The frontend adds landscape video cards, numbered lessons, progress and a
+playback action on the lesson page. New playlist imports open in Compact list.
+The branch builds on the IGDB and outline fixes from PR #147.
+
+All 929 local tests passed. Isolated desktop and mobile browser checks passed
+for the imported course flow with mocked playback.
+
+[PR #148](https://github.com/renx777/remonook/pull/148) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46813138130) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/46813165478).
+
 ### IGDB game lookup and outline fixes on web staging — 2 December 2026
 
 Web staging serves `feature/igdb-outline-fixes` at
