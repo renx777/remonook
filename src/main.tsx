@@ -125,7 +125,7 @@ import { SelectionFormatting } from "./SelectionFormatting";
 import { textColors } from "./color-palettes";
 import { prepareCoverImage, type DeckDesign } from "./deck-designs";
 import { configureMcq, configureMcqBranch, bulkMcqPlan, validateReactionGif } from "./mcq.mjs";
-import { NOTE_FILTERS, noteCatalog, outlineDestination, ordinaryNoteProjection, keepEditedRoot } from "./notes-filter.mjs";
+import { NOTE_FILTERS, noteCatalog, outlineDestination, ordinaryNoteProjection, visibleNotesHomeRoots, keepEditedRoot } from "./notes-filter.mjs";
 import { TagHeader } from "./TagHeader";
 import { isTagQuery, sanitizeTagSettings, setTagRegistry, renameTagInNodes, renameTagSettings, resolveDateTags, hasTag, tagKey } from "./tags.mjs";
 import { TagSettingsContext } from "./TagSettingsContext";
@@ -687,12 +687,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const notesFilterCounts=React.useMemo(()=>notesCatalog?.counts(views.active.global&&views.active.search?null:views.active.scope)||{},[notesCatalog,views.active.scope,views.active.global,views.active.search]) as Record<string,number>;
   const notesFilterRoots=React.useMemo(()=>notesCatalog?Object.fromEntries(outlinePanes.map(pane=>{
     if((pane.global&&pane.search)||(tab==='notes'&&pane.search.trim())||pane.scope)return [pane.id,notesCatalog.roots('all',pane.global&&pane.search?null:pane.scope)||[]];
-    if(tab==='notes')return [pane.id,ordinaryProjection?.roots||[]];
+    if(tab==='notes')return [pane.id,visibleNotesHomeRoots(doc,notesCatalog.idx,ordinaryProjection?.roots||[],editing)];
     // A bullet being edited stays in place even if it stops belonging to this view (outdented
     // out of a mindmap, no longer a flashcard...) until editing ends; then the Moved notice says where.
     const list=(notesFilter==='study'?notesCatalog.roots('study',pane.scope):notesCatalog.roots(notesFilter,pane.scope))||[];
     return [pane.id,keepEditedRoot(notesCatalog.idx,list,editing)];
-  })):null,[notesCatalog,ordinaryProjection,notesFilter,views.panes,tab,outlineScopes,search,editing]) as Record<string,string[]>|null;
+  })):null,[notesCatalog,ordinaryProjection,notesFilter,views.panes,tab,outlineScopes,search,editing,doc?.tables.media,doc?.web.starredNodes,doc?.web.canvases]) as Record<string,string[]>|null;
   // Leaving a bullet that now belongs to another view: say where it went, with a way to follow it.
   const [moved,setMoved]=useState<{id:string;to:string;text:string}|null>(null);
   const lastEdit=React.useRef<{id:string;tab:string;where:string}|null>(null);

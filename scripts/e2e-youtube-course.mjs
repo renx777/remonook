@@ -10,7 +10,9 @@ const fixture=(await build({
     contents:`import * as data from './src/data.ts';
       import {bullet} from './src/domain.mjs';
       import {importPlaylist} from './src/lookup-sources.mjs';
-      globalThis.fixture={data,bullet,importPlaylist};`,
+      import {setBulletView} from './src/bullet-views.mjs';
+      import {setNoteTrait} from './src/traits-block.mjs';
+      globalThis.fixture={data,bullet,importPlaylist,setBulletView,setNoteTrait};`,
     resolveDir:process.cwd(),
   },
   bundle:true,write:false,format:'iife',platform:'browser',define:{'import.meta.env':'{}'},logLevel:'silent',
@@ -24,13 +26,35 @@ try {
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('https://www.youtube-nocookie.com/**',route=>route.fulfill({body:'',status:200}));
+  if(!mobile)await page.addInitScript(()=>{
+    let handle='';
+    const devices=navigator.mediaDevices;
+    Object.defineProperty(devices,'setCaptureHandleConfig',{value:config=>{handle=config.handle;}});
+    Object.defineProperty(devices,'getDisplayMedia',{value:async()=>{
+      const canvas=document.createElement('canvas');canvas.width=innerWidth;canvas.height=innerHeight;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='blue';ctx.fillRect(0,0,canvas.width,canvas.height);
+      const stream=canvas.captureStream(30),track=stream.getVideoTracks()[0];
+      track.getCaptureHandle=()=>({handle});
+      const timer=setInterval(()=>ctx.fillRect(0,0,canvas.width,canvas.height),33);
+      const stop=track.stop.bind(track);track.stop=()=>{clearInterval(timer);stop();};
+      return stream;
+    }});
+  });
   await page.goto(url+'/#app');
   await page.locator('.outline-scroll').waitFor();
   await page.evaluate(fixture);
   await page.evaluate(async()=>{
-   const {data,bullet,importPlaylist}=globalThis.fixture;
+   const {data,bullet,importPlaylist,setBulletView,setNoteTrait}=globalThis.fixture;
    const title='100 Days of Machine Learning with Fundamentals, Practical Examples, and Exercises';
-   let doc=data.withNodes(data.empty(),[bullet('course',{text:title})]);
+   let doc=data.withNodes(data.empty(),[
+    bullet('spacer',{position:-1}),bullet('course',{text:title}),
+    bullet('movies',{text:'Movies #views #MovieSearch',position:1}),
+    bullet('movie',{parentId:'movies',text:'Arrival'}),
+   ]);
+   doc.web.starredNodes=['movies'];
+   doc=setBulletView(doc,'movies','grid');
+   doc=setNoteTrait(doc,'movie','Cover','https://example.com/primary.jpg');
+   doc=setNoteTrait(doc,'movie','Cover (OMDb)','https://example.com/alternate.jpg');
    doc=importPlaylist(doc,'course',{id:'PLR0course001',title,channel:'CampusX',items:[
     {id:'aaaaaaaaaaa',title:'Introduction to machine learning',durationSeconds:1200},
     {id:'bbbbbbbbbbb',title:'Types of machine learning',durationSeconds:780},
@@ -40,6 +64,18 @@ try {
    await data.save(await data.load(),doc,'isolated course fixture');
   });
   await page.reload();
+  await page.locator('[data-node-id=course]').waitFor();
+  assert.equal(await page.locator('[data-node-id=spacer]').count(),0);
+  if(mobile)await page.getByRole('button',{name:'Open navigation'}).click();
+  const sidebar=mobile?page.getByRole('dialog',{name:'Navigation'}).locator('.outline-sidebar'):page.locator('.outline-sidebar').first();
+  await sidebar.getByRole('button',{name:'Movies',exact:true}).click();
+  await page.locator('.poster-cover-stack').waitFor();
+  if(!mobile)await page.locator('.poster-cover-stack').hover();
+  await page.getByRole('button',{name:'Next cover for Arrival'}).click();
+  await page.getByText('OMDb · 2/2',{exact:true}).waitFor();
+  await page.locator('.breadcrumbs').getByRole('button',{name:'My notes',exact:true}).click();
+  await page.locator('[data-node-id=course]').waitFor();
+  assert.equal(await page.locator('[data-node-id=spacer]').count(),0);
   await page.locator('[data-node-id=course]').getByRole('button',{name:'Zoom into bullet',exact:true}).click();
   const title=page.locator('.wrap-title .live-title-display');
   await title.waitFor();
@@ -62,6 +98,29 @@ try {
   await watch.click();
   await player.waitFor();
   assert.match(await player.getAttribute('src'),/bbbbbbbbbbb/);
+  const separator=page.getByRole('separator',{name:'Resize video pane'});
+  const notesRegion=page.getByRole('region',{name:'Notes'});
+  if(!mobile){
+   await separator.focus();
+   await separator.press('ArrowRight');
+   assert.equal(await separator.getAttribute('aria-valuenow'),'47');
+   const video=await player.boundingBox(),notes=await notesRegion.boundingBox();
+   assert.ok(video&&notes&&video.x<notes.x,'player is to the left of the notes');
+  }else{
+   const video=await player.boundingBox(),notes=await notesRegion.boundingBox();
+   assert.ok(video&&notes&&video.y<notes.y,'player is above the notes on phones');
+  }
+  if(!mobile)await page.getByRole('button',{name:'Screenshot',exact:true}).click();
+  else await page.getByLabel('Choose screenshot').setInputFiles({
+   name:'Example frame.png',mimeType:'image/png',
+   buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64'),
+  });
+  await page.getByText('Screenshot added to notes.',{exact:true}).waitFor();
+  await notesRegion.getByText('Video screenshot',{exact:true}).first().waitFor();
+  await notesRegion.getByRole('button',{name:'Add bullet',exact:true}).click();
+  await notesRegion.locator('.tiptap').fill('Review the next example');
+  await notesRegion.locator('.tiptap').press('Escape');
+  await notesRegion.getByText('Review the next example',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Traits',exact:true}).click();
   await page.getByText('Status: To watch',{exact:true}).first().waitFor();
   assert.deepEqual(errors,[]);

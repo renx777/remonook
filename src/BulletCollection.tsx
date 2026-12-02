@@ -21,7 +21,7 @@ import {previewPrice} from './link-preview-client';
 import './traits-block.css';
 import {loadLinkPreview} from './link-preview-client';
 import {newSmartCollectionItem,smartMembers,traitBulletIds,sourcePath,dateTraitKeys,dateOf,calendarMonth,monthGrid,shiftMonth,boardColumns,TOTALS,traitTotal} from './traits-block.mjs';
-import {TIME_SORTS,searchCollection,traitImageRow,FILTER_OPS,setNoteTrait,itemLink,applyPreviewTraits,switchTraitTab,addTraitTab,renameTraitTab,deleteTraitTab,imageTraitNames,noteTraits,ratingOf,ratingText,setTraitValue,groupCollection,collectionTraitKeys,noteTrait,traitCover,isTraitsBlock,isUrl,traitView,setTraitView,arrangeCollection,shownTraits} from './traits-block.mjs';
+import {TIME_SORTS,searchCollection,traitImageRow,FILTER_OPS,setNoteTrait,itemLink,applyPreviewTraits,switchTraitTab,addTraitTab,renameTraitTab,deleteTraitTab,imageTraitNames,noteTraits,ratingOf,ratingText,setTraitValue,groupCollection,collectionTraitKeys,noteTrait,traitCover,alternateTraitCovers,isTraitsBlock,isUrl,traitView,setTraitView,arrangeCollection,shownTraits} from './traits-block.mjs';
 import type {Node,Workspace} from './data';
 import './bullet-collection.css';
 const VIEWS=[['outline','Outline',ListTree],['grid','Grid',LayoutGrid],['list','Compact list',List],['table','Table',Table2]] as const;// Board and Calendar layouts are held back from this release.
@@ -99,9 +99,24 @@ function VideoCard({doc,node,onOpen,cover,reference,compact,ordinal}:ItemProps&{
 }
 const PosterCard=memo(function PosterCard({doc,node,assets,onOpen,traitKeys,cover,source,onTrash}:ItemProps){
  const item=useItem(doc,node,assets,cover),id=node.mirrorSourceId||node.id;
+ const [activeCover,setActiveCover]=useState('');
+ const covers=cover==='none'?[]:[...(item.image?[{url:item.image,provider:'Primary'}]:[]),...alternateTraitCovers(doc,id)]
+  .filter((image,i,all)=>all.findIndex(other=>other.url===image.url)===i);
+ const selected=Math.max(0,covers.findIndex(image=>image.url===activeCover));
+ const change=(offset:number)=>setActiveCover(covers[(selected+offset+covers.length)%covers.length].url);
  const shown=traitKeys.filter(k=>!(item.image&&k.toLocaleLowerCase()===String(cover).toLocaleLowerCase())).map(k=>[k,noteTrait(doc,id,k)] as const).filter(([k,v])=>v!==null&&(isRating(doc,node,k)||(v&&!isUrl(v)))).slice(0,4);
  return <article ref={item.root} className="poster-card">
-  <button type="button" className="poster-image" aria-label={'Open note: '+item.title} onClick={()=>onOpen(node.id)}>{cover!=='none'&&<PreviewImage src={item.image} title={item.title} sizes="(max-width: 600px) 50vw, 300px"/>}</button><TrashButton node={node} title={item.title} onTrash={onTrash}/>
+  <div className="poster-cover-stack">
+   <button type="button" className="poster-image" aria-label={'Open note: '+item.title} onClick={()=>onOpen(node.id)}>
+    {cover!=='none'&&<PreviewImage src={covers[selected]?.url||item.image} title={item.title} sizes="(max-width: 600px) 50vw, 300px"/>}
+   </button>
+   {covers.length>1&&<div className="poster-cover-controls">
+    <button type="button" aria-label={'Previous cover for '+item.title} onClick={()=>change(-1)}><ChevronLeft size={15}/></button>
+    <span aria-live="polite">{covers[selected].provider} · {selected+1}/{covers.length}</span>
+    <button type="button" aria-label={'Next cover for '+item.title} onClick={()=>change(1)}><ChevronRight size={15}/></button>
+   </div>}
+  </div>
+  <TrashButton node={node} title={item.title} onTrash={onTrash}/>
   <div className="poster-copy"><button type="button" className="poster-title" title={item.title} onClick={()=>onOpen(node.id)}><EmojiText text={item.title}/></button>{source&&<small className="smart-source">{sourcePath(doc,node.id)}</small>}
    {shown.map(([k,v])=><div key={k} className="poster-trait"><span>{k}</span>{isRating(doc,node,k)?<Stars doc={doc} node={node} k={k}/>:<strong>{v}</strong>}</div>)}</div>
  </article>;

@@ -317,9 +317,10 @@ export const defaultFieldIds=source=>source.fields.map(f=>f.id);
 /** The id a note was matched to before, read from the source's link Trait, so later updates are exact. */
 export function savedLookupId(doc,noteId,source){return source.idFromLink(String(noteTrait(doc,noteId,source.idTrait)||''));}
 /** Planned Trait changes. Fill-missing by default; overwrite replaces existing values. The user's own Rating is never a target. */
-export function planTraits(doc,noteId,source,record,fieldIds=defaultFieldIds(source),overwrite=false){
+export function planTraits(doc,noteId,source,record,fieldIds=defaultFieldIds(source),overwrite=false,additionalCover=false){
  const changes=[];
  for(const f of source.fields){if(!fieldIds.includes(f.id))continue;let key=f.trait;const after=String(record[f.prop]||'').trim();if(!after)continue;
+  if(f.id==='poster'&&additionalCover)key=`Cover (${source.name})`;
   if(key==='Cover'&&noteTrait(doc,noteId,'Cover')==null&&noteTrait(doc,noteId,'Poster')!=null)key='Poster';
   const before=noteTrait(doc,noteId,key)??'';if(before===after||(before&&!overwrite))continue;changes.push({key,before,after});}
  return changes;

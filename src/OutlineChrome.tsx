@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Node } from "./data";
 import {displayText,tagColor} from "./relations.mjs";
-import {tagIndex,rootTags,tagLeaf,isTagQuery,tagKey,hasTag,tagSettings as effectiveTag} from "./tags.mjs";
+import {tagIndex,tagsInText,rootTags,tagLeaf,isTagQuery,tagKey,hasTag,tagSettings as effectiveTag} from "./tags.mjs";
 import { index } from "./domain.mjs";
 import { depthIndent } from "./outline-layout.mjs";
 import { Icon } from "./icons";
@@ -63,6 +63,11 @@ export function OutlinePopover({ title, anchor, onClose, children, className = "
   </Popover.Root>;
 }
 
+function starredTitle(text:string){
+  for(const {start,end} of tagsInText(text).reverse())text=text.slice(0,start)+text.slice(end);
+  return displayText(text).replace(/[ \t]{2,}/g,' ').trim()||'Untitled';
+}
+
 export function OutlineSidebar({ nodes, scope, starred, savedSearches, search = "", tagSettings = {}, onEditTag, onNavigate, onSearch, pinboard, onPinboard }: {
   pinboard?:any;
   onPinboard?:()=>void;
@@ -104,7 +109,7 @@ export function OutlineSidebar({ nodes, scope, starred, savedSearches, search = 
     {heading('starred', 'Starred')}
     {!folded.has('starred') && <>
     {!starred.some(id => idx.byId.has(id)) && !savedSearches.length && <p className="sidebar-empty">Star a page or search for quick access.</p>}
-    {starred.filter(id => idx.byId.has(id)).map(id => <button key={id} className={scope === id ? "root-active" : ""} onClick={() => onNavigate(id)}><Icon name="star" size={12} /><span><EmojiText text={displayText(idx.byId.get(id).text) || "Untitled"}/></span></button>)}
+    {starred.filter(id => idx.byId.has(id)).map(id => <button key={id} className={scope === id ? "root-active" : ""} onClick={() => onNavigate(id)}><Icon name="star" size={12} /><span><EmojiText text={starredTitle(idx.byId.get(id).text)}/></span></button>)}
     {savedSearches.map(query => <button key={query} className={search.trim() === query ? "root-active" : ""} onClick={() => onSearch(query)}><Icon name="search" size={12} /><span><EmojiText text={query}/></span></button>)}
     </>}
     {pinnedBullets.length > 0 && <>
