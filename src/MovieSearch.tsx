@@ -108,10 +108,10 @@ export function MovieSearch({id,compact=false}:{id:string;compact?:boolean}){
  const body=(el:ReactNode)=>source?<>{switcher}{el}</>:<ConnectFirst kind={kind}/>;
  return <section className={compact?"movie-bar is-compact":"movie-bar"} aria-label={`${cap(k.noun)} lookups`}>
   {collection?<>
-   <button className="movie-btn movie-add" aria-label={k.add} title={`${k.add} from search`} disabled={off} onClick={e=>{anchor.current=e.currentTarget;setSheet('add');}}>{compact?<KindIcon size={15}/>:<Icon name="plus" size={15}/>}<span>{k.add}</span></button>
+   <button className="movie-btn movie-add" aria-label={k.add} title={`${k.add} from search`} disabled={off} onClick={e=>{anchor.current=e.currentTarget;setSheet('add');}}>{compact?<KindIcon size={15}/>:<Icon name="plus" size={15}/>}<span>{kind==='video'?'Add from YouTube':k.add}</span></button>
    <button className="movie-btn movie-update" title={`Update from ${name}`} disabled={off||!children} onClick={e=>{anchor.current=e.currentTarget;setSheet('update');}}><Icon name="refresh" size={15}/>{compact?<span className="sr-only">Update from {name}</span>:<>Update from {name}</>}</button>
-   {playlistId&&<button className="movie-btn" disabled={off||fetching==='busy'} title="Add videos added to this YouTube playlist since the last import" onClick={()=>void refreshPlaylist()}><Icon name="refresh" size={15}/>{fetching==='busy'?'Checking…':fetching||'Get new videos'}</button>}
-  </>:<button className="movie-btn" disabled={off} onClick={e=>{anchor.current=e.currentTarget;setSheet('match');}}><Icon name="search" size={15}/>Match on {name}</button>}
+   {playlistId&&<button className="movie-btn" disabled={off||fetching==='busy'} title="Add videos added to this YouTube playlist since the last import" onClick={()=>void refreshPlaylist()}><Icon name="refresh" size={15}/>{fetching==='busy'?'Checking…':fetching||'Check for new lessons'}</button>}
+  </>:<button className="movie-btn" disabled={off} onClick={e=>{anchor.current=e.currentTarget;setSheet('match');}}><Icon name="search" size={15}/>{kind==='video'&&youtubeRef(String(noteTrait(ctx.doc,id,'YouTube')||''))?.video?'Change video':'Match on '+name}</button>}
   {fetchError&&<span role="alert" className="movie-error">{fetchError}</span>}
   {!source&&!compact&&<button className="movie-link" onClick={openConnections}>{(NEEDS[kind]||NEEDS.movie!).title}</button>}
   {sheet==='add'&&<Sheet wide anchor={anchor.current} label={k.add} onClose={close}><div className="movie-sheet">{body(<AddItem key={source?.id} id={id} kind={kind} source={source!}/>)}</div></Sheet>}

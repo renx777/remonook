@@ -124,9 +124,10 @@ function recount(doc,noteId,kind,make){
 const itemsOf=(doc,id,idx=index(doc.tables.bullets))=>(idx.children.get(id)||[]).filter(n=>!isTraitsBlock(n));
 /** Watched: done/total for a collection whose items carry Status (YouTube playlists). Only collections
  * that already keep a Watched Trait are maintained, so ordinary collections are never given one. */
+export const isWatchedStatus=value=>['watched','done','finished'].includes(String(value||'').trim().toLocaleLowerCase());
 export function statusProgress(doc,id){
- const idx=index(doc.tables.bullets),items=itemsOf(doc,id,idx);let done=0;
- for(const item of items){const v=String(noteTrait(doc,item.id,'Status')||'').trim().toLocaleLowerCase();if(v==='watched'||v==='done'||v==='finished')done++;}
+ const idx=index(doc.tables.bullets),items=itemsOf(doc,id,idx);
+ const done=items.filter(item=>isWatchedStatus(noteTrait(doc,item.id,'Status'))).length;
  return {done,total:items.length};
 }
 export function recountStatus(doc,id,make=uuid){const {done,total}=statusProgress(doc,id),value=`${done}/${total}`;return noteTrait(doc,id,'Watched')===value?doc:setNoteTrait(doc,id,'Watched',value,make);}

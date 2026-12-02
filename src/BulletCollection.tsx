@@ -1,3 +1,6 @@
+import {youtubeRef} from './youtube.mjs';
+import {isWatchedStatus} from './lookup-progress.mjs';
+import './youtube-course.css';
 import {superRegistry} from './supertags.mjs';
 import {SuperCell,SuperEye,SuperFields,useSupertagsEnabled} from './Supertags';
 import {useRememberedState} from './ViewMemory';
@@ -52,6 +55,48 @@ function Stars({doc,node,k}:{doc:Workspace;node:Node;k:string}){
 }
 const isRating=(doc:Workspace,node:Node,k:string)=>{const v=noteTrait(doc,node.mirrorSourceId||node.id,k);return v!==null&&!!ratingOf(k,v);};
 function TraitCell({doc,node,k}:{doc:Workspace;node:Node;k:string}){const v=noteTrait(doc,node.mirrorSourceId||node.id,k);if(v!==null&&ratingOf(k,v))return <Stars doc={doc} node={node} k={k}/>;if(!v)return <>—</>;if(isUrl(v))return <a className="trait-url" href={v} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}>{v.replace(/^https?:\/\/(www\.)?/,'')}</a>;return <>{v}</>;}
+function VideoCard({doc,node,onOpen,cover,reference,compact,ordinal}:ItemProps&{
+ reference:{video:string;list:string};compact:boolean;ordinal?:number;
+}){
+ const ctx=useContext(NoteMetadataContext);
+ const [error,setError]=useState('');
+ const [saving,setSaving]=useState(false);
+ const id=node.mirrorSourceId||node.id;
+ const title=node.text.split('\n')[0].replace(/\s+#[\p{L}\p{N}_/-]+/gu,'').trim()||'Untitled';
+ const playlist=!reference.video&&!!reference.list;
+ const watched=noteTrait(doc,id,'Watched');
+ const status=noteTrait(doc,id,'Status')||'To watch';
+ const image=cover==='none'?null:traitCover(doc,id,cover==='auto'?undefined:cover)||(reference.video?'https://i.ytimg.com/vi/'+reference.video+'/mqdefault.jpg':null);
+ const channel=noteTrait(doc,id,'Channel');
+ const duration=noteTrait(doc,id,'Length');
+ const total=noteTrait(doc,id,'Videos');
+ const meta=playlist?[channel,total&&total+' lessons']: [duration,compact?channel:null,status];
+ const markWatched=async()=>{
+  if(!ctx?.save||ctx.disabled||saving)return;
+  setSaving(true);
+  setError('');
+  try {await ctx.save(current=>{
+   if(!youtubeRef(String(noteTrait(current,id,'YouTube')||''))?.video) throw Error('This lesson is no longer available.');
+   return setNoteTrait(current,id,'Status','Watched');
+  });}
+  catch(error){setError((error as Error).message);}
+  finally{setSaving(false);}
+ };
+ return <article className={'youtube-video-card'+(compact?' is-compact':'')}>
+  {compact&&ordinal!==undefined&&<span className="youtube-lesson-number" aria-label={`Lesson ${ordinal}`}>{ordinal}</span>}
+  <button type="button" className="youtube-card-open" onClick={()=>onOpen(node.id)}>
+   {cover!=='none'&&<span className="youtube-thumb"><PreviewImage src={image} title=""/></span>}
+   <span className="youtube-card-copy">
+    <strong title={title}><EmojiText text={title}/></strong>
+    {meta.some(Boolean)&&<small>{meta.filter(Boolean).join(' · ')}</small>}
+    {playlist&&watched&&<small>{watched.replace('/', ' of ')} watched</small>}
+    {playlist&&<small className="youtube-open-course">Open course <ArrowUpRight size={12}/></small>}
+   </span>
+  </button>
+  {compact&&!playlist&&!isWatchedStatus(status)&&ctx?.save&&<button type="button" className="youtube-watch-status" disabled={ctx.disabled||saving} onClick={()=>void markWatched()}>Mark watched</button>}
+  {error&&<small role="alert">{error}</small>}
+ </article>;
+}
 const PosterCard=memo(function PosterCard({doc,node,assets,onOpen,traitKeys,cover,source,onTrash}:ItemProps){
  const item=useItem(doc,node,assets,cover),id=node.mirrorSourceId||node.id;
  const shown=traitKeys.filter(k=>!(item.image&&k.toLocaleLowerCase()===String(cover).toLocaleLowerCase())).map(k=>[k,noteTrait(doc,id,k)] as const).filter(([k,v])=>v!==null&&(isRating(doc,node,k)||(v&&!isUrl(v)))).slice(0,4);
@@ -96,7 +141,26 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
  const imageNames=useMemo(()=>imageTraitNames(doc,members.map(n=>n.mirrorSourceId||n.id),idx).filter((k:string)=>!available.some(a=>a.toLocaleLowerCase()===k.toLocaleLowerCase())),[doc,members,idx,available]);
  const [closed,setClosed]=useState<Set<string>>(new Set());
 
- const arranged:Node[]=useMemo(()=>arrangeCollection(doc,members,view,idx) as Node[],[doc,members,idx,JSON.stringify(view)]);
+ const videoCollection=view.recipe==='video'||!!(parent&&/(?:^|\s)#youtubesearch(?:\s|$)/i.test(idx.byId.get(parent)?.text||''));
+ const courseRef=parent?youtubeRef(String(noteTrait(doc,parent,'YouTube')||'')):null;
+ const course=!!courseRef?.list&&!courseRef.video;
+ const videos=useMemo(()=>{
+  const data=new Map<string,{video:string;list:string;start:number}>();
+  if(!videoCollection&&!course)return data;
+  for(const node of members){
+   const ref=youtubeRef(String(noteTrait(doc,node.mirrorSourceId||node.id,'YouTube')||''));
+   if(ref)data.set(node.id,ref);
+  }
+  return data;
+ },[doc,members,videoCollection,course]);
+ const orderedMembers=useMemo(()=>course&&view.source==='children'
+  ? [...members].sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)) : members,
+ [course,members,view.source]);
+ const lessons=course?orderedMembers.filter(node=>videos.get(node.id)?.video):[];
+ const ordinals=new Map(lessons.map((node,i)=>[node.id,i+1]));
+ const finished=lessons.filter(node=>isWatchedStatus(noteTrait(doc,node.mirrorSourceId||node.id,'Status'))).length;
+ const nextLesson=lessons.find(node=>!isWatchedStatus(noteTrait(doc,node.mirrorSourceId||node.id,'Status')));
+ const arranged:Node[]=useMemo(()=>arrangeCollection(doc,orderedMembers,view,idx) as Node[],[doc,orderedMembers,idx,JSON.stringify(view)]);
  const nodes:Node[]=useMemo(()=>searchCollection(doc,arranged,search,idx) as Node[],[doc,arranged,search,idx]);
  const traitKeys:string[]=useMemo(()=>shownTraits(view,available),[JSON.stringify(view.fields),available]);
  const smartAdd=!membersOverride&&!!parentId&&(view.source!=='children'||!!view.recipe||available.length>0),add=smartAdd?()=>{setAddError('');void addCollectionNote(metadata,parent,available,onOpen).catch(e=>setAddError(e.message));}:onAdd;
@@ -111,10 +175,21 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
  const renderItems=(list:Node[])=>mode==='outline'?<div className="super-note-list">{list.map(n=><article key={n.id}><div className="super-note-title"><button onClick={()=>onOpen(n.id)}>{n.text.replace(/\s*#[\p{L}\p{N}_/-]+/gu,'')}</button><SuperEye id={n.id}/></div><SuperFields id={n.id} summary/>{doc.tables.bullets.filter(c=>c.parentId===n.id&&!isTraitsBlock(c)).map(c=><button className="super-child-link" key={c.id} onClick={()=>onOpen(c.id)}>• {c.text}</button>)}</article>)}</div>:mode==='board'?<Board doc={doc} parent={parent} view={view} available={available} items={list} assets={assets} onOpen={onOpen}/>
   :mode==='calendar'?<TraitCalendar doc={doc} view={view} dateKeys={dateKeys} items={list} onOpen={onOpen}/>
   :mode==='table'?<div className="collection-table-scroll" role="region" aria-label="Comparison table" tabIndex={0}><table><caption className={links?undefined:'sr-only'}>{links?'Child notes and page previews. Prices are captured page data and may change.':'Items and their traits'}</caption><thead><tr><th scope="col">Item</th>{traitKeys.map(k=><th scope="col" key={k}>{k}</th>)}{links&&<><th scope="col">Website</th><th scope="col">Price</th><th scope="col">Availability</th></>}<th scope="col"><span className="sr-only">Open note</span></th></tr></thead><tbody>{list.map(node=><CollectionTableRow key={node.id} {...props(node)}/>)}</tbody>{available.length>0&&<Totals doc={doc} parent={parent} view={view} keys={traitKeys} items={list} links={links}/>}</table></div>
-  :mode==='grid'&&available.length>0?<div className="poster-grid" style={{'--card':view.cardSize+'px','--ratio':String(view.ratio),'--fit':view.fit} as React.CSSProperties}>{list.map(node=><PosterCard key={node.id} {...props(node)}/>)}</div>
-  :<div className="collection-items">{list.map(node=><CollectionCard key={node.id} {...props(node)}/>)}</div>;
+  :mode==='grid'&&available.length>0?<div className={'poster-grid'+(videoCollection||course?' youtube-video-grid':'')} style={{'--card':view.cardSize+'px','--ratio':String(view.ratio),'--fit':view.fit} as React.CSSProperties}>{list.map(node=>{
+   const ref=videos.get(node.id);
+   return ref?<VideoCard key={node.id} {...props(node)} reference={ref} compact={false}/>:<PosterCard key={node.id} {...props(node)}/>;
+  })}</div>
+  :<div className={'collection-items'+(videoCollection||course?' youtube-video-list':'')}>{list.map(node=>{
+   const ref=videos.get(node.id);
+   return ref?<VideoCard key={node.id} {...props(node)} reference={ref} compact ordinal={ordinals.get(node.id)}/>:<CollectionCard key={node.id} {...props(node)}/>;
+  })}</div>;
  return <div className={'bullet-collection collection-'+mode}>
-  {parent&&(parentId||available.length>0)?<CollectionBar parent={parent} view={view} available={available} imageNames={imageNames} dateKeys={dateKeys} mode={mode} count={nodes.length} total={members.length} onAdd={onAdd} onOpen={onOpen} items={members} search={search} onSearch={setSearch} extras={extras}/>
+  {course&&lessons.length>0&&<div className="youtube-course-summary">
+   <span>{finished} of {lessons.length} watched</span>
+   <progress aria-label="Course progress" value={finished} max={lessons.length}/>
+   {nextLesson&&<button type="button" className="youtube-course-start" onClick={()=>onOpen(nextLesson.id)}>{finished||noteTrait(doc,nextLesson.mirrorSourceId||nextLesson.id,'Status')==='Watching'?'Continue learning':'Start course'}</button>}
+  </div>}
+  {parent&&(parentId||available.length>0)?<CollectionBar parent={parent} view={view} available={available} imageNames={imageNames} dateKeys={dateKeys} mode={mode} playlist={course} count={nodes.length} total={members.length} onAdd={onAdd} onOpen={onOpen} items={members} search={search} onSearch={setSearch} extras={extras}/>
   :<div className="collection-toolbar"><span>{members.length} {members.length===1?'item':'items'}</span>{onAdd&&<button type="button" onClick={onAdd}><Plus size={14}/>Add note or link</button>}</div>}
   {search&&!nodes.length&&<p className="collection-empty-search" role="status">Nothing matches “{search}”. <button type="button" onClick={()=>setSearch('')}>Clear search</button></p>}
   {sourceUnavailable&&<p role="status">Choose an ordinary source branch in Configure. This view has no results until then.</p>}{addError&&<p role="alert">{addError}</p>}
@@ -125,7 +200,7 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
    :renderItems(items))}
   {nodes.length>limit&&<button ref={sentinel as any} className="collection-more" type="button" aria-label={`Load ${Math.min(24,nodes.length-limit)} more`} onClick={loadMore}><span className="collection-more-dots" aria-hidden="true"><i/><i/><i/></span></button>}
   {nodes.length>24&&nodes.length<=limit&&<p className="collection-end">All {nodes.length} shown</p>}
-  {nodes.length>0&&<p className="collection-footnote">Your original notes, in a different view. Website details may be unavailable or change.</p>}
+  {nodes.length>0&&!videoCollection&&!course&&<p className="collection-footnote">Your original notes, in a different view. Website details may be unavailable or change.</p>}
   <UndoToast toast={toast} onUndo={()=>{setToast(null);metadata?.undo?.();}} onClose={()=>setToast(null)}/>
  </div>;
 }
@@ -133,7 +208,7 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
 type Tab={id:string;name:string;settings:any};type Cond={key:string;op:string;value:string};
 type View=Omit<ReturnType<typeof traitView>,"tabs"|"conditions"|"match">&{tabs:Tab[];conditions:Cond[];match:"all"|"any";active:string};
 /** Obsidian-style bar: result count, then Sort, Filter, Properties, Configure and New, each a small panel. */
-function CollectionBar({parent,view,available,imageNames,dateKeys,mode,count,total,onAdd,onOpen,items,search,onSearch,extras}:{parent:string;view:View;available:string[];imageNames:string[];dateKeys:string[];mode:string;count:number;total:number;onAdd?:()=>void;onOpen:(id:string)=>void;items:Node[];search:string;onSearch:(v:string)=>void;extras?:ReactNode}){
+function CollectionBar({parent,view,available,imageNames,dateKeys,mode,playlist,count,total,onAdd,onOpen,items,search,onSearch,extras}:{parent:string;view:View;available:string[];imageNames:string[];dateKeys:string[];mode:string;playlist?:boolean;count:number;total:number;onAdd?:()=>void;onOpen:(id:string)=>void;items:Node[];search:string;onSearch:(v:string)=>void;extras?:ReactNode}){
  const ctx=useContext(NoteMetadataContext),[open,setOpen]=useState(''),[error,setError]=useState(''),[filter,setFilter]=useState(view.filter),root=useRef<HTMLDivElement>(null);
  useEffect(()=>setFilter(view.filter),[view.filter]);
  useEffect(()=>{if(!open)return;const close=(e:PointerEvent)=>{if(!root.current?.contains(e.target as globalThis.Node))setOpen('');};const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen('');};document.addEventListener('pointerdown',close);document.addEventListener('keydown',esc);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',esc);};},[open]);
@@ -173,9 +248,13 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,count,tot
  const filterCount=conds.filter(c=>c.key&&(c.op==='empty'||c.op==='notempty'||c.value.trim())).length+(view.filter?1:0);
  const options=available.map(k=><option key={k} value={k}>{k}</option>);
  return <div className="collection-bar" ref={root}>
-  <div className="collection-bar-left"><button type="button" className="collection-tab-button" aria-expanded={open==='views'} aria-label={'View: '+(view.tabs.find(t=>t.id===view.active)?.name||'All')} onClick={()=>setOpen(open==='views'?'':'views')}><LayoutGrid size={14}/><span>{view.tabs.find(t=>t.id===view.active)?.name||'All'}</span><ChevronDown size={13}/></button>
+  {playlist&&view.tabs.length>1&&<div className="youtube-course-views" role="group" aria-label="Course views">
+   {view.tabs.map(viewTab=><button type="button" key={viewTab.id} aria-pressed={view.active===viewTab.id} disabled={off}
+    onClick={()=>void run(d=>switchTraitTab(d,parent,viewTab.id))}>{viewTab.name==='All'?'All lessons':viewTab.name==='Short ones'?'Short lessons':viewTab.name}</button>)}
+  </div>}
+  <div className="collection-bar-left"><button type="button" className="collection-tab-button" aria-expanded={open==='views'} aria-label={'View: '+(view.tabs.find(t=>t.id===view.active)?.name||'All')} onClick={()=>setOpen(open==='views'?'':'views')}><LayoutGrid size={14}/><span>{playlist?'Manage views':view.tabs.find(t=>t.id===view.active)?.name||'All'}</span><ChevronDown size={13}/></button>
   {parent.startsWith('supertag:')&&<button type="button" disabled={off} aria-expanded={open==='new-view'} onClick={()=>{setNewLayout(mode);setOpen(open==='new-view'?'':'new-view');}}><Plus size={14}/>Add view</button>}
-  <p className="collection-scope"><span className="collection-count">{count===total?total:count+' of '+total} {total===1?'result':'results'}</span>{view.source!=='children'&&<> from <button type="button" className="scope-chip" aria-label="Change where results come from" onClick={()=>setOpen(open==='config'?'':'config')}>{view.source==='workspace'?'the whole workspace':view.source==='branch'?(view.sourceBranch&&ctx?(()=>{const n=ctx.doc.tables.bullets.find((b:any)=>b.id===view.sourceBranch) as Node|undefined;return 'inside '+(n?.text||'a branch').slice(0,40);})():'a branch — choose one'):'this note’s children'}</button></>}
+  <p className="collection-scope"><span className="collection-count">{count===total?total:count+' of '+total} {playlist?(total===1?'lesson':'lessons'):(total===1?'result':'results')}</span>{view.source!=='children'&&<> from <button type="button" className="scope-chip" aria-label="Change where results come from" onClick={()=>setOpen(open==='config'?'':'config')}>{view.source==='workspace'?'the whole workspace':view.source==='branch'?(view.sourceBranch&&ctx?(()=>{const n=ctx.doc.tables.bullets.find((b:any)=>b.id===view.sourceBranch) as Node|undefined;return 'inside '+(n?.text||'a branch').slice(0,40);})():'a branch — choose one'):'this note’s children'}</button></>}
    {conds.length>0&&<> where {conds.slice(0,2).map((c,i)=><span key={i}>{i>0&&(view.match==='any'?' or ':' and ')}<button type="button" className="scope-chip" onClick={()=>setOpen(open==='filter'?'':'filter')}>{c.key==='title'?'Title':c.key} {(FILTER_OPS.find(([k])=>k===c.op)?.[1]||c.op)}{c.op!=='empty'&&c.op!=='notempty'&&c.value?` “${String(c.value).slice(0,24)}”`:''}</button></span>)}{conds.length>2&&<button type="button" className="scope-chip" onClick={()=>setOpen('filter')}>+{conds.length-2} more</button>}</>}
    {view.filter&&<> matching <button type="button" className="scope-chip" onClick={()=>setOpen('filter')}>“{view.filter.slice(0,24)}”</button></>}</p></div>
   <div className="collection-bar-actions">
@@ -200,7 +279,7 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,count,tot
    <small>A new view starts as a copy of the current one. Each view keeps its own sort, group, filters, traits and layout.</small>
   </div>}
   {open&&open!=='views'&&open!=='new-view'&&<div className="collection-panel" role="group" aria-label={{sort:'Sort',group:'Group',filter:'Filter',props:'Properties',config:'Configure view'}[open]}>
-   {open==='sort'&&<><div className="collection-sort-list" role="radiogroup" aria-label="Sort by">{([['','Outline order'],['title','Title'],...TIME_SORTS,...available.map(k=>[k,k])] as string[][]).map(([k,l])=><button type="button" key={k||'outline'} role="radio" aria-checked={view.sort===k} disabled={off} onClick={()=>set({sort:k,...(k.startsWith('__')&&!view.sort.startsWith('__')?{dir:'desc' as const}:{})})}><span>{l}</span>{view.sort===k&&<Check size={14}/>}</button>)}</div>
+   {open==='sort'&&<><div className="collection-sort-list" role="radiogroup" aria-label="Sort by">{([['',playlist?'Playlist order':'Outline order'],['title','Title'],...TIME_SORTS,...available.map(k=>[k,k])] as string[][]).map(([k,l])=><button type="button" key={k||'outline'} role="radio" aria-checked={view.sort===k} disabled={off} onClick={()=>set({sort:k,...(k.startsWith('__')&&!view.sort.startsWith('__')?{dir:'desc' as const}:{})})}><span>{l}</span>{view.sort===k&&<Check size={14}/>}</button>)}</div>
     {view.sort&&<div className="rn-seg collection-sort-dir" role="group" aria-label="Sort order"><button type="button" aria-pressed={view.dir!=='desc'} disabled={off} onClick={()=>set({dir:'asc'})}>{timeSort?'Oldest first':'Ascending ↑'}</button><button type="button" aria-pressed={view.dir==='desc'} disabled={off} onClick={()=>set({dir:'desc'})}>{timeSort?'Newest first':'Descending ↓'}</button></div>}</>}
    {open==='group'&&<><label>Group by<select aria-label="Group by" value={view.group} disabled={off} onChange={e=>set({group:e.target.value})}><option value="">No grouping</option>{options}</select></label>
     {view.group&&<label>Group order<select aria-label="Group order" value={view.groupDir} disabled={off} onChange={e=>set({groupDir:e.target.value as 'asc'|'desc'})}><option value="asc">Ascending (A→Z, 1→9)</option><option value="desc">Descending (Z→A, 9→1)</option></select></label>}</>}
