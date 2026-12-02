@@ -1,6 +1,6 @@
 import {YoutubeLesson,YoutubeLessonPlayer} from './YoutubeLesson';
 import {youtubeLessonNeighbors} from './youtube-course.mjs';
-import {youtubeRef} from './youtube.mjs';
+import {youtubeRef,videoLink} from './youtube.mjs';
 import {kindFromTags} from './lookup-sources.mjs';
 import {SuperEye,SuperFields,useHiddenSuperTraits} from './Supertags';
 import {ViewMemoryContext} from './ViewMemory';
@@ -127,7 +127,8 @@ function OutlineCanvas(p:Props){
   const scopeId=scopedNode?.mirrorSourceId||scopedNode?.id;
   const doc=galleryContext?.doc;
   const youtubeHref=doc&&scopeId?String(noteTrait(doc,scopeId,'YouTube')||''):'';
-  const lessonHref=youtubeRef(youtubeHref)?.video&&/^https:\/\//.test(youtubeHref)?youtubeHref:'';
+  const lessonVideoId=youtubeRef(youtubeHref)?.video;
+  const lessonHref=lessonVideoId&&/^https:\/\//.test(youtubeHref)?youtubeHref:'';
   const neighbors=useMemo(()=>lessonHref&&doc&&p.scope?youtubeLessonNeighbors(doc,p.scope):null,[doc,lessonHref,p.scope]);
   const videoTitle=!!lessonHref||!!(doc&&scopeId&&(youtubeRef(youtubeHref)?.list||kindFromTags(scopedNode?.text)==='video'));
   const lessonTraits=useMemo(()=>{
@@ -1109,6 +1110,10 @@ function OutlineCanvas(p:Props){
                   </div>
                 )}
                 
+                {lessonHref&&lessonVideoId&&n.parentId===scopeId&&/^Video timestamp · (?:\d+:){1,2}[0-5]\d$/.test(n.text)&&
+                  <a className="youtube-note-timestamp" data-lesson-timestamp target="_blank" rel="noopener noreferrer"
+                    href={videoLink(lessonVideoId,n.text.slice('Video timestamp · '.length)
+                      .split(':').reduce((total,unit)=>total*60+Number(unit),0))}>Jump to video time</a>}
                 <ReadingCitation id={n.mirrorSourceId||n.id}/>
                 {!n.collapsed&&<SuperFields id={n.id}/>}
                 {!n.collapsed&&<MediaContent onEdit={p.disabled?undefined:()=>p.onEdit(n.id)} nodeId={n.mirrorSourceId||n.id} text={isTraitsBlock(idx.byId.get(n.parentId as unknown as string))&&parseTraitRow(n.text)?'':n.text} media={mediaByNode.get(n.mirrorSourceId||n.id) || []} assets={p.assets} onResize={p.disabled ? undefined : p.onResizeMedia} onOcclude={p.disabled ? undefined : p.onOccludeMedia} onRemove={p.disabled ? undefined : p.onRemoveMedia} />}

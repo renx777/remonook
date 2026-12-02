@@ -12,7 +12,7 @@ export function canCaptureLessonTab() {
   return typeof devices?.getDisplayMedia==='function' && typeof devices.setCaptureHandleConfig==='function';
 }
 
-function visibleFrame(frame:HTMLElement) {
+export function visibleFrame(frame:HTMLElement) {
   if(!frame.isConnected)throw Error('Reopen the lesson to capture the video.');
   const rect=frame.getBoundingClientRect(),width=window.innerWidth,height=window.innerHeight;
   const pane=frame.closest('.youtube-video-pane')?.getBoundingClientRect();

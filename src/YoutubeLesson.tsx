@@ -1,11 +1,14 @@
 import {useContext,useEffect,useRef,useState} from 'react';
-import {Play,Pause,ChevronDown,Camera,Paperclip,RotateCcw,RotateCw,Keyboard,ScreenShareOff,ChevronLeft,ChevronRight} from 'lucide-react';
+import {Play,Pause,ChevronDown,Camera,Paperclip,RotateCcw,RotateCw,Keyboard,ScreenShareOff,Clock,ChevronLeft,ChevronRight} from 'lucide-react';
 import {NoteMetadataContext} from './NoteMetadataContext';
 import {noteTrait,setNoteTrait} from './traits-block.mjs';
 import {YoutubeDetails} from './YoutubeDetails';
 import {appleYoutubeFrame,connectAppleYoutubeFrame} from './apple-youtube';
 import {loadYoutubePlayer,prepareLessonScreenshot,type LessonPlayer,type PlayerHandlers} from './youtube-player';
 import {createLessonCapture,canCaptureLessonTab} from './youtube-screenshot';
+import {canCaptureNativeLesson,captureNativeLesson} from './native-lesson-capture';
+import {isApp} from './desktop';
+import {formatLength,youtubeRef} from './youtube.mjs';
 import {bullet} from './domain.mjs';
 import {snapshotIndex} from './outline-snapshot.mjs';
 import {imageType,mediaLink} from './media.mjs';
@@ -79,11 +82,15 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
     const timeout=setTimeout(()=>setMessage(''),3500);
     return ()=>clearTimeout(timeout);
   },[busy,failed,message]);
-  const supported=canCaptureLessonTab();
+  const nativeCapture=canCaptureNativeLesson();
+  const tabCapture=!isApp()&&canCaptureLessonTab();
+  const supported=nativeCapture||tabCapture;
+  const [timestampFallback,setTimestampFallback]=useState<number|null>(null);
   const latestScope=useRef(ctx?.scope);latestScope.current=ctx?.scope;
   useEffect(()=>{
     const container=player.current;
     if(!container||!embed)return;
+    setTimestampFallback(null);
     const hosted=appleYoutubeFrame(embed,true);
     const url=new URL(embed);
     url.searchParams.set('enablejsapi','1');
@@ -166,41 +173,90 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
     return ()=>window.removeEventListener('keydown',shortcut,true);
   },[]);
 
-  const save=async(file:File)=>{
-    const mimeType=imageType(file.name,file.type);
-    if(!mimeType||file.size>2*1024*1024)throw Error('Choose a supported image up to 2 MB.');
+  const save=async(file:File|null,seconds?:number)=>{
+    const mimeType=file?imageType(file.name,file.type):'';
+    if(file&&(!mimeType||file.size>2*1024*1024))throw Error('Choose a supported image up to 2 MB.');
     const saveAssets=ctx?.saveAssets;
-    if(!mounted.current||!saveAssets||ctx.disabled||latestScope.current!==ctx.scope)throw Error('Reopen this lesson to add the screenshot.');
+    if(!mounted.current||!ctx||ctx.disabled||latestScope.current!==ctx.scope||(file?!saveAssets:!ctx.save))throw Error('Reopen this lesson to add the screenshot.');
     const mediaId=crypto.randomUUID(),childId=crypto.randomUUID(),fileName=mediaId+'.'+(mimeType==='image/jpeg'?'jpg':mimeType.split('/')[1]);
-    await saveAssets(doc=>{
+    const edit:Parameters<NonNullable<typeof saveAssets>>[0]=doc=>{
       const idx=snapshotIndex(doc.tables.bullets);
       if(!idx.byId.has(id)||String(noteTrait(doc,id,'YouTube')||'')!==href)throw Error('The video or its note changed. Reopen the lesson to save a screenshot.');
       const position=(idx.children.get(id)||[]).reduce((at:number,node:{position:number})=>Math.max(at,node.position+1),0);
-      const child=bullet(childId,{parentId:id,position,text:'Video screenshot'});
-      const media={id:mediaId,bulletId:childId,fileName,mimeType,sourceUrl:href,credit:file.name,licenseUrl:''};
-      return {...doc,tables:{...doc.tables,bullets:[...doc.tables.bullets,child],media:[...doc.tables.media,media]}};
-    },()=>new Map([['media/'+fileName,file]]));
+      const timestamp=seconds===undefined?'':formatLength(seconds)||'0:00';
+      const child=bullet(childId,{parentId:id,position,text:file?'Video screenshot':'Video timestamp · '+timestamp});
+      const tables={...doc.tables,bullets:[...doc.tables.bullets,child]};
+      if(!file)return {...doc,tables};
+      const source=new URL(href);
+      if(seconds!==undefined){source.searchParams.delete('start');source.searchParams.set('t',String(seconds));}
+      const media={id:mediaId,bulletId:childId,fileName,mimeType,sourceUrl:source.href,credit:file.name,licenseUrl:''};
+      return {...doc,tables:{...tables,media:[...doc.tables.media,media]}};
+    };
+    if(file)await saveAssets!(edit,()=>new Map([['media/'+fileName,file]]));
+    else await ctx.save!(edit);
   };
-  const run=async(getFile:()=>Promise<File>)=>{
+  const run=async(getFile:(()=>Promise<File>)|null,timestamp?:()=>number)=>{
     if(lock.current)return;
     lock.current=true;
-    setBusy(true);setMessage('');setFailed(false);
-    try{await save(await getFile());setMessage('Screenshot added to notes.');}
-    catch(error){setFailed(true);setMessage((error as Error).name==='NotAllowedError'?'Tab sharing was cancelled.':(error as Error).message);}
+    setBusy(true);setMessage('');setFailed(false);setTimestampFallback(null);
+    try{
+      let file:File|null=null;
+      if(getFile){
+        try{file=await getFile();}
+        catch(error){
+          if(mounted.current&&timestamp)setTimestampFallback(timestamp());
+          throw error;
+        }
+      }
+      await save(file,timestamp?.());
+      setMessage(file?'Screenshot added to notes.':'Timestamp added to notes.');
+    }
+    catch(error){setFailed(true);setMessage((error as Error).name==='NotAllowedError'?'Tab sharing was cancelled.':error instanceof Error?error.message:'The app could not complete this action.');}
     finally{lock.current=false;setBusy(false);}
   };
   const capture=()=>{
-    if(!supported){fileInput.current?.click();return;}
     const frame=player.current?.querySelector('iframe');
     const api=controller.current;
     if(!frame||!api){setFailed(true);setMessage('Wait for the video player to load, then try again.');return;}
     if(![1,2].includes(api.getPlayerState())){setFailed(true);setMessage('Start the video before taking a screenshot.');return;}
-    const session=captureSession.current;
-    if(!session)return;
-    void run(()=>session.capture(frame,()=>prepareLessonScreenshot(api,()=>frame.isConnected&&controller.current===api,
-      Math.max(lastPlaybackChange.current,lastPlayerInteraction.current))));
+    const time=()=>Math.max(0,Math.floor(api.getCurrentTime()||0));
+    const playing=api.getPlayerState()===1;
+    let timestamp=time();
+    const active=()=>frame.isConnected&&controller.current===api;
+    const prepare=()=>prepareLessonScreenshot(api,active,
+      Math.max(lastPlaybackChange.current,lastPlayerInteraction.current));
+    if(nativeCapture){
+      void run(async()=>{
+        const restore=await prepare();
+        try {
+          if(playing)timestamp=time();
+          return await captureNativeLesson(frame,active);
+        }
+        finally {restore();}
+      },()=>timestamp);
+    }else{
+      const session=captureSession.current;
+      if(session)void run(()=>session.capture(frame,prepare));
+    }
   };
-  const snapshotLabel=supported?'Screenshot':'Add screenshot';
+  useEffect(()=>{
+    const workspace=mounted.current?.closest('.youtube-study-workspace');
+    if(!workspace)return;
+    const seek=(event:Event)=>{
+      const click=event as MouseEvent;
+      if(click.button||click.metaKey||click.ctrlKey||click.shiftKey||click.altKey||lock.current)return;
+      const link=(click.target as HTMLElement)?.closest<HTMLAnchorElement>('a[data-lesson-timestamp]');
+      const api=controller.current;
+      const timestamp=youtubeRef(link?.href||'');
+      if(!api||!timestamp?.video||timestamp.video!==youtubeRef(href)?.video)return;
+      click.preventDefault();
+      click.stopPropagation();
+      lastPlayerInteraction.current=performance.now();
+      api.seekTo(timestamp.start,true);
+    };
+    workspace.addEventListener('click',seek,true);
+    return ()=>workspace.removeEventListener('click',seek,true);
+  },[href]);
   const playbackLabel=playback?.playing?'Pause':'Play';
   const canSave=!!ctx?.saveAssets&&!ctx.disabled;
   return <>
@@ -233,13 +289,16 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
           </select>
         </div>
         <div className="youtube-dock-group youtube-dock-capture">
-          <button type="button" aria-label={snapshotLabel} disabled={busy||!canSave||(supported&&!playback)} onClick={capture}
-            title={supported?(sharing?'Save video screenshot':'Allow this tab once to take screenshots in this lesson'):'Attach a screenshot from this device'}>
+          {supported&&<button type="button" aria-label="Screenshot" disabled={busy||!canSave||!playback} onClick={capture}
+            title={nativeCapture||sharing?'Save video screenshot':'Allow this tab once to take screenshots in this lesson'}>
             <Camera size={17}/>
-          </button>
-          {supported&&<button type="button" aria-label="Attach screenshot from device" title="Attach screenshot from device" disabled={busy||!canSave}
-            onClick={()=>fileInput.current?.click()}><Paperclip size={16}/></button>}
-          {supported&&<button type="button" className="youtube-dock-sharing" data-active={sharing} disabled={!sharing} aria-label="Stop tab sharing" title="Stop tab sharing"
+          </button>}
+          <button type="button" aria-label="Attach screenshot from device" title="Attach screenshot from device" disabled={busy||!canSave}
+            onClick={()=>fileInput.current?.click()}><Paperclip size={16}/></button>
+          {(timestampFallback!==null||!supported)&&<button type="button" aria-label="Add timestamp" title="Add timestamp"
+            disabled={busy||!ctx?.save||ctx.disabled||(!playback&&timestampFallback===null)}
+            onClick={()=>void run(null,()=>timestampFallback??Math.max(0,Math.floor(controller.current?.getCurrentTime()||0)))}><Clock size={17}/></button>}
+          {tabCapture&&<button type="button" className="youtube-dock-sharing" data-active={sharing} disabled={!sharing} aria-label="Stop tab sharing" title="Stop tab sharing"
             onClick={()=>{captureSession.current?.stop();setMessage('Tab sharing stopped.');setFailed(false);}}><ScreenShareOff size={17}/></button>}
         </div>
         <details className="youtube-shortcuts"><summary title="Playback shortcuts" aria-label="Playback shortcuts"><Keyboard size={17}/></summary>

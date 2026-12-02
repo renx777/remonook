@@ -65,6 +65,20 @@ WebKit can send YouTube the site's referrer. The page receives the video ID and
 playback commands. It does not receive the workspace, account session, or notes.
 The player still offers **Open on YouTube** when a video can't be embedded.
 
+## Capture to notes
+
+The camera in the lesson Notes bar captures the visible video and adds it as a
+child bullet with an image. On Windows it uses WebView2 CapturePreview, on
+macOS and iPad it uses the in-app WKWebView snapshot, and on Android 8 and
+later it uses PixelCopy with a supported Android System WebView. Native apps
+crop the snapshot in memory and attach only the player image. A timestamp on
+the attached image seeks the lesson player when it is open.
+
+The paperclip imports an existing image. When capture is unavailable or the
+app receives a blank frame, **Add timestamp** saves the video position as a
+note. On Chromium web, the camera uses permission to share the current tab
+and reuses that permission within the lesson.
+
 ## How it works
 
 - **Server** (`cloud/youtube.mjs`): signed-in GET routes under `/youtube/`.
