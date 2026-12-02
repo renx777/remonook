@@ -116,12 +116,12 @@ test('an imported playlist lists as an item of its parent collection; plain sub-
 });
 
 test('playlist navigation follows bullet order and skips notes without videos',()=>{
- const doc={tables:{bullets:[
+ const doc=withNodes(empty(),[
    bullet('p',{text:'Playlist #views'}),
    bullet('b',{parentId:'p',text:'Second',position:2}),
    bullet('x',{parentId:'p',text:'Notes',position:1}),
    bullet('a',{parentId:'p',text:'First',position:0}),
- ],media:[]},web:{}};
+ ]);
  const withVideos=setNoteTrait(setNoteTrait(doc,'a','YouTube','https://www.youtube.com/watch?v=aaaaaaaaaaa'),
   'b','YouTube','https://www.youtube.com/watch?v=bbbbbbbbbbb');
  const first=youtubeLessonNeighbors(withVideos,'a'),last=youtubeLessonNeighbors(withVideos,'b');
