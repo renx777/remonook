@@ -249,6 +249,13 @@ try{
   if(!health.youtube)console.log('NOTE  YouTube is not set up on this sync server; its check is skipped');
   else{const r=await fetch(API+'/youtube/videos?ids=jNQXAC9IVRw',{headers:{Authorization:token}}),body=await r.json().catch(()=>({}));
    check('YouTube video details come through the sync server',r.ok&&body.videos?.[0]?.id==='jNQXAC9IVRw'&&!!body.videos[0].title&&body.videos[0].durationSeconds>0,r.ok?`"${body.videos?.[0]?.title}" ${body.videos?.[0]?.durationSeconds}s`:`${r.status} ${body.error||''}`);}}
+ // Verify the live credential exchange and dedicated box art with a read-only lookup.
+ if((await (await fetch(API+'/health')).json()).igdb){
+  const r=await fetch(API+'/integrations/igdb/games?slug=hades',{headers:{Authorization:token}});
+  const result=await r.json().catch(()=>({}));
+  const game=result.games?.[0];
+  check('IGDB returns a game and cover through the sync server',r.ok&&game?.title==='Hades'&&game.poster?.startsWith('https://images.igdb.com/'),r.ok?game?.title:r.status);
+ }
  const errors=[A,B,C].flatMap(d=>d.errors.map(e=>`${d.name}: ${e}`));
  check('no app errors on any device',!errors.length,errors.slice(0,3).join(' | '));
 }catch(e){check('check completed',false,String(e?.message||e).slice(0,300));try{for(const pg of browser.contexts().flatMap(c=>c.pages()))await pg.screenshot({path:`e2e-failure-${browser.contexts().indexOf(pg.context())}.png`});}catch{}}

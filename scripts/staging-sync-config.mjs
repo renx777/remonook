@@ -48,7 +48,8 @@ export async function run(mode){
   const before=JSON.parse(await readFile(beforePath,'utf8')),now=signature(settings);
   for(const key of ['bindings','varsDigest','secrets'])if(JSON.stringify(before[key])!==JSON.stringify(now[key]))throw Error('Staging '+key+' changed unexpectedly.');
   if(JSON.stringify(before.crons)!==JSON.stringify(cronList(schedules)))throw Error('Staging cleanup schedules changed.');
-  for(const key of ['aiEnabled','aiAssist','aiImage','bookmarkReader','bookmarkCapture','bookStorage','bookReader','googleTasksConfigured','mcp','mcpOAuth'])if(h[key]!==before.health[key])throw Error('Staging capability changed: '+key);
+  for(const key of ['aiEnabled','aiAssist','aiImage','bookmarkReader','bookmarkCapture','bookStorage','bookReader','googleTasksConfigured','mcp','mcpOAuth','youtube'])if(h[key]!==before.health[key])throw Error('Staging capability changed: '+key);
+  if(['IGDB_CLIENT_ID','IGDB_CLIENT_SECRET'].every(name=>now.secrets.includes(name))&&!h.igdb)throw Error('IGDB is not enabled with the staging credentials.');
   if(h.taskPlanning!==1||h.attachmentRecovery!==1)throw Error('Task planning / attachment quota recovery is not deployed.');console.log('Staging sync verified:',JSON.stringify(h));
  }else throw Error('Use prepare or verify.');
 }

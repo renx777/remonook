@@ -1,3 +1,4 @@
+import {igdb,igdbAvailable} from './igdb-client';
 import {type ReactNode,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {NoteMetadataContext} from './NoteMetadataContext';
 import {Sheet} from './Sheet';
@@ -91,6 +92,7 @@ export function MovieSearch({id,compact=false}:{id:string;compact?:boolean}){
  const k=KINDS[kind],children=movieTargets(ctx.doc,id).length,off=!!ctx.disabled||!ctx.save;
  // Keyless sources always work; TMDB and OMDb need a connected key.
  const usable=(sourcesFor(kind) as Source[]).filter(s=>!s.key||keys.keyed.includes(s.key));
+ if(kind==='game'&&igdbAvailable())usable.unshift(igdb);
  const stored=kind==='movie'?usable.find(s=>s.key===keys.provider)?.id:read(SOURCE_PREF(kind));
  const source=usable.find(s=>s.id===picked)||usable.find(s=>s.id===stored)||usable[0]||null;
  const choose=(s:Source)=>{setPicked(s.id);if(kind!=='movie')write(SOURCE_PREF(kind),s.id);};
@@ -135,7 +137,7 @@ function AddItem({id,kind,source}:{id:string;kind:Kind;source:Source}){
  // Items already in this list, by title and year, so a mistaken add can be removed from here too.
  const existing=useMemo(()=>{const m=new Map<string,string>();for(const n of movieTargets(ctx.doc,id) as any[]){const q=movieQuery(n,ctx.doc);m.set(normTitle(q.title)+'|'+q.year,n.id);}return m;},[ctx.doc,id]);
  const remove=(noteId:string,itemId:string)=>{if(!ctx.trash||ctx.disabled)return;ctx.trash([noteId]);setAdded(a=>{const n={...a};delete n[itemId];return n;});};
- const add=async(m:Item)=>{setError('');setAdded(a=>({...a,[m.id]:'adding'}));try{const full=await source.details(m.id,keyFor(source));let created='',groups:Group[]=[],warn='';
+ const add=async(m:Item)=>{setError('');setAdded(a=>({...a,[m.id]:'adding'}));try{const full=source.id===igdb.id?m:await source.details(m.id,keyFor(source));let created='',groups:Group[]=[],warn='';
   if(lists&&source.episodes){try{groups=await source.episodes(full.id,keyFor(source));}catch(e:any){warn=e.message;}}
   await ctx.save!(d=>{const r=createLookupNote(d,id,source,full,fields);created=r.id;const made=source.afterCreate?source.afterCreate(r.doc,r.id,full):r.doc;return groups.length?mergeList(made,r.id,kind,groups).doc:made;});setAdded(a=>({...a,[m.id]:'added:'+created}));if(warn)setError(`Added without the ${listName(kind)}: ${warn}`);}catch(e:any){setAdded(a=>{const n={...a};delete n[m.id];return n;});setError(e.message);}};
  return <>
@@ -164,7 +166,7 @@ async function lookup(doc:any,source:Source,kind:Kind,target:any,fields:string[]
   const saved=savedLookupId(doc,target.id,source);
   let match:Item|null=null,confidence:Row['status']='exact',candidates:Item[]=[];
   if(saved)match=await source.details(saved,key,signal);
-  else{const q=movieQuery(target,doc);if(!q.title||source.noTitleSearch)return {...base,status:'none'};const found=await source.search(q.title,'',key,signal);const r=bestMatch(found,q);candidates=r.candidates as Item[];if(!r.match)return {...base,status:r.confidence as Row['status'],candidates};confidence=r.confidence as Row['status'];match=await source.details(r.match.id,key,signal);}
+  else{const q=movieQuery(target,doc);if(!q.title||source.noTitleSearch)return {...base,status:'none'};const found=await source.search(q.title,'',key,signal);const r=bestMatch(found,q);candidates=r.candidates as Item[];if(!r.match)return {...base,status:r.confidence as Row['status'],candidates};confidence=r.confidence as Row['status'];match=source.id===igdb.id?r.match:await source.details(r.match.id,key,signal);}
   const changes=planTraits(doc,target.id,source,match,fields,overwrite) as Change[];
   return withList({...base,status:changes.length?confidence:'current',item:match!,changes,candidates},doc,source,kind,lists,signal);
  }catch(e:any){if(e.name==='AbortError')throw e;return {...base,status:'error',error:e.message};}
@@ -180,14 +182,16 @@ function UpdateItems({id,kind,source,onDone}:{id:string;kind:Kind;source:Source;
   let next=0;const worker=async()=>{while(next<targets.length&&!c.signal.aborted){const i=next++;try{out[i]=await lookup(ctx.doc,source,kind,targets[i],fields,overwrite,lists,c.signal);}catch{return;}setRows([...out]);if(out[i].status==='error'&&/rate limit|rejected|busy/i.test(out[i].error||'')){c.abort();setMessage(out[i].error||'');}}};
   // Keyed APIs take three at a time; keyless ones are paced per host inside lookup-sources.
   await Promise.all(source.key?[worker(),worker(),worker()]:[worker(),worker()]);
-  if(!c.signal.aborted){setPicked(new Set(out.filter(r=>r.status==='exact'&&(r.changes?.length||r.added)).map(r=>r.id)));}
+  setPicked(new Set(out.filter(r=>r.status==='exact'&&(r.changes?.length||r.added)).map(r=>r.id)));
+  setRows(out.filter(row=>row.status!=='checking'));
   setRunning(false);};
- const choose=async(row:Row,m:Item)=>{setRows(rs=>rs.map(r=>r.id===row.id?{...r,status:'checking'}:r));try{const full=await source.details(m.id,keyFor(source));const changes=planTraits(ctx.doc,row.id,source,full,fields,overwrite) as Change[];const next=await withList({...row,status:changes.length?'exact':'current',item:full,changes},ctx.doc,source,kind,lists);setRows(rs=>rs.map(r=>r.id===row.id?next:r));if(changes.length||next.added)setPicked(p=>new Set(p).add(row.id));}catch(e:any){setRows(rs=>rs.map(r=>r.id===row.id?{...r,status:'error',error:e.message}:r));}};
+ const choose=async(row:Row,m:Item)=>{setRows(rs=>rs.map(r=>r.id===row.id?{...r,status:'checking'}:r));try{const full=source.id===igdb.id?m:await source.details(m.id,keyFor(source));const changes=planTraits(ctx.doc,row.id,source,full,fields,overwrite) as Change[];const next=await withList({...row,status:changes.length?'exact':'current',item:full,changes},ctx.doc,source,kind,lists);setRows(rs=>rs.map(r=>r.id===row.id?next:r));if(changes.length||next.added)setPicked(p=>new Set(p).add(row.id));}catch(e:any){setRows(rs=>rs.map(r=>r.id===row.id?{...r,status:'error',error:e.message}:r));}};
  const apply=async()=>{const chosen=rows.filter(r=>picked.has(r.id)&&(r.changes?.length||r.added)),plans=chosen.map(r=>({id:r.id,text:r.text,changes:r.changes||[]}));try{await ctx.save!(d=>chosen.reduce((doc,r)=>r.groups?.length?mergeList(doc,r.id,kind,r.groups).doc:doc,applyMoviePlans(d,plans)));setMessage(`Updated ${count(chosen.length,kind)}. Undo is available.`);setRows([]);setPicked(new Set());}catch(e:any){setMessage(e.message);}};
  const done=rows.filter(r=>r.status!=='checking').length,counts=rows.reduce((a:any,r)=>{a[r.status]=(a[r.status]||0)+1;return a;},{});
  return <>
   <h2>Update {count(targets.length,kind)}</h2>
   {!rows.length&&<><p className="movie-muted">Fills Traits from {source.name}. Notes matched before use their saved link, so they always find the same {KINDS[kind].noun}.</p>
+   {source.id===igdb.id&&<button type="button" className="movie-btn" onClick={()=>{setFields(['poster']);setOverwrite(true);}}>Replace cover only</button>}
    <FieldChips kind={kind} source={source} fields={fields} onChange={setFields}/>
    <label className="movie-remember"><input type="checkbox" checked={overwrite} onChange={e=>setOverwrite(e.target.checked)}/>Replace values that are already filled</label>
    <ListToggle kind={kind} source={source} value={lists} onChange={setLists}/>
@@ -213,17 +217,19 @@ function MatchItem({id,kind,source,onDone}:{id:string;kind:Kind;source:Source;on
  const changes=chosen?planTraits(ctx.doc,id,source,chosen,fields,overwrite) as Change[]:[],added=chosen&&lists&&groups?mergeList(ctx.doc,id,kind,groups).added:0,total=changes.length+added+(chosen&&source.afterCreate&&chosen.playlist?1:0);
  // Load the list once a match is chosen (or the toggle is turned on afterwards).
  useEffect(()=>{if(!chosen||!lists||!source.episodes||groups)return;let live=true;source.episodes(chosen.id,keyFor(source)).then(g=>{if(live)setGroups(g);}).catch(e=>{if(live)setError(`The ${listName(kind)} could not be loaded: ${e.message}`);});return ()=>{live=false;};},[chosen,lists]);
- const pick=async(m:Item)=>{setError('');setGroups(null);try{setChosen(await source.details(m.id,keyFor(source)));}catch(e:any){setError(e.message);}};
+ const pick=async(m:Item)=>{setError('');setGroups(null);try{setChosen(source.id===igdb.id?m:await source.details(m.id,keyFor(source)));}catch(e:any){setError(e.message);}};
  const apply=async()=>{setSaving(true);try{await ctx.save!(d=>{let next=applyMoviePlans(d,[{id,text:node.text,changes}]);if(source.afterCreate&&chosen)next=source.afterCreate(next,id,chosen);return added&&groups?mergeList(next,id,kind,groups).doc:next;});onDone();}catch(e:any){setError(e.message);setSaving(false);}};
  const who=chosen&&(chosen.director||chosen.creator||chosen.author||chosen.artist||chosen.studio);
  return <>
   <h2>Match “{initial.title||node.text}”</h2>
   {!chosen?<>
    <div className="movie-query"><label className="movie-search-box"><Icon name="search" size={16}/><input autoFocus aria-label={`${cap(KINDS[kind].noun)} title`} value={query} onKeyDown={submit.onKeyDown} onChange={e=>setQuery(e.target.value)}/></label><input className="movie-year" aria-label="Year" placeholder="Year" inputMode="numeric" maxLength={4} value={year} onChange={e=>setYear(e.target.value.replace(/\D/g,''))}/></div>
+   {submit.hint&&<p className="movie-muted">Press Enter to search.</p>}
    {(searchError||error)&&<p role="alert" className="movie-error">{error||searchError}</p>}
    <ul className="movie-results" aria-busy={busy}>{results.map(m=><li key={m.id}><Thumb kind={kind} src={m.poster}/><span className="movie-result-text"><b>{m.title}</b><small>{meta(m)}</small></span><button className="movie-btn" onClick={()=>void pick(m)}>Choose</button></li>)}</ul>
   </>:<>
    <div className="movie-chosen"><Thumb kind={kind} src={chosen.poster} size={56}/><span><b>{chosen.title}{chosen.year?` (${chosen.year})`:''}</b><small>{[who,chosen.genres,chosen.runtime||chosen.format].filter(Boolean).join(' · ')}</small><button className="movie-link" onClick={()=>setChosen(null)}>Choose another</button></span></div>
+   {source.id===igdb.id&&<button type="button" className="movie-btn" onClick={()=>{setFields(['poster']);setOverwrite(true);}}>Replace cover only</button>}
    <FieldChips kind={kind} source={source} fields={fields} onChange={setFields}/>
    <label className="movie-remember"><input type="checkbox" checked={overwrite} onChange={e=>setOverwrite(e.target.checked)}/>Replace values that are already filled</label>
    <ListToggle kind={kind} source={source} value={lists} onChange={setLists}/>
