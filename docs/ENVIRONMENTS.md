@@ -2,6 +2,33 @@
 
 ## Current state
 
+### Web staging promoted to production — 2 December 2026
+
+GitHub `main`, the local development checkout and web staging are at
+`c031302723c1b639b9b5a887db40732f56f8ec28` (PR #150). Staging reports
+`2026-11-14.1`. The public site and its Cloudflare Worker both report production
+release `2026-12-02.8` with that exact commit.
+
+Production Worker `remonook-production` serves version
+`42a3a20f-462a-4d8b-bd44-388d5723edb4` (deployment
+`0abb0f76-7355-4b1e-bce0-5a8e3def4827`). The previous release is
+`2026-11-08.7` at `40a70860cdbcb4ebe280d07abbd94b89b65d2969`,
+Worker version `ee23f8e8-93ee-43db-9027-f8dd90f0b6bb` (frontend rollback).
+The production sync Worker remained at version
+`25b04efe-74cf-4ca8-a9ba-2ab8430f1c2c`. Supertags and IGDB remain gated on
+production. New YouTube imports require backend support.
+
+The local and production builds passed, as did GitHub CI, the full staging
+workflow, and the production workflow's staging sync gate. Fresh desktop and
+mobile Chromium sessions verified production app load, Pinboard, an active
+service worker and no staging requests. Signed-in multi-device sync was
+verified on staging. Production browser checks used guest sessions.
+
+[Merge PR](https://github.com/renx777/remonook/pull/150) ·
+[Main CI](https://github.com/renx777/remonook/actions/runs/46867644448) ·
+[Staging](https://github.com/renx777/remonook/actions/runs/46867643765) ·
+[Production](https://github.com/renx777/remonook/actions/runs/46868381967).
+
 ### YouTube lesson workspace and alternate covers on web staging — 2 December 2026
 
 Web staging serves `feature/lesson-workspace-covers` at
