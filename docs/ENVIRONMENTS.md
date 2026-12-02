@@ -2,6 +2,22 @@
 
 ## Current state
 
+### YouTube lesson workspace and alternate covers on web staging — 2 December 2026
+
+Web staging serves `feature/lesson-workspace-covers` at
+`9c7821080d37423eb89bc4750d7ec3ed3fb81769`, release marker `2026-11-14.1`.
+The deployed frontend includes the resizable YouTube lesson workspace, screenshot
+attachments, alternate provider covers in Grid, and two Notes display fixes.
+
+All 931 tests passed locally and GitHub CI passed. Desktop and mobile Chromium
+smoke tests exercised the lesson flow using guest fixtures. The desktop capture
+check used Chromium's tab capture with controlled player content. The staging
+workflow's signed-in sync check was still running when the release was recorded.
+
+[PR #149](https://github.com/renx777/remonook/pull/149) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46838796593) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/46838832987).
+
 ### YouTube course and lesson views on web staging — 2 December 2026
 
 Web staging serves `feature/youtube-course-experience` at
