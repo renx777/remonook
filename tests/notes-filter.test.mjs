@@ -77,3 +77,12 @@ test('ordinary deck pages remain visible through focus changes without changing 
  assert.equal(outlineDestination(doc,'q2'),'study');
  assert.deepEqual(doc,before);
 });
+
+test('Notes home leaves leading empty spacers out of the view while retaining edits and attachments',async()=>{
+ const {visibleNotesHomeRoots}=await import('../src/notes-filter.mjs');
+ const doc={tables:{bullets:[bullet('empty'),bullet('image',{position:1}),bullet('note',{text:'A real note',position:2})],decks:[],media:[{bulletId:'image'}]},web:{}};
+ const catalog=noteCatalog(doc),roots=catalog.roots('notes');
+ assert.deepEqual(visibleNotesHomeRoots(doc,catalog.idx,roots,null),['image','note']);
+ assert.deepEqual(visibleNotesHomeRoots(doc,catalog.idx,roots,'empty'),['empty','image','note']);
+ assert.equal(doc.tables.bullets.length,3);
+});

@@ -59,6 +59,25 @@ export function filterRoots(doc,kind,scope=null,idx){return kind==='all'?null:no
 export function filterCounts(doc,scope=null){return noteCatalog(doc).counts(scope);}
 export function orderedNoteRoots(doc,scope=null){return noteCatalog(doc).roots('all',scope);}
 
+/** A bare leading spacer can be left in older workspaces. Preserve the row in storage. */
+export function visibleNotesHomeRoots(doc,idx,roots,editing){
+ const mediaOwners=new Set((doc.tables.media||[]).map(item=>item.bulletId));
+ const starred=new Set(doc.web?.starredNodes||[]);
+ const canvasRoots=new Set(Object.values(doc.web?.canvases||{}).map(canvas=>canvas?.rootId));
+ const common=new Set(['id','parentId','position','text','kind','collapsed','formatting','autoHighlight','listType','codeLanguage','taskState','dueDate','journalDate','blockStyle']);
+ let start=0;
+ for(;start<roots.length;start++){
+  const id=roots[start],node=idx.byId.get(id);
+  if(!node||id===editing||node.parentId!==null||node.text.trim()||node.formatting||node.collapsed||node.autoHighlight||
+    node.kind!=='NOTE'||node.codeLanguage||node.dueDate||node.journalDate||
+    node.listType&&node.listType!=='NONE'||node.taskState&&node.taskState!=='NONE'||
+    node.blockStyle&&node.blockStyle!=='paragraph'||starred.has(id)||canvasRoots.has(id)||
+    mediaOwners.has(id)||idx.children.get(id)?.length||
+    Object.entries(node).some(([key,value])=>!common.has(key)&&value!=null&&value!==''&&value!==false))break;
+ }
+ return start && start<roots.length ? roots.slice(start) : roots;
+}
+
 /** Rows for the given root bullets, each followed by its visible subtree. */
 export function rootRows(idx, rootIds, expand = false) {
   const out = [];

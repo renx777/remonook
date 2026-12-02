@@ -99,6 +99,7 @@ export function MovieSearch({id,compact=false}:{id:string;compact?:boolean}){
  const name=source?.name||(kind==='game'?'RAWG':'TMDB'),KindIcon=ICON[kind];
  // More than one usable source: a quick switch at the top of each sheet. The movie default lives in Settings.
  const switcher=usable.length>1&&source?<div className="rn-seg movie-source" role="group" aria-label={kind==='movie'?'Movie database':`${cap(k.noun)} source`}>{usable.map(s=><button type="button" key={s.id} aria-pressed={source.id===s.id} onClick={()=>choose(s)}>{s.name}</button>)}</div>:null;
+ const multipleCovers=usable.filter(item=>item.fields.some(field=>field.id==='poster')).length>1;
  const close=()=>{setSheet(null);if(kind==='movie')setPicked(null);};
  // A playlist imported from YouTube keeps its link, so new videos can be fetched later (append only).
  const playlistRef=kind==='video'&&collection?youtubeRef(String(noteTrait(ctx.doc,id,'YouTube')||'')):null,playlistId=playlistRef&&!playlistRef.video?playlistRef.list:'';
@@ -115,8 +116,8 @@ export function MovieSearch({id,compact=false}:{id:string;compact?:boolean}){
   {fetchError&&<span role="alert" className="movie-error">{fetchError}</span>}
   {!source&&!compact&&<button className="movie-link" onClick={openConnections}>{(NEEDS[kind]||NEEDS.movie!).title}</button>}
   {sheet==='add'&&<Sheet wide anchor={anchor.current} label={k.add} onClose={close}><div className="movie-sheet">{body(<AddItem key={source?.id} id={id} kind={kind} source={source!}/>)}</div></Sheet>}
-  {sheet==='update'&&<Sheet wide anchor={anchor.current} label={`Update ${k.nouns}`} onClose={close}><div className="movie-sheet">{body(<UpdateItems key={source?.id} id={id} kind={kind} source={source!} onDone={()=>setSheet(null)}/>)}</div></Sheet>}
-  {sheet==='match'&&<Sheet wide anchor={anchor.current} label={`Match ${k.noun}`} onClose={close}><div className="movie-sheet">{body(<MatchItem key={source?.id} id={id} kind={kind} source={source!} onDone={()=>setSheet(null)}/>)}</div></Sheet>}
+  {sheet==='update'&&<Sheet wide anchor={anchor.current} label={`Update ${k.nouns}`} onClose={close}><div className="movie-sheet">{body(<UpdateItems key={source?.id} id={id} kind={kind} source={source!} multipleCovers={multipleCovers} onDone={()=>setSheet(null)}/>)}</div></Sheet>}
+  {sheet==='match'&&<Sheet wide anchor={anchor.current} label={`Match ${k.noun}`} onClose={close}><div className="movie-sheet">{body(<MatchItem key={source?.id} id={id} kind={kind} source={source!} multipleCovers={multipleCovers} onDone={()=>setSheet(null)}/>)}</div></Sheet>}
  </section>;
 }
 
@@ -160,38 +161,43 @@ async function withList(row:Row,doc:any,source:Source,kind:Kind,lists:boolean,si
  try{const groups=await source.episodes(row.item.id,keyFor(source),signal),added=mergeList(doc,row.id,kind,groups).added;return {...row,groups,added,status:row.status==='current'&&added?'exact':row.status};}
  catch(e:any){if(e.name==='AbortError')throw e;return {...row,listError:e.message};}
 }
-async function lookup(doc:any,source:Source,kind:Kind,target:any,fields:string[],overwrite:boolean,lists:boolean,signal:AbortSignal):Promise<Row>{
+async function lookup(doc:any,source:Source,kind:Kind,target:any,fields:string[],overwrite:boolean,additionalCover:boolean,lists:boolean,signal:AbortSignal):Promise<Row>{
  const key=keyFor(source),base={id:target.id,text:target.text};
  try{
   const saved=savedLookupId(doc,target.id,source);
   let match:Item|null=null,confidence:Row['status']='exact',candidates:Item[]=[];
   if(saved)match=await source.details(saved,key,signal);
   else{const q=movieQuery(target,doc);if(!q.title||source.noTitleSearch)return {...base,status:'none'};const found=await source.search(q.title,'',key,signal);const r=bestMatch(found,q);candidates=r.candidates as Item[];if(!r.match)return {...base,status:r.confidence as Row['status'],candidates};confidence=r.confidence as Row['status'];match=source.id===igdb.id?r.match:await source.details(r.match.id,key,signal);}
-  const changes=planTraits(doc,target.id,source,match,fields,overwrite) as Change[];
+  const changes=planTraits(doc,target.id,source,match,fields,overwrite,additionalCover) as Change[];
   return withList({...base,status:changes.length?confidence:'current',item:match!,changes,candidates},doc,source,kind,lists,signal);
  }catch(e:any){if(e.name==='AbortError')throw e;return {...base,status:'error',error:e.message};}
 }
 
-function UpdateItems({id,kind,source,onDone}:{id:string;kind:Kind;source:Source;onDone:()=>void}){
+function UpdateItems({id,kind,source,onDone,multipleCovers}:{id:string;kind:Kind;source:Source;onDone:()=>void;multipleCovers:boolean}){
+ const [additionalCover,setAdditionalCover]=useState(false);
  const ctx=useContext(NoteMetadataContext)!,[fields,setFields]=useState(()=>fieldPrefs(kind,source)),[overwrite,setOverwrite]=useState(false),[lists,setLists]=useState(()=>listsOn(kind,source));
  const [rows,setRows]=useState<Row[]>([]),[picked,setPicked]=useState<Set<string>>(new Set()),[running,setRunning]=useState(false),[message,setMessage]=useState(''),abort=useRef<AbortController|null>(null);
  const targets=movieTargets(ctx.doc,id).slice(0,200),line=changeLine(source);
  useEffect(()=>()=>abort.current?.abort(),[]);
  const run=async()=>{abort.current?.abort();const c=new AbortController();abort.current=c;setRunning(true);setMessage('');setPicked(new Set());
   const out:Row[]=targets.map((t:any)=>({id:t.id,text:t.text,status:'checking'}));setRows([...out]);
-  let next=0;const worker=async()=>{while(next<targets.length&&!c.signal.aborted){const i=next++;try{out[i]=await lookup(ctx.doc,source,kind,targets[i],fields,overwrite,lists,c.signal);}catch{return;}setRows([...out]);if(out[i].status==='error'&&/rate limit|rejected|busy/i.test(out[i].error||'')){c.abort();setMessage(out[i].error||'');}}};
+  let next=0;const worker=async()=>{while(next<targets.length&&!c.signal.aborted){const i=next++;try{out[i]=await lookup(ctx.doc,source,kind,targets[i],fields,overwrite,additionalCover,lists,c.signal);}catch{return;}setRows([...out]);if(out[i].status==='error'&&/rate limit|rejected|busy/i.test(out[i].error||'')){c.abort();setMessage(out[i].error||'');}}};
   // Keyed APIs take three at a time; keyless ones are paced per host inside lookup-sources.
   await Promise.all(source.key?[worker(),worker(),worker()]:[worker(),worker()]);
   setPicked(new Set(out.filter(r=>r.status==='exact'&&(r.changes?.length||r.added)).map(r=>r.id)));
   setRows(out.filter(row=>row.status!=='checking'));
   setRunning(false);};
- const choose=async(row:Row,m:Item)=>{setRows(rs=>rs.map(r=>r.id===row.id?{...r,status:'checking'}:r));try{const full=source.id===igdb.id?m:await source.details(m.id,keyFor(source));const changes=planTraits(ctx.doc,row.id,source,full,fields,overwrite) as Change[];const next=await withList({...row,status:changes.length?'exact':'current',item:full,changes},ctx.doc,source,kind,lists);setRows(rs=>rs.map(r=>r.id===row.id?next:r));if(changes.length||next.added)setPicked(p=>new Set(p).add(row.id));}catch(e:any){setRows(rs=>rs.map(r=>r.id===row.id?{...r,status:'error',error:e.message}:r));}};
+ const choose=async(row:Row,m:Item)=>{setRows(rs=>rs.map(r=>r.id===row.id?{...r,status:'checking'}:r));try{const full=source.id===igdb.id?m:await source.details(m.id,keyFor(source));const changes=planTraits(ctx.doc,row.id,source,full,fields,overwrite,additionalCover) as Change[];const next=await withList({...row,status:changes.length?'exact':'current',item:full,changes},ctx.doc,source,kind,lists);setRows(rs=>rs.map(r=>r.id===row.id?next:r));if(changes.length||next.added)setPicked(p=>new Set(p).add(row.id));}catch(e:any){setRows(rs=>rs.map(r=>r.id===row.id?{...r,status:'error',error:e.message}:r));}};
  const apply=async()=>{const chosen=rows.filter(r=>picked.has(r.id)&&(r.changes?.length||r.added)),plans=chosen.map(r=>({id:r.id,text:r.text,changes:r.changes||[]}));try{await ctx.save!(d=>chosen.reduce((doc,r)=>r.groups?.length?mergeList(doc,r.id,kind,r.groups).doc:doc,applyMoviePlans(d,plans)));setMessage(`Updated ${count(chosen.length,kind)}. Undo is available.`);setRows([]);setPicked(new Set());}catch(e:any){setMessage(e.message);}};
  const done=rows.filter(r=>r.status!=='checking').length,counts=rows.reduce((a:any,r)=>{a[r.status]=(a[r.status]||0)+1;return a;},{});
  return <>
   <h2>Update {count(targets.length,kind)}</h2>
   {!rows.length&&<><p className="movie-muted">Fills Traits from {source.name}. Notes matched before use their saved link, so they always find the same {KINDS[kind].noun}.</p>
-   {source.id===igdb.id&&<button type="button" className="movie-btn" onClick={()=>{setFields(['poster']);setOverwrite(true);}}>Replace cover only</button>}
+   {source.id===igdb.id&&<button type="button" className="movie-btn" onClick={()=>{setFields(['poster']);setAdditionalCover(false);setOverwrite(true);}}>Replace cover only</button>}
+   {multipleCovers&&source.fields.some(field=>field.id==='poster')&&<label className="movie-remember">
+     <input type="checkbox" checked={additionalCover} onChange={event=>{setAdditionalCover(event.target.checked);if(event.target.checked&&!fields.includes('poster'))setFields([...fields,'poster']);}}/>
+     Keep {source.name} artwork as an additional cover
+   </label>}
    <FieldChips kind={kind} source={source} fields={fields} onChange={setFields}/>
    <label className="movie-remember"><input type="checkbox" checked={overwrite} onChange={e=>setOverwrite(e.target.checked)}/>Replace values that are already filled</label>
    <ListToggle kind={kind} source={source} value={lists} onChange={setLists}/>
@@ -209,12 +215,13 @@ function UpdateItems({id,kind,source,onDone}:{id:string;kind:Kind;source:Source;
  </>;
 }
 
-function MatchItem({id,kind,source,onDone}:{id:string;kind:Kind;source:Source;onDone:()=>void}){
+function MatchItem({id,kind,source,onDone,multipleCovers}:{id:string;kind:Kind;source:Source;onDone:()=>void;multipleCovers:boolean}){
+ const [additionalCover,setAdditionalCover]=useState(false);
  const ctx=useContext(NoteMetadataContext)!,node=ctx.doc.tables.bullets.find(n=>n.id===id)!,initial=movieQuery(node,ctx.doc);
  const [query,setQuery]=useState(initial.title),[year,setYear]=useState(initial.year),[fields,setFields]=useState(()=>fieldPrefs(kind,source)),[overwrite,setOverwrite]=useState(true),[lists,setLists]=useState(()=>listsOn(kind,source)),[groups,setGroups]=useState<Group[]|null>(null);
  const [chosen,setChosen]=useState<Item|null>(null),[error,setError]=useState(''),[saving,setSaving]=useState(false);
  const submit=useSubmitted(source,query),{results,busy,error:searchError}=useSearch(source,kind,submit.query,year);
- const changes=chosen?planTraits(ctx.doc,id,source,chosen,fields,overwrite) as Change[]:[],added=chosen&&lists&&groups?mergeList(ctx.doc,id,kind,groups).added:0,total=changes.length+added+(chosen&&source.afterCreate&&chosen.playlist?1:0);
+ const changes=chosen?planTraits(ctx.doc,id,source,chosen,fields,overwrite,additionalCover) as Change[]:[],added=chosen&&lists&&groups?mergeList(ctx.doc,id,kind,groups).added:0,total=changes.length+added+(chosen&&source.afterCreate&&chosen.playlist?1:0);
  // Load the list once a match is chosen (or the toggle is turned on afterwards).
  useEffect(()=>{if(!chosen||!lists||!source.episodes||groups)return;let live=true;source.episodes(chosen.id,keyFor(source)).then(g=>{if(live)setGroups(g);}).catch(e=>{if(live)setError(`The ${listName(kind)} could not be loaded: ${e.message}`);});return ()=>{live=false;};},[chosen,lists]);
  const pick=async(m:Item)=>{setError('');setGroups(null);try{setChosen(source.id===igdb.id?m:await source.details(m.id,keyFor(source)));}catch(e:any){setError(e.message);}};
@@ -229,7 +236,11 @@ function MatchItem({id,kind,source,onDone}:{id:string;kind:Kind;source:Source;on
    <ul className="movie-results" aria-busy={busy}>{results.map(m=><li key={m.id}><Thumb kind={kind} src={m.poster}/><span className="movie-result-text"><b>{m.title}</b><small>{meta(m)}</small></span><button className="movie-btn" onClick={()=>void pick(m)}>Choose</button></li>)}</ul>
   </>:<>
    <div className="movie-chosen"><Thumb kind={kind} src={chosen.poster} size={56}/><span><b>{chosen.title}{chosen.year?` (${chosen.year})`:''}</b><small>{[who,chosen.genres,chosen.runtime||chosen.format].filter(Boolean).join(' · ')}</small><button className="movie-link" onClick={()=>setChosen(null)}>Choose another</button></span></div>
-   {source.id===igdb.id&&<button type="button" className="movie-btn" onClick={()=>{setFields(['poster']);setOverwrite(true);}}>Replace cover only</button>}
+   {source.id===igdb.id&&<button type="button" className="movie-btn" onClick={()=>{setFields(['poster']);setAdditionalCover(false);setOverwrite(true);}}>Replace cover only</button>}
+   {multipleCovers&&source.fields.some(field=>field.id==='poster')&&<label className="movie-remember">
+     <input type="checkbox" checked={additionalCover} onChange={event=>{setAdditionalCover(event.target.checked);if(event.target.checked&&!fields.includes('poster'))setFields([...fields,'poster']);}}/>
+     Keep {source.name} artwork as an additional cover
+   </label>}
    <FieldChips kind={kind} source={source} fields={fields} onChange={setFields}/>
    <label className="movie-remember"><input type="checkbox" checked={overwrite} onChange={e=>setOverwrite(e.target.checked)}/>Replace values that are already filled</label>
    <ListToggle kind={kind} source={source} value={lists} onChange={setLists}/>

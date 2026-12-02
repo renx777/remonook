@@ -160,6 +160,13 @@ export const shownTraits=(view,keys)=>view.fields?view.fields:keys.slice(0,6);
 export function traitCover(doc,id,choice='auto',idx){if(choice==='none')return null;const all=noteTraits(doc,id,idx).filter(t=>!t.duplicate&&isUrl(t.value));
  if(choice!=='auto')return all.find(t=>t.key.toLocaleLowerCase()===choice.toLocaleLowerCase())?.value||null;
  return (all.find(t=>/cover|poster|image|thumbnail|artwork|photo|picture/i.test(t.key))||all.find(t=>/\.(png|jpe?g|gif|webp|avif|svg)(\?|#|$)/i.test(t.value)))?.value||null;}
+/** Explicit alternatives saved as provider-labelled cover Traits. */
+export function alternateTraitCovers(doc,id){
+ return noteTraits(doc,id).flatMap(trait=>{
+  const provider=/^Cover \(([^)]+)\)$/i.exec(trait.key)?.[1];
+  return provider&&!trait.duplicate&&isUrl(trait.value)?[{provider,url:trait.value}]:[];
+ });
+}
 /** True for bullets inside a Traits bullet. */
 export function insideTraits(doc,id){const idx=snapshotIndex(doc.tables.bullets);let n=idx.byId.get(id),guard=0;while(n&&guard++<200){if(isTraitsBlock(n))return true;n=idx.byId.get(n.parentId);}return false;}
 

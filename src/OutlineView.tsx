@@ -1,4 +1,4 @@
-import {YoutubeLesson} from './YoutubeLesson';
+import {YoutubeLesson,YoutubeLessonPlayer} from './YoutubeLesson';
 import {youtubeRef} from './youtube.mjs';
 import {kindFromTags} from './lookup-sources.mjs';
 import {SuperEye,SuperFields,useHiddenSuperTraits} from './Supertags';
@@ -116,6 +116,10 @@ function OutlineCanvas(p:Props){
   const matches=useMemo(()=>{if(!p.search.trim())return ()=>true;const hidden=traitBulletIds(p.nodes),words=traitTextByNote(p.nodes);const m=searchMatcher(p.nodes,p.media,times,Date.now(),n=>words.get(n.mirrorSourceId||n.id)||'');return (n:Node,q:string)=>!hidden.has(n.id)&&m(n,q);},[p.nodes,p.media,times,p.search,galleryContext?.doc.web.noteProperties,galleryContext?.doc.web.nookTraits]);
   const readingSize = p.readingSize || 16,
     rowHeight = readingSize * 1.5 + 4;
+  const [playerOpen,setPlayerOpen]=useState(false);
+  const [videoShare,setVideoShare]=useState(44);
+  const studyArea=useRef<HTMLDivElement>(null);
+  const resizeVideo=(share:number)=>setVideoShare(Math.min(65,Math.max(30,Math.round(share))));
   const [showLessonTraits,setShowLessonTraits]=useState(false);
   const idx = useMemo(() => snapshotIndex(p.nodes), [p.nodes]);
   const scopedNode = p.scope ? idx.byId.get(p.scope) : null;
@@ -722,7 +726,7 @@ function OutlineCanvas(p:Props){
     <div className="note-tools-row"><CitationTools key={"sources-"+scopedNode.id} id={scopedNode.id}/><NoteHistory key={"history-"+scopedNode.id} id={scopedNode.id}/></div>
     <BulletCollection parentId={scopedNode.id} doc={galleryContext.doc} nodes={rs.filter(row=>row.bullet.parentId===p.scope).map(row=>row.bullet)} mode={viewMode} assets={p.assets} onOpen={p.onZoom} onAdd={p.disabled||!p.onAdd?undefined:()=>p.onAdd?.(p.scope)} extras={<>{viewsTagged&&<BulletViewSwitch compact value={viewMode} disabled={p.disabled} onChange={view=>p.onCommand('view:'+view,scopedNode.id,0,0)}/>}<MovieSearch key={scopedNode.id} id={scopedNode.id} compact/></>}/>
   </section>;
-  return (
+  const outline = (
     <div
       ref={scroller}
       className={"outline-scroll" + (!p.hideTitle && !scopedNode ? " is-root" : "")}
@@ -733,7 +737,7 @@ function OutlineCanvas(p:Props){
         renderedTop.current = top;
         setView((v) => ({ ...v, top }));
       }}
-      aria-label="Outline"
+      aria-label={playerOpen&&lessonHref?"Notes":"Outline"}
       role="region"
     >
       <div
@@ -766,7 +770,7 @@ function OutlineCanvas(p:Props){
         onClick={(e) => {
           if (didDragSelect.current) return;
           if (
-            !rs.length &&
+            !!p.scope && !rs.length &&
             (e.target === e.currentTarget ||
               (e.target as HTMLElement).classList.contains("zoomed-empty-screen-hint"))
           ) {
@@ -806,7 +810,7 @@ function OutlineCanvas(p:Props){
             <SuperEye id={scopedNode.id}/>
             </div>
             <SuperFields id={scopedNode.id}/>
-            {lessonHref&&scopeId&&<YoutubeLesson id={scopeId} href={lessonHref} assets={p.assets} showTraits={showTraits} hasTraits={lessonTraits.size>0} onToggleTraits={()=>{if(p.editing&&lessonTraits.has(p.editing))p.onEdit(null);setShowLessonTraits(!showTraits);}}/>}
+            {lessonHref&&scopeId&&<YoutubeLesson id={scopeId} playerOpen={playerOpen} onTogglePlayer={()=>setPlayerOpen(!playerOpen)} showTraits={showTraits} hasTraits={lessonTraits.size>0} onToggleTraits={()=>{if(p.editing&&lessonTraits.has(p.editing))p.onEdit(null);setShowLessonTraits(!showTraits);}}/>}
             <div className="note-tools-row"><CitationTools key={"sources-"+scopedNode.id} id={scopedNode.id}/><NoteHistory key={"history-"+scopedNode.id} id={scopedNode.id}/></div>{viewsTagged?<div className="collection-bar is-outline"><div className="collection-bar-left"><span className="collection-count">{(()=>{const n=rs.filter(row=>row.bullet.parentId===p.scope&&!isTraitsBlock(row.bullet)).length;return n+(n===1?' item':' items');})()}</span></div><div className="collection-bar-actions"><BulletViewSwitch compact value={viewMode} disabled={p.disabled} onChange={view=>p.onCommand('view:'+view,scopedNode.id,0,0)}/><MovieSearch key={scopedNode.id} id={scopedNode.id} compact/></div></div>:lessonHref?<details className="youtube-lesson-source"><summary>Video source</summary><MovieSearch key={scopedNode.id} id={scopedNode.id}/></details>:<MovieSearch key={scopedNode.id} id={scopedNode.id}/>}
             {viewMode!=='outline'&&p.editing&&<div className="collection-editing-hint">Editing in outline<button type="button" onClick={()=>p.onEdit(null)}>Return to {viewMode==='list'?'compact list':viewMode}</button></div>}
           </div>
@@ -1293,4 +1297,23 @@ function OutlineCanvas(p:Props){
       )}
     </div>
   );
+  if(!lessonHref||!scopeId||p.hideTitle)return outline;
+  return <div ref={studyArea} className={'youtube-study-workspace'+(playerOpen?' is-open':'')} style={{'--video-share':videoShare+'%'} as React.CSSProperties}>
+    {playerOpen&&<YoutubeLessonPlayer key={lessonHref} id={scopeId} href={lessonHref} assets={p.assets}/>}
+    {playerOpen&&<div className="youtube-study-divider" role="separator" aria-label="Resize video pane" aria-orientation="vertical"
+      tabIndex={0} aria-valuemin={30} aria-valuemax={65} aria-valuenow={videoShare}
+      onPointerDown={event=>{if(event.button===0){event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);}}}
+      onPointerMove={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId))return;
+        const rect=studyArea.current?.getBoundingClientRect();
+        if(rect?.width)resizeVideo((event.clientX-rect.left)/rect.width*100);
+      }}
+      onKeyDown={event=>{
+        const adjustments:Record<string,number>={ArrowLeft:videoShare-3,ArrowRight:videoShare+3,Home:30,End:65};
+        if(!(event.key in adjustments))return;
+        event.preventDefault();event.stopPropagation();resizeVideo(adjustments[event.key]);
+      }}
+    ><span/></div>}
+    {outline}
+  </div>;
+
 }

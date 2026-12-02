@@ -110,3 +110,17 @@ test('Last.fm: album ids follow the page address; tags skip years and personal l
  assert.deepEqual(sourcesFor('album').map(x=>x.id),['musicbrainz','lastfm']);
  assert.equal(kindFromTags('Backlog #GameSearch'),'game');assert.equal(kindFromRecipe('podcast'),'podcast');
 });
+
+test('additional provider covers keep the primary cover and stay individually addressable',async()=>{
+ const {alternateTraitCovers}=await import('../src/traits-block.mjs');
+ let doc=empty();
+ doc={...doc,tables:{...doc.tables,bullets:[bullet('shelf',{text:'Movies #MovieSearch'})]}};
+ const title='Arrival',original='https://example.com/original.jpg',alternative='https://example.com/alternative.jpg';
+ const item=createLookupNote(doc,'shelf',sourceById('tmdb'),{title,poster:original},['poster']);
+ const changes=planTraits(item.doc,item.id,sourceById('omdb'),{title,poster:alternative},['poster'],false,true);
+ assert.deepEqual(changes,[{key:'Cover (OMDb)',before:'',after:alternative}]);
+ const {applyMoviePlans}=await import('../src/movie-search.mjs');
+ const result=applyMoviePlans(item.doc,[{id:item.id,text:title,changes}]);
+ assert.equal(noteTrait(result,item.id,'Cover'),original);
+ assert.deepEqual(alternateTraitCovers(result,item.id),[{provider:'OMDb',url:alternative}]);
+});
