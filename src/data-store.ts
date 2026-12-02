@@ -146,6 +146,7 @@ export function tableManifest(doc: Workspace) {
 }
 export function androidBlockers(doc: Workspace) {
   const reasons = [];
+  if(doc.web.pinboard)reasons.push("Pinboard presentation requires a full web backup");
   if(doc.tables.bullets.some(n=>TASK_FIELDS.some(key=>n[key]!=null)))reasons.push('Task planning requires a full web backup; legacy Android exports cannot retain it');
   if(doc.web.androidShareReceipts)reasons.push("Incoming share receipts require a full web backup");
   if(doc.web.widgetReviewRecoveries||doc.tables.review_logs.some(log=>log.widgetEventId))reasons.push("Widget review receipts require a full web backup");
@@ -619,6 +620,7 @@ export async function parseArchive(
     ...b,
     collapsed: !!b.collapsed,
     autoHighlight: !!b.autoHighlight,
+    ...((b.traitsBlock===0||b.traitsBlock===1)?{traitsBlock:!!b.traitsBlock}:{}),
   }));
   validate(doc.tables.bullets);
   validateMirrors(doc.tables.bullets);

@@ -410,3 +410,84 @@ test assumed Notes returned to the root; the test now uses the My notes breadcru
 explicitly and preserves its original citation assertions. Desktop/light and
 phone/dark review/citation checks and desktop/phone-width navigation checks passed.
 See ENVIRONMENTS.md for the deployed commit, Worker version and workflow links.
+
+## First Calendar and Dashboard opening — 1 December 2026
+
+This follow-up resumes only the first two items in PERFORMANCE-BACKLOG.md.
+The comparison uses packaged staging bundles, a fresh isolated guest context,
+6,000 ordinary notes, 80 tags and 365 saved daily pages, Chromium at 1440 × 1000,
+4× CPU throttling and blocked service workers. The baseline is `716c0cf`, the
+Supertags release-record commit; its application is the staging release
+`07e48d6`. The baseline is built separately with the same dependencies and
+staging configuration. No signed-in notes are read or changed.
+
+`VIEW_CONTENT_READY=1` extends `scripts/e2e-view-performance.mjs` to wait for
+the Calendar timeline and all five default Dashboard widgets, then the next
+animation frame. It captures a CPU profile for every navigation in `/tmp`.
+The original shell-only measurement remains available, so historical numbers
+are not silently redefined. Content-ready numbers must not be compared with
+previous shell-only numbers. These are controlled navigation timings, not INP
+or a physical-device guarantee; the localhost comparison does not simulate WAN
+latency or a first-ever uncached application installation.
+
+The profiles found synchronous layout caused by reading the outgoing outline's
+scroll position during React's deletion commit, repeated daily-note indexing,
+and Dashboard measuring/correcting a guessed initial desktop grid width. Cold
+lazy-view fallback scheduling also added waiting time.
+
+Changes:
+
+- Track outline scrolling while mounted, save the cached position on unmount,
+  and avoid redundant writes of zero or an already-restored position. Preserve
+  the remembered anchor, row measurements, account isolation and search resets.
+- Calendar shares the immutable snapshot index, builds an attachment-ID set once
+  for date markers and retains its temporary empty-day projection across renders.
+  Draft materialization, undo and persistence use the existing mutation path.
+- Dashboard waits for ResizeObserver's real content-box width before mounting
+  its grid. It never mounts desktop widgets at a guessed width on a phone.
+  Browsers without ResizeObserver retain the measured-width/resize fallback.
+- Desktop and mobile Calendar/Dashboard navigation uses a React transition with
+  a persistent page Suspense boundary. The current page stays visible while
+  the requested module loads, without keeping hidden pages or widget timers
+  mounted. A later navigation wins over an earlier module finishing late.
+
+Acceptance covers actual widget readiness, capture draft/DOM continuity while
+resizing and entering/leaving layout editing, outline/dashboard scroll, branch
+and collection-search restoration, and deliberately delayed first module loading
+followed by a newer navigation. Existing calendar planning checks exercise
+editing, timeline movement/resizing and undo on desktop and emulated phone.
+
+Final desktop medians of three fresh-context runs:
+
+| Destination | Before, ms | After, ms |
+| --- | ---: | ---: |
+| First Calendar | 517.1 | 451.9 |
+| First Dashboard | 462.8 | 234.6 |
+| First return to Notes | 273.1 | 270.8 |
+| Repeat Calendar | 213.3 | 166.2 |
+| Repeat Dashboard | 120.2 | 116.6 |
+| Repeat Notes | 203.4 | 200.5 |
+
+First Calendar improved by 13% and first Dashboard by 49% in these samples.
+Startup was 1,362.2 → 1,399.4 ms; this change does not claim a startup gain.
+Cold timings still vary: Calendar after ranged from 330.7–511.6 ms and Dashboard
+from 204.8–514.4 ms. These results do not establish a hard latency budget.
+
+One separate phone-layout sample (390 × 844, same 4× throttle) measured first
+Calendar 526.5 → 383.2 ms and first Dashboard 463.1 → 231.7 ms. This is browser
+emulation, not a real Android measurement. [Raw samples](performance/cold-views-2026-12-01.json).
+
+Validation: full suite **908/908**, type check and packaged staging build passed.
+The content-ready and extended state/loading acceptance passed on desktop and
+emulated phone, as did calendar planning and large-note editing on both layouts.
+No schema, sync protocol, durable outbox, account data or native widget code changes.
+
+Reproduce against a locally served staging build:
+
+```sh
+VIEW_URL=http://127.0.0.1:5200 VIEW_CONTENT_READY=1 VIEW_ACCEPTANCE=1 \
+  CHROMIUM_PATH=/usr/bin/chromium node scripts/e2e-view-performance.mjs
+```
+
+Use `VIEW_PHONE=1` for phone layout and `VIEW_LABEL` for distinct CPU-profile
+filenames. Run timing comparisons without other builds/tests running.

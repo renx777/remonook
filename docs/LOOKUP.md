@@ -14,7 +14,7 @@ A collection gets lookups from a tag on its bullet or from its Trait recipe (Con
 | Albums | `#MusicSearch` | Albums | MusicBrainz + Cover Art Archive (no key), or Last.fm (your key) |
 | Anime | `#AnimeSearch` | Anime | AniList (no key) |
 | Manga | `#MangaSearch` | Manga | AniList (no key) |
-| Games | `#GameSearch` | Games | RAWG (your key) |
+| Games | `#GameSearch` | Games | IGDB (signed-in staging) or RAWG (your key) |
 | Podcasts | `#PodcastSearch` | Podcasts | Apple Podcasts (no key), or Podcast Index (your key and secret) |
 | YouTube | `#YouTubeSearch` | Video | YouTube videos or YouTube playlists, through RemoNook's server (sign-in; see [YOUTUBE.md](YOUTUBE.md)) |
 
@@ -108,4 +108,9 @@ The same as movies: saved link first; then title (also alternate titles, such as
 - Tests: `tests/lookup-sources.test.mjs` (recorded responses) and `scripts/e2e-lookups.mjs` (mocked APIs, desktop and phone).
 - Lists: `episodes(id)` on each source returns groups; `src/lookup-progress.mjs` merges them, counts progress (`syncListProgress` runs in `commit` in `src/main.tsx`) and hides list items from `taskCatalog`.
 - Keys are tested by `testProviderKey` in the same file; Connections rows are in `src/MovieConnections.tsx`.
-- Next sources (Wave 3: IGDB, Comic Vine, Discogs, BoardGameGeek) need native fetch or an owner-approved Worker proxy; see docs/CONTENT-SOURCES-RD.md.
+- IGDB runs through the staging sync Worker with `IGDB_CLIENT_ID` and
+  `IGDB_CLIENT_SECRET` as encrypted secrets. Signed-in staging users can select
+  IGDB in **Add game**, **Match**, or **Update**. **Replace cover only** limits a
+  reviewed update to the existing Cover or Poster trait. RAWG remains available
+  with a device-local key.
+- Comic Vine, Discogs and BoardGameGeek are future sources.

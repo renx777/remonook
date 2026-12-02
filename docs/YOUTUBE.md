@@ -27,6 +27,8 @@ Collections, search, and the AI-app tools (`set_traits`, `create_collection` wit
    - **Add N chapters** adds the video's chapters (`0:00 Intro`, …) as child bullets you can write under.
      They are plain text, so each chapter doesn't become another player. The card's **Chapters** list
      links to each moment.
+   - An imported lesson shows **Watch & take notes**, a status selector, and a
+     collapsed **Traits** section. The video player loads when you open it.
 2. **A YouTube collection.** Tag a bullet `#views #YouTubeSearch` (or use the `video` recipe).
    - **Add video** pastes a link (instant, almost free) or searches. A search runs when you press Enter,
      because each search uses part of the shared daily allowance.
@@ -34,11 +36,13 @@ Collections, search, and the AI-app tools (`set_traits`, `create_collection` wit
      have a YouTube link. It never searches by title and never touches Status.
 3. **Playlists and courses.** In **Add video**, switch to **YouTube playlists** and paste a playlist link
    or search. Alternatively, on a playlist link's card, choose **Import as collection**.
-   - The playlist becomes its own `#views` collection: Table layout, the `video` recipe, one item per
+   - The playlist becomes its own `#views` collection: Compact list layout, the `video` recipe, one item per
      video, and saved views **To watch** and **Short ones** (under 15 minutes).
    - The playlist keeps Channel, Videos, its YouTube link and **Watched: 3/24**. The count follows its
      items' Status (Watched, Done or Finished).
-   - **Get new videos** appends videos added to the playlist since (matched by link). Edited items are
+   - **Start course** opens the first unwatched lesson. **Mark watched** on a list row
+     updates the existing Status Trait and course progress.
+   - **Check for new lessons** appends videos added to the playlist since (matched by link). Edited items are
      never rewritten.
    - Inside a parent collection, an imported playlist lists like any item, with its Traits. Other
      sub-collections stay hidden, as before.

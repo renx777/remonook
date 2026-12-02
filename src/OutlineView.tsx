@@ -1,3 +1,7 @@
+import {YoutubeLesson,YoutubeLessonPlayer} from './YoutubeLesson';
+import {youtubeRef} from './youtube.mjs';
+import {kindFromTags} from './lookup-sources.mjs';
+import {SuperEye,SuperFields,useHiddenSuperTraits} from './Supertags';
 import {ViewMemoryContext} from './ViewMemory';
 import {revealOutlineCaret,editingScrollTop} from './outline-caret.mjs';
 import {viewportRows} from './outline-viewport.mjs';
@@ -5,7 +9,7 @@ import {CitationTools} from './CitationTools';
 import {NoteHistory} from './HistoryPortability';
 import {MovieSearch} from './MovieSearch';
 // Property bullets ("Cover: https://…" under a Traits bullet) stay one plain line: no link cards.
-import {isTraitsBlock,parseTraitRow,traitBulletIds,traitTextByNote} from './traits-block.mjs';
+import {isTraitsBlock,parseTraitRow,noteTrait,traitBulletIds,traitTextByNote} from './traits-block.mjs';
 import {droppedImage,mayDropImage} from './image-drop';
 import {BulletCollection,BulletViewSwitch} from './BulletCollection';
 import {bulletView} from './bullet-views.mjs';
@@ -36,6 +40,7 @@ import {searchMatcher} from "./search.mjs";
 import { readerSelection } from "./outline-selection";
 import { bulletColorOf } from "./BulletColors";
 type Props = {
+  forceOutline?:boolean;
   positionKey?:string;
   hideTitle?: boolean;
   /** Size the canvas to its rows so a parent page can scroll it (short outlines only). */
@@ -98,6 +103,7 @@ function OutlineCanvas(p:Props){
   const {times}=useContext(SearchContext);
   const tagSettings=useContext(TagSettingsContext);
   const music=useMusic(),galleryContext=useContext(GalleryContext);
+  const hiddenSuperTraits=useHiddenSuperTraits(p.nodes);
   const badges=useMemo(()=>branchMedia(p.nodes,p.media),[p.nodes,p.media]);
   const mindmapBadges=useMemo(()=>{
     const parents=new Map(p.nodes.map(n=>[n.id,n.parentId])),result=new Map<string,[string,number]>();
@@ -110,8 +116,24 @@ function OutlineCanvas(p:Props){
   const matches=useMemo(()=>{if(!p.search.trim())return ()=>true;const hidden=traitBulletIds(p.nodes),words=traitTextByNote(p.nodes);const m=searchMatcher(p.nodes,p.media,times,Date.now(),n=>words.get(n.mirrorSourceId||n.id)||'');return (n:Node,q:string)=>!hidden.has(n.id)&&m(n,q);},[p.nodes,p.media,times,p.search,galleryContext?.doc.web.noteProperties,galleryContext?.doc.web.nookTraits]);
   const readingSize = p.readingSize || 16,
     rowHeight = readingSize * 1.5 + 4;
-  const idx = useMemo(() => snapshotIndex(p.nodes), [p.nodes]),
-    ordinals = useMemo(() => {
+  const [playerOpen,setPlayerOpen]=useState(false);
+  const [videoShare,setVideoShare]=useState(44);
+  const studyArea=useRef<HTMLDivElement>(null);
+  const resizeVideo=(share:number)=>setVideoShare(Math.min(65,Math.max(30,Math.round(share))));
+  const [showLessonTraits,setShowLessonTraits]=useState(false);
+  const idx = useMemo(() => snapshotIndex(p.nodes), [p.nodes]);
+  const scopedNode = p.scope ? idx.byId.get(p.scope) : null;
+  const scopeId=scopedNode?.mirrorSourceId||scopedNode?.id;
+  const doc=galleryContext?.doc;
+  const youtubeHref=doc&&scopeId?String(noteTrait(doc,scopeId,'YouTube')||''):'';
+  const lessonHref=youtubeRef(youtubeHref)?.video&&/^https:\/\//.test(youtubeHref)?youtubeHref:'';
+  const videoTitle=!!lessonHref||!!(doc&&scopeId&&(youtubeRef(youtubeHref)?.list||kindFromTags(scopedNode?.text)==='video'));
+  const lessonTraits=useMemo(()=>{
+    if(!lessonHref||!p.scope)return new Set<string>();
+    return new Set<string>((idx.children.get(p.scope)||[]).filter(isTraitsBlock).flatMap((node:Node)=>[...descendants(p.nodes,node.id)]));
+  },[idx,p.nodes,p.scope,lessonHref]);
+  const showTraits=showLessonTraits||!!p.editing&&lessonTraits.has(p.editing);
+  const ordinals = useMemo(() => {
       const numbers = new Map<string, number>();
       for (const siblings of idx.children.values()) {
         let ordinal = 0;
@@ -128,7 +150,7 @@ function OutlineCanvas(p:Props){
             if (row.depth <= completion.depth) completion.depth = -1;
             const hidden = !p.showCompleted && !/(?:^|\s)is:complete(?:\s|$)/i.test(p.search) && (row.bullet.taskState === "DONE" || completion.depth >= 0);
             if (hidden && completion.depth < 0) completion.depth = row.depth;
-            return !p.excludedIds?.has(row.bullet.id)&&(!hidden || row.bullet.id === p.editing);
+            return (showTraits||!lessonTraits.has(row.bullet.id))&&!hiddenSuperTraits.has(row.bullet.id)&&!p.excludedIds?.has(row.bullet.id)&&(!hidden || row.bullet.id === p.editing);
           });
         const query = p.search.trim().toLowerCase();
         if (!query) return available;
@@ -143,10 +165,10 @@ function OutlineCanvas(p:Props){
         }
         return available.filter((row: any) => keep.has(row.bullet.id));
       },
-      [idx, p.scope, p.search, p.showCompleted, p.editing,matches,p.rootIds,p.excludedIds],
+      [idx, p.scope, p.search, p.showCompleted, p.editing,matches,p.rootIds,p.excludedIds,hiddenSuperTraits,lessonTraits,showTraits],
     );
   // Collection layouts require #views explicitly.
-  const viewsTagged=!!p.scope&&hasTag(String(idx.byId.get(p.scope)?.text||''),'views');
+  const viewsTagged=!p.forceOutline&&!!p.scope&&hasTag(String(idx.byId.get(p.scope)?.text||''),'views');
   const viewMode=viewsTagged&&galleryContext?bulletView(galleryContext.doc,p.scope!):'outline';
   const collectionActive=viewMode!=='outline'&&!p.search&&!p.editing;
   // Publish the complete filtered outline, not just the virtualised viewport.
@@ -245,7 +267,6 @@ function OutlineCanvas(p:Props){
     heights.current.clear();
   }
   const [headerHeight,setHeaderHeight]=useState(44);
-  const scopedNode = p.scope ? idx.byId.get(p.scope) : null;
   const headingElement=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{const el=headingElement.current;if(!el)return;const update=()=>{const height=el.getBoundingClientRect().height;if(height>0)setHeaderHeight(value=>Math.abs(value-height)>1?height:value);};update();const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(update);observer?.observe(el);return()=>observer?.disconnect();},[p.scope,collectionActive]);
   const layout = useMemo(() => {
@@ -276,11 +297,15 @@ function OutlineCanvas(p:Props){
     });
   }, [rs, view.width, measure, mediaByNode, scopedNode, headerHeight, readingSize, p.hideTitle]);
   const measuredBaseline=useRef(idx.byId);
+  const lastScrollTop=useRef(restored.current?.search===p.search?restored.current.top:0);
+  // Capture scroll events while mounted, before React removes sibling DOM. Reading
+  // scrollTop during unmount otherwise forces layout in the destination commit.
+  useLayoutEffect(()=>{const el=scroller.current;if(!el)return;const save=()=>{lastScrollTop.current=el.scrollTop;};el.addEventListener('scroll',save);return()=>el.removeEventListener('scroll',save);},[collectionActive]);
   const remembered=useRef({view,search:p.search,layout,size:readingSize});
   remembered.current={view,search:p.search,layout,size:readingSize};
   useLayoutEffect(()=>()=>{
     const current=remembered.current;
-    const top=scroller.current?.scrollTop||0,anchor=current.layout.find(row=>row.top+row.height>top);
+    const top=lastScrollTop.current,anchor=current.layout.find(row=>row.top+row.height>top);
     memory?.set(memoryKey,{view:current.view,search:current.search,size:current.size,top,anchor:anchor?{id:anchor.bullet.id,offset:top-anchor.top}:null,rows:[...heights.current].map(([id,height])=>[id,measuredBaseline.current.get(id),height])});
   },[]);
   const nextTop = layout.length
@@ -289,7 +314,7 @@ function OutlineCanvas(p:Props){
   const total = nextTop + rowHeight;
   const previousSize=useRef(readingSize);
   useEffect(() => { if(previousSize.current===readingSize)return;previousSize.current=readingSize;heights.current.clear();setMeasure(value=>value+1); }, [readingSize]);
-  useLayoutEffect(()=>{if(scroller.current&&restored.current?.search===p.search){const saved=restored.current,anchor=layout.find(row=>row.bullet.id===saved.anchor?.id),top=anchor?anchor.top+saved.anchor.offset:saved.top;saved.top=top;scroller.current.scrollTop=top;setView(v=>({...v,top}));}},[]);
+  useLayoutEffect(()=>{if(scroller.current&&restored.current?.search===p.search){const saved=restored.current,anchor=layout.find(row=>row.bullet.id===saved.anchor?.id),top=anchor?anchor.top+saved.anchor.offset:saved.top;saved.top=top;lastScrollTop.current=top;if(top)scroller.current.scrollTop=top;setView(v=>v.top===top?v:{...v,top});}},[]);
   // Keep a buffered window until the viewport approaches its edge. Native scrolling
   // continues every frame without reconciling the entire row tree for every pixel.
   const renderedTop = useRef(view.top);
@@ -378,9 +403,12 @@ function OutlineCanvas(p:Props){
     window.visualViewport?.addEventListener('resize',resized);
     return()=>{cancelAnimationFrame(frame);window.visualViewport?.removeEventListener('resize',resized);};
   }, [p.editing,view.height,view.width]);
+  const scrollInitialized=useRef(false);
   useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = restored.current?.search===p.search?restored.current.top:0;
-    restored.current=null;
+    // The mount layout effect already restored the position. A fresh element
+    // starts at zero; writing it again forces another layout for no change.
+    if(scrollInitialized.current&&scroller.current){scroller.current.scrollTop=0;lastScrollTop.current=0;}
+    scrollInitialized.current=true;restored.current=null;
   }, [p.scope, p.search, viewMode]);
   useEffect(() => {
     if (!drag) return;
@@ -694,11 +722,11 @@ function OutlineCanvas(p:Props){
   }, [selectedIds, layout, p.onDeleteNodes, p.onCommand, p.disabled, collectionActive]);
 
   if(collectionActive&&scopedNode&&galleryContext)return <section ref={scroller} className="outline-scroll collection-page" aria-label={scopedNode.text+' collection'}>
-    <div className="zoomed-header" ref={headingElement}><div className="nook-heading"><LiveTitleInput key={scopedNode.id} className="zoomed-title zoomed-title-input" hideTags value={scopedNode.text} readCurrent={()=>p.readCurrentNode?.(scopedNode.id)?.text??scopedNode.text} onBlur={()=>p.onCommand('action:traits-tag',scopedNode.id,0,0)} aria-label="Zoomed node title" placeholder="Untitled" disabled={p.disabled||!!scopedNode.formatting} onValue={text=>(p.onEditorChange||p.onChange)(scopedNode.id,{text,formatting:scopedNode.formatting||''})}/></div></div>
+    <div className="zoomed-header" ref={headingElement}><div className={videoTitle?"nook-heading video-heading":"nook-heading"}><LiveTitleInput wrap={videoTitle} key={scopedNode.id} className="zoomed-title zoomed-title-input" hideTags value={scopedNode.text} readCurrent={()=>p.readCurrentNode?.(scopedNode.id)?.text??scopedNode.text} onBlur={()=>p.onCommand('action:traits-tag',scopedNode.id,0,0)} aria-label="Zoomed node title" placeholder="Untitled" disabled={p.disabled||!!scopedNode.formatting} onValue={text=>(p.onEditorChange||p.onChange)(scopedNode.id,{text,formatting:scopedNode.formatting||''})}/><SuperEye id={scopedNode.id}/></div><SuperFields id={scopedNode.id}/></div>
     <div className="note-tools-row"><CitationTools key={"sources-"+scopedNode.id} id={scopedNode.id}/><NoteHistory key={"history-"+scopedNode.id} id={scopedNode.id}/></div>
     <BulletCollection parentId={scopedNode.id} doc={galleryContext.doc} nodes={rs.filter(row=>row.bullet.parentId===p.scope).map(row=>row.bullet)} mode={viewMode} assets={p.assets} onOpen={p.onZoom} onAdd={p.disabled||!p.onAdd?undefined:()=>p.onAdd?.(p.scope)} extras={<>{viewsTagged&&<BulletViewSwitch compact value={viewMode} disabled={p.disabled} onChange={view=>p.onCommand('view:'+view,scopedNode.id,0,0)}/>}<MovieSearch key={scopedNode.id} id={scopedNode.id} compact/></>}/>
   </section>;
-  return (
+  const outline = (
     <div
       ref={scroller}
       className={"outline-scroll" + (!p.hideTitle && !scopedNode ? " is-root" : "")}
@@ -709,7 +737,7 @@ function OutlineCanvas(p:Props){
         renderedTop.current = top;
         setView((v) => ({ ...v, top }));
       }}
-      aria-label="Outline"
+      aria-label={playerOpen&&lessonHref?"Notes":"Outline"}
       role="region"
     >
       <div
@@ -742,7 +770,7 @@ function OutlineCanvas(p:Props){
         onClick={(e) => {
           if (didDragSelect.current) return;
           if (
-            !rs.length &&
+            !!p.scope && !rs.length &&
             (e.target === e.currentTarget ||
               (e.target as HTMLElement).classList.contains("zoomed-empty-screen-hint"))
           ) {
@@ -752,7 +780,7 @@ function OutlineCanvas(p:Props){
       >
         {!p.hideTitle && (scopedNode ? (
           <div className="zoomed-header" ref={headingElement}>
-            <div className="nook-heading"><LiveTitleInput key={scopedNode.id}
+            <div className={videoTitle?"nook-heading video-heading":"nook-heading"}><LiveTitleInput wrap={videoTitle} key={scopedNode.id}
               readCurrent={()=>p.readCurrentNode?.(scopedNode.id)?.text??scopedNode.text} onBlur={()=>p.onCommand('action:traits-tag',scopedNode.id,0,0)}
               className="zoomed-title zoomed-title-input"
               hideTags
@@ -779,8 +807,11 @@ function OutlineCanvas(p:Props){
                 }
               }}
             />
+            <SuperEye id={scopedNode.id}/>
             </div>
-            <div className="note-tools-row"><CitationTools key={"sources-"+scopedNode.id} id={scopedNode.id}/><NoteHistory key={"history-"+scopedNode.id} id={scopedNode.id}/></div>{viewsTagged?<div className="collection-bar is-outline"><div className="collection-bar-left"><span className="collection-count">{(()=>{const n=rs.filter(row=>row.bullet.parentId===p.scope&&!isTraitsBlock(row.bullet)).length;return n+(n===1?' item':' items');})()}</span></div><div className="collection-bar-actions"><BulletViewSwitch compact value={viewMode} disabled={p.disabled} onChange={view=>p.onCommand('view:'+view,scopedNode.id,0,0)}/><MovieSearch key={scopedNode.id} id={scopedNode.id} compact/></div></div>:<MovieSearch key={scopedNode.id} id={scopedNode.id}/>}
+            <SuperFields id={scopedNode.id}/>
+            {lessonHref&&scopeId&&<YoutubeLesson id={scopeId} playerOpen={playerOpen} onTogglePlayer={()=>setPlayerOpen(!playerOpen)} showTraits={showTraits} hasTraits={lessonTraits.size>0} onToggleTraits={()=>{if(p.editing&&lessonTraits.has(p.editing))p.onEdit(null);setShowLessonTraits(!showTraits);}}/>}
+            <div className="note-tools-row"><CitationTools key={"sources-"+scopedNode.id} id={scopedNode.id}/><NoteHistory key={"history-"+scopedNode.id} id={scopedNode.id}/></div>{viewsTagged?<div className="collection-bar is-outline"><div className="collection-bar-left"><span className="collection-count">{(()=>{const n=rs.filter(row=>row.bullet.parentId===p.scope&&!isTraitsBlock(row.bullet)).length;return n+(n===1?' item':' items');})()}</span></div><div className="collection-bar-actions"><BulletViewSwitch compact value={viewMode} disabled={p.disabled} onChange={view=>p.onCommand('view:'+view,scopedNode.id,0,0)}/><MovieSearch key={scopedNode.id} id={scopedNode.id} compact/></div></div>:lessonHref?<details className="youtube-lesson-source"><summary>Video source</summary><MovieSearch key={scopedNode.id} id={scopedNode.id}/></details>:<MovieSearch key={scopedNode.id} id={scopedNode.id}/>}
             {viewMode!=='outline'&&p.editing&&<div className="collection-editing-hint">Editing in outline<button type="button" onClick={()=>p.onEdit(null)}>Return to {viewMode==='list'?'compact list':viewMode}</button></div>}
           </div>
         ) : <h1 className="page-title-hidden">My notes</h1>)}
@@ -1077,12 +1108,13 @@ function OutlineCanvas(p:Props){
                 )}
                 
                 <ReadingCitation id={n.mirrorSourceId||n.id}/>
+                {!n.collapsed&&<SuperFields id={n.id}/>}
                 {!n.collapsed&&<MediaContent onEdit={p.disabled?undefined:()=>p.onEdit(n.id)} nodeId={n.mirrorSourceId||n.id} text={isTraitsBlock(idx.byId.get(n.parentId as unknown as string))&&parseTraitRow(n.text)?'':n.text} media={mediaByNode.get(n.mirrorSourceId||n.id) || []} assets={p.assets} onResize={p.disabled ? undefined : p.onResizeMedia} onOcclude={p.disabled ? undefined : p.onOccludeMedia} onRemove={p.disabled ? undefined : p.onRemoveMedia} />}
                 {n.codeLanguage && (
                   <span className="code-label">{n.codeLanguage}</span>
                 )}
               </div>
-              <div className="row-end">
+              <div className="row-end"><SuperEye id={n.id}/>
 
                 <button
                   className="icon-button"
@@ -1114,16 +1146,16 @@ function OutlineCanvas(p:Props){
             }}
           >
             <button
-              className="zoomed-plus-btn"
-              title="Add bullet"
-              data-tour="add-bullet" aria-label="Add bullet"
+              className={'zoomed-plus-btn'+(lessonHref&&!rs.length?' youtube-add-note':'')}
+              title={lessonHref&&!rs.length?'Add a note':'Add bullet'}
+              data-tour="add-bullet" aria-label={lessonHref&&!rs.length?'Add a note':'Add bullet'}
               disabled={p.disabled}
               onClick={(e) => {
                 e.stopPropagation();
                 p.onAdd?.(p.scope);
               }}
             >
-              <span className="zoomed-plus-icon">+</span>
+              <span className="zoomed-plus-icon">+</span>{lessonHref&&!rs.length&&<span>Add a note</span>}
             </button>
           </div>
         )}
@@ -1265,4 +1297,23 @@ function OutlineCanvas(p:Props){
       )}
     </div>
   );
+  if(!lessonHref||!scopeId||p.hideTitle)return outline;
+  return <div ref={studyArea} className={'youtube-study-workspace'+(playerOpen?' is-open':'')} style={{'--video-share':videoShare+'%'} as React.CSSProperties}>
+    {playerOpen&&<YoutubeLessonPlayer key={lessonHref} id={scopeId} href={lessonHref} assets={p.assets}/>}
+    {playerOpen&&<div className="youtube-study-divider" role="separator" aria-label="Resize video pane" aria-orientation="vertical"
+      tabIndex={0} aria-valuemin={30} aria-valuemax={65} aria-valuenow={videoShare}
+      onPointerDown={event=>{if(event.button===0){event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);}}}
+      onPointerMove={event=>{if(!event.currentTarget.hasPointerCapture(event.pointerId))return;
+        const rect=studyArea.current?.getBoundingClientRect();
+        if(rect?.width)resizeVideo((event.clientX-rect.left)/rect.width*100);
+      }}
+      onKeyDown={event=>{
+        const adjustments:Record<string,number>={ArrowLeft:videoShare-3,ArrowRight:videoShare+3,Home:30,End:65};
+        if(!(event.key in adjustments))return;
+        event.preventDefault();event.stopPropagation();resizeVideo(adjustments[event.key]);
+      }}
+    ><span/></div>}
+    {outline}
+  </div>;
+
 }

@@ -2,6 +2,54 @@
 
 ## Current state
 
+### YouTube lesson workspace and alternate covers on web staging — 2 December 2026
+
+Web staging serves `feature/lesson-workspace-covers` at
+`9c7821080d37423eb89bc4750d7ec3ed3fb81769`, release marker `2026-11-14.1`.
+The deployed frontend includes the resizable YouTube lesson workspace, screenshot
+attachments, alternate provider covers in Grid, and two Notes display fixes.
+
+All 931 tests passed locally and GitHub CI passed. Desktop and mobile Chromium
+smoke tests exercised the lesson flow using guest fixtures. The desktop capture
+check used Chromium's tab capture with controlled player content. The staging
+workflow's signed-in sync check was still running when the release was recorded.
+
+[PR #149](https://github.com/renx777/remonook/pull/149) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46838796593) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/46838832987).
+
+### YouTube course and lesson views on web staging — 2 December 2026
+
+Web staging serves `feature/youtube-course-experience` at
+`52a117398401030c2ab3e9b112d63823d3401c7d`, release marker `2026-11-14.1`.
+The frontend adds landscape video cards, numbered lessons, progress and a
+playback action on the lesson page. New playlist imports open in Compact list.
+The branch builds on the IGDB and outline fixes from PR #147.
+
+All 929 local tests passed. Isolated desktop and mobile browser checks passed
+for the imported course flow with mocked playback.
+
+[PR #148](https://github.com/renx777/remonook/pull/148) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46813138130) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/46813165478).
+
+### IGDB game lookup and outline fixes on web staging — 2 December 2026
+
+Web staging serves `feature/igdb-outline-fixes` at
+`bce23b50d64caf738fe7efeec08e1bb9e31f6b62`, release marker `2026-11-14.1`.
+It includes IGDB alongside RAWG, sidebar emoji rendering, and an Add control
+for empty Calendar days.
+
+The staging sync Worker runs `a635341d9f531d8ca92ae0fe5079e181a6eeb49b` at
+Worker version `f98b0ee0-988f-4f60-81ec-5dc5aba1310b`. Health reports
+`igdb: true`, `youtube: true`, `syncProtocol: 3` and `workdaysSchema: 2`.
+The deployment preserved live settings and bindings. All 929 CI tests passed.
+The signed-in live smoke returned the Hades cover by slug and by title and year.
+
+[PR #147](https://github.com/renx777/remonook/pull/147) ·
+[Worker deployment and live IGDB check](https://github.com/renx777/remonook/actions/runs/46805271599) ·
+[Frontend deployment](https://github.com/renx777/remonook/actions/runs/46804691867).
+
 ### YouTube details, playlists and chapters on staging — 1 December 2026
 
 Web staging and the staging sync server run `main` at `9e9d047`. Web staging was confirmed by
@@ -38,6 +86,179 @@ staging-source.json.
 **Not done:** production (parked) and native builds.
 
 This release-record commit changes documentation only.
+### Supertag shelf traits on web staging — 1 December 2026
+
+Web staging serves `feature/supertag-child-traits` at
+`428a84624ff354755f0e9d62cb1883acc4743820`, release marker `2026-11-14.1`,
+confirmed by the hosted source marker. The frontend adds one-level child traits,
+outline editing and named collection views. The previous staging app was
+`007ceb4fb9afeec9d8d0de747560ffbaa5090a23`.
+
+[PR #141](https://github.com/renx777/remonook/pull/141) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46697686862) ·
+[Staging workflow](https://github.com/renx777/remonook/actions/runs/46697721072).
+
+### Calendar/Dashboard cold-opening improvements on web staging — 1 December 2026
+
+Web staging runs `codex/cold-view-performance` at
+`007ceb4fb9afeec9d8d0de747560ffbaa5090a23`, release marker `2026-11-14.1`.
+[PR #140](https://github.com/renx777/remonook/pull/140) is based on
+`codex/supertags` (#139), preserving the live Pinboard and Supertags work.
+The deployed source marker independently confirms this branch and full SHA.
+
+- First Calendar/Dashboard navigation keeps the current page visible while its
+  module loads. The outgoing outline saves scroll state without synchronous
+  teardown layout; Calendar reuses its index/draft projection; Dashboard measures
+  its real width before mounting the grid.
+- Controlled desktop medians: first Calendar **517.1 → 451.9 ms**, first Dashboard
+  **462.8 → 234.6 ms**. The harness waits for the planner and all five default
+  widgets. [Method, raw samples and limits](INTERACTION-PERFORMANCE.md#first-calendar-and-dashboard-opening--1-december-2026).
+- Local full suite **908/908**, type check and packaged staging build passed.
+  Desktop and emulated phone checks passed for scroll/branch/search restoration,
+  capture drafts across resizing/layout editing, slow first module loads, newer
+  navigation winning, Calendar planning/undo and large-note editing/composition.
+- [CI](https://github.com/renx777/remonook/actions/runs/46595931657) passed on the
+  deployed commit. [Staging frontend](https://github.com/renx777/remonook/actions/runs/46595928578)
+  passed every step: targeted regressions, Workdays compatibility, backend
+  health, signed-in cross-device sync, all existing hosted feature checks,
+  large-note editing and the extended view/startup checks on both layouts.
+  Additional isolated-guest checks of the deployed app passed on desktop and
+  emulated phone, including deliberate slow loading and late-navigation handling.
+- No backend deploy or schema/sync/outbox changes. Health remains ok with
+  `syncProtocol: 3`, `workdaysSchema: 2`, `aiAssist: 1`, `aiEnabled: true`,
+  `bookmarkReader: 1`, `googleTasksConfigured: true` and existing feature flags.
+- Physical-device keyboard/IME remains unverified. Production, native apps and
+  main were not deployed or merged. The other parked performance items remain
+  parked. This release-record follow-up is documentation only.
+
+
+### Supertags on web staging — verified 1 December 2026
+
+Web staging runs `codex/supertags` at
+`07e48d605544b94a7f66b16958a9e7cdc4d02e8c`, release marker `2026-11-14.1`.
+[PR #139](https://github.com/renx777/remonook/pull/139) adds the opt-in
+**Settings → Supertags** preview: reusable typed Traits, defaults, text templates,
+explicit inheritance, saved tag views, contextual initialization and local/bulk
+user-invoked actions. Ordinary tags remain lightweight; no `#views` tag is added
+implicitly. Existing staging Pinboard work from #137/#138 is preserved.
+[Guide and screenshots](SUPERTAGS.md).
+
+- Local full suite and [CI](https://github.com/renx777/remonook/actions/runs/46524069091):
+  **907/907 tests passed**; type check and staging builds passed.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46524059838)
+  passed every step: targeted regressions, Workdays compatibility, backend
+  integration, signed-in sync, Supertags desktop/light and phone/dark, existing
+  collections, Inbox, Tasks, calendar, portability, discovery, review, emoji,
+  command search, large-note editing, view/startup performance and Pinboard.
+- Built-bundle offline reload/edit checks passed on desktop and emulated phone.
+  An additional browser check verified that oversized bulk replacements queue
+  nothing, retain the draft and succeed after selecting fewer notes.
+- Domain/server coverage includes simultaneous offline starter creation,
+  application and edits; inheritance cycles; stable field identity; mirrors;
+  schema changes; defaults; formatting; required fields; and backup/portable
+  round trips. A 50,000-bullet domain benchmark is available at
+  `scripts/bench-supertags.mjs` after test preparation.
+- Backend `remo-sync-staging` was deployed separately from
+  `4746ef3ca42c4d8f6f7a234f6dd55f04434ca8e2` by
+  [CI staging deployment](https://github.com/renx777/remonook/actions/runs/46521680971),
+  Worker version **`a7610259-bdc9-4c39-8a58-0b21d7f432a6`**. Later frontend
+  commits change client UI and acceptance only; shared backend code is unchanged.
+  Live bindings, variables, secret names and schedules were verified preserved.
+- Final health is ok: `syncProtocol: 3`, `workdaysSchema: 2`, `aiAssist: 1`,
+  `aiEnabled: true`, `bookmarkReader: 1`, `googleTasksConfigured: true`;
+  attachment recovery, calendar/task planning, books, capture and MCP remain enabled.
+- The initial hosted Supertags test dispatched its Settings event before the
+  restored app was ready. The acceptance now waits for the outline before that
+  event, retaining all assertions; the final hosted workflow passes. Product
+  code is unchanged by that test correction.
+- Physical-device keyboard/IME behavior remains unverified; phone checks use
+  browser emulation. Formula fields, rollups and external automation are deferred
+  as agreed. Production and native apps were not deployed, and nothing was
+  merged into main. This release-record/screenshot follow-up is documentation
+  only and is not deployed.
+
+### Pinboard reference redesign on web staging — 30 November 2026
+
+Web staging runs `codex/pinboard-reference` at
+`7d412801eec89df8df1c30499016806e6a814dc5`, release `2026-11-14.1`.
+[PR #138](https://github.com/renx777/remonook/pull/138) includes the original
+Pinboard from PR #137 and the owner's reference-based redesign: inline text,
+checklist/image/drawing capture; taller paper cards; upper-right pins; stronger
+colour fills; hover/focus actions; and a compact editor with bottom tools.
+Mobile search has its own row; toolbar actions scroll with viewport-aware menus
+and a separate Close row. [Reference analysis](PINBOARD-REFERENCE.md) includes
+synthetic screenshots and the functional mapping. No reference-image private
+content is used in source, tests or screenshots.
+
+- Local full suite: **877/877 tests**, plus the type check and staging build passed.
+  Focused domain/UI checks cover draft formatting/colour/pin state and retries,
+  checkbox editing, caret splits, multiline paste, empty-item removal and history.
+- Built-bundle browser acceptance passed desktop/light and phone/dark: capture and
+  draft recovery, source title/child edits, formatting, source undo/redo, scheduling,
+  links, colour/order/archive, actual image upload/removal and note preservation.
+- Captures remain ordinary Inbox notes. Existing cards edit original branches;
+  body formatting maps into ordinary child marks, without flattening an outline.
+  Per-card metadata still uses existing sync v3. The reference collaborator icon
+  is omitted because account sync does not provide multi-user shared editing.
+- [CI](https://github.com/renx777/remonook/actions/runs/46448442358) passed the
+  build and **877/877 tests** on the deployed commit.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46448554222)
+  passed every step: **449 targeted + 52 compatibility tests**, **22/22 signed-in
+  sync checks**, and **5,404/5,404 baseline notes kept**. All hosted browser
+  checks, including Pinboard desktop/light and phone/dark, passed.
+- Frontend Worker version: `b542532e-3e00-408a-8381-6c98c651d883`.
+  `staging-source.json` confirms the branch/full SHA above. No sync-server deploy;
+  health remains ok, syncProtocol 3, workdaysSchema 2, aiAssist 1, aiEnabled true,
+  bookmarkReader 1 and googleTasksConfigured true.
+- An initial deployment run was cancelled for final mobile layout polish. The next
+  run published successfully but stopped at an existing mobile emoji offline test:
+  that earlier offline step reloaded before waiting for the installed app shell.
+  The later fresh-offline test already used that readiness precondition. The
+  test-only correction now waits for installation and asserts worker control
+  before going offline, retaining every insertion, persistence and offline reuse
+  assertion. Both local/hosted checks and the final full workflow passed.
+- Physical phone keyboard behavior remains unverified by browser emulation.
+  Production, backend and native apps were not deployed. This release-record
+  follow-up changes documentation only and is not deployed.
+
+
+### Pinboard on web staging — 30 November 2026
+
+Web staging runs `codex/pinboard` at
+`db30564db2dbe528ef97838b830487b7109808c9`, release `2026-11-14.1`.
+[PR #137](https://github.com/renx777/remonook/pull/137) adds one Keep-style board
+of existing `#pin` outline branches, live original-branch editing, Inbox capture,
+local text draft recovery, card colours, ordering, search/tags and archive/restore.
+Mirrors resolve to sources; unpin and archive never delete notes. Presentation
+uses existing sync v3 and full backups. See [PINBOARD.md](PINBOARD.md) for the
+short tutorial, screenshots and data model. The performance backlog remains
+parked in PERFORMANCE-BACKLOG.md.
+
+- [CI](https://github.com/renx777/remonook/actions/runs/46421067997) passed the
+  build and **874/874 tests**. The local staging build and full suite also passed.
+- Guest desktop/light and phone/dark browser checks passed against the built
+  bundle: heading/child editing, checklist persistence, force-outline #views,
+  search/tags, colours, menu and keyboard ordering, archive/restore, recovered
+  draft → Inbox insertion, and unpin. UI/domain tests cover failed saves,
+  duplicate clicks, deleted open sources, backups and simultaneous sync edits.
+- [Staging frontend](https://github.com/renx777/remonook/actions/runs/46421120146)
+  passed every step: **446 targeted + 52 compatibility tests**, **22/22 signed-in
+  sync checks**, and **5,403/5,403 baseline notes kept**. All hosted browser checks,
+  including Pinboard desktop/light and phone/dark, passed.
+- Frontend Worker version: `95ab23a9-8f96-4fb7-ad90-8de593ca83e8`.
+  `staging-source.json` confirms the branch/full SHA above. No backend deploy;
+  health remains ok, syncProtocol 3, workdaysSchema 2, aiAssist 1, aiEnabled true,
+  bookmarkReader 1 and googleTasksConfigured true.
+- The first frontend run published successfully but its final keyboard acceptance
+  step raced dnd-kit's deferred listener attachment. A follow-up run was cancelled
+  during investigation. Test-only changes now wait for activation and an announced
+  destination before dropping, while still asserting that card order changes.
+  Repeated checks in the runner's bundled Chromium and the final full workflow pass.
+  Application code is unchanged by these test corrections.
+- Production, backend and native apps were not deployed. Physical phone keyboard
+  behavior has not been verified; mobile checks use browser emulation. This
+  release-record follow-up changes documentation only and is not deployed.
+
 
 ### Sync server with the new MCP tools on staging — 30 November 2026
 
