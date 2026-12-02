@@ -71,6 +71,12 @@ jobs:
       - name: Verify bindings variables secrets and health
         run: node scripts/staging-sync-config.mjs verify
 
+      - name: Verify live IGDB cover lookup
+        env:
+          E2E_EMAIL: ${{ secrets.STAGING_E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.STAGING_E2E_PASSWORD }}
+        run: node --env-file=.env.staging.example scripts/e2e-igdb.mjs
+
   # Production sync server. Separately owner-authorized per release (AGENTS.md); runs only from main,
   # waits for approval in the GitHub "production" environment, and records a D1 restore point first.
   sync-production:

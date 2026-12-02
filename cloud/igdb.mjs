@@ -23,16 +23,16 @@ function gameRecord(game) {
 }
 
 async function getToken(env, fetcher) {
-  const id = env.IGDB_CLIENT_ID;
-  const secret = env.IGDB_CLIENT_SECRET;
+  const id = env.IGDB_CLIENT_ID.trim();
+  const secret = env.IGDB_CLIENT_SECRET.trim();
   if (cachedToken?.id === id && cachedToken.secret === secret && cachedToken.expires > Date.now()) return cachedToken;
   const response = await fetcher(TOKEN_URL, {
     method: 'POST',
     body: new URLSearchParams({client_id: id, client_secret: secret, grant_type: 'client_credentials'}),
-    redirect: 'error', signal: AbortSignal.timeout(8000),
-  });
+    redirect: 'error', signal: AbortSignal.timeout(15000),
+  }).catch(() => fail('Could not reach the Twitch token endpoint.', 502));
   if (!response.ok) fail('Twitch could not authorize the IGDB integration.', 503);
-  const result = await response.json();
+  const result = await response.json().catch(() => fail('Twitch returned an unreadable app token response.', 502));
   if (typeof result.access_token !== 'string' || !result.access_token || !Number.isFinite(result.expires_in)) {
     fail('Twitch returned an invalid IGDB app token.', 502);
   }
@@ -68,16 +68,18 @@ export async function igdbRoute(request, env, uid, fetcher = fetch) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const token = await getToken(env, fetcher);
       const response = await fetcher(GAMES_URL, {
-        method: 'POST', headers: {'Client-ID': env.IGDB_CLIENT_ID, Authorization: 'Bearer ' + token.value},
-        body: query, redirect: 'error', signal: AbortSignal.timeout(8000),
-      });
+        method: 'POST', headers: {'Client-ID': token.id, Authorization: 'Bearer ' + token.value, 'Content-Type': 'text/plain', Accept: 'application/json'},
+        body: query, redirect: 'error', signal: AbortSignal.timeout(15000),
+      }).catch(() => fail('Could not reach the IGDB games endpoint.', 502));
       if (response.status === 401 && attempt === 0) {
         if (cachedToken === token) cachedToken = undefined;
         continue;
       }
       if (response.status === 429) fail('IGDB is busy. Try again in a minute.', 429);
-      if (!response.ok) fail('IGDB could not complete the game lookup.', 502);
-      const games = (await response.json()).slice(0, single ? 1 : 10)
+      if (!response.ok) fail('IGDB could not complete the game lookup (upstream ' + response.status + ').', 502);
+      const records = await response.json().catch(() => null);
+      if (!Array.isArray(records)) fail('IGDB returned an unreadable game list.', 502);
+      const games = records.slice(0, single ? 1 : 10)
         .filter(game => Number.isSafeInteger(game?.id) && typeof game.name === 'string').map(gameRecord);
       if (single && !games.length) fail('That game was not found on IGDB.', 404);
       return Response.json({games}, {headers: {'Cache-Control': 'no-store'}});
