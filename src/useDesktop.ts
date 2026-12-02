@@ -41,7 +41,7 @@ export function useDesktop(options: Options) {
     // The rest (tray quit, quick capture, local AI apps) exists only in the desktop app.
     if (!isDesktop()) return;
     const apply = async (next: Workspace) => { latest.current.commit(next); await latest.current.flush(); };
-    const workspaceName = () => activeLocalWorkspace()?.name || 'My notes';
+    const workspaceName = () => activeLocalWorkspace()?.name || 'Notes';
     const stops = [
       // Quit from the tray: save what is pending (the app, then the folder copy) first.
       desktopListen('app-quit', async () => {

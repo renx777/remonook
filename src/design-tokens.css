@@ -22,6 +22,7 @@
 }
 
 .app[data-theme="Dark"],
+.app[data-theme="Classic Dark"],
 .app[data-theme="Dracula"],
 .app[data-theme="Nord"],
 .app[data-theme="Gruvbox"],

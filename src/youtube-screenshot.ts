@@ -10,12 +10,13 @@ export function canCaptureLessonTab() {
   return typeof devices?.getDisplayMedia==='function' && typeof devices.setCaptureHandleConfig==='function';
 }
 
-export async function captureLessonFrame(frame:HTMLElement):Promise<File> {
+export async function captureLessonFrame(frame:HTMLElement,prepare:()=>Promise<()=>void>):Promise<File> {
   const devices=navigator.mediaDevices as TabMediaDevices;
   if(!canCaptureLessonTab())throw Error('Capture a screenshot with your device, then attach the image.');
   if(capturingTab)throw Error('Finish the current screenshot before starting another.');
   const handle=crypto.randomUUID();
   let stream:MediaStream|undefined;
+  let restorePlayback:(()=>void)|undefined;
   const preview=document.createElement('video');
   let timeout:ReturnType<typeof setTimeout>|undefined;
   capturingTab=true;
@@ -32,6 +33,8 @@ export async function captureLessonFrame(frame:HTMLElement):Promise<File> {
       preview.play(),
       new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('The shared tab did not produce an image.')),5000);}),
     ]);
+    if(!frame.isConnected)throw Error('Reopen the lesson to capture the video.');
+    restorePlayback=await prepare();
     if(!frame.isConnected)throw Error('Reopen the lesson to capture the video.');
     const rect=frame.getBoundingClientRect(),width=window.innerWidth,height=window.innerHeight;
     const pane=frame.closest('.youtube-video-pane')?.getBoundingClientRect();
@@ -55,5 +58,6 @@ export async function captureLessonFrame(frame:HTMLElement):Promise<File> {
     stream?.getTracks().forEach(track=>track.stop());
     capturingTab=false;
     devices.setCaptureHandleConfig!({handle:'',permittedOrigins:[]});
+    if(frame.isConnected)restorePlayback?.();
   }
 }

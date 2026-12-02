@@ -72,7 +72,7 @@ function Card({node,doc,assets,disabled,onChange,onOpen,onToggle,index,total,fil
    {rows.length>preview.length&&<button type="button" className="pin-more" onClick={onOpen}>+{rows.length-preview.length} more {rows.length-preview.length===1?'bullet':'bullets'}</button>}
    {!!labels.length&&<div className="pin-labels">{labels.map(tag=><span key={tag.start}>{tag.raw}</span>)}</div>}
   </div>
-  <footer><span className="pin-source" title={notePath(doc.tables.bullets,node.parentId,idx)}><EmojiText text={idx.byId.get(node.parentId)?.text||'My notes'}/></span><div className="pin-card-actions">
+  <footer><span className="pin-source" title={notePath(doc.tables.bullets,node.parentId,idx)}><EmojiText text={idx.byId.get(node.parentId)?.text||'Notes'}/></span><div className="pin-card-actions">
    <ColourPicker disabled={disabled} value={presentation.color} onChange={color=>change(d=>patchPin(d,node.id,{color}))}/>
    <button type="button" aria-label={presentation.archived?'Restore card':'Archive card'} title={presentation.archived?'Restore card':'Archive card'} disabled={disabled} onClick={()=>change(d=>patchPin(d,node.id,{archived:!presentation.archived}))}>{presentation.archived?<ArchiveRestore size={17}/>:<Archive size={17}/>}</button>
    {!presentation.archived&&<details className="pin-move"><summary aria-label="Move card" title="Move card"><MoreVertical size={18}/></summary><div><button type="button" onClick={onOpen}>Edit note</button><button type="button" disabled={disabled||filtered||index===0} onClick={()=>onMove(-1)}>Move earlier</button><button type="button" disabled={disabled||filtered||index===total-1} onClick={()=>onMove(1)}>Move later</button></div></details>}

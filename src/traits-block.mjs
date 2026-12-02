@@ -360,7 +360,7 @@ export function smartMembers(doc,collection,view=traitView(doc,collection)){
  }
  return out;
 }
-export function sourcePath(doc,id){const idx=snapshotIndex(doc.tables.bullets),n=idx.byId.get(id),parts=[],seen=new Set();let at=n?.parentId;while(at&&!seen.has(at)){seen.add(at);const p=idx.byId.get(at);if(!p)break;parts.unshift((p.text||'Untitled').slice(0,120));at=p.parentId;if(parts.length===64){if(at)parts.unshift('…');break;}}return parts.join(' / ')||'My notes';}
+export function sourcePath(doc,id){const idx=snapshotIndex(doc.tables.bullets),n=idx.byId.get(id),parts=[],seen=new Set();let at=n?.parentId;while(at&&!seen.has(at)){seen.add(at);const p=idx.byId.get(at);if(!p)break;parts.unshift((p.text||'Untitled').slice(0,120));at=p.parentId;if(parts.length===64){if(at)parts.unshift('…');break;}}return parts.join(' / ')||'Notes';}
 
 export function newSmartCollectionItem(doc,collection,names=[],make=uuid){
  collection=ownerOf(doc,collection);
