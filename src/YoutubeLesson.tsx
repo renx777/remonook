@@ -1,10 +1,10 @@
 import {useContext,useEffect,useRef,useState} from 'react';
-import {Play,Pause,ChevronDown,Camera,Paperclip,RotateCcw,RotateCw} from 'lucide-react';
+import {Play,Pause,ChevronDown,Camera,Paperclip,RotateCcw,RotateCw,Keyboard,ScreenShareOff} from 'lucide-react';
 import {NoteMetadataContext} from './NoteMetadataContext';
 import {noteTrait,setNoteTrait} from './traits-block.mjs';
 import {YoutubeDetails} from './YoutubeDetails';
 import {loadYoutubePlayer,prepareLessonScreenshot,type LessonPlayer} from './youtube-player';
-import {captureLessonFrame,canCaptureLessonTab} from './youtube-screenshot';
+import {createLessonCapture,canCaptureLessonTab} from './youtube-screenshot';
 import {bullet} from './domain.mjs';
 import {snapshotIndex} from './outline-snapshot.mjs';
 import {imageType,mediaLink} from './media.mjs';
@@ -53,8 +53,21 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
   const lock=useRef(false),mounted=useRef<HTMLDivElement>(null), controller=useRef<LessonPlayer|null>(null);
   const [playback,setPlayback]=useState<{playing:boolean;rate:number;rates:number[]}|null>(null);
   const [controlsUnavailable,setControlsUnavailable]=useState(false);
+  const [sharing,setSharing]=useState(false);
+  const captureSession=useRef<ReturnType<typeof createLessonCapture>|null>(null);
+  const lastPlaybackChange=useRef(0),lastPlayerInteraction=useRef(0),wasPlaying=useRef(false);
+  useEffect(()=>{
+    const session=createLessonCapture(setSharing);
+    captureSession.current=session;
+    return ()=>{captureSession.current=null;session.stop();};
+  },[ctx?.scope]);
   const embed=mediaLink(href)?.embed;
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false);
+  useEffect(()=>{
+    if(busy||failed||!message)return;
+    const timeout=setTimeout(()=>setMessage(''),3500);
+    return ()=>clearTimeout(timeout);
+  },[busy,failed,message]);
   const supported=canCaptureLessonTab();
   const latestScope=useRef(ctx?.scope);latestScope.current=ctx?.scope;
   useEffect(()=>{
@@ -78,7 +91,10 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
       if(!live||!controller.current)return;
       const rate=target.getPlaybackRate()||1;
       const rates=target.getAvailablePlaybackRates()||[];
-      setPlayback({playing:target.getPlayerState()===1,rate,rates:rates.length?rates:[rate]});
+      const playing=target.getPlayerState()===1;
+      if(playing!==wasPlaying.current)lastPlaybackChange.current=performance.now();
+      wasPlaying.current=playing;
+      setPlayback({playing,rate,rates:rates.length?rates:[rate]});
       setControlsUnavailable(false);
     };
     void loadYoutubePlayer().then(api=>{
@@ -86,7 +102,7 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
       instance=new api.Player(frame,{events:{
         onReady:event=>{if(live){controller.current=event.target;clearTimeout(timeout);update(event);}},
         onStateChange:update,onPlaybackRateChange:update,
-        onError:()=>{if(live){controller.current=null;setPlayback(null);setControlsUnavailable(true);}},
+        onError:()=>{if(live){controller.current=null;setPlayback(null);setControlsUnavailable(true);captureSession.current?.stop();}},
       }});
     }).catch(()=>{if(live)setControlsUnavailable(true);});
     return ()=>{
@@ -106,6 +122,7 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
   const skip=(seconds:number)=>{
     const api=controller.current;
     if(!api||lock.current)return;
+    lastPlayerInteraction.current=performance.now();
     api.seekTo(Math.max(0,Math.min(api.getDuration()||Infinity,api.getCurrentTime()+seconds)),true);
   };
   const changeRate=(direction:number)=>{
@@ -164,41 +181,61 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
     const api=controller.current;
     if(!frame||!api){setFailed(true);setMessage('Wait for the video player to load, then try again.');return;}
     if(![1,2].includes(api.getPlayerState())){setFailed(true);setMessage('Start the video before taking a screenshot.');return;}
-    void run(()=>captureLessonFrame(frame,()=>prepareLessonScreenshot(api,()=>frame.isConnected&&controller.current===api)));
+    const session=captureSession.current;
+    if(!session)return;
+    void run(()=>session.capture(frame,()=>prepareLessonScreenshot(api,()=>frame.isConnected&&controller.current===api,
+      Math.max(lastPlaybackChange.current,lastPlayerInteraction.current))));
   };
-  return <div className="youtube-video-pane" ref={mounted}>
-    <div className="youtube-video-pane-bar"><span>Video</span><div>
-      <button type="button" disabled={busy||!ctx?.saveAssets||ctx.disabled||(supported&&!playback)} onClick={capture}
-        title={supported?'Share this tab to capture the player':'Attach a screenshot from this device'}>
-        <Camera size={15}/>{supported?'Screenshot':'Add screenshot'}
-      </button>
-      {supported&&<button type="button" aria-label="Attach screenshot from device" disabled={busy||!ctx?.saveAssets||ctx.disabled} onClick={()=>fileInput.current?.click()}><Paperclip size={15}/></button>}
-    </div></div>
-    <input ref={fileInput} type="file" accept="image/*" aria-label="Choose screenshot" hidden onChange={event=>{
-      const file=event.currentTarget.files?.[0];event.currentTarget.value='';
-      if(file)void run(async()=>file);
-    }}/>
-    <div className="youtube-playback" role="group" aria-label="Lesson playback">
-      <button type="button" disabled={busy||!playback} onClick={()=>skip(-10)} title="Back 10 seconds · Alt+Shift+Left" aria-label="Back 10 seconds" aria-keyshortcuts="Alt+Shift+ArrowLeft"><RotateCcw size={15}/>10s</button>
-      <button type="button" disabled={busy||!playback} onClick={togglePlayback} title="Play or pause · Alt+Shift+Space" aria-keyshortcuts="Alt+Shift+Space">
-        {playback?.playing?<Pause size={15}/>:<Play size={15}/>} {playback?.playing?'Pause':'Play'}
-      </button>
-      <button type="button" disabled={busy||!playback} onClick={()=>skip(10)} title="Forward 10 seconds · Alt+Shift+Right" aria-label="Forward 10 seconds" aria-keyshortcuts="Alt+Shift+ArrowRight">10s<RotateCw size={15}/></button>
-      <select aria-label="Playback speed" title="Playback speed · Alt+Shift+Up or Down" aria-keyshortcuts="Alt+Shift+ArrowUp Alt+Shift+ArrowDown" disabled={busy||!playback} value={playback?.rate||1}
-        onChange={event=>controller.current?.setPlaybackRate(Number(event.target.value))}>
-        {(playback?.rates||[1]).map(rate=><option key={rate} value={rate}>{rate}×</option>)}
-      </select>
-      <details className="youtube-shortcuts"><summary>Shortcuts</summary>
-        <p><kbd>Alt</kbd> <kbd>Shift</kbd> + <kbd>Space</kbd> to play or pause, <kbd>←</kbd> <kbd>→</kbd> to skip, <kbd>↑</kbd> <kbd>↓</kbd> to change speed.</p>
-      </details>
+  const snapshotLabel=supported?'Screenshot':'Add screenshot';
+  const playbackLabel=playback?.playing?'Pause':'Play';
+  const canSave=!!ctx?.saveAssets&&!ctx.disabled;
+  return <>
+    <div className="youtube-video-pane" ref={mounted}>
+      <div className="media-embed media-youtube">
+        <div ref={player} className="youtube-lesson-frame"
+          onPointerLeave={()=>{lastPlayerInteraction.current=performance.now();}}/>
+        <a className="embed-source" href={href} target="_blank" rel="noopener noreferrer">Open on YouTube</a>
+        <YoutubeDetails href={href} nodeId={id}/>
+      </div>
     </div>
-    {controlsUnavailable&&<p role="status">Use the controls in the YouTube player. You can attach a screenshot from your device.</p>}
-    <div className="media-embed media-youtube">
-      <div ref={player} className="youtube-lesson-frame"/>
-      <a className="embed-source" href={href} target="_blank" rel="noopener noreferrer">Open on YouTube</a>
-      <YoutubeDetails href={href} nodeId={id}/>
-    </div>
-    {busy&&<p role="status">Preparing screenshot…</p>}
-    {message&&<p role={failed?'alert':'status'}>{message}</p>}
-  </div>;
+    <footer className="youtube-notes-dock">
+      {(busy||message||controlsUnavailable)&&<div className="youtube-dock-status" role={failed?'alert':'status'}>
+        {busy?'Preparing screenshot…':message||'Use the controls in the YouTube player.'}
+      </div>}
+      <div className="youtube-playback" role="group" aria-label="Lesson playback"
+        onMouseDown={event=>{
+          if((event.target as Element).closest('button')&&document.activeElement?.closest('.tiptap'))event.preventDefault();
+        }}>
+        <div className="youtube-dock-group">
+          <button type="button" disabled={busy||!playback} onClick={()=>skip(-10)} title="Back 10 seconds · Alt+Shift+Left" aria-label="Back 10 seconds" aria-keyshortcuts="Alt+Shift+ArrowLeft"><RotateCcw size={16}/><small>10</small></button>
+          <button type="button" className="youtube-dock-play" disabled={busy||!playback} onClick={togglePlayback}
+            title={playbackLabel+' · Alt+Shift+Space'} aria-label={playbackLabel} aria-keyshortcuts="Alt+Shift+Space">
+            {playback?.playing?<Pause size={16}/>:<Play size={16}/>}
+          </button>
+          <button type="button" disabled={busy||!playback} onClick={()=>skip(10)} title="Forward 10 seconds · Alt+Shift+Right" aria-label="Forward 10 seconds" aria-keyshortcuts="Alt+Shift+ArrowRight"><RotateCw size={16}/><small>10</small></button>
+          <select aria-label="Playback speed" title="Playback speed · Alt+Shift+Up or Down" aria-keyshortcuts="Alt+Shift+ArrowUp Alt+Shift+ArrowDown" disabled={busy||!playback} value={playback?.rate||1}
+            onChange={event=>controller.current?.setPlaybackRate(Number(event.target.value))}>
+            {(playback?.rates||[1]).map(rate=><option key={rate} value={rate}>{rate}×</option>)}
+          </select>
+        </div>
+        <div className="youtube-dock-group youtube-dock-capture">
+          <button type="button" aria-label={snapshotLabel} disabled={busy||!canSave||(supported&&!playback)} onClick={capture}
+            title={supported?(sharing?'Save video screenshot':'Allow this tab once to take screenshots in this lesson'):'Attach a screenshot from this device'}>
+            <Camera size={17}/>
+          </button>
+          {supported&&<button type="button" aria-label="Attach screenshot from device" title="Attach screenshot from device" disabled={busy||!canSave}
+            onClick={()=>fileInput.current?.click()}><Paperclip size={16}/></button>}
+          {supported&&<button type="button" className="youtube-dock-sharing" data-active={sharing} disabled={!sharing} aria-label="Stop tab sharing" title="Stop tab sharing"
+            onClick={()=>{captureSession.current?.stop();setMessage('Tab sharing stopped.');setFailed(false);}}><ScreenShareOff size={17}/></button>}
+        </div>
+        <details className="youtube-shortcuts"><summary title="Playback shortcuts" aria-label="Playback shortcuts"><Keyboard size={17}/></summary>
+          <p><kbd>Alt</kbd> <kbd>Shift</kbd> + <kbd>Space</kbd> to play or pause, <kbd>←</kbd> <kbd>→</kbd> to skip, <kbd>↑</kbd> <kbd>↓</kbd> to change speed.</p>
+        </details>
+      </div>
+      <input ref={fileInput} type="file" accept="image/*" aria-label="Choose screenshot" hidden onChange={event=>{
+        const file=event.currentTarget.files?.[0];event.currentTarget.value='';
+        if(file)void run(async()=>file);
+      }}/>
+    </footer>
+  </>;
 }
