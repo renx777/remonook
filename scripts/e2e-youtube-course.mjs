@@ -10,9 +10,8 @@ const fixture=(await build({
     contents:`import * as data from './src/data.ts';
       import {bullet} from './src/domain.mjs';
       import {importPlaylist} from './src/lookup-sources.mjs';
-      import {setBulletView} from './src/bullet-views.mjs';
       import {setNoteTrait} from './src/traits-block.mjs';
-      globalThis.fixture={data,bullet,importPlaylist,setBulletView,setNoteTrait};`,
+      globalThis.fixture={data,bullet,importPlaylist,setNoteTrait};`,
     resolveDir:process.cwd(),
   },
   bundle:true,write:false,format:'iife',platform:'browser',define:{'import.meta.env':'{}'},logLevel:'silent',
@@ -26,6 +25,25 @@ try {
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.route('https://www.youtube-nocookie.com/**',route=>route.fulfill({body:'',status:200}));
+  await page.addInitScript(()=>{
+    globalThis.lessonCalls=[];
+    globalThis.YT={Player:class {
+      constructor(frame,{events}){
+        this.events=events;this.time=60;this.rate=1;this.state=-1;
+        queueMicrotask(()=>events.onReady({target:this}));
+      }
+      getPlayerState(){return this.state;}
+      getPlaybackRate(){return this.rate;}
+      getAvailablePlaybackRates(){return [.5,1,1.5,2];}
+      getCurrentTime(){return this.time;}
+      getDuration(){return 780;}
+      seekTo(time){this.time=time;globalThis.lessonCalls.push(['seek',time]);}
+      playVideo(){this.state=1;globalThis.lessonCalls.push(['play']);this.events.onStateChange({target:this});}
+      pauseVideo(){this.state=2;globalThis.lessonCalls.push(['pause']);this.events.onStateChange({target:this});}
+      setPlaybackRate(rate){this.rate=rate;globalThis.lessonCalls.push(['rate',rate]);this.events.onPlaybackRateChange({target:this});}
+      destroy(){}
+    }};
+  });
   if(!mobile)await page.addInitScript(()=>{
     let handle='';
     const devices=navigator.mediaDevices;
@@ -44,7 +62,7 @@ try {
   await page.locator('.outline-scroll').waitFor();
   await page.evaluate(fixture);
   await page.evaluate(async()=>{
-   const {data,bullet,importPlaylist,setBulletView,setNoteTrait}=globalThis.fixture;
+   const {data,bullet,importPlaylist,setNoteTrait}=globalThis.fixture;
    const title='100 Days of Machine Learning with Fundamentals, Practical Examples, and Exercises';
    let doc=data.withNodes(data.empty(),[
     bullet('spacer',{position:-1}),bullet('course',{text:title}),
@@ -52,7 +70,6 @@ try {
     bullet('movie',{parentId:'movies',text:'Arrival'}),
    ]);
    doc.web.starredNodes=['movies'];
-   doc=setBulletView(doc,'movies','grid');
    doc=setNoteTrait(doc,'movie','Cover','https://example.com/primary.jpg');
    doc=setNoteTrait(doc,'movie','Cover (OMDb)','https://example.com/alternate.jpg');
    doc=importPlaylist(doc,'course',{id:'PLR0course001',title,channel:'CampusX',items:[
@@ -73,7 +90,7 @@ try {
   if(!mobile)await page.locator('.poster-cover-stack').hover();
   await page.getByRole('button',{name:'Next cover for Arrival'}).click();
   await page.getByText('OMDb · 2/2',{exact:true}).waitFor();
-  await page.locator('.breadcrumbs').getByRole('button',{name:'My notes',exact:true}).click();
+  await page.locator('.breadcrumbs').getByRole('button',{name:'Notes',exact:true}).click();
   await page.locator('[data-node-id=course]').waitFor();
   assert.equal(await page.locator('[data-node-id=spacer]').count(),0);
   await page.locator('[data-node-id=course]').getByRole('button',{name:'Zoom into bullet',exact:true}).click();
@@ -86,16 +103,15 @@ try {
   assert.match(await lessons.last().textContent(),/Types of machine learning/);
   await lessons.first().getByRole('button',{name:'Mark watched'}).click();
   await page.getByText('1 of 2 watched',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'Grid view',exact:true}).click();
   await page.locator('.youtube-video-grid').waitFor();
   const ratio=await page.locator('.youtube-thumb').first().evaluate(el=>el.clientWidth/el.clientHeight);
   assert.ok(Math.abs(ratio-16/9)<0.05);
   await page.getByRole('button',{name:'Continue learning'}).click();
-  const watch=page.getByRole('button',{name:'Watch & take notes'});
-  await watch.waitFor();
   const player=page.locator('iframe[src*="youtube-nocookie.com"]');
-  assert.equal(await player.count(),0);
-  await watch.click();
+  await player.waitFor();
+  await page.getByRole('button',{name:'Hide video'}).click();
+  await player.waitFor({state:'detached'});
+  await page.getByRole('button',{name:'Show video'}).click();
   await player.waitFor();
   assert.match(await player.getAttribute('src'),/bbbbbbbbbbb/);
   const separator=page.getByRole('separator',{name:'Resize video pane'});
@@ -110,6 +126,11 @@ try {
    const video=await player.boundingBox(),notes=await notesRegion.boundingBox();
    assert.ok(video&&notes&&video.y<notes.y,'player is above the notes on phones');
   }
+  const playback=page.getByRole('group',{name:'Lesson playback'});
+  await playback.getByRole('button',{name:'Play',exact:true}).click();
+  await playback.getByRole('button',{name:'Back 10 seconds'}).click();
+  await page.getByLabel('Playback speed').selectOption('1.5');
+  await playback.getByRole('button',{name:'Pause',exact:true}).click();
   if(!mobile)await page.getByRole('button',{name:'Screenshot',exact:true}).click();
   else await page.getByLabel('Choose screenshot').setInputFiles({
    name:'Example frame.png',mimeType:'image/png',
@@ -119,10 +140,31 @@ try {
   await notesRegion.getByText('Video screenshot',{exact:true}).first().waitFor();
   await notesRegion.getByRole('button',{name:'Add bullet',exact:true}).click();
   await notesRegion.locator('.tiptap').fill('Review the next example');
+  if(!mobile){
+   await notesRegion.locator('.tiptap').press('Alt+Shift+ArrowRight');
+   await notesRegion.locator('.tiptap').press('Alt+Shift+ArrowUp');
+   const calls=await page.evaluate(()=>globalThis.lessonCalls);
+   assert.deepEqual(calls,[
+    ['play'],['seek',50],['rate',1.5],['pause'],
+    ['seek',45.125],['play'],['pause'],['seek',50],
+    ['seek',60],['rate',2],
+   ]);
+  }
   await notesRegion.locator('.tiptap').press('Escape');
   await notesRegion.getByText('Review the next example',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Traits',exact:true}).click();
   await page.getByText('Status: To watch',{exact:true}).first().waitFor();
+  if(!mobile){
+   await page.locator('.sidebar-footer').getByRole('button',{name:'Settings',exact:true}).click();
+   const settings=page.getByRole('dialog',{name:'Settings'});
+   await settings.getByRole('button',{name:'Appearance',exact:true}).click();
+   await settings.locator('input[value="Classic Dark"]').check();
+   await page.locator('.app[data-theme="Classic Dark"]').waitFor();
+   assert.equal(await page.locator('.app').evaluate(el=>getComputedStyle(el).getPropertyValue('--bg').trim()),'#141414');
+   await settings.locator('input[value="Classic Light"]').check();
+   await page.locator('.app[data-theme="Classic Light"]').waitFor();
+   assert.equal(await page.locator('.app').evaluate(el=>getComputedStyle(el).getPropertyValue('--bg').trim()),'#fffefc');
+  }
   assert.deepEqual(errors,[]);
   await page.close();
   console.log(mobile?'Mobile course flow passed':'Desktop course flow passed');

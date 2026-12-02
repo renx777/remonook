@@ -8,3 +8,11 @@ test('mirrors share the existing source view without creating copied notes',()=>
 test('simultaneous view changes to different bullets merge without replacing either side',()=>{const doc=base(),initial=seed(doc),state=sharedState(initial),a=openShared(state),b=openShared(state);try{applyIntent(a,doc,setBulletView(doc,'a','grid'));applyIntent(b,doc,setBulletView(doc,'b','table'));Y.applyUpdate(a,Y.encodeStateAsUpdate(b));const merged=project(a).doc;assert.equal(bulletView(merged,'a'),'grid');assert.equal(bulletView(merged,'b'),'table');assert.equal(merged.tables.bullets.length,3);assert.equal(merged.tables.bullets.find(n=>n.id==='child').text,doc.tables.bullets[2].text);}finally{initial.destroy();a.destroy();b.destroy();}});
 
 test('simultaneous first-time card title and price edits merge as independent fields',()=>{const doc=base(),url='https://example.com/product',initial=seed(doc),state=sharedState(initial),a=openShared(state),b=openShared(state);try{applyIntent(a,doc,saveCardDetails(doc,'child',url,{title:'Chosen keyboard'}));applyIntent(b,doc,saveCardDetails(doc,'child',url,{amount:'5999',currency:'INR'}));Y.applyUpdate(a,Y.encodeStateAsUpdate(b));const details=cardDetails(project(a).doc,'child',url);assert.equal(details.title,'Chosen keyboard');assert.equal(details.amount,'5999');assert.equal(details.currency,'INR');}finally{initial.destroy();a.destroy();b.destroy();}});
+
+test('collection notes open in Grid by default and keep an explicitly saved view',()=>{
+ const doc=base();
+ doc.tables.bullets[0]={...doc.tables.bullets[0],text:'Wishlist #views'};
+ assert.equal(bulletView(doc,'a'),'grid');
+ assert.equal(bulletView(doc,'b'),'outline');
+ assert.equal(bulletView(setBulletView(doc,'a','outline'),'a'),'outline');
+});

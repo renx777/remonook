@@ -127,6 +127,6 @@ export function resurfacePresentations(doc,related,now=Date.now(),limit=8){
  const {pool,byId,start}=resurfacePool(doc,now),idx=index(doc.tables.bullets);
  return Array.from({length:Math.min(limit,pool.length)},(_,i)=>{
   const node=pool[(start+i)%pool.length],hit=related(node.id).find(h=>byId.has(h.id)&&!isStudyContent(doc,byId.get(h.id),byId)),neighbour=hit&&byId.get(hit.id);
-  return {id:node.id,text:widgetLabel(displayText(node.text),240),path:widgetLabel(node.parentId?notePath(doc.tables.bullets,node.parentId,idx):'My notes',120),relatedText:widgetLabel(neighbour?displayText(neighbour.text):'',160)};
+  return {id:node.id,text:widgetLabel(displayText(node.text),240),path:widgetLabel(node.parentId?notePath(doc.tables.bullets,node.parentId,idx):'Notes',120),relatedText:widgetLabel(neighbour?displayText(neighbour.text):'',160)};
  });
 }

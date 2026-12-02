@@ -2,6 +2,25 @@
 
 ## Current state
 
+### Collection defaults and lesson playback on web staging — 2 December 2026
+
+Web staging serves `feature/lesson-defaults-playback` at
+`d7ca0bb468b6e87571bbd77650927e9f1a516f4d`, release marker `2026-11-14.1`.
+
+Collections without a saved view open in Grid. Video lessons open with the video
+pane visible and provide playback buttons and shortcuts. The workspace label is
+Notes, and Appearance includes Classic Light and Classic Dark.
+
+CI and desktop and mobile staging smoke tests passed. A Chromium tab capture
+verified that the screenshot excluded a controlled player overlay and that the
+app restored the paused timestamp. Live YouTube overlay behavior remains to be
+checked on a real video. The staging workflow's signed-in checks were running
+when this release was recorded.
+
+[PR #153](https://github.com/renx777/remonook/pull/153) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46907737407) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/46907719660).
+
 ### YouTube lesson workspace and alternate covers on web staging — 2 December 2026
 
 Web staging serves `feature/lesson-workspace-covers` at

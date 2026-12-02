@@ -136,7 +136,7 @@ export function useStudyWidget(options: Options) {
                   ? await buildWidgetSnapshot(
                       saved,
                       scope,
-                      activeLocalWorkspace()?.name || "My notes",
+                      activeLocalWorkspace()?.name || "Notes",
                     )
                   : emptySnapshot();
                 if (
@@ -193,7 +193,7 @@ export function useStudyWidget(options: Options) {
             const snapshot = await buildWidgetSnapshot(
               current,
               scope,
-              activeLocalWorkspace()?.name || "My notes",
+              activeLocalWorkspace()?.name || "Notes",
             );
             if (
               !valid() ||

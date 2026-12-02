@@ -21,7 +21,7 @@ export function inboxDestinations(doc,query=''){
  return nodes.filter(n=>!excluded.has(n.id)&&!traits.has(n.id)&&!n.mirrorSourceId&&!n.mirrorRootId).map(n=>{
   const parts=[],seen=new Set();let at=idx.byId.get(n.parentId);
   while(at&&!seen.has(at.id)){seen.add(at.id);parts.unshift(at.text||'Untitled');at=idx.byId.get(at.parentId);}
-  return {id:n.id,title:n.text||'Untitled',path:parts.join(' / ')||'My notes'};
+  return {id:n.id,title:n.text||'Untitled',path:parts.join(' / ')||'Notes'};
  }).filter(n=>!q||(n.title+' '+n.path).toLocaleLowerCase().includes(q));
 }
 export function processInbox(doc,id,action,uuid=()=>crypto.randomUUID()){
