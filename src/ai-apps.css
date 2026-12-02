@@ -37,3 +37,7 @@
 .connect-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .ai-apps-signin { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .ai-apps-signin p { margin: 0; font-size: 13px; color: var(--text); line-height: 1.5; }
+
+/* Settings → AI apps: which AI answers structured requests (AiProviderChoice.tsx). */
+.ai-provider-choice { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; display: grid; gap: 8px; }
+.ai-provider-choice legend { padding: 0 6px; font-weight: 600; }

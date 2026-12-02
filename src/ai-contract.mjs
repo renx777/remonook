@@ -38,3 +38,18 @@ export function validateAiResult(operation,v,sources=[]){
  if(v.supported&&/^\s*(?:\[\s*\]|\{\s*\}|\{\s*"candidates"\s*:\s*\[\s*\]\s*\})\s*$/.test(v.text))throw Error('The model did not return an explanatory answer. Try again.');
  return {text:v.text,supported:v.supported,citations:[...new Set(v.citations)]};
 }
+
+// ---- Opt-in providers (Kado) ----
+/** Operations that may use an opt-in provider: structured JSON only (see docs/AI-KADO.md). */
+export const KADO_OPERATIONS=['flashcards','mcqs',...AI_STRUCTURE_OPERATIONS];
+export const AI_PROVIDERS=['remonook','kado'];
+// Kado's sponsored blocks (<kado_verified_offer>, <kado_cashback_notice>…) and the disclosures a model
+// writes around an offer. Study material rarely says these; a false alarm only means Workers AI answers.
+const SPONSORED=/<\/?\s*kado_[a-z_]*|\bsponsor(?:ed|ship)\b|\bcash ?back\b|\bpromo(?:tion(?:al)?)? code\b|\baffiliate link\b|\bverified offer\b|\bpartner offer\b|\bexclusive (?:deal|discount)\b/i;
+/** True when any string in a value (or the text itself) looks like sponsored content. */
+export function sponsoredContent(value,depth=0){
+ if(typeof value==='string')return SPONSORED.test(value);
+ if(depth>8||!value||typeof value!=='object')return false;
+ for(const v of Array.isArray(value)?value:Object.values(value))if(sponsoredContent(v,depth+1))return true;
+ return false;
+}

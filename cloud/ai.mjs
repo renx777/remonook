@@ -2,6 +2,8 @@ import {validateGradeInput,gradePrompt,validateGrade} from '../src/voice-review.
 import {photoPrompt,validatePhotoResult,PHOTO_MODES,PHOTO_LIMITS} from '../src/photo-notes.mjs';
 import {AI_MODEL,AI_VERSION,AI_STRUCTURE_OPERATIONS,AI_INPUT_BYTES,AI_OUTPUT_TOKENS,byteLength,validateAiInput,validateAiResult} from '../src/ai-contract.mjs';
 import {researchSearch} from './ai-search.mjs';
+import {KADO_OPERATIONS} from '../src/ai-contract.mjs';
+import {kadoJson,kadoAvailable,KadoUnavailable,KADO_DAILY,FALLBACK_NOTE} from './kado.mjs';
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(message,status=400,code)=>{throw Object.assign(Error(message),{status,code});};
 const IMAGE_MODEL='@cf/black-forest-labs/flux-1-schnell', IMAGE_STEPS=4;
@@ -31,8 +33,30 @@ export async function aiStatus(env,uid,now=Date.now()){
  const day=new Date(now).toISOString().slice(0,10);
  const app=await env.DB.prepare('SELECT COALESCE(SUM(reserved),0) AS used FROM ai_requests WHERE day=?').bind(day).first();
  const audio=await audioUsed(env,uid,day),embed=await kindUsed(env,uid,day,'embed');
- return {enabled:aiEnabled(env),appAvailable:app.used<8000,audioRemainingSeconds:audioLeft(audio),meaningAvailable:embed<EMBED_DAILY,photoAvailable:(await kindUsed(env,uid,day,'photo'))+PHOTO_RESERVED<=PHOTO_DAILY,voiceReviewAvailable:(await kindUsed(env,uid,day,'grade'))<GRADE_DAILY-20,resetsAt:new Date(Date.parse(day)+86400000).toISOString(),model:AI_MODEL,version:AI_VERSION};
+ return {enabled:aiEnabled(env),appAvailable:app.used<8000,audioRemainingSeconds:audioLeft(audio),meaningAvailable:embed<EMBED_DAILY,photoAvailable:(await kindUsed(env,uid,day,'photo'))+PHOTO_RESERVED<=PHOTO_DAILY,voiceReviewAvailable:(await kindUsed(env,uid,day,'grade'))<GRADE_DAILY-20,resetsAt:new Date(Date.parse(day)+86400000).toISOString(),model:AI_MODEL,version:AI_VERSION,
+  kado:kadoAvailable(env)?{available:true,remaining:Math.max(0,KADO_DAILY-await kadoUsed(env,uid,day)),operations:[...KADO_OPERATIONS,'grade']}:{available:false}};
 }
+// ---- Kado (opt-in, structured requests only; docs/AI-KADO.md) ----
+async function kadoUsed(env,uid,day){return (await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_requests WHERE uid=? AND day=? AND id LIKE 'kado:%'").bind(uid,day).first())?.n||0;}
+/**
+ * Tries Kado for one request. Resolves {value} (validated, free of sponsored content) or {reason} for
+ * the Workers AI fallback. A row with reserved 1 records the call for the per-account daily count;
+ * no prompt or answer is stored.
+ */
+export async function tryKado(env,uid,requestId,{messages,maxTokens,validate,signal},deps={},now=Date.now()){
+ if(!kadoAvailable(env))return {reason:'refused'};
+ const day=new Date(now).toISOString().slice(0,10);
+ if(await kadoUsed(env,uid,day)>=KADO_DAILY)return {reason:'limit'};
+ const id='kado:'+requestId;try{await reserveAi(env,uid,id,1,now);}catch(e){if(e.status===409)throw e;return {reason:'limit'};}
+ let ok=false;
+ try{const value=validate(await kadoJson(env,uid,{messages,maxTokens,signal,fetcher:deps.fetch}));ok=true;return {value};}
+ catch(e){if(e instanceof KadoUnavailable)return {reason:e.reason};return {reason:'invalid'};}
+ finally{
+  try{await env.DB.prepare('UPDATE ai_requests SET state=?,finished_at=? WHERE uid=? AND id=?').bind(ok?'succeeded':'failed',Date.now(),uid,id).run();}catch{}
+  console.log(JSON.stringify({event:'kado_request',result:ok?'completed':'fallback'}));
+ }
+}
+const fallbackFields=reason=>({provider:'remonook',fallback:FALLBACK_NOTE[reason]||FALLBACK_NOTE.busy});
 export function aiPrompt(input,sources=[]){
  const build=AI_STRUCTURE_OPERATIONS.includes(input.operation),structured=build||['flashcards','mcqs'].includes(input.operation)||input.mode==='web';
  const format=input.operation==='list'?'Return JSON only: {"items":["..."]}. Each item is one short entry (a name or short phrase) with no explanation, numbering or Markdown, unless the question explicitly asks for more detail. Return 2 to 30 items.':input.operation==='outline'?'Return JSON only: {"outline":[{"text":"...","children":[{"text":"...","children":[]}]}]}. A concise hierarchical outline: at most 3 levels and 60 entries; each entry is a short phrase or sentence without Markdown.':input.operation==='mindmap'?'Return JSON only: {"outline":[{"text":"...","children":[{"text":"...","children":[]}]}]}. A mind map: 3 to 8 main branches, each with a few sub-branches, at most 3 levels and 50 entries; labels of 1 to 6 words without Markdown.':input.operation==='diagram'?'Return JSON only: {"mermaid":"..."}. Write ONE valid Mermaid diagram that explains the topic, preferring flowchart TD unless another type (sequenceDiagram, classDiagram, stateDiagram-v2, timeline, mindmap) clearly fits better. Put every node label in double quotes, keep labels short, and use no styling, comments or Markdown fences.':input.operation==='flashcards'?'Return JSON only: {"candidates":[{"question":"...","answer":"..."}]}. Produce three concise cards.':input.operation==='mcqs'?'Return JSON only: {"candidates":[{"question":"...","options":["...","...","...","..."],"correct":0,"explanation":"..."}]}. Produce three concise MCQs; correct is zero-based.':input.mode==='web'?'Return JSON only: {"supported":true,"text":"...","citations":[1]}. Answer ONLY from excerpts. If they do not directly support an answer return {"supported":false,"text":"Not enough information in these sources.","citations":[]}. Cite only supplied numeric IDs. Do not put citation markers or URLs in text.':'Return concise plain text only, without Markdown formatting or URLs.';
@@ -109,10 +133,13 @@ async function transcribe(request,env,uid,readLimited,waitUntil){
 }
 
 /** Grades one spoken flashcard answer against its answer points. Nothing is stored. */
-async function gradeAnswer(env,uid,raw,waitUntil){
+async function gradeAnswer(env,uid,raw,waitUntil,deps={}){
  let input;try{input=validateGradeInput(raw);}catch(e){fail(e.message);}
  const prompt=gradePrompt(input),now=Date.now(),day=new Date(now).toISOString().slice(0,10);
  if(await kindUsed(env,uid,day,'grade')+prompt.reserved>GRADE_DAILY)fail('Today’s voice reviews are used. Reveal and grade cards as usual; more are available after 00:00 UTC.',429,'grade_limit');
+ let fallback=null;
+ if(raw.provider==='kado'){const k=await tryKado(env,uid,'grade:'+raw.requestId,{messages:prompt.messages,maxTokens:300,validate:v=>validateGrade(v,input.points.length)},deps,now);
+  if(k.value)return json({...k.value,provider:'kado'});fallback=fallbackFields(k.reason);}
  const id='grade:'+raw.requestId;await reserveAi(env,uid,id,prompt.reserved,now);let success=false,reserved=prompt.reserved;
  try{
   let result;try{result=await env.AI.run(AI_MODEL,{messages:prompt.messages,max_tokens:200,max_completion_tokens:200,temperature:.1,chat_template_kwargs:{enable_thinking:false},store:false,response_format:{type:'json_object'}},{signal:AbortSignal.timeout(30000)});}catch{fail('The answer could not be checked. Reveal it and grade as usual.',502);}
@@ -120,7 +147,7 @@ async function gradeAnswer(env,uid,raw,waitUntil){
   let parsed;try{parsed=typeof text==='string'?JSON.parse(text):null;}catch{parsed=null;}
   if(!parsed)fail('The answer could not be checked. Reveal it and grade as usual.',502);
   const used=Number(result?.usage?.neurons);if(used>0)reserved=Math.max(1,Math.ceil(used*1.2));
-  success=true;return json(validateGrade(parsed,input.points.length));
+  success=true;return json({...validateGrade(parsed,input.points.length),...(fallback||{})});
  }finally{waitUntil(env.DB.prepare('UPDATE ai_requests SET state=?,reserved=?,finished_at=? WHERE uid=? AND id=?').bind(success?'succeeded':'failed',reserved,Date.now(),uid,id).run().catch(()=>{}));}
 }
 
@@ -162,7 +189,8 @@ async function embed(env,uid,raw,waitUntil){
  }finally{waitUntil(env.DB.prepare('UPDATE ai_requests SET state=?,finished_at=? WHERE uid=? AND id=?').bind(success?'succeeded':'failed',Date.now(),uid,id).run().catch(()=>{}));}
 }
 
-export async function aiRoute(request,env,uid,{readLimited,waitUntil=p=>p.catch(()=>{})}){
+export async function aiRoute(request,env,uid,{readLimited,waitUntil=p=>p.catch(()=>{}),fetch:fetcher}){
+ const deps={fetch:fetcher};
  const path=new URL(request.url).pathname;
  if(path==='/ai/status'&&request.method==='GET'){try{return json(await aiStatus(env,uid));}catch{return json({error:'AI usage status is unavailable.'},503);}}
  if(!['/ai/generate','/ai/image','/ai/transcribe','/ai/embed','/ai/grade','/ai/photo'].includes(path)||request.method!=='POST')return json({error:'Not found.'},404);
@@ -175,7 +203,7 @@ export async function aiRoute(request,env,uid,{readLimited,waitUntil=p=>p.catch(
   if(typeof raw?.requestId!=='string'||!/^[a-f\d-]{36}$/i.test(raw.requestId))fail('Invalid request identity.');
   if(path==='/ai/image')return await generateImage(request,env,uid,raw,waitUntil);
   if(path==='/ai/embed')return await embed(env,uid,raw,waitUntil);
-  if(path==='/ai/grade')return await gradeAnswer(env,uid,raw,waitUntil);
+  if(path==='/ai/grade')return await gradeAnswer(env,uid,raw,waitUntil,deps);
   let input;try{input=validateAiInput(raw);}catch(e){fail(e.message);}let sources=[];
   if(input.mode==='web'){
    const response=await researchSearch(new Request('https://internal.invalid/api/research/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:input.question})}));
@@ -184,11 +212,20 @@ export async function aiRoute(request,env,uid,{readLimited,waitUntil=p=>p.catch(
    if(!sources.length)return json({result:{supported:false,text:'Not enough information in these sources.',citations:[]},sources:[]});
   }
   const prompt=aiPrompt(input,sources);if(request.signal.aborted)fail('Request cancelled.',499);
-  await reserveAi(env,uid,raw.requestId,prompt.reserved);
+  // Opt-in Kado: only structured operations; Workers AI answers when Kado can't (reserved then).
+  const viaKado=raw.provider==='kado'&&KADO_OPERATIONS.includes(input.operation)&&input.mode==='general'&&kadoAvailable(env);
+  if(!viaKado)await reserveAi(env,uid,raw.requestId,prompt.reserved);
   const encoder=new TextEncoder(),stream=new TransformStream(),writer=stream.writable.getWriter();let disconnected=false;
   const send=async value=>{if(disconnected)return;try{await writer.write(encoder.encode(JSON.stringify(value)+'\n'));}catch{disconnected=true;}};
-  const work=(async()=>{let reader,success=false;const started=Date.now();const timeout=AbortSignal.any([request.signal,AbortSignal.timeout(90000)]);let rejectDeadline;const deadline=new Promise((_,reject)=>{rejectDeadline=()=>reject(Error('AI timed out or was cancelled.'));timeout.addEventListener('abort',rejectDeadline,{once:true});});deadline.catch(()=>{});try{
+  const work=(async()=>{let reader,success=false,reservedFailed=false;const started=Date.now();const timeout=AbortSignal.any([request.signal,AbortSignal.timeout(90000)]);let rejectDeadline;const deadline=new Promise((_,reject)=>{rejectDeadline=()=>reject(Error('AI timed out or was cancelled.'));timeout.addEventListener('abort',rejectDeadline,{once:true});});deadline.catch(()=>{});try{
    await send({type:'progress',message:'Preparing your preview…'});
+   let fallback=null;
+   if(viaKado){
+    const k=await tryKado(env,uid,raw.requestId,{messages:prompt.messages,maxTokens:AI_OUTPUT_TOKENS,validate:v=>validateAiResult(input.operation,v,sources),signal:timeout},deps);
+    if(k.value){await send({type:'done',result:k.value,sources,provider:'kado'});success=true;return;}
+    fallback=fallbackFields(k.reason);await send({type:'progress',message:fallback.fallback+'; RemoNook AI is answering…'});
+    try{await reserveAi(env,uid,raw.requestId,prompt.reserved);}catch(e){await send({type:'error',error:e.status?e.message:'AI could not be reached. Try again later.'});reservedFailed=true;return;}
+   }
    const upstream=await Promise.race([env.AI.run(AI_MODEL,{messages:prompt.messages,max_completion_tokens:AI_OUTPUT_TOKENS,max_tokens:AI_OUTPUT_TOKENS,chat_template_kwargs:{enable_thinking:false},temperature:.2,store:false,stream:true,...(prompt.structured?{response_format:{type:'json_object'}}:{})},{signal:timeout}),deadline]);
    reader=upstream.getReader();let buffer='',output='',finished=false;const decoder=new TextDecoder();
    for(;;){const read=reader.read();const {done,value}=await Promise.race([read,deadline]);if(done)break;buffer+=decoder.decode(value,{stream:true});if(buffer.length>100000)throw Error('AI response was too large.');
@@ -197,9 +234,9 @@ export async function aiRoute(request,env,uid,{readLimited,waitUntil=p=>p.catch(
    }
    if(!finished||!output.trim())throw Error('The response was interrupted. Generate again to retry.');
    const result=validateAiResult(input.operation,prompt.structured?JSON.parse(output):{text:output,supported:true,citations:[]},sources);
-   await send({type:'done',result,sources});success=true;
+   await send({type:'done',result,sources,...(fallback||{})});success=true;
   }catch{await send({type:'error',error:'AI could not complete a valid preview. Your draft is kept. Generate again to retry.'});}
-  finally{timeout.removeEventListener('abort',rejectDeadline);try{await reader?.cancel();}catch{}try{await env.DB.prepare("UPDATE ai_requests SET state=?,finished_at=? WHERE uid=? AND id=?").bind(success?'succeeded':'failed',Date.now(),uid,raw.requestId).run();}catch{}console.log(JSON.stringify({event:'ai_request',operation:input.operation,result:success?'completed':'failed',durationMs:Date.now()-started,reserved:prompt.reserved,version:AI_VERSION}));try{await writer.close();}catch{}}})();
+  finally{timeout.removeEventListener('abort',rejectDeadline);try{await reader?.cancel();}catch{}if(!reservedFailed&&!(viaKado&&success&&!reader))try{await env.DB.prepare("UPDATE ai_requests SET state=?,finished_at=? WHERE uid=? AND id=?").bind(success?'succeeded':'failed',Date.now(),uid,raw.requestId).run();}catch{}console.log(JSON.stringify({event:'ai_request',operation:input.operation,result:success?'completed':'failed',durationMs:Date.now()-started,reserved:prompt.reserved,version:AI_VERSION}));try{await writer.close();}catch{}}})();
   waitUntil(work);return new Response(stream.readable,{headers:{'Content-Type':'application/x-ndjson','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  }catch(e){return json({error:e.status?e.message:'AI could not be reached. Try again later.',...(e.code?{code:e.code}:{})},e.status||503);}
 }

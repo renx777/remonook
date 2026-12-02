@@ -7,6 +7,7 @@ import {CLOUD_API} from './cloud-config';
 import {Icon} from './icons';
 import {gaveUp,quickMatch,suggestedGrade,verdict} from './voice-review.mjs';
 import './voice-review.css';
+import {withProvider} from './ai-provider';
 
 export type VoiceResult={transcript:string;covered:number[];verdict:'correct'|'partial'|'incorrect';feedback:string;suggested:string;checkedBy:'app'|'ai'};
 type Phase='starting'|'listening'|'checking'|'done'|'error';
@@ -29,7 +30,7 @@ export function VoiceReview({user,question,points,onResult,onClose}:{user:Pick<U
    const transcript=String(t.text||'').trim();
    let covered:number[]=[],feedback='',wrong=false,checkedBy:VoiceResult['checkedBy']='app';
    if(gaveUp(transcript))feedback=transcript?'No problem. Read the answer and try it again later.':'Nothing was heard.';
-   else{covered=quickMatch(points,transcript);if(covered.length<points.length){const g=await call(user,'/ai/grade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:crypto.randomUUID(),question,points,transcript}),signal:st.current.abort.signal});covered=[...new Set([...covered,...g.covered])].sort((a,b)=>a-b);wrong=!!g.wrong;feedback=g.feedback||'';checkedBy='ai';}}
+   else{covered=quickMatch(points,transcript);if(covered.length<points.length){const g=await call(user,'/ai/grade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(withProvider('grade',{requestId:crypto.randomUUID(),question,points,transcript})),signal:st.current.abort.signal});covered=[...new Set([...covered,...g.covered])].sort((a,b)=>a-b);wrong=!!g.wrong;feedback=g.feedback||'';checkedBy='ai';}}
    const v=verdict(covered,points.length,wrong) as VoiceResult['verdict'],r={transcript,covered,verdict:v,feedback,suggested:suggestedGrade(v),checkedBy};
    setResult(r);setPhase('done');onResult(r);
   }catch(e){if(!st.current.abort.signal.aborted){setError((e as Error).message);setPhase('error');}}

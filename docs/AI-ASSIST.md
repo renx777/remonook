@@ -11,8 +11,10 @@ study configuration, including one-step undo and the durable sync outbox.
 Pin `@cf/google/gemma-4-26b-a4b-it`, prompt version 1, temperature 0.2,
 `chat_template_kwargs.enable_thinking=false`, `store=false`, and 2,048 maximum
 completion tokens. Both max_tokens and max_completion_tokens use that cap.
-The model schema supports these fields. No tools, alternate providers, automatic
-retries, gateway billing or paid fallback are enabled.
+The model schema supports these fields. No tools, automatic retries, gateway
+billing or paid fallback are enabled. One opt-in alternate provider exists for
+structured requests only: Kado (free, ad-supported), with this model as the
+fallback. See [AI-KADO.md](AI-KADO.md).
 
 The complete two-message JSON prompt is at most 8,192 UTF-8 bytes. User context
 is at most 6,000 bytes; the remaining budget includes instructions, question,

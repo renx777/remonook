@@ -3,6 +3,7 @@ import type {User} from 'firebase/auth';
 import {CLOUD_API} from './cloud-config';
 import './ai-apps.css';
 import {confirmAction} from './confirm-action';
+import {AiProviderChoice} from './AiProviderChoice';
 
 type Token={id:string;name:string;scopes:string[];created_at:number;last_used_at:number|null;kind?:'oauth'|'token'};
 type Activity={id:string;tool:string;summary:string;created_at:number;app:string|null};
@@ -32,6 +33,7 @@ export function AiApps({user}:{user:User|null}){
   return <section className="ai-apps" aria-label="AI apps">
     <div className="settings-section-heading"><h3>Use your notes from AI apps.</h3><p>Connect Claude, ChatGPT, Gemini, Codex or any MCP app. Ask it to write notes, flashcards, MCQs, tables or diagrams straight into RemoNook, or to read and tidy what you have. Changes sync to all your devices; deleted notes go to Trash.</p></div>
     {error&&<p className="ai-apps-error" role="alert">{error}</p>}
+    <AiProviderChoice user={user}/>
     <div className="ai-apps-signin">
       <strong>Easiest: connect by signing in</strong>
       <p>In Claude (claude.ai, desktop or mobile): Settings → Connectors → Add custom connector. In ChatGPT: Settings → Connectors → Create (developer mode). In Gemini (gemini.google.com): Settings → Connected apps → Add a custom app; Google offers this to some accounts only. In Gemini CLI: run <code>/mcp auth remonook</code> after adding the address below. Paste this address, then sign in to RemoNook and choose what the app may do.</p>
