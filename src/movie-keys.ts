@@ -10,7 +10,8 @@ import {NoteMetadataContext} from './NoteMetadataContext';
  * A key is only ever sent to its provider.
  */
 /** Movie databases plus the keyed lookup sources (games, podcasts, music). */
-export type MovieProvider='tmdb'|'omdb'|'rawg'|'podcastindex'|'lastfm';
+export type MovieProvider='tmdb'|'omdb'|'rawg'|'podcastindex'|'lastfm'|'gemini';
+/** Lookup sources; Gemini (an AI key, src/gemini.mjs) is stored the same way but is not a lookup source. */
 export const KEYED_PROVIDERS:MovieProvider[]=['tmdb','omdb','rawg','podcastindex','lastfm'];
 export type KeyPlace='device'|'synced'|'session';
 const session=new Map<string,string>();

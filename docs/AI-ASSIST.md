@@ -14,7 +14,8 @@ completion tokens. Both max_tokens and max_completion_tokens use that cap.
 The model schema supports these fields. No tools, automatic retries, gateway
 billing or paid fallback are enabled. One opt-in alternate provider exists for
 structured requests only: Kado (free, ad-supported), with this model as the
-fallback. See [AI-KADO.md](AI-KADO.md).
+fallback. See [AI-KADO.md](AI-KADO.md). People can also use their own Gemini key
+from the device; see [AI-GEMINI.md](AI-GEMINI.md).
 
 The complete two-message JSON prompt is at most 8,192 UTF-8 bytes. User context
 is at most 6,000 bytes; the remaining budget includes instructions, question,
