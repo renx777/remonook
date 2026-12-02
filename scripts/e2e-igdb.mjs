@@ -18,13 +18,20 @@ const auth = await fetch(endpoint, {
 assert.ok(auth.ok, 'Could not sign in to the staging test account (' + auth.status + ').');
 const {idToken} = await auth.json();
 assert.ok(idToken, 'The staging sign-in did not return a token.');
-for (const query of ['slug=hades','q=Hades&year=2020']) {
+async function lookup(query) {
   const response = await fetch(api + '/integrations/igdb/games?' + query, {
     headers: {Authorization: 'Bearer ' + idToken}, signal: AbortSignal.timeout(45000),
   });
   const {games,error} = await response.json();
   assert.ok(response.ok, 'IGDB lookup failed (' + response.status + '). ' + (error || ''));
-  const game = games.find(game => game.title === 'Hades' && game.year === '2020');
-  assert.ok(game?.poster?.startsWith('https://images.igdb.com/'), 'IGDB did not return the Hades cover.');
+  return games;
 }
+const [game] = await lookup('slug=hades');
+assert.equal(game?.title, 'Hades');
+assert.match(game.year, /^\d{4}$/);
+assert.match(game.poster, /^https:\/\/images\.igdb\.com\//, 'IGDB did not return the Hades cover.');
+const results = await lookup(new URLSearchParams({q: game.title, year: game.year}));
+assert.ok(results.some(result => result.id === game.id && result.poster === game.poster),
+  'The title and year search did not return the same Hades cover.');
+
 console.log('IGDB slug lookup and title/year search returned the Hades cover.');
