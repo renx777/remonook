@@ -2,6 +2,39 @@
 
 ## Current state
 
+### Kado (opt-in) and Gemini (own key) on staging — 2 December 2026
+
+Web staging and the staging sync server run `main` at `24bffba`, confirmed by staging-source.json.
+
+**What changed**
+- [PR #157](https://github.com/renx777/remonook/pull/157) adds **Kado** as an opt-in AI provider for
+  structured requests (flashcards, MCQs, lists, outlines, mind maps, diagrams, grading), with an ad
+  guard and RemoNook AI fallback ([docs/AI-KADO.md](AI-KADO.md)).
+  - The owner added the Worker secret `KADO_API_KEY`. `/health` reports `kado: true`.
+  - The sync server was deployed by CI run 46961650824 (`sync_staging`, owner-authorized).
+- [PR #159](https://github.com/renx777/remonook/pull/159) adds **Gemini with the person's own key**,
+  called from the device ([docs/AI-GEMINI.md](AI-GEMINI.md)):
+  - AI Assist text, photo to notes, grading, and Summarize with Gemini on YouTube cards.
+  - No server change.
+- The owner chose to replace `feature/native-youtube-playlist` on web staging; its merged parts are in
+  `main`.
+
+**Checks**
+- [Staging run 46978164887](https://github.com/renx777/remonook/actions/runs/46978164887) passed every
+  step.
+  - **24/24 signed-in sync checks** passed, including a real Kado request answered by Kado and the
+    YouTube check.
+  - **7,080/7,080 notes kept**.
+- **952 tests** pass and the type check passes.
+- [PR #158](https://github.com/renx777/remonook/pull/158) raised the staging job limit to 40 minutes. The
+  sync check now takes about 20 minutes on the grown shared account, and runs 46968163166 and
+  46971628900 failed live-sync and sign-in checks with every note kept. The shared account's slower
+  sync needs investigating.
+- Not done: Gemini has not been exercised with a real key in CI, since no Gemini key is held in CI.
+  Production and native builds are unchanged.
+
+This release-record commit changes documentation only.
+
 ### YouTube lesson workspace and alternate covers on web staging — 2 December 2026
 
 Web staging serves `feature/lesson-workspace-covers` at
