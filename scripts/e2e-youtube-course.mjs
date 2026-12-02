@@ -191,6 +191,17 @@ try {
    await page.locator('.app[data-theme="Classic Light"]').waitFor();
    assert.equal(await page.locator('.app').evaluate(el=>getComputedStyle(el).getPropertyValue('--bg').trim()),'#fffefc');
   }
+  if(!mobile)await page.keyboard.press('Escape');
+  const playlist=page.getByRole('navigation',{name:'Playlist lessons'});
+  assert.ok(await playlist.getByRole('button',{name:'Next lesson'}).isDisabled());
+  await playlist.getByRole('button',{name:'Previous lesson'}).click();
+  await page.locator('iframe[src*="/embed/aaaaaaaaaaa"]').waitFor();
+  await playlist.getByText('1 of 2',{exact:true}).waitFor();
+  assert.ok(await playlist.getByRole('button',{name:'Previous lesson'}).isDisabled());
+  await playlist.getByRole('button',{name:'Next lesson'}).click();
+  await page.locator('iframe[src*="/embed/bbbbbbbbbbb"]').waitFor();
+  await playlist.getByText('2 of 2',{exact:true}).waitFor();
+  await page.getByText('Review the next example',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   await page.close();
   console.log(mobile?'Mobile course flow passed':'Desktop course flow passed');

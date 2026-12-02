@@ -54,8 +54,16 @@ Collections, search, and the AI-app tools (`set_traits`, `create_collection` wit
      updates the existing Status Trait and course progress.
    - **Check for new lessons** appends videos added to the playlist since (matched by link). Edited items are
      never rewritten.
+   - From an open lesson, **Previous** and **Next** follow the playlist’s bullet order.
    - Inside a parent collection, an imported playlist lists like any item, with its Traits. Other
      sub-collections stay hidden, as before.
+
+## Apple app playback
+
+macOS and iPad open the embedded player through RemoNook's HTTPS video page so
+WebKit can send YouTube the site's referrer. The page receives the video ID and
+playback commands. It does not receive the workspace, account session, or notes.
+The player still offers **Open on YouTube** when a video can't be embedded.
 
 ## How it works
 

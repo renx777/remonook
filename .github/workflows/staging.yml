@@ -66,7 +66,9 @@ jobs:
       - name: Verify YouTube course flow on deployed staging
         env:
           YOUTUBE_COURSE_URL: https://staging.remonook.com
-        run: node scripts/e2e-youtube-course.mjs
+        run: |
+          node scripts/e2e-youtube-course.mjs
+          node scripts/e2e-youtube-apple-embed.mjs
 
       - name: Verify link collections on deployed staging
         env:

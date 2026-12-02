@@ -96,3 +96,10 @@
 
 .youtube-video-card:not(.is-compact) .youtube-watch-status { margin:0 .65rem .65rem; min-height:30px; cursor:pointer }
 @media(max-width:760px){ .youtube-video-card:not(.is-compact) .youtube-watch-status { min-height:40px } }
+
+.youtube-lesson-navigation { display:flex; flex-wrap:wrap; gap:.55rem; align-items:center; margin-top:.55rem; color:var(--muted); font-size:.83rem }
+.youtube-lesson-navigation button { display:inline-flex; align-items:center; gap:.35rem; min-height:34px; border:1px solid var(--line); padding:.3rem .55rem; border-radius:7px; color:var(--text); background:var(--bg); font:inherit }
+.youtube-lesson-navigation button:not(:disabled) { cursor:pointer }
+.youtube-lesson-navigation button:disabled { opacity:.45 }
+.youtube-lesson-navigation button:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+@media(max-width:760px){ .youtube-lesson-navigation button { min-height:42px } }

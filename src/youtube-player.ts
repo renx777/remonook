@@ -12,7 +12,7 @@ export type LessonPlayer = {
 };
 
 type PlayerEvent = {target: LessonPlayer};
-type PlayerHandlers = {
+export type PlayerHandlers = {
   onReady(event: PlayerEvent): void;
   onStateChange(event: PlayerEvent): void;
   onPlaybackRateChange(event: PlayerEvent): void;

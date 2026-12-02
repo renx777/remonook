@@ -1,16 +1,20 @@
 import {useContext,useEffect,useRef,useState} from 'react';
-import {Play,Pause,ChevronDown,Camera,Paperclip,RotateCcw,RotateCw,Keyboard,ScreenShareOff} from 'lucide-react';
+import {Play,Pause,ChevronDown,Camera,Paperclip,RotateCcw,RotateCw,Keyboard,ScreenShareOff,ChevronLeft,ChevronRight} from 'lucide-react';
 import {NoteMetadataContext} from './NoteMetadataContext';
 import {noteTrait,setNoteTrait} from './traits-block.mjs';
 import {YoutubeDetails} from './YoutubeDetails';
-import {loadYoutubePlayer,prepareLessonScreenshot,type LessonPlayer} from './youtube-player';
+import {appleYoutubeFrame,connectAppleYoutubeFrame} from './apple-youtube';
+import {loadYoutubePlayer,prepareLessonScreenshot,type LessonPlayer,type PlayerHandlers} from './youtube-player';
 import {createLessonCapture,canCaptureLessonTab} from './youtube-screenshot';
 import {bullet} from './domain.mjs';
 import {snapshotIndex} from './outline-snapshot.mjs';
 import {imageType,mediaLink} from './media.mjs';
 import './youtube-course.css';
 
-export function YoutubeLesson({id,playerOpen,onTogglePlayer,showTraits,onToggleTraits,hasTraits}:{
+type LessonNavigation = {previous:{id:string;text:string}|null;next:{id:string;text:string}|null;position:number;total:number};
+
+export function YoutubeLesson({id,playerOpen,onTogglePlayer,showTraits,onToggleTraits,hasTraits,neighbors,onOpen}:{
+  neighbors:LessonNavigation|null;onOpen:(id:string)=>void;
   id:string;playerOpen:boolean;onTogglePlayer:()=>void;showTraits:boolean;onToggleTraits:()=>void;hasTraits:boolean;
 }) {
   const ctx=useContext(NoteMetadataContext);
@@ -42,6 +46,13 @@ export function YoutubeLesson({id,playerOpen,onTogglePlayer,showTraits,onToggleT
         Traits <ChevronDown size={13}/>
       </button>}
     </div>
+    {neighbors&&neighbors.total>1&&<nav className="youtube-lesson-navigation" aria-label="Playlist lessons">
+      <button type="button" disabled={!neighbors.previous} onClick={()=>neighbors.previous&&onOpen(neighbors.previous.id)}
+        aria-label="Previous lesson" title={neighbors.previous?.text}><ChevronLeft size={16}/><span>Previous</span></button>
+      <span>{neighbors.position} of {neighbors.total}</span>
+      <button type="button" disabled={!neighbors.next} onClick={()=>neighbors.next&&onOpen(neighbors.next.id)}
+        aria-label="Next lesson" title={neighbors.next?.text}><span>Next</span><ChevronRight size={16}/></button>
+    </nav>}
     {error&&<p role="alert">{error}</p>}
   </section>;
 }
@@ -73,11 +84,13 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
   useEffect(()=>{
     const container=player.current;
     if(!container||!embed)return;
+    const hosted=appleYoutubeFrame(embed,true);
     const url=new URL(embed);
     url.searchParams.set('enablejsapi','1');
+    url.searchParams.set('playsinline','1');
     if(/^https?:$/.test(location.protocol))url.searchParams.set('origin',location.origin);
     const frame=document.createElement('iframe');
-    frame.src=url.href;
+    frame.src=(hosted||url).href;
     frame.title='YouTube lesson video';
     frame.referrerPolicy='strict-origin-when-cross-origin';
     frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation allow-popups');
@@ -97,13 +110,14 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
       setPlayback({playing,rate,rates:rates.length?rates:[rate]});
       setControlsUnavailable(false);
     };
-    void loadYoutubePlayer().then(api=>{
-      if(!live)return;
-      instance=new api.Player(frame,{events:{
-        onReady:event=>{if(live){controller.current=event.target;clearTimeout(timeout);update(event);}},
-        onStateChange:update,onPlaybackRateChange:update,
-        onError:()=>{if(live){controller.current=null;setPlayback(null);setControlsUnavailable(true);captureSession.current?.stop();}},
-      }});
+    const events:PlayerHandlers={
+      onReady:event=>{if(live){controller.current=event.target;clearTimeout(timeout);update(event);}},
+      onStateChange:update,onPlaybackRateChange:update,
+      onError:()=>{if(live){controller.current=null;setPlayback(null);setControlsUnavailable(true);captureSession.current?.stop();}},
+    };
+    if(hosted)instance=connectAppleYoutubeFrame(frame,hosted,events);
+    else void loadYoutubePlayer().then(api=>{
+      if(live)instance=new api.Player(frame,{events});
     }).catch(()=>{if(live)setControlsUnavailable(true);});
     return ()=>{
       live=false;
