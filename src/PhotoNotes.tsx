@@ -1,11 +1,14 @@
 // Photo to notes or flashcards: pick or take a photo, choose notes or flashcards, review and edit
 // what was read, then add it under the bullet in one undoable step. The photo is shrunk on this
-// device, read by Gemma 4 on Workers AI (/ai/photo) and not stored.
+// device, read by Gemma 4 on Workers AI (/ai/photo), or by Gemini with the person's own key, and not stored.
 import {useEffect,useRef,useState} from 'react';
 import type {User} from 'firebase/auth';
 import {CLOUD_API} from './cloud-config';
 import {Icon} from './icons';
 import './photo-notes.css';
+import {geminiKeyInUse} from './ai-provider';
+import {geminiPhoto,GeminiError} from './gemini.mjs';
+const blobBase64=(blob:Blob)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]||'');r.onerror=()=>reject(Error('This image could not be prepared.'));r.readAsDataURL(blob);});
 
 export type PhotoResult={title:string;outline?:string;cards?:{question:string;answer:string}[]};
 async function shrink(file:File):Promise<Blob>{
@@ -20,8 +23,13 @@ export function PhotoNotes({user,targetTitle,disabled,onSave,onClose}:{user:Pick
  useEffect(()=>{root.current?.focus();return()=>abort.current?.abort();},[]);
  useEffect(()=>{if(!file)return;const u=URL.createObjectURL(file);setPreview(u);return()=>URL.revokeObjectURL(u);},[file]);
  const read=async()=>{if(!file||busy)return;const c=new AbortController();abort.current=c;setBusy(true);setError('');setResult(null);
-  try{const blob=await shrink(file);const r=await fetch(`${CLOUD_API}/ai/photo?id=${crypto.randomUUID()}&mode=${mode}`,{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'image/jpeg'},body:blob,signal:c.signal,cache:'no-store'});
-   const v=await r.json().catch(()=>({}));if(!r.ok)throw Error(v.error||'The photo could not be read.');setResult(v);setChosen((v.cards||[]).map(()=>true));}
+  try{const blob=await shrink(file);
+   // With the person's own Gemini key, the photo goes from this device straight to Google.
+   const gemini=geminiKeyInUse();
+   if(gemini){try{const data=await blobBase64(blob);const v=await geminiPhoto(gemini,mode,'image/jpeg',data,{signal:c.signal}) as PhotoResult;setResult(v);setChosen((v.cards||[]).map(()=>true));return;}
+    catch(e:any){if(c.signal.aborted||!(e instanceof GeminiError)||!['quota','busy','model'].includes(e.code))throw e;setError(e.message+' RemoNook AI is reading it instead.');}}
+   const r=await fetch(`${CLOUD_API}/ai/photo?id=${crypto.randomUUID()}&mode=${mode}`,{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'image/jpeg'},body:blob,signal:c.signal,cache:'no-store'});
+   const v=await r.json().catch(()=>({}));if(!r.ok)throw Error(v.error||'The photo could not be read.');setResult(v);setError('');setChosen((v.cards||[]).map(()=>true));}
   catch(e){if(!c.signal.aborted)setError((e as Error).message);}finally{setBusy(false);}};
  const save=async()=>{if(!result)return;setBusy(true);setError('');try{await onSave(result.cards?{...result,cards:result.cards.filter((_,i)=>chosen[i])}:result);onClose();}catch(e){setError((e as Error).message);setBusy(false);}};
  const card=(i:number,patch:Partial<{question:string;answer:string}>)=>setResult(r=>r&&r.cards?{...r,cards:r.cards.map((c,j)=>j===i?{...c,...patch}:c)}:r);

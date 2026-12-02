@@ -4,6 +4,11 @@ import {youtubeRef,youtubeReady,youtubeVideo,videoRecordToLookup,videoLink,chapt
 import {sourceById,planTraits,defaultFieldIds,addChapters,importPlaylist} from './lookup-sources.mjs';
 import {setNoteTrait} from './traits-block.mjs';
 import './youtube.css';
+import {useAiProvider,geminiKeyInUse} from './ai-provider';
+import {geminiYoutube,insertVideoSummary} from './gemini.mjs';
+import {parseMarkdown,itemsToBullets} from './ai-markdown.mjs';
+import {bullet} from './domain.mjs';
+import {withNodes} from './workspace-nodes.mjs';
 
 type Video={id:string;title:string;channel:string;published:string;durationSeconds:number;description:string};
 
@@ -14,6 +19,7 @@ type Video={id:string;title:string;channel:string;published:string;durationSecon
  */
 export function YoutubeDetails({href,nodeId}:{href:string;nodeId:string}){
   const ctx=useContext(NoteMetadataContext),ref=youtubeRef(href),signedIn=youtubeReady();
+  useAiProvider();
   const [video,setVideo]=useState<Video|null>(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
   useEffect(()=>{setVideo(null);if(!signedIn||!ref?.video)return;let live=true;youtubeVideo(ref.video).then((v:any)=>{if(live)setVideo(v as Video);}).catch(()=>{});return ()=>{live=false;};},[ref?.video,signedIn]);
   if(!signedIn||!ref)return null;
@@ -32,6 +38,7 @@ export function YoutubeDetails({href,nodeId}:{href:string;nodeId:string}){
     <span className="youtube-meta"><b>{video.title}</b>{[video.channel,formatLength(video.durationSeconds),video.published].filter(Boolean).map(x=><span key={x}> · {x}</span>)}</span>
     {canSave&&(pending?<button type="button" disabled={busy} onClick={()=>void run('Saving…',saveTraits,'Saved as Traits')}>Save as Traits</button>:<small className="youtube-saved">In Traits</small>)}
     {canSave&&chapters.length>0&&<button type="button" disabled={busy} onClick={()=>void run('Adding…',d=>addChapters(d,nodeId,chapters).doc,`Added ${chapters.length} chapters`)}>Add {chapters.length} chapters</button>}
+    {canSave&&geminiKeyInUse()&&<button type="button" disabled={busy} title="Gemini watches this public video and adds a summary under this note" onClick={async()=>{const key=geminiKeyInUse();setBusy(true);setStatus('Gemini is watching the video…');try{const md=await geminiYoutube(key,videoLink(video.id),{title:video.title});await ctx!.save!(d=>insertVideoSummary(d,nodeId,md,{parseMarkdown,itemsToBullets,bullet,withNodes}).doc);setStatus('Summary added');}catch(e:any){setStatus(e.message);}finally{setBusy(false);setTimeout(()=>setStatus(''),4000);}}}>Summarize with Gemini</button>}
     {status&&<small role="status">{status}</small>}
     {chapters.length>0&&<details className="youtube-chapters"><summary>Chapters</summary><ol>{chapters.map(c=><li key={c.start}><a href={videoLink(video.id,c.start)} target="_blank" rel="noopener noreferrer">{c.stamp}</a> {c.title}</li>)}</ol></details>}
   </div>;

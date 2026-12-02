@@ -8,6 +8,7 @@ import {setBulletView} from './bullet-views.mjs';
 import {bullet,uuid} from './domain.mjs';
 import {youtubeRef,youtubeGet,youtubeVideo,videoRecordToLookup,videoLink,playlistLink,formatLength,formatMinutes,chaptersFrom} from './youtube.mjs';
 import {recountStatus} from './lookup-progress.mjs';
+import {testGeminiKey} from './gemini.mjs';
 import {withNodes} from './workspace-nodes.mjs';
 import {getJson,searchMovies,movieDetails,movieSearchEnabled,testMovieKey} from './movie-search.mjs';
 
@@ -304,6 +305,7 @@ export async function testProviderKey(provider,key,signal){
  if(provider==='rawg')await rawg.search('portal','',key,signal);
  else if(provider==='podcastindex')await podcastIndex.search('radiolab','',key,signal);
  else if(provider==='lastfm')await lastFm.search('ok computer','',key,signal);
+ else if(provider==='gemini')await testGeminiKey(key,signal);
  else throw Error('Unknown provider.');
  return true;
 }

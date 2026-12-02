@@ -1,8 +1,22 @@
 import type {User} from 'firebase/auth';
 import {authenticatedUid} from './CloudAccount';
 import {CLOUD_API} from './cloud-config';
-import {withProvider} from './ai-provider';
+import {withProvider,geminiKeyInUse} from './ai-provider';
+import {geminiAssist,GeminiError} from './gemini.mjs';
 export async function aiRequest(user:User|null,path:string,body:unknown,signal:AbortSignal,onEvent?:(event:any)=>void){
+ // Gemini with the person's own key: AI Assist text runs on this device, straight to Google. When Gemini
+ // is busy or out of free allowance, RemoNook AI answers instead (and says so).
+ const gemini=geminiKeyInUse(),b=body as any;
+ if(gemini&&path==='generate'&&b?.mode==='general'){
+  onEvent?.({type:'progress',message:'Asking Gemini…'});
+  try{const result=await geminiAssist(gemini,{operation:b.operation,mode:b.mode,question:String(b.question||'').trim(),context:String(b.context||'')},{signal});
+   if(signal.aborted)throw new DOMException('AI request cancelled.','AbortError');
+   const done={type:'done',result,sources:[],provider:'gemini'};onEvent?.(done);return done;}
+  catch(e:any){if(e?.name==='AbortError'||!(e instanceof GeminiError)||!['quota','busy','model','invalid'].includes(e.code)||!user)throw e;
+   const note=e.code==='quota'?'Your Gemini free allowance is used up':'Gemini couldn’t answer';
+   onEvent?.({type:'progress',message:note+'; RemoNook AI is answering…'});
+   return aiRequest(user,path,{...b,provider:undefined},signal,event=>onEvent?.(event?.type==='done'?{...event,provider:'remonook',fallback:note}:event));}
+ }
  if(!user||authenticatedUid()!==user.uid)throw Error('Sign in to use AI assist.');
  const verify=()=>{if(signal.aborted||authenticatedUid()!==user.uid)throw new DOMException('AI request cancelled.','AbortError');};
  const token=await user.getIdToken();verify();

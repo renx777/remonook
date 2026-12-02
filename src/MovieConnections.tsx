@@ -9,6 +9,7 @@ const INFO:Record<MovieProvider,{name:string;help:string;link:string}>={
  omdb:{name:'OMDb',help:'Paste the key OMDb emailed you.',link:'https://www.omdbapi.com/apikey.aspx'},
  rawg:{name:'RAWG',help:'Paste the API key from your RAWG developer page. Free for personal use; RAWG asks for a credit, which the Add game sheet shows.',link:'https://rawg.io/apidocs'},
  podcastindex:{name:'Podcast Index',help:'Paste the API Key and the API Secret from your Podcast Index account. Each request is signed on this device; the secret is never sent.',link:'https://api.podcastindex.org/signup'},
+ gemini:{name:'Gemini',help:'Create a free key in Google AI Studio and restrict it to the Gemini API. RemoNook sends it only to Google, from this device. On the free tier Google may use what you send to improve its products. Then choose Gemini in Settings → AI apps.',link:'https://aistudio.google.com/apikey'},
  lastfm:{name:'Last.fm',help:'Paste the API key from your Last.fm API account (the shared secret is not needed).',link:'https://www.last.fm/api/account/create'},
 };
 const PLACES:[KeyPlace,string][]=[['device','This device'],['synced','All my devices'],['session','Until reload']];
@@ -61,5 +62,13 @@ export function LookupConnections(){
  return <section className="movie-connections" aria-label="Lookup keys">
   <h3>Games, podcasts and music</h3><p className="movie-muted">TV, books, albums, anime, manga and podcasts work without a key. Add a key for games, for Podcast Index as a second podcast source, or for Last.fm listener counts and tags on albums.</p>
   <ProviderRow provider="rawg"/><ProviderRow provider="podcastindex"/><ProviderRow provider="lastfm"/>
+ </section>;
+}
+
+/** Settings → Connections → AI: the person's own Gemini key (used from this device only; docs/AI-GEMINI.md). */
+export function AiKeyConnections(){
+ return <section className="movie-connections" aria-label="AI keys">
+  <h3>AI</h3><p className="movie-muted">Use your own free Gemini key for AI Assist, photo to notes and YouTube summaries. Then choose Gemini in Settings → AI apps.</p>
+  <ProviderRow provider="gemini"/>
  </section>;
 }
