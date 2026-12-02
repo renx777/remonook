@@ -17,6 +17,16 @@ const fixture=(await build({
   bundle:true,write:false,format:'iife',platform:'browser',define:{'import.meta.env':'{}'},logLevel:'silent',
 })).outputFiles[0].text;
 
+async function expectBottom(region,locator){
+ const deadline=Date.now()+10000;
+ while(Date.now()<deadline){
+  await region.evaluate(el=>el.scrollTop=el.scrollHeight);
+  if(await locator.count())return;
+  await new Promise(resolve=>setTimeout(resolve,100));
+ }
+ await locator.waitFor({timeout:1000});
+}
+
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
 try {
  for(const mobile of [false,true]){
@@ -208,8 +218,9 @@ try {
    await page.evaluate(()=>{
     globalThis.nativeFrameCount=0;
     Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'});
-    globalThis.__TAURI_INTERNALS__={invoke:async command=>{
-     if(command!=='lesson_capture')return;
+    globalThis.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async command=>{
+     if(command==='plugin:event|listen')return 1;
+     if(command!=='lesson_capture')throw Error('No test handler for '+command);
      globalThis.nativeFrameCount++;
      const image=document.createElement('canvas');
      image.width=innerWidth;image.height=innerHeight;
@@ -227,10 +238,13 @@ try {
    await playback.getByRole('button',{name:'Play',exact:true}).click();
    const capture=playback.getByRole('button',{name:'Screenshot',exact:true});
    await capture.click();
-   await page.getByText('Screenshot added to notes.',{exact:true}).waitFor();
-   await notesRegion.evaluate(el=>el.scrollTop=el.scrollHeight);
+   await page.waitForFunction(()=>globalThis.nativeFrameCount===1);
    const timestamp=notesRegion.getByRole('link',{name:'Jump to 1:00 in the video',exact:true});
-   await timestamp.waitFor();
+   await expectBottom(notesRegion,timestamp).catch(async error=>{
+    console.error('Native capture status',await page.locator('.youtube-dock-status').allTextContents());
+    console.error('Native capture state',page.url(),(await page.locator('body').textContent()).slice(-1200),errors);
+    throw error;
+   });
    const screenshot=timestamp.locator('xpath=ancestor::figure').locator('img').first();
    await screenshot.scrollIntoViewIfNeeded();
    assert.ok(await screenshot.evaluate(async el=>{
