@@ -29,7 +29,7 @@ async function getToken(env, fetcher) {
   const response = await fetcher(TOKEN_URL, {
     method: 'POST',
     body: new URLSearchParams({client_id: id, client_secret: secret, grant_type: 'client_credentials'}),
-    redirect: 'error', signal: AbortSignal.timeout(15000),
+    redirect: 'manual', signal: AbortSignal.timeout(15000),
   }).catch(() => fail('Could not reach the Twitch token endpoint.', 502));
   if (!response.ok) fail('Twitch could not authorize the IGDB integration.', 503);
   const result = await response.json().catch(() => fail('Twitch returned an unreadable app token response.', 502));
@@ -69,7 +69,7 @@ export async function igdbRoute(request, env, uid, fetcher = fetch) {
       const token = await getToken(env, fetcher);
       const response = await fetcher(GAMES_URL, {
         method: 'POST', headers: {'Client-ID': token.id, Authorization: 'Bearer ' + token.value, 'Content-Type': 'text/plain', Accept: 'application/json'},
-        body: query, redirect: 'error', signal: AbortSignal.timeout(15000),
+        body: query, redirect: 'manual', signal: AbortSignal.timeout(15000),
       }).catch(() => fail('Could not reach the IGDB games endpoint.', 502));
       if (response.status === 401 && attempt === 0) {
         if (cachedToken === token) cachedToken = undefined;

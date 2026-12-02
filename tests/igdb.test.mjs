@@ -47,3 +47,41 @@ test('IGDB requires sign-in, rejects malformed IDs and respects the lookup limit
   await assert.rejects(igdbRoute(new Request(endpoint + '?id=1%3B'), config, 'account', unexpected), {status: 400});
   await assert.rejects(igdbRoute(new Request(endpoint + '?q=Hades'), config, 'other', unexpected), {status: 429});
 });
+
+test('the Workers runtime can exchange a token and call IGDB through native fetch', async () => {
+  const {build} = await import('esbuild');
+  const {Miniflare,convertV4MiniflareOptions} = await import(process.env.REMONOOK_WORKER_TEST_RUNTIME || 'miniflare');
+  const bundle = await build({
+    stdin: {
+      contents: `import {igdbRoute} from './cloud/igdb.mjs';
+        export default {fetch(request, env) {
+          return igdbRoute(request, {...env, ARTICLE_RATE_LIMITER: {limit: async () => ({success: true})}}, 'account');
+        }};`,
+      resolveDir: process.cwd(),
+    },
+    bundle: true, write: false, format: 'esm', platform: 'browser',
+  });
+  const hosts = [];
+  const worker = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: bundle.outputFiles[0].text, compatibilityDate: '2026-10-24',
+    bindings: {IGDB_CLIENT_ID: 'runtime-client', IGDB_CLIENT_SECRET: 'runtime-secret'},
+    async outboundService(request) {
+      const host = new URL(request.url).hostname;
+      hosts.push(host);
+      if (host === 'id.twitch.tv') {
+        assert.equal((await request.formData()).get('client_id'), 'runtime-client');
+        return Response.json({access_token: 'runtime-token', expires_in: 3600});
+      }
+      assert.equal(request.headers.get('Authorization'), 'Bearer runtime-token');
+      return Response.json([{id: 1,name: 'Hades',cover: {image_id: 'co123'}}]);
+    },
+  }));
+  try {
+    const response = await worker.dispatchFetch(endpoint + '?q=Hades');
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal((await response.json()).games[0].title, 'Hades');
+    assert.deepEqual(hosts,['id.twitch.tv','api.igdb.com']);
+  } finally {
+    await worker.dispose();
+  }
+});
