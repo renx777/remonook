@@ -65,7 +65,7 @@ export function ArticleView(p: OutlineProps) {
   return <div className="article-view">
     <article className="article-body" aria-label="Article">
       <header className="article-head">
-        <h1 data-node-id={root?.id} onClick={root ? edit(root) : undefined} className={root && p.editing === root.id ? 'is-editing' : ''}>{root ? text(root) : 'My notes'}</h1>
+        <h1 data-node-id={root?.id} onClick={root ? edit(root) : undefined} className={root && p.editing === root.id ? 'is-editing' : ''}>{root ? text(root) : 'Notes'}</h1>
         <p>{readTime(words)} read · {words.toLocaleString()} words · Tap a paragraph to edit it</p>
       </header>
       {top.length ? top.map(n => block(n, 1)) : <p className="article-empty">Nothing here yet. Switch to Outline to add bullets.</p>}

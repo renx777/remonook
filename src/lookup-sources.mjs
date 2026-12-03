@@ -4,7 +4,6 @@
 //            search(query, year, key, signal) -> results, details(id, key, signal) -> record, fields}.
 // A field: {id, trait, label, prop}. Preferences store field ids, so they carry across sources.
 import {noteTrait,setNoteTrait,newCollectionItem,isTraitsBlock,traitView,setTraitView,addTraitTab,switchTraitTab,parseTraitRow} from './traits-block.mjs';
-import {setBulletView} from './bullet-views.mjs';
 import {bullet,uuid} from './domain.mjs';
 import {youtubeRef,youtubeGet,youtubeVideo,videoRecordToLookup,videoLink,playlistLink,formatLength,formatMinutes,chaptersFrom} from './youtube.mjs';
 import {recountStatus} from './lookup-progress.mjs';
@@ -262,7 +261,7 @@ async function youtubePlaylist(id,signal){
   subtitle:[p.channel,p.items.length+(p.items.length===1?' video':' videos'),formatLength(total)].filter(Boolean).join(' · '),playlist:p};
 }
 /**
- * A playlist as a #views collection: the note gets #views and the `video` recipe (Compact list by default),
+ * A playlist as a #views collection: the note gets #views and the `video` recipe (Grid by default),
  * one item per video not already in it (matched by its YouTube link), a Watched count kept in step with
  * the items' Status, and two saved views on the first import. Existing items are never rewritten.
  */
@@ -275,7 +274,7 @@ export function importPlaylist(doc,noteId,playlist,make=uuid){
  if(!noteTrait(next,noteId,'Channel')&&playlist.channel)next=setNoteTrait(next,noteId,'Channel',playlist.channel,make);
  if(!/(?:^|\s)#views(?=$|\s|[.,!?])/i.test(node.text))next=withNodes(next,next.tables.bullets.map(n=>n.id===noteId?{...n,text:(n.text.trimEnd()+' #views').trim()}:n));
  const first=traitView(next,noteId).recipe!=='video';
- if(first){next=setTraitView(next,noteId,{recipe:'video'},make);if(!next.web.bulletViews?.[noteId])next=setBulletView(next,noteId,'list');}
+ if(first)next=setTraitView(next,noteId,{recipe:'video'},make);
  const have=new Set();for(const n of next.tables.bullets)if(n.parentId===noteId&&!isTraitsBlock(n)){const v=youtubeRef(String(noteTrait(next,n.id,'YouTube')||''))?.video;if(v)have.add(v);}
  for(const it of (playlist.items||[]).slice(0,500)){if(have.has(it.id))continue;have.add(it.id);
   const rec=videoRecordToLookup({id:it.id,title:it.title,channel:it.channel||playlist.channel||'',published:it.published||'',durationSeconds:it.durationSeconds||0,thumbnail:it.thumbnail||''});

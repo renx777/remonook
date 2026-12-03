@@ -192,7 +192,7 @@ export function createWidgetSnapshot(
     ...widgetExtras(doc,now),
     appearance: {palette: "marigold", dynamic: false},
     scope,
-    workspaceName: label(workspaceName || "My notes", 200),
+    workspaceName: label(workspaceName || "Notes", 200),
     revision:
       Number.isSafeInteger(doc.revision) && doc.revision >= 0
         ? doc.revision

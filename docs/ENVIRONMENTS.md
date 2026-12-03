@@ -35,6 +35,86 @@ Web staging and the staging sync server run `main` at `24bffba`, confirmed by st
 
 This release-record commit changes documentation only.
 
+### Native lesson screenshots staging builds — 2 December 2026
+
+Android, Windows, macOS and iPad staging builds were triggered from
+`feature/native-lesson-screenshots` at `f48a6f5f6bd3848e25a81e9e23cfbd0d409fef38`.
+The requested versions are Android `0.1.55`, Windows and macOS `0.1.43`,
+and iPad `0.1.11`. The workflows were still building when recorded.
+The existing web staging release supplies the Apple YouTube embed page.
+
+The native lesson camera captures the visible player into notes. The paperclip
+imports existing images. A timestamp can be saved if the WebView returns a blank
+frame. TypeScript and 933 application tests passed. Browser smoke exercised the
+crop, timestamp seek, and blank-frame fallback with a controlled snapshot.
+Capture from an actual video on physical devices remains unverified.
+
+[PR #156](https://github.com/renx777/remonook/pull/156) ·
+[Android](https://github.com/renx777/remonook/actions/runs/46934532006) ·
+[Desktop](https://github.com/renx777/remonook/actions/runs/46934548755) ·
+[iPad](https://github.com/renx777/remonook/actions/runs/46934554122).
+
+### YouTube playlist navigation and native staging — 2 December 2026
+
+Web staging and the Android, Windows, macOS and iPad packages were built from
+`feature/native-youtube-playlist` at `979177545d3f4fd206f61e08d2c9b93e780d0455`.
+The web release marker is `2026-11-14.1`. This includes the latest lesson
+layout, capture and playback changes. Previous and Next open adjacent video
+notes in playlist order. Apple apps load YouTube through the staging site's
+HTTPS embed page so the player receives the referrer required by YouTube.
+
+Native staging published Android `0.1.53`, Windows and universal macOS
+`0.1.41`, and iPad `0.1.9`. All 933 tests and TypeScript checks passed.
+Hosted Chromium checks passed for desktop and mobile playlist navigation and
+verified the HTTPS referrer and playback bridge with a controlled player.
+Playback on physical Apple devices remains unverified. The web staging
+workflow timed out in its broader signed-in sync check after publishing.
+
+[PR #155](https://github.com/renx777/remonook/pull/155) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46931302063) ·
+[Web staging](https://github.com/renx777/remonook/actions/runs/46928741297) ·
+[Android](https://github.com/renx777/remonook/actions/runs/46929166098) ·
+[Desktop](https://github.com/renx777/remonook/actions/runs/46929171654) ·
+[iPad](https://github.com/renx777/remonook/actions/runs/46929178435).
+
+### Lesson capture and controls on web staging — 2 December 2026
+
+Web staging serves `feature/lesson-capture-dock` at
+`f9a2a49b5c607e22ceff98593ecedafefef6e9ee`, release marker `2026-11-14.1`.
+
+Playback and capture controls sit at the bottom of the Notes pane. Chromium
+captures reuse an active share within the lesson. Stopping sharing, hiding the
+player, or leaving the lesson closes the capture stream.
+
+All 932 local tests and TypeScript checks passed. Hosted desktop and mobile
+browser checks passed. Desktop Chromium exercised repeat captures with one
+share, explicit stop, teardown on hide, and the cropped output after a
+controlled pause overlay faded. The signed-in staging check was still running
+when this release was recorded.
+
+[PR #154](https://github.com/renx777/remonook/pull/154) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46924643563) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/46924059719).
+
+### Collection defaults and lesson playback on web staging — 2 December 2026
+
+Web staging serves `feature/lesson-defaults-playback` at
+`d7ca0bb468b6e87571bbd77650927e9f1a516f4d`, release marker `2026-11-14.1`.
+
+Collections without a saved view open in Grid. Video lessons open with the video
+pane visible and provide playback buttons and shortcuts. The workspace label is
+Notes, and Appearance includes Classic Light and Classic Dark.
+
+CI and desktop and mobile staging smoke tests passed. A Chromium tab capture
+verified that the screenshot excluded a controlled player overlay and that the
+app restored the paused timestamp. Live YouTube overlay behavior remains to be
+checked on a real video. The staging workflow's signed-in checks were running
+when this release was recorded.
+
+[PR #153](https://github.com/renx777/remonook/pull/153) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46907737407) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/46907719660).
+
 ### YouTube lesson workspace and alternate covers on web staging — 2 December 2026
 
 Web staging serves `feature/lesson-workspace-covers` at

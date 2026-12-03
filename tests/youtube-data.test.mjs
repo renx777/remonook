@@ -4,6 +4,7 @@ import {empty} from './.build/data.mjs';
 import {bullet} from '../src/domain.mjs';
 import {withNodes} from '../src/workspace-nodes.mjs';
 import {noteTrait,setNoteTrait,traitView,arrangeCollection,smartMembers,TRAIT_RECIPES} from '../src/traits-block.mjs';
+import {youtubeLessonNeighbors} from '../src/youtube-course.mjs';
 import {bulletView} from '../src/bullet-views.mjs';
 import {syncListProgress} from '../src/lookup-progress.mjs';
 import {sourceById,sourcesFor,createLookupNote,defaultFieldIds,planTraits,importPlaylist,addChapters,lookupKind,KINDS} from '../src/lookup-sources.mjs';
@@ -54,7 +55,7 @@ test('playlist import: a #views collection with a Watched count, saved views, ap
  let d=withNodes(empty(),[bullet('p',{text:'Rust course'})]);
  d=importPlaylist(d,'p',playlist([v('aaaaaaaaaaa','Part 1',600),v('bbbbbbbbbbb','Part 2',1500),v('ccccccccccc','Part 3',300)]),make);
  const p=d.tables.bullets.find(x=>x.id==='p');assert.match(p.text,/#views$/);
- assert.equal(traitView(d,'p').recipe,'video');assert.equal(bulletView(d,'p'),'list');
+ assert.equal(traitView(d,'p').recipe,'video');assert.equal(bulletView(d,'p'),'grid');
  assert.deepEqual(traitView(d,'p').tabs.map(t=>t.name),['All','To watch','Short ones']);assert.equal(traitView(d,'p').active,traitView(d,'p').tabs[0].id);
  const items=d.tables.bullets.filter(x=>x.parentId==='p'&&!x.traitsBlock);assert.deepEqual(items.map(x=>x.text),['Part 1','Part 2','Part 3']);
  assert.equal(noteTrait(d,'p','Watched'),'0/3');
@@ -112,4 +113,19 @@ test('an imported playlist lists as an item of its parent collection; plain sub-
  let d=withNodes(empty(),[bullet('wl',{text:'Watch later #views'}),bullet('a',{parentId:'wl',text:'A video'}),bullet('pl',{parentId:'wl',text:'Course',position:1}),bullet('sub',{parentId:'wl',text:'Other #views',position:2})]);
  d=importPlaylist(d,'pl',playlist([v('aaaaaaaaaaa','One',60)]),make);
  assert.deepEqual(smartMembers(d,'wl').map(x=>x.id),['a','pl']);
+});
+
+test('playlist navigation follows bullet order and skips notes without videos',()=>{
+ const doc=withNodes(empty(),[
+   bullet('p',{text:'Playlist #views'}),
+   bullet('b',{parentId:'p',text:'Second',position:2}),
+   bullet('x',{parentId:'p',text:'Notes',position:1}),
+   bullet('a',{parentId:'p',text:'First',position:0}),
+ ]);
+ const withVideos=setNoteTrait(setNoteTrait(doc,'a','YouTube','https://www.youtube.com/watch?v=aaaaaaaaaaa'),
+  'b','YouTube','https://www.youtube.com/watch?v=bbbbbbbbbbb');
+ const first=youtubeLessonNeighbors(withVideos,'a'),last=youtubeLessonNeighbors(withVideos,'b');
+ assert.deepEqual([first.position,first.total,first.previous,first.next.id],[1,2,null,'b']);
+ assert.deepEqual([last.position,last.previous.id,last.next],[2,'a',null]);
+ assert.equal(youtubeLessonNeighbors(withVideos,'x'),null);
 });

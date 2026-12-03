@@ -27,8 +27,15 @@ Collections, search, and the AI-app tools (`set_traits`, `create_collection` wit
    - **Add N chapters** adds the video's chapters (`0:00 Intro`, …) as child bullets you can write under.
      They are plain text, so each chapter doesn't become another player. The card's **Chapters** list
      links to each moment.
-   - An imported lesson shows **Watch & take notes**, a status selector, and a
-     collapsed **Traits** section. The video player loads when you open it.
+   - A lesson with a YouTube trait opens with video and editable notes side by side,
+     or stacked on a narrow screen. Playback starts when you press Play. Use
+     **Hide video** to focus on the outline.
+   - The bar at the bottom of Notes plays, pauses, skips 10 seconds, and sets speed. While typing in
+     the notes use Alt+Shift with Space to play or pause, Left or Right to skip,
+     and Up or Down to change speed.
+   - **Screenshot** adds the video frame to the lesson. For a paused lesson,
+     it briefly plays around the selected point to let YouTube's controls fade
+     and restores the paused timestamp. See [Capture to notes](#capture-to-notes).
 2. **A YouTube collection.** Tag a bullet `#views #YouTubeSearch` (or use the `video` recipe).
    - **Add video** pastes a link (instant, almost free) or searches. A search runs when you press Enter,
      because each search uses part of the shared daily allowance.
@@ -36,16 +43,38 @@ Collections, search, and the AI-app tools (`set_traits`, `create_collection` wit
      have a YouTube link. It never searches by title and never touches Status.
 3. **Playlists and courses.** In **Add video**, switch to **YouTube playlists** and paste a playlist link
    or search. Alternatively, on a playlist link's card, choose **Import as collection**.
-   - The playlist becomes its own `#views` collection: Compact list layout, the `video` recipe, one item per
+   - The playlist becomes its own `#views` collection with Grid as its default, the `video` recipe, one item per
      video, and saved views **To watch** and **Short ones** (under 15 minutes).
    - The playlist keeps Channel, Videos, its YouTube link and **Watched: 3/24**. The count follows its
      items' Status (Watched, Done or Finished).
-   - **Start course** opens the first unwatched lesson. **Mark watched** on a list row
+   - **Start course** opens the first unwatched lesson. **Mark watched** on a lesson card
      updates the existing Status Trait and course progress.
    - **Check for new lessons** appends videos added to the playlist since (matched by link). Edited items are
      never rewritten.
+   - From an open lesson, **Previous** and **Next** follow the playlist’s bullet order.
    - Inside a parent collection, an imported playlist lists like any item, with its Traits. Other
      sub-collections stay hidden, as before.
+
+## Apple app playback
+
+macOS and iPad open the embedded player through RemoNook's HTTPS video page so
+WebKit can send YouTube the site's referrer. The page receives the video ID and
+playback commands. It does not receive the workspace, account session, or notes.
+The player still offers **Open on YouTube** when a video can't be embedded.
+
+## Capture to notes
+
+The camera in the lesson Notes bar captures the visible video and adds it as a
+child bullet with an image. On Windows it uses WebView2 CapturePreview, on
+macOS and iPad it uses the in-app WKWebView snapshot, and on Android 8 and
+later it uses PixelCopy with a supported Android System WebView. Native apps
+crop the snapshot in memory and attach only the player image. A timestamp on
+the attached image seeks the lesson player when it is open.
+
+The paperclip imports an existing image. When capture is unavailable or the
+app receives a blank frame, **Add timestamp** saves the video position as a
+note. On Chromium web, the camera uses permission to share the current tab
+and reuses that permission within the lesson.
 
 ## How it works
 

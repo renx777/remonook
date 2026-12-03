@@ -9,7 +9,7 @@ import { breakUntil } from './BreakOverlay';
 export function QuickCapture() {
   const [text, setText] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [target, setTarget] = useState(''), [onBreak, setOnBreak] = useState(breakUntil);
   const box = useRef<HTMLTextAreaElement>(null);
-  const refresh = () => { setTarget(activeLocalWorkspace()?.name || 'My notes'); setError(''); setOnBreak(breakUntil()); setTimeout(() => box.current?.focus(), 0); };
+  const refresh = () => { setTarget(activeLocalWorkspace()?.name || 'Notes'); setError(''); setOnBreak(breakUntil()); setTimeout(() => box.current?.focus(), 0); };
   useEffect(() => {
     refresh();
     const stop = desktopListen('capture-open', refresh);
