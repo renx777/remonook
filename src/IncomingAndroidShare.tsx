@@ -66,7 +66,7 @@ export function IncomingAndroidShare({
           setEntry(item);
           setDestination({
             scope: storageAccountKey(),
-            name: activeLocalWorkspace()?.name || "My notes",
+            name: activeLocalWorkspace()?.name || "Notes",
             account: latest.current.accountLabel,
           });
           let draft;

@@ -44,15 +44,15 @@ export function WorkspaceSwitcher() {
   const mainLabel = signedIn ? 'Synced to your account' : 'On this device · not signed in';
   const list = localWorkspaces();
   return <div className="workspace-switcher" ref={box}>
-    <button className="workspace-current" title={`Workspace: ${active ? active.name : 'My notes'}`} aria-haspopup="menu" aria-expanded={!!mode} onClick={() => mode ? setMode(null) : open({ kind: 'menu' })}>
+    <button className="workspace-current" title={`Workspace: ${active ? active.name : 'Notes'}`} aria-haspopup="menu" aria-expanded={!!mode} onClick={() => mode ? setMode(null) : open({ kind: 'menu' })}>
       <span className="workspace-icon" aria-hidden="true">{active ? '💻' : signedIn ? '☁️' : '🏠'}</span>
-      <span className="workspace-text"><strong>{active ? active.name : 'My notes'}</strong><small>{active ? (active.folder || active.peerSync ? folderLabel(active) : 'This device only · never synced') : mainLabel}</small></span>
+      <span className="workspace-text"><strong>{active ? active.name : 'Notes'}</strong><small>{active ? (active.folder || active.peerSync ? folderLabel(active) : 'This device only · never synced') : mainLabel}</small></span>
       <span className="workspace-chevron" aria-hidden="true">▾</span>
     </button>
     {mode && <div className="workspace-menu" role={mode.kind === 'menu' ? 'menu' : 'dialog'} aria-label="Workspaces">
       {mode.kind === 'menu' && <>
         <button role="menuitemradio" aria-checked={!active} disabled={busy} onClick={() => active ? void go('main') : setMode(null)}>
-          <span aria-hidden="true">{signedIn ? '☁️' : '🏠'}</span><span><strong>My notes</strong><small>{mainLabel}</small></span>{!active && <span className="workspace-check">✓</span>}
+          <span aria-hidden="true">{signedIn ? '☁️' : '🏠'}</span><span><strong>Notes</strong><small>{mainLabel}</small></span>{!active && <span className="workspace-check">✓</span>}
         </button>
         {list.map(w => <button key={w.id} role="menuitemradio" aria-checked={active?.id === w.id} disabled={busy} onClick={() => active?.id === w.id ? setMode(null) : void go({ local: w.id })}>
           <span aria-hidden="true">{w.folder ? '📁' : '💻'}</span><span><strong>{w.name}</strong><small>{folderLabel(w)}</small></span>{active?.id === w.id && <span className="workspace-check">✓</span>}

@@ -44,25 +44,75 @@
 .youtube-course-views button[aria-pressed=true] { background:var(--soft); color:var(--text); border-color:var(--line) }
 .zoomed-plus-btn.youtube-add-note { width:auto; display:inline-flex; align-items:center; gap:.45rem; padding-inline:.4rem; font-size:.86rem }
 .youtube-study-workspace { flex:1; min-width:0; min-height:0; display:flex; container-type:inline-size }
-.youtube-study-workspace.is-open { display:grid; grid-template-columns:minmax(0,var(--video-share)) 16px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) }
-.youtube-study-workspace.is-open>.outline-scroll { grid-row:1/-1; min-width:0; min-height:0; margin:0; padding:1.5rem clamp(16px,3cqw,44px) 0 }
-.youtube-video-pane { grid-row:1/-1; overflow:auto; min-width:0; min-height:0; padding:1.5rem 1rem 1rem }
-.youtube-video-pane-bar,.youtube-video-pane-bar>div { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem }
-.youtube-video-pane-bar { justify-content:space-between; color:var(--muted); font-size:.85rem; margin-bottom:.6rem }
-.youtube-video-pane-bar button { display:inline-flex; align-items:center; gap:.45rem; border:1px solid var(--line); border-radius:7px; padding:.4rem .65rem; background:var(--bg); color:var(--text); font:inherit; cursor:pointer }
-.youtube-video-pane p { color:var(--muted); font-size:.85rem }
+.youtube-study-workspace.is-open { display:grid; grid-template-columns:minmax(0,var(--video-share)) 16px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto }
+.youtube-study-workspace.is-open>.outline-scroll { grid-column:3; grid-row:1/3; min-width:0; min-height:0; margin:0; padding:1.5rem clamp(16px,3cqw,44px) 0 }
+.youtube-video-pane { grid-column:1; grid-row:1/-1; overflow:auto; min-width:0; min-height:0; padding:1.5rem 1rem 1rem }
 .youtube-video-pane .media-embed { width:100%; max-width:none }
-.youtube-study-divider { grid-row:1/-1; position:relative; display:grid; place-items:center; align-self:stretch; touch-action:none; cursor:col-resize }
+.youtube-study-divider { grid-column:2; grid-row:1/-1; position:relative; display:grid; place-items:center; align-self:stretch; touch-action:none; cursor:col-resize }
 .youtube-study-divider::before { content:""; position:absolute; inset-block:0; width:1px; background:var(--line) }
 .youtube-study-divider span { position:relative; border-radius:5px; height:28px; width:6px; background:var(--muted); opacity:.55 }
-.youtube-study-divider:focus-visible,.youtube-video-pane-bar button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
-@media(max-width:760px){
-
- .youtube-video-pane-bar button { min-height:40px }
+.youtube-study-divider:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
+.youtube-notes-dock {
+  grid-column:3; grid-row:3; position:relative; min-width:0;
+  padding:.4rem clamp(8px,2cqw,24px); border-top:1px solid var(--line); background:var(--bg);
 }
-
+.youtube-playback,.youtube-dock-group { display:flex; align-items:center; justify-content:center; gap:.2rem; min-width:0 }
+.youtube-playback { gap:.38rem; flex-wrap:wrap }
+.youtube-playback :is(button,select,summary) {
+  display:inline-flex; align-items:center; justify-content:center; gap:.15rem;
+  min-width:34px; min-height:36px; padding:.25rem .35rem;
+  border:1px solid transparent; border-radius:7px; color:var(--muted); background:transparent; font:inherit; font-size:.8rem;
+  white-space:nowrap;
+}
+.youtube-playback button small { font-size:.68rem; font-variant-numeric:tabular-nums }
+.youtube-playback :is(button,select):not(:disabled),.youtube-shortcuts summary { cursor:pointer }
+.youtube-playback :is(button,select,summary):hover { background:var(--hover); color:var(--text) }
+.youtube-playback :is(button,select,summary):focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
+.youtube-playback :is(button,select):disabled { opacity:.45 }
+.youtube-playback :is(.youtube-dock-play,.youtube-dock-sharing) { color:var(--accent); background:var(--soft) }
+.youtube-dock-sharing[data-active=false] { visibility:hidden }
+.youtube-dock-capture { padding-inline-start:.38rem; border-inline-start:1px solid var(--line) }
+.youtube-shortcuts { position:relative }
+.youtube-shortcuts summary { list-style:none }
+.youtube-shortcuts summary::-webkit-details-marker { display:none }
+.youtube-shortcuts p,.youtube-dock-status {
+  z-index:3; position:absolute; bottom:calc(100% + 6px); margin:0; padding:.45rem .65rem;
+  border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); font-size:.82rem;
+  box-shadow:var(--toast-shadow);
+}
+.youtube-shortcuts p { inset-inline-end:0; width: min(230px,55cqw) }
+.youtube-dock-status { inset-inline-start:50%; transform:translateX(-50%); width:max-content; max-width:94%; pointer-events:none }
+@media(max-width:760px){
+ .youtube-playback :is(button,select,summary) { min-height:40px }
+}
 @container(max-width:720px){
- .youtube-study-workspace.is-open>.youtube-video-pane { grid-column:1/-1; grid-row:1; max-height:40dvh; padding:.6rem 1rem }
+ .youtube-study-workspace.is-open>.youtube-video-pane { grid-column:1/-1; grid-row:1; max-height:44dvh; padding:.6rem 1rem }
  .youtube-study-workspace.is-open>.outline-scroll { grid-column:1/-1; grid-row:2; }
+ .youtube-notes-dock { grid-column:1/-1 }
  .youtube-study-divider { display:none }
 }
+.youtube-lesson-frame { aspect-ratio:16/9; width:100% }
+.media-embed .youtube-lesson-frame iframe { display:block; width:100%; height:100%; min-height:0 }
+
+.youtube-video-card:not(.is-compact) .youtube-watch-status { margin:0 .65rem .65rem; min-height:30px; cursor:pointer }
+@media(max-width:760px){ .youtube-video-card:not(.is-compact) .youtube-watch-status { min-height:40px } }
+
+.youtube-lesson-navigation {
+ display:inline-flex; align-items:center; flex:none; gap:.15rem;
+ padding-inline:.15rem; border-radius:8px; background:var(--soft);
+ color:var(--muted); font-size:.78rem; font-variant-numeric:tabular-nums;
+ white-space:nowrap;
+}
+.youtube-lesson-navigation button {
+ width:32px; min-height:36px; padding:0; border:0; border-radius:6px;
+ background:transparent; color:var(--muted);
+}
+.youtube-lesson-navigation button:not(:disabled) { cursor:pointer }
+.youtube-lesson-navigation button:not(:disabled):hover { background:var(--hover); color:var(--text) }
+.youtube-lesson-navigation button:disabled { opacity:.35 }
+.youtube-lesson-navigation button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
+@media(max-width:760px),(pointer:coarse) {
+ .youtube-lesson-actions .youtube-lesson-navigation button { width:44px; min-height:44px }
+}
+
+.youtube-note-timestamp { color:var(--accent); font-size:.8rem; text-underline-offset:.18em }
