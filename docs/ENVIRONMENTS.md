@@ -2,6 +2,25 @@
 
 ## Current state
 
+### Kado, Gemini and the YouTube lesson workspace on web staging — 3 December 2026
+
+Web staging serves `feature/kado-gemini-youtube` at
+`d8d99f339b9a177a561b7cbe3ea4a8d0071695ea`, release marker `2026-11-14.1`.
+This release combines the Kado and Gemini integrations with Grid as the
+default for collections without a saved view, a video pane open beside lesson
+notes, playback and capture controls in the Notes bar, and compact playlist
+navigation.
+
+All 954 application tests and GitHub CI passed. The staging build, targeted
+regression checks and backend health check passed. Live desktop and mobile
+browser smoke tests verified the course and lesson flow. The controlled Apple
+embed test verified the HTTPS referrer and playback commands against staging.
+The broader signed-in sync check was still running when this release was recorded.
+
+[PR #161](https://github.com/renx777/remonook/pull/161) ·
+[CI](https://github.com/renx777/remonook/actions/runs/47030097785) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/47031901114).
+
 ### Kado (opt-in) and Gemini (own key) on staging — 2 December 2026
 
 Web staging and the staging sync server run `main` at `24bffba`, confirmed by staging-source.json.
