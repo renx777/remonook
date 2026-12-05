@@ -2,6 +2,38 @@
 
 ## Current state
 
+### Web clipper (Chrome/Edge) on staging — 5 December 2026
+
+Web staging and the staging sync server run `main` at `4cac2a7`, confirmed by staging-source.json.
+Before the deploy, staging was on `main`, so no other branch was replaced.
+
+**What changed.** [PR #165](https://github.com/renx777/remonook/pull/165) adds the **RemoNook Clipper**
+([docs/WEB-CLIPPER.md](WEB-CLIPPER.md)), a Manifest V3 extension installed with Load unpacked from the
+staging run's `remonook-clipper-staging` artifact:
+- **Save page:** a Bookmark plus a reader copy read from the live page, and an Inbox note.
+- **Save selection:** an Inbox note with the quoted paragraphs.
+- **Save link:** right-click a link to save a Bookmark and an Inbox note.
+- **Sign-in:** through the existing MCP OAuth.
+
+**Server.** A new MCP tool `clip`. The reader copy is stored in R2 before the commit. `chrome-extension://`
+origins are allowed on `/mcp` only. No D1 migration.
+- The sync server was deployed by
+  [CI run 47541618337](https://github.com/renx777/remonook/actions/runs/47541618337) (`sync_staging`,
+  covered by the owner's approval of the clipper plan).
+- Live check: an extension origin gets 204 on the `/mcp` preflight and 401 (not 403) with a bad token.
+  It still gets 403 on `/bookmarks/capture`.
+
+**Checks**
+- [Staging run 47541253268](https://github.com/renx777/remonook/actions/runs/47541253268) passed every
+  step:
+  - the new clipper check: the unpacked extension in Chromium against a mocked API (sign-in, Save page
+    with a reader copy, Save selection, sign out);
+  - **24/24 signed-in sync checks**, **7,089/7,089 notes kept**.
+- Full CI: 970 tests.
+- Not yet checked: a real clip from the owner's browser against staging.
+
+This release-record commit changes documentation only.
+
 ### Picture crop, corner Sources/History, cover status labels on web staging — 5 December 2026
 
 Web staging runs `main` at `3be550a`, confirmed by staging-source.json. The owner chose to replace
