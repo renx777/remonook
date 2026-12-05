@@ -93,3 +93,4 @@
  .pin-note-toolbar .pin-close-action{align-self:flex-end;flex:0 0 auto;margin-left:auto}
  .pin-new-form .pin-toolbar-actions{flex:0 0 auto}
 }
+.pin-dialog .note-corner-tools{display:none}

@@ -1,9 +1,9 @@
 import {memo} from 'react';
-import {Inbox as InboxIcon,Shapes,Bold,Italic,Underline,Strikethrough,CodeXml,EyeOff,PencilLine,RemoveFormatting,Type,ImagePlus,Waypoints,ListTree,GraduationCap,Link,CornerDownLeft,PanelsLeftRight,IndentIncrease,IndentDecrease,ListOrdered,TextQuote,Sigma,Workflow,Table2,ChevronLeft,type LucideIcon} from 'lucide-react';
+import {Inbox as InboxIcon,Shapes,Bold,Italic,Underline,Strikethrough,CodeXml,EyeOff,PencilLine,RemoveFormatting,Type,ImagePlus,Waypoints,ListTree,GraduationCap,Link,CornerDownLeft,PanelsLeftRight,IndentIncrease,IndentDecrease,ListOrdered,TextQuote,Sigma,Workflow,Table2,ChevronLeft,Crop,Quote,type LucideIcon} from 'lucide-react';
 
 // A curated first pass: shared editor and action symbols keep the existing size,
 // theme color and decorative accessibility contract. Other icons stay unchanged.
-const lucideIcons:Record<string,LucideIcon>={inbox:InboxIcon,bold:Bold,italic:Italic,underline:Underline,strike:Strikethrough,code:CodeXml,mask:EyeOff,sketch:PencilLine,clearFormat:RemoveFormatting,format:Type,insert:ImagePlus,connections:Waypoints,organize:ListTree,learn:GraduationCap,link:Link,backlinks:CornerDownLeft,mirror:PanelsLeftRight,indent:IndentIncrease,outdent:IndentDecrease,numbered:ListOrdered,quote:TextQuote,equation:Sigma,diagram:Workflow,table:Table2,categoryBack:ChevronLeft,canvas:Shapes};
+const lucideIcons:Record<string,LucideIcon>={inbox:InboxIcon,crop:Crop,sources:Quote,bold:Bold,italic:Italic,underline:Underline,strike:Strikethrough,code:CodeXml,mask:EyeOff,sketch:PencilLine,clearFormat:RemoveFormatting,format:Type,insert:ImagePlus,connections:Waypoints,organize:ListTree,learn:GraduationCap,link:Link,backlinks:CornerDownLeft,mirror:PanelsLeftRight,indent:IndentIncrease,outdent:IndentDecrease,numbered:ListOrdered,quote:TextQuote,equation:Sigma,diagram:Workflow,table:Table2,categoryBack:ChevronLeft,canvas:Shapes};
 const paths: Record<string, string> = {
   pin:"M16 3l5 5-3 1-4 5 1 3-2 2-4-4-6 6 6-6-4-4 2-2 3 1 5-4 1-3",
   office:"M4 22V4h12v18M16 10h4v12M2 22h20M8 8h4M8 12h4M8 16h4M9 22v-3h2v3",

@@ -245,6 +245,14 @@
 /* Note tools (Sources, History) sit on one line in every layout. */
 .app .note-tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 4px 0 6px; }
 .app .note-tools-row > * { margin: 0; }
+/* Sources and History: two quiet icons at the bottom right of a zoomed note (end of its outline). */
+.app .note-corner-tools { margin-left: auto; display: flex; align-items: center; gap: 2px; opacity: .55; transition: opacity .15s; }
+.app .note-corner-tools:hover, .app .note-corner-tools:focus-within { opacity: 1; }
+.app .note-corner-tools.is-collection { justify-content: flex-end; margin: 16px 0 4px; }
+.app .note-corner-button { position: relative; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.app .note-corner-button:hover, .app .note-corner-button:focus-visible { background: var(--hover, rgba(127,127,127,.12)); color: var(--text); }
+.app .note-corner-count { position: absolute; top: 2px; right: 1px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; background: var(--accent, var(--text)); color: var(--panel, #fff); font-size: 9px; font-weight: 700; line-height: 13px; text-align: center; }
+@media (pointer: coarse) { .app .note-corner-tools { opacity: .8; } .app .note-corner-button { width: 36px; height: 36px; } }
 /* Outline layout uses the same toolbar as Grid, List and Table. */
 .app .collection-bar.is-outline { margin: 6px 0 12px; }
 .app .collection-bar.is-outline { align-self: stretch; width: 100%; box-sizing: border-box; justify-content: space-between; }
