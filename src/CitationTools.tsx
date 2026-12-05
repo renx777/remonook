@@ -56,7 +56,7 @@ export function CitationTools({ id, compact = false }: { id: string; compact?: b
         <button
           type="button"
           className={"note-corner-button" + (count ? " has-items" : "")}
-          aria-label={count ? `Sources (${count})` : "Sources"}
+          aria-label="Sources"
           title={count ? `Sources · ${count}` : "Sources"}
           onClick={() => setOpen(true)}
         >
