@@ -2303,7 +2303,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             onOpen={id=>navigateTo(id)} onEditEnd={()=>setEditing(null)}
             onToggle={id=>commit(togglePinCheck(docRef.current!,id))}
             canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0} onUndo={undo}
-            onImages={(id,files)=>{void attachImages(id,files);}} onDrawing={openDrawing} onSchedule={id=>command('action:date',id,0,0)}
+            onImages={(id,files)=>{void attachImages(id,files);}} onDrawing={openDrawing} onDelete={ids=>{removeMultiple(ids);}}
+            onVoice={()=>{if(!cloudUser){setNotice('Sign in to record a voice note.');return;}if(failed.current){setNotice('Saving needs attention first.');return;}const id=crypto.randomUUID(),child=crypto.randomUUID(),stamp=new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date());const r=createPinnedNote(docRef.current!,{id,title:'Voice note · '+stamp,body:'',checklist:false,pinned:true});commit(withNodes(r.doc,[...r.doc.tables.bullets,bullet(child,{parentId:id,position:0}) as Node]));setDictateTarget({id:child,account:storageAccountKey()});}} onSchedule={id=>command('action:date',id,0,0)}
             onFocusBody={id=>{let cursor=editingRef.current;const ns=docRef.current!.tables.bullets;while(cursor){if(cursor===id)return;cursor=ns.find(n=>n.id===cursor)?.parentId||null;}const child=ns.filter(n=>n.parentId===id).sort((a,b)=>a.position-b.position)[0];if(child)focus(child.id);else add(id);}}
             renderFormat={()=> <React.Suspense fallback={null}><PinboardFormatTools editor={activeEditor} disabled={disabled||!selected||unsupportedFormatting(selected)}/></React.Suspense>}
             onCreate={async(draft,files)=>{
