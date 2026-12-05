@@ -10,7 +10,8 @@ import {parseMarkdown,parseInline,itemsToBullets,outlineMarkdown,bulletVersion,b
 import {displayText,notePath} from './relations.mjs';
 import {searchMatcher} from './search.mjs';
 import {configureMcq} from './mcq.mjs';
-import {addBookmark,patchBookmark,bookmarkNote,bookmarkUrl} from './bookmarks.mjs';
+import {addBookmark,patchBookmark,bookmarkNote,bookmarkUrl,refreshBookmark} from './bookmarks.mjs';
+import {INBOX_ID,ensureInbox} from './inbox-node.mjs';
 import {notoEmojis,getNotoEmoji} from './noto-emojis.mjs';
 import {noteTraits,setNoteTrait,newCollectionItem,setTraitView,traitView,TRAIT_RECIPES} from './traits-block.mjs';
 import {setBulletView,BULLET_VIEWS} from './bullet-views.mjs';
@@ -57,6 +58,7 @@ export const TOOLS=[
  {name:'delete_notes',scope:'delete',description:'Move bullets and everything under them to RemoNook\'s Trash, where the owner can restore them. Up to 200 bullets per call.',inputSchema:S({ids:ids('Bullets to delete.'),...key},['ids'])},
  {name:'create_flashcards',scope:'write',description:'Create flashcards for Study Desk under a parent bullet. Each card is a question bullet with its answer underneath (answer may be Markdown, including lists).',inputSchema:S({parent_id:str('Where to add them; omit for the top level.'),cards:{type:'array',items:S({question:str('Front of the card.'),answer:str('Back of the card.')},['question','answer']),description:'Up to 100 cards.'},...key},['cards'])},
  {name:'create_mcqs',scope:'write',description:'Create multiple-choice questions for Study Desk. Each has exactly four options and one correct answer.',inputSchema:S({parent_id:str('Where to add them; omit for the top level.'),questions:{type:'array',items:S({question:str('The question.'),options:{type:'array',items:{type:'string'},minItems:4,maxItems:4},correct_index:int('0–3: which option is right.'),explanation:str('Optional explanation shown after answering.')},['question','options','correct_index']),description:'Up to 50 questions.'},...key},['questions'])},
+ {name:'clip',scope:'write',description:'Save what the person is reading into their Inbox (the RemoNook web clipper uses this): kind "page" also saves the page to Bookmarks (with a reader copy when the app sends one), "link" saves a link to Bookmarks without a copy, "selection" saves quoted text. Every clip adds one Inbox note with the title, its source link, the selection as bullets and an optional note.',inputSchema:S({url:str('The page address (http or https).'),title:str('Page title.'),kind:{type:'string',enum:['page','selection','link'],description:'What is being saved.'},selection:str('Optional selected text; paragraphs become bullets.'),note:str('Optional note from the person.'),tags:{type:'array',items:{type:'string'},description:'Optional bookmark tags.'},snapshot:{type:'object',description:'Optional reader copy built in the browser: {schema:1,url,title,html,text,byline?,excerpt?}.'},...key},['url','kind'])},
  {name:'add_bookmark',scope:'write',description:'Save a web page to Bookmarks, with optional title, tags and a note.',inputSchema:S({url:str('An http or https address.'),title:str('Optional title.'),tags:{type:'array',items:{type:'string'}},note:str('Optional note saved with it.'),...key},['url'])},
  {name:'set_traits',scope:'write',description:'Set Traits (Name: value properties shown in collections) on a bullet, e.g. {"Author":"Frank Herbert","Rating":"5","Status":"Reading"}. A value of null removes that Trait. Creates the Traits block when needed. Use it on collection items (see create_collection).',inputSchema:S({id:str('The bullet.'),traits:{type:'object',additionalProperties:{type:['string','null']},description:'Trait name → value (null removes it). Up to 40.'},...key},['id','traits'])},
  {name:'create_collection',scope:'write',description:'Create a collection: a bullet whose children show as a grid, list or table of items with Traits. kind picks a Trait recipe for new items; movie, tv, book, album, anime, manga, game, podcast and video collections also get RemoNook lookups (fill from TMDB, Open Library, MusicBrainz, AniList, YouTube…) in the app. For YouTube videos use kind video with Traits Channel, Minutes (a number), Status (To watch/Watched), Cover (thumbnail URL) and YouTube (the link). Add items with add_collection_items.',inputSchema:S({title:str('Collection name.'),parent_id:str('Where it goes; omit for the top level.'),kind:{type:'string',enum:['none',...Object.keys(TRAIT_RECIPES)],description:'Trait recipe (default none).'},layout:{type:'string',enum:BULLET_VIEWS.filter(v=>v!=='outline'),description:'How items show (default grid).'},...key},['title'])},
@@ -131,7 +133,7 @@ export function readTool(doc,name,args,{revision=doc.revision,childCounts}={}){
 }
 
 /** Pure workspace change for a write tool: returns {doc, result:{summary, ids, text}}. */
-export function applyTool(doc,name,args,{image}={}){
+export function applyTool(doc,name,args,{image,snapshot}={}){
  args=withEmojiArgs(args);
  const nodes=doc.tables.bullets,makeId=()=>crypto.randomUUID();
  // Every change also keeps Watched/Listened counts in step with ticked episodes and tracks.
@@ -264,6 +266,30 @@ export function applyTool(doc,name,args,{image}={}){
   else{const parent=parentOf(doc,args.parent_id),c=parseInline(typeof args.caption==='string'&&args.caption.trim()?args.caption.trim().slice(0,500):'Image');target=makeId();next=insertAt(nodes,[bullet(target,{parentId:parent,text:c.text,formatting:c.formatting})],parent,args.position);}
   const after=withNodes(doc,next);after.tables={...after.tables,media:[...(doc.tables.media||[]),{...media,bulletId:target}]};
   return done(after,'Added an image',[target],`Added the image to <!-- id=${target} -->.`,{assets:[{path:'media/'+image.fileName,hash:image.hash,size:image.size,type:image.mimeType}]});
+ }
+ if(name==='clip'){
+  const url=bookmarkUrl(need(args.url,'url')),kind=['page','selection','link'].includes(args.kind)?args.kind:fail('kind must be page, selection or link.');
+  const clean=v=>typeof v==='string'?v.replace(/\u0000/g,'').trim():'';
+  const title=(clean(args.title)||new URL(url).hostname).replace(/\s+/g,' ').slice(0,300);
+  const selection=clean(args.selection).slice(0,20000),note=clean(args.note).slice(0,5000);
+  if(kind==='selection'&&!selection)fail('selection is required for kind "selection".');
+  let next=ensureInbox(doc);const noteId=makeId();
+  const kids=[`Source: ${url}`,...selection.split(/\n\s*\n|\r?\n/).map(p=>p.replace(/\s+/g,' ').trim()).filter(Boolean).slice(0,60),...(note?[note]:[])];
+  const inboxKids=next.tables.bullets.filter(n=>n.parentId===INBOX_ID);
+  const added=[bullet(noteId,{parentId:INBOX_ID,position:inboxKids.reduce((m,n)=>Math.max(m,n.position),-1)+1,text:title}),...kids.map((t,i)=>bullet(makeId(),{parentId:noteId,position:i,text:t}))];
+  next=withNodes(next,[...next.tables.bullets,...added]);
+  let bookmarkId='',copy=false;
+  if(kind!=='selection'){
+   const r=addBookmark(next,url);next=r.doc;bookmarkId=r.bookmark.id;
+   const tags=Array.isArray(args.tags)?args.tags.filter(t=>typeof t==='string'&&t.trim()).map(t=>t.trim().replace(/^#/,'').slice(0,40)).slice(0,20):[];
+   next=patchBookmark(next,bookmarkId,{title,...(tags.length?{tags:[...new Set([...(r.bookmark.tags||[]),...tags])]}:{})});
+   if(kind==='page'&&snapshot){copy=true;next=refreshBookmark(next,bookmarkId,{snapshotHash:snapshot.hash,snapshotSize:snapshot.size,capturedAt:snapshot.capturedAt||Date.now(),excerpt:snapshot.excerpt||'',readingMinutes:snapshot.readingMinutes||undefined});}
+   const b=next.web.bookmarks[bookmarkId];
+   // The Inbox note opens the saved page (and its reader copy) like a bookmark note.
+   next={...next,web:{...next.web,bookmarkSources:{...next.web.bookmarkSources,[noteId]:{bookmarkId,url:b.url,title:b.title,...(b.snapshotHash?{snapshotHash:b.snapshotHash}:{})}}}};
+  }
+  const what=kind==='selection'?'the selection':kind==='link'?'the link':copy?'the page with a reader copy':'the page';
+  return done(next,'Clipped to Inbox',[noteId,...(bookmarkId?[bookmarkId]:[])],`Saved ${what} to the Inbox <!-- id=${noteId} -->${bookmarkId?` and Bookmarks (id ${bookmarkId})`:''}.`);
  }
  if(name==='add_bookmark'){
   bookmarkUrl(need(args.url,'url'));let {doc:next,bookmark}=addBookmark(doc,args.url);

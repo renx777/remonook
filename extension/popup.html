@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RemoNook Clipper</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header><img src="icons/32.png" alt="" width="20" height="20"><strong>Save to RemoNook</strong><span class="env">__ENV__</span></header>
+
+<section id="signed-out" hidden>
+  <p>Sign in once to save pages, selections and links to your Inbox.</p>
+  <button id="sign-in" class="primary">Sign in to RemoNook</button>
+</section>
+
+<section id="unsupported" hidden>
+  <p>This page can’t be saved. Open a web page (http or https) and try again.</p>
+</section>
+
+<section id="clip" hidden>
+  <label>Title<input id="title" type="text" maxlength="300" autocomplete="off"></label>
+  <label>Address<input id="url" type="url" autocomplete="off" spellcheck="false"></label>
+  <div id="selection-box" hidden><span class="label">Selected text</span><blockquote id="selection"></blockquote></div>
+  <label>Note<textarea id="note" rows="2" maxlength="5000" placeholder="Why you saved it (optional)"></textarea></label>
+  <label>Tags for the bookmark<input id="tags" type="text" placeholder="reading, ideas" autocomplete="off"></label>
+  <label class="check"><input id="keep-copy" type="checkbox" checked> Also keep a reader copy</label>
+  <div class="actions">
+    <button id="save-page" class="save primary">Save page</button>
+    <button id="save-selection" class="save" hidden>Save selection</button>
+  </div>
+  <footer><button id="sign-out" class="link">Sign out</button><span>Ctrl+Enter saves</span></footer>
+</section>
+
+<p id="status" role="status" aria-live="polite" hidden></p>
+<button id="open" class="link open" hidden>Open RemoNook</button>
+<script src="popup.js"></script>
+</body>
+</html>

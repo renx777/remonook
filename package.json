@@ -15,7 +15,9 @@
     "postinstall": "node scripts/build-visual-assets.mjs && node scripts/build-workdays-assets.mjs",
     "dev:staging": "node scripts/dev-staging.mjs",
     "e2e:sync": "node scripts/e2e-sync.mjs",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:extension": "node scripts/build-extension.mjs staging",
+    "check:extension": "tsc --noEmit -p extension"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "2.0.0",

@@ -33,6 +33,7 @@ can read and write the signed-in user's cloud notes.
 | `list_templates` / `apply_template` | read / write | The note templates (built-in and the owner's) and their variables; insert one under a parent. |
 | `add_calendar_event` | write | A Calendar reminder (birthday, exam, bill, appointment, renewal, travel, target…), with repeat and notice days. |
 | `add_image` | write | An image from the AI app (see below). |
+| `clip` | write | Saves a web page, selection or link to the Inbox: a note with its source (and the quoted paragraphs for a selection); pages and links also become a deduplicated Bookmark. With `snapshot` (a reader copy, `schema: 1`, up to 2 MB) a page keeps a readable copy in the account's article storage. Used by the [web clipper](WEB-CLIPPER.md). |
 
 Tools beyond a token's scope are not listed. Every write also recounts Watched/Listened for any episode
 or track list it touched, as edits in the app do.
