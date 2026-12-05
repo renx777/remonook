@@ -260,14 +260,22 @@ export class SyncSpace{
   const url=new URL(request.url),uid=request.headers.get('X-Remo-Uid');
   if(!uid)return json({error:'Missing account'},400);
   try{
+   const queued=Date.now();
    await this.serial(()=>this.ensure(uid));
+   const waited=Date.now()-queued;
    if(this.meta('reminder_dirty')==='1')try{await this.serial(()=>this.reminders.nudge());}catch{console.error(JSON.stringify({event:'reminder_alarm_retry'}));}
    if(url.pathname==='/ws'){
     if(request.headers.get('Upgrade')!=='websocket')return json({error:'Expected WebSocket'},426);
     const pair=new WebSocketPair();this.ctx.acceptWebSocket(pair[1]);pair[1].send(JSON.stringify({revision:this.revision()}));
     return new Response(null,{status:101,webSocket:pair[0]});
    }
-   if(url.pathname==='/pull')return json(this.pull(Number(url.searchParams.get('since')||0),url.searchParams.get('after')||'',Number(url.searchParams.get('target')||0)));
+   if(url.pathname==='/pull'){
+    // Read-performance diagnostics (docs/SYNC-V3.md): queue wait behind serial work, buckets and bytes.
+    // Durable Object clocks only advance across I/O, so the Worker times the whole round trip.
+    const value=this.pull(Number(url.searchParams.get('since')||0),url.searchParams.get('after')||'',Number(url.searchParams.get('target')||0));
+    const body=JSON.stringify(value),buckets=Object.keys(value.updates||{}).length;
+    return new Response(body,{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Server-Timing':`queue;dur=${waited}`,'X-Sync-Pull':`buckets=${buckets};bytes=${body.length};more=${value.more?1:0}`}});
+   }
    if(url.pathname==='/read')return json(this.read());
    if(url.pathname==='/subset')return json(this.subset(await request.json()));
    const body=await request.json();
@@ -318,7 +326,15 @@ export async function syncV3(request,env,uid,{readLimited}){
   const headers=new Headers(request.headers);headers.set('X-Remo-Uid',uid);
   return stub(env,uid).fetch(new Request('https://sync-space/ws',{headers}));
  }
- if(request.method==='GET'){const q=k=>encodeURIComponent(url.searchParams.get(k)||'');return json(await call(env,uid,`/pull?since=${q('since')}&after=${q('after')}&target=${q('target')}`));}
+ if(request.method==='GET'){
+  // Pass the object's JSON straight through (no second parse and serialise of ~5 MB pages) and add timing.
+  const q=k=>encodeURIComponent(url.searchParams.get(k)||''),started=Date.now();
+  const r=await stub(env,uid).fetch(`https://sync-space/pull?since=${q('since')}&after=${q('after')}&target=${q('target')}`,{headers:{'X-Remo-Uid':uid}});
+  if(!r.ok){const data=await r.json().catch(()=>({}));throw Object.assign(Error(data.error||'Sync failed'),{status:r.status,code:data.code});}
+  const object=Date.now()-started,info=r.headers.get('X-Sync-Pull')||'';
+  if(object>2000||Math.random()<.02)console.log(JSON.stringify({event:'sync_pull',ms:object,since:Number(url.searchParams.get('since')||0),info,timing:r.headers.get('Server-Timing')||''}));
+  return new Response(r.body,{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Server-Timing':[r.headers.get('Server-Timing'),`object;dur=${object}`].filter(Boolean).join(', '),'X-Sync-Pull':info}});
+ }
  if(request.method!=='POST')error('Method not allowed',405);
  let input;try{input=JSON.parse(new TextDecoder().decode(await readLimited(request,url.pathname==='/assets/reconcile'?256*1024:REQUEST_LIMIT)));}catch(e){if(e.status)throw e;error('Invalid sync request');}
  return json(await call(env,uid,url.pathname==='/assets/reconcile'?'/asset-reconcile':'/push',input));

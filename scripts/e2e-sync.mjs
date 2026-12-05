@@ -28,12 +28,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 // ---- the account as the sync server holds it (same code the app uses)
 async function server(){
- let states=new Map(),since=0,after='',target='';
- for(;;){
+ let states=new Map(),since=0,after='',target='',pages=0;const t0=Date.now();
+ for(;;){pages++;
   const r=await fetch(`${API}/sync/v3?since=${since}&after=${encodeURIComponent(after)}&target=${encodeURIComponent(target)}`,{headers:{Authorization:token,Origin:APP}});
   if(!r.ok)throw Error(`pull failed: ${r.status}`);
   const j=await r.json();states=mergeUpdates(states,j.updates);
-  if(!j.more)return {states,revision:j.revision,doc:projectBuckets(states).doc};
+  if(!j.more){const fetched=Date.now(),doc=projectBuckets(states).doc;console.log(`server read: ${((Date.now()-t0)/1000).toFixed(1)} s (${pages} pages, fetch ${((fetched-t0)/1000).toFixed(1)} s, project ${((Date.now()-fetched)/1000).toFixed(1)} s${r.headers.get('server-timing')?', last page '+r.headers.get('server-timing'):''})`);return {states,revision:j.revision,doc};}
   after=j.after||'';target=String(j.target||'');if(!j.after)since=j.revision;
  }
 }

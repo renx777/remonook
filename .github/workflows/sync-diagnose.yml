@@ -1,0 +1,46 @@
+name: Sync read diagnosis (staging, read-only)
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: How many measurement rounds (10 minutes apart), to catch a slow period
+        type: number
+        default: 1
+permissions:
+  contents: read
+concurrency:
+  group: sync-diagnose
+  cancel-in-progress: false
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Measure full reads (GET only)
+        env:
+          E2E_EMAIL: ${{ secrets.STAGING_E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.STAGING_E2E_PASSWORD }}
+          ROUNDS: ${{ inputs.rounds }}
+        run: |
+          n=$(( ROUNDS < 1 ? 1 : (ROUNDS > 6 ? 6 : ROUNDS) ))
+          for i in $(seq 1 $n); do
+            echo "::group::Round $i ($(date -u +%H:%M) UTC)"
+            node scripts/sync-diagnose.mjs --reads 3 --out "sync-diagnose-$i.json"
+            echo "::endgroup::"
+            if [ "$i" -lt "$n" ]; then sleep 600; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sync-diagnose
+          path: sync-diagnose-*.json
+          retention-days: 30
