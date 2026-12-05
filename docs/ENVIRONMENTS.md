@@ -2,6 +2,41 @@
 
 ## Current state
 
+### Meeting notes and AI fill for Traits on staging — 5 December 2026
+
+Web staging and the staging sync server run `main` at `fde445f`, confirmed by staging-source.json.
+Staging was on `main` before the deploy.
+
+**What changed.** [PR #167](https://github.com/renx777/remonook/pull/167) adds two features.
+- **Meeting notes** ([docs/MEETING-NOTES.md](MEETING-NOTES.md)):
+  - record a meeting, upload a recording or paste a transcript, then review;
+  - saved as one branch: Traits, Summary, Decisions, Next actions as tasks, Discussion and a collapsed
+    transcript;
+  - routing: the person's own Gemini key when connected (up to 75 minutes), otherwise RemoNook AI with
+    the new `/ai/meeting`;
+  - the transcription allowance rises from 10 to 30 minutes a day.
+- **AI fill for Traits** ([docs/AI-TRAIT-FILL.md](AI-TRAIT-FILL.md)):
+  - Properties → Fill with AI in `#views` collections, 10 items per request (Gemini or the new
+    `/ai/traits`);
+  - every change is reviewed and applied as one Undo;
+  - personal fields and links are never filled.
+
+**Deploy.** The sync server was deployed by
+[CI run 47555505200](https://github.com/renx777/remonook/actions/runs/47555505200) (`sync_staging`,
+covered by the owner's approval of the plan). There is no D1 migration. Live, `/ai/meeting` and
+`/ai/traits` answer 401 without sign-in.
+
+**Checks**
+- [Staging run 47555229026](https://github.com/renx777/remonook/actions/runs/47555229026) passed every
+  step:
+  - the new meeting and AI fill check (guest, Gemini mocked, desktop and phone);
+  - the clipper check;
+  - **24/24 signed-in sync checks**, **7,093/7,093 notes kept**.
+- Full CI: 981 tests.
+- Not yet checked: a real microphone recording with a signed-in account, and live Gemini.
+
+This release-record commit changes documentation only.
+
 ### Web clipper (Chrome/Edge) on staging — 5 December 2026
 
 Web staging and the staging sync server run `main` at `4cac2a7`, confirmed by staging-source.json.
