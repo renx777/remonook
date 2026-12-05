@@ -84,10 +84,11 @@ export function OutlineSidebar({ nodes, scope, starred, savedSearches, search = 
   onAdd?: (parent: string | null) => void;
 }) {
   const idx = useMemo(() => snapshotIndex(nodes), [nodes]),
-    tags = useMemo(() => tagIndex(nodes), [nodes]),
+    // #pin and #pin/<board> are Pinboard membership: Pinboard and its sidebar shortcut show them instead.
+    tags = useMemo(() => { const all = tagIndex(nodes); for (const key of [...all.keys()]) if (key === 'pin' || key.startsWith('pin/')) all.delete(key); return all; }, [nodes]),
     [expanded, setExpanded] = useState(new Set<string>()), [showAll, setShowAll] = useState(false),
     [sort, setSort] = useState<string>(() => { try { return localStorage.getItem("remo-tag-sort") || "used"; } catch { return "used"; } }),
-    pinnedBullets = useMemo(() => nodes.filter(n => !n.codeLanguage && !n.mirrorSourceId && n.text.includes("#") && hasTag(n.text, "pin")&&!pinPresentation({web:{pinboard}},n.id).archived).slice(0, 20), [nodes,pinboard]);
+    pinnedBullets = useMemo(() => nodes.filter(n => !n.codeLanguage && !n.mirrorSourceId && n.text.includes("#") && hasTag(n.text, "pin")&&!pinPresentation({web:{pinboard}},n.id).archived), [nodes,pinboard]);
   const changeSort = (value: string) => { setSort(value); try { localStorage.setItem("remo-tag-sort", value); } catch { /* storage unavailable */ } };
   const active = isTagQuery(search) ? tagKey(search.trim()) : null;
   useEffect(() => { // Reveal the active nested tag.
@@ -114,7 +115,8 @@ export function OutlineSidebar({ nodes, scope, starred, savedSearches, search = 
     </>}
     {pinnedBullets.length > 0 && <>
       <div className="sidebar-section-heading"><span aria-hidden="true">📌</span><button type="button" onClick={onPinboard}>Pinned</button></div>
-      {pinnedBullets.map(n => <button key={n.id} className={`sidebar-pinned ${scope === n.id ? "root-active" : ""}`} title={displayText(n.text)} onClick={() => onNavigate(n.id)}><span><EmojiText text={displayText(n.text).replace(/(^|\s)#pin(?![\p{L}\p{N}_/-])/giu, "").trim() || "Untitled"}/></span></button>)}
+      {pinnedBullets.slice(0, 3).map(n => <button key={n.id} className={`sidebar-pinned ${scope === n.id ? "root-active" : ""}`} title={displayText(n.text)} onClick={() => onNavigate(n.id)}><span><EmojiText text={displayText(n.text).replace(/(^|\s)#pin(?:\/[\p{L}\p{N}_/-]+)?(?![\p{L}\p{N}_/-])/giu, "").trim() || "Untitled"}/></span></button>)}
+      {pinnedBullets.length > 3 && <button type="button" className="sidebar-pinned sidebar-pinned-more" onClick={onPinboard}><span>All {pinnedBullets.length} on Pinboard</span></button>}
     </>}
     {heading('tags', 'Tags', tags.size > 1 && <select className="sidebar-tag-sort" aria-label="Sort tags" value={sort} onChange={e => changeSort(e.target.value)}><option value="used">Most used</option><option value="recent">Recent</option><option value="az">A–Z</option></select>)}
     {!folded.has('tags') && <>
@@ -127,7 +129,7 @@ export function OutlineSidebar({ nodes, scope, starred, savedSearches, search = 
           <button className="sidebar-tag" title={`Show #${tag.label}`} onClick={() => onSearch("#" + tag.label)}>
             {look.icon ? <span className="sidebar-tag-icon" aria-hidden="true">{look.icon}</span> : <span className="sidebar-tag-dot" style={{ background: color }} aria-hidden="true" />}
             <span className="sidebar-tag-name">{tagLeaf(tag)}</span>
-            {tagSettings[tag.key]?.pinned && <span className="sidebar-tag-pin" title="Pinned" aria-label="Pinned">•</span>}
+            {tagSettings[tag.key]?.pinned && <span className="sidebar-tag-pin" title="Favourite tag" aria-label="Favourite tag">•</span>}
             <small>{tag.count}</small>
           </button>
           {onEditTag && <button className="sidebar-tag-more" aria-label={`Settings for #${tag.label}`} title="Tag settings" onClick={() => onEditTag(tag.key)}>⋯</button>}

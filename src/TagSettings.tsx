@@ -37,7 +37,7 @@ export function TagSettingsForm({nodes,tag,settings,disabled,onSave,onRename,onC
       </div>
       {builtin&&<small>#{key} is a smart tag; your choice here replaces its built-in look.</small>}
     </fieldset>
-    <label className="tag-settings-toggle"><input type="checkbox" checked={!!own.pinned} disabled={disabled} onChange={e=>save({pinned:e.target.checked||null})}/>Pin to the top of the sidebar</label>
+    <label className="tag-settings-toggle"><input type="checkbox" checked={!!own.pinned} disabled={disabled} onChange={e=>save({pinned:e.target.checked||null})}/>Favourite: keep at the top of the sidebar and the # menu</label>
     <label className="tag-settings-desc">Description<textarea rows={2} defaultValue={own.description||''} maxLength={500} disabled={disabled} placeholder="What this tag is for (optional)" onBlur={e=>save({description:e.target.value.trim()||null})}/></label>
     {onSupertag&&<button type="button" disabled={disabled} onClick={onSupertag}>Make or configure supertag…</button>}
     <div className="tag-settings-danger">

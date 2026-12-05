@@ -23,6 +23,30 @@ The same pins remain available in the sidebar.
    composer; **More → Keep draft** closes without insertion. Text drafts recover on this
    device after reload. Selected files stay in memory: save before leaving.
 
+## December 2026 update
+
+- **Undo:** colour, archive, unpin, move and board changes show a toast with **Undo**. One undo
+  reverts the whole action, including bulk actions.
+- **Boards:** `#pin/<name>` puts a card on a named board, for example `#pin/Work`. Board tabs (All · Work ·
+  Home…) appear once a board exists. **⋮ → Board** moves a card, or **New board…** creates one. A board
+  is only the pin tag, so it syncs and backs up like any text.
+- **Dates:** a card shows its bullet date as a chip (Today, Tomorrow, 12 Dec), with overdue dates in red.
+  Selecting the chip changes the date.
+- **Checklists:** checked top-level items fold under **Show N checked items**.
+- **Filters and order:** the tag filter takes several tags plus **Untagged**. **⋮** also has **Move to
+  top / bottom**, and moves announce the new position.
+- **Selecting:** the list icon starts selection. Choose cards, then colour, archive, restore or unpin
+  them together.
+- **Cleaner cards:** system tags such as `#views` and `#todo` aren't shown as chips. Checked items are
+  muted. The drawing tool uses a brush icon.
+- **Touch screens:** cards keep only the pin and **⋮**. The ⋮ menu holds colour, archive, move, board,
+  select and unpin.
+- **Editor:** bullets and arrows stay quiet until you point at a row. On phones, **Back** is at the top
+  left.
+- **Sidebar:** it shows the first three pinned cards and "All N on Pinboard". `#pin` tags no longer
+  appear under Tags. Pinned tags are now called **Favourite tags**.
+- **Inbox:** a new note saved unpinned shows "Saved to Inbox · Open".
+
 Use **Open original** to navigate to the normal note. Ordinary save, undo, offline
 editing, synchronization and full backups apply. A mirror resolves to its original;
 explicit pins on a parent and child remain separate cards. If a source disappears
@@ -53,7 +77,7 @@ remain visible and never imply pending edits are synchronized.
 
 ## Verification
 
-`tests/pinboard.test.mjs` covers canonical membership, archive and colours, typed
+`tests/pinboard.test.mjs` and `tests/pinboard-boards.test.mjs` (boards, chips, dates, folding, edge moves and bulk actions) cover canonical membership, archive and colours, typed
 pin transitions, idempotent Inbox insertion, checks, backups and simultaneous
 source/presentation edits through sync v3. `scripts/e2e-pinboard.mjs` uses isolated
 guest notebooks on local or staging only; it never edits signed-in user data.

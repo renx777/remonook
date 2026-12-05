@@ -2,8 +2,8 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode,type CS
 import {DndContext,closestCenter,PointerSensor,KeyboardSensor,useSensor,useSensors} from '@dnd-kit/core';
 import {SortableContext,useSortable,rectSortingStrategy,sortableKeyboardCoordinates} from '@dnd-kit/sortable';
 import {CSS} from '@dnd-kit/utilities';
-import {Pin,Archive,ArchiveRestore,GripVertical,Palette,Plus,Search,ExternalLink,X,Check,ImagePlus,Copy,SquareCheck,PenLine,Type,Bold,Italic,Underline,Undo2,Redo2,MoreVertical,CalendarDays,Code} from 'lucide-react';
-import {isPinned,pinnedNotes,pinPresentation,pinBranch,pinTitle,patchPin,setPinned,reorderPin,editPinDraft,formatPinDraft,PINBOARD_COLORS} from './pinboard.mjs';
+import {Pin,Archive,ArchiveRestore,GripVertical,Palette,Plus,Search,ExternalLink,X,Check,ImagePlus,Copy,SquareCheck,Type,Bold,Italic,Underline,Undo2,Redo2,MoreVertical,CalendarDays,Code,Brush,HelpCircle,ArrowLeft,ListChecks,Tags} from 'lucide-react';
+import {isPinned,pinnedNotes,pinPresentation,pinBranch,pinTitle,patchPin,setPinned,reorderPin,editPinDraft,formatPinDraft,PINBOARD_COLORS,cardLabels,cardBoard,pinBoards,setBoard,dateChip,foldChecked,moveToEdge,bulkPins,cardPosition} from './pinboard.mjs';
 import {RichRead} from './editor';
 import {marks,encode} from './domain.mjs';
 import {readTable} from './table.mjs';
@@ -28,7 +28,7 @@ const emptyDraft=():Draft=>({id:crypto.randomUUID(),title:'',body:'',checklist:f
 function PinDialog({title,children,onClose,color}:{title:string;children:ReactNode;onClose:()=>void;color?:string}){
  const ref=useRef<HTMLDialogElement>(null),latest=useRef(onClose);latest.current=onClose;
  useBackClose(true,()=>latest.current());
- useEffect(()=>{const previous=document.activeElement as HTMLElement|null,el=ref.current!;if(el.showModal)el.showModal();else el.setAttribute('open','');el.querySelector<HTMLButtonElement>('[aria-label="Close note"]')?.focus({preventScroll:true});return()=>{if(el.open&&el.close)el.close();if(previous?.isConnected)previous.focus({preventScroll:true});};},[]);
+ useEffect(()=>{const previous=document.activeElement as HTMLElement|null,el=ref.current!;if(el.showModal)el.showModal();else el.setAttribute('open','');[...el.querySelectorAll<HTMLButtonElement>('[aria-label="Close note"],[aria-label="Back to Pinboard"]')].find(b=>b.offsetParent)?.focus({preventScroll:true});return()=>{if(el.open&&el.close)el.close();if(previous?.isConnected)previous.focus({preventScroll:true});};},[]);
  return <dialog ref={ref} className="pin-dialog" data-bullet-color={color||undefined} aria-label={title} onCancel={e=>{e.preventDefault();e.stopPropagation();latest.current();}} onClick={e=>{if(e.target!==e.currentTarget)return;const box=e.currentTarget.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)latest.current();}}>{children}</dialog>;
 }
 export function PinboardFormatTools({editor,disabled=false}:{editor:Editor|null;disabled?:boolean}){
@@ -51,33 +51,66 @@ function NoteMore({children}:{children:ReactNode}){
  const details=useRef<HTMLDetailsElement>(null),panel=useRef<HTMLDivElement>(null),[open,setOpen]=useState(false);usePalettePosition(open,details,panel);
  return <details ref={details} className="pin-more-menu format-palette" onToggle={e=>setOpen(e.currentTarget.open)}><summary aria-label="More note options" title="More"><MoreVertical size={19}/></summary><div ref={panel} className="palette-popover" onClick={e=>{if((e.target as HTMLElement).closest('button')&&details.current)details.current.open=false;}}>{children}</div></details>;
 }
-function Card({node,doc,assets,disabled,onChange,onOpen,onToggle,index,total,filtered,onMove}:{node:Node;doc:Workspace;assets:Map<string,Blob>;disabled:boolean;onChange:Props['onChange'];onOpen:()=>void;onToggle:Props['onToggle'];index:number;total:number;filtered:boolean;onMove:(direction:number)=>void}){
- const sortable=useSortable({id:node.id,disabled:disabled||filtered}),body=useRef<HTMLDivElement>(null),[span,setSpan]=useState(()=>40+Math.min(8,pinBranch(doc,node.id).length)*10);
+type CardActions={notify:(message:string,undo?:boolean)=>void;onSchedule?:(id:string)=>void;boards:{key:string;label:string}[];selecting:boolean;selected:boolean;onSelect:(id:string)=>void;onStartSelect:(id:string)=>void};
+function CardMenu({children,label}:{children:ReactNode;label:string}){
+ const details=useRef<HTMLDetailsElement>(null),panel=useRef<HTMLDivElement>(null),[open,setOpen]=useState(false);usePalettePosition(open,details,panel);
+ return <details ref={details} className="pin-move format-palette" onToggle={e=>setOpen(e.currentTarget.open)}><summary aria-label={label} title={label}><MoreVertical size={18}/></summary><div ref={panel} className="palette-popover" onClick={e=>{if((e.target as HTMLElement).closest('button:not([data-keep-open])')&&details.current)details.current.open=false;}}>{children}</div></details>;
+}
+function Card({node,doc,assets,disabled,onChange,onOpen,onToggle,index,total,filtered,onMove,actions}:{node:Node;doc:Workspace;assets:Map<string,Blob>;disabled:boolean;onChange:Props['onChange'];onOpen:()=>void;onToggle:Props['onToggle'];index:number;total:number;filtered:boolean;onMove:(direction:number|'top'|'bottom')=>void;actions:CardActions}){
+ const sortable=useSortable({id:node.id,disabled:disabled||filtered||actions.selecting}),body=useRef<HTMLDivElement>(null),[span,setSpan]=useState(()=>40+Math.min(8,pinBranch(doc,node.id).length)*10),[showChecked,setShowChecked]=useState(false);
  const rows=useMemo<{node:Node;depth:number}[]>(()=>pinBranch(doc,node.id),[doc.tables.bullets,node.id]);
- const preview=rows.filter(row=>row.depth<3).slice(0,24),presentation=pinPresentation(doc,node.id),title=pinTitle(node),displayTitle=editText(node,tagsInText(node.text).map(t=>({start:t.start,end:t.end,text:''})),marks,encode),idx=useMemo(()=>snapshotIndex(doc.tables.bullets),[doc.tables.bullets]);
+ const folded=useMemo(()=>foldChecked(rows.filter(row=>row.depth<3)),[rows]);
+ const visible=(showChecked?[...folded.open,...folded.checked]:folded.open),preview=visible.slice(0,24),hidden=rows.filter(row=>row.depth<3).length-folded.checked.length-preview.length+(showChecked?folded.checked.length:0);
+ const presentation=pinPresentation(doc,node.id),title=pinTitle(node),displayTitle=editText(node,tagsInText(node.text).map(t=>({start:t.start,end:t.end,text:''})),marks,encode),idx=useMemo(()=>snapshotIndex(doc.tables.bullets),[doc.tables.bullets]);
  const media=useMemo(()=>{const ids=new Set([node.id,...rows.map(row=>row.node.mirrorSourceId||row.node.id)]);return doc.tables.media.filter(item=>ids.has(item.bulletId)&&String(item.mimeType).startsWith('image/'));},[doc.tables.media,node.id,rows]);
  const image=media[0],blob=image?assets.get('media/'+image.fileName):undefined,url=useImageUrl(image||{},blob);
- const labels=tagsInText(node.text).filter(t=>t.key!=='pin'&&!t.key.startsWith('pin/')).slice(0,4);
+ const labels=cardLabels(node),chip=dateChip(node),board=cardBoard(node),name=title.text.trim()||'Untitled note';
  useLayoutEffect(()=>{const el=body.current;if(!el)return;let frame=0;const update=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>setSpan(Math.max(1,Math.ceil((el.getBoundingClientRect().height+20)/4))));};update();const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(update);observer?.observe(el);return()=>{observer?.disconnect();cancelAnimationFrame(frame);};},[]);
- const change=(update:(d:Workspace)=>Workspace)=>{if(!disabled)onChange(update);};
- return <article ref={sortable.setNodeRef} className={'pin-card-wrap'+(sortable.isDragging?' is-dragging':'')} data-pin-id={node.id} style={{gridRowEnd:'span '+span,transform:CSS.Transform.toString(sortable.transform),transition:sortable.transition,zIndex:sortable.isDragging?4:undefined}}>
+ const change=(update:(d:Workspace)=>Workspace,message?:string)=>{if(disabled)return;onChange(update);if(message)actions.notify(message,true);};
+ const open=()=>{if(actions.selecting)actions.onSelect(node.id);else onOpen();};
+ const archive=()=>change(d=>patchPin(d,node.id,{archived:!presentation.archived}),presentation.archived?'Card restored':'Card archived');
+ const newBoard=()=>{const value=window.prompt('Board name (for example Work or Home)');if(value&&value.trim())change(d=>setBoard(d,node.id,value),'Moved to '+value.trim());};
+ return <article ref={sortable.setNodeRef} className={'pin-card-wrap'+(sortable.isDragging?' is-dragging':'')+(actions.selected?' is-selected':'')} data-pin-id={node.id} style={{gridRowEnd:'span '+span,transform:CSS.Transform.toString(sortable.transform),transition:sortable.transition,zIndex:sortable.isDragging?4:undefined}}>
  <div ref={body} className={"pin-card "+(bulletTagStyle(node.text)?.classes||'')} data-bullet-color={presentation.color||undefined}>
-  <button type="button" className="pin-card-pin" aria-label="Unpin note" title="Unpin from Pinboard" disabled={disabled} onClick={()=>change(d=>setPinned(d,node.id,false))}><Pin size={18}/></button>
-  {url&&<button type="button" className="pin-cover" onClick={onOpen} aria-label={'Open images in '+(title.text.trim()||'Untitled note')}><img src={url} alt={image.credit||'Note image'} loading="lazy"/>{media.length>1&&<span>+{media.length-1}</span>}</button>}
-  <div className="pin-card-content" onClick={e=>{if(!(e.target as HTMLElement).closest('button,input,label,a'))onOpen();}}><button className="pin-heading" type="button" onClick={onOpen} aria-label={'Edit '+(title.text.trim()||'Untitled note')}><PinPreview node={{...node,...displayTitle}}/>{!title.text.trim()&&<span>Untitled note</span>}</button>
+  {actions.selecting?<label className="pin-select"><input type="checkbox" checked={actions.selected} aria-label={'Select '+name} onChange={()=>actions.onSelect(node.id)}/></label>
+   :<button type="button" className="pin-card-pin" aria-label="Unpin note" title="Unpin from Pinboard" disabled={disabled} onClick={()=>change(d=>setPinned(d,node.id,false),'Unpinned. The note stays in your notes.')}><Pin size={18}/></button>}
+  {url&&<button type="button" className="pin-cover" onClick={open} aria-label={'Open images in '+name}><img src={url} alt={image.credit||'Note image'} loading="lazy"/>{media.length>1&&<span>+{media.length-1}</span>}</button>}
+  <div className="pin-card-content" onClick={e=>{if(!(e.target as HTMLElement).closest('button,input,label,a'))open();}}><button className="pin-heading" type="button" onClick={open} aria-label={(actions.selecting?'Select ':'Edit ')+name}><PinPreview node={{...node,...displayTitle}}/>{!title.text.trim()&&<span>Untitled note</span>}</button>
    <div className="pin-preview">{preview.map(({node:child,depth})=><div className={"pin-preview-row "+(bulletTagStyle(child.text)?.classes||'')} key={child.id} style={{paddingInlineStart:depth*14}}>
-    {(child.taskState==='TODO'||child.taskState==='DONE'||bulletTagStyle(child.text)?.checkbox)?<label className="pin-check"><input type="checkbox" disabled={disabled} aria-label={'Complete '+child.text} checked={child.taskState==='DONE'||!!bulletTagStyle(child.text)?.checkbox?.done} onChange={()=>onToggle(child.id)}/></label>:<span className="pin-preview-marker" aria-hidden="true">{child.listType==='ORDERED'?(idx.children.get(child.parentId)||[]).filter((n:Node)=>n.listType==='ORDERED').findIndex((n:Node)=>n.id===child.id)+1+'.':child.listType==='NONE'?'':'•'}</span>}
+    {(child.taskState==='TODO'||child.taskState==='DONE'||bulletTagStyle(child.text)?.checkbox)?<label className="pin-check"><input type="checkbox" disabled={disabled||actions.selecting} aria-label={'Complete '+child.text} checked={child.taskState==='DONE'||!!bulletTagStyle(child.text)?.checkbox?.done} onChange={()=>onToggle(child.id)}/></label>:<span className="pin-preview-marker" aria-hidden="true">{child.listType==='ORDERED'?(idx.children.get(child.parentId)||[]).filter((n:Node)=>n.listType==='ORDERED').findIndex((n:Node)=>n.id===child.id)+1+'.':child.listType==='NONE'?'':'•'}</span>}
     <div className={'pin-preview-text '+(child.taskState==='DONE'?'is-done':'')}><PinPreview node={child} links/>{!child.text&&<span className="pin-muted">Empty bullet</span>}</div>
    </div>)}</div>
-   {rows.length>preview.length&&<button type="button" className="pin-more" onClick={onOpen}>+{rows.length-preview.length} more {rows.length-preview.length===1?'bullet':'bullets'}</button>}
-   {!!labels.length&&<div className="pin-labels">{labels.map(tag=><span key={tag.start}>{tag.raw}</span>)}</div>}
+   {hidden>0&&<button type="button" className="pin-more" onClick={open}>+{hidden} more {hidden===1?'bullet':'bullets'}</button>}
+   {folded.count>0&&<button type="button" className="pin-more pin-checked-toggle" aria-expanded={showChecked} onClick={()=>setShowChecked(!showChecked)}>{showChecked?'Hide':'Show'} {folded.count} checked {folded.count===1?'item':'items'}</button>}
+   {(!!labels.length||chip||board)&&<div className="pin-labels">
+    {chip&&<button type="button" className={'pin-date is-'+chip.state} disabled={!actions.onSchedule||disabled} title={'Scheduled '+chip.date} aria-label={'Scheduled '+chip.label+(chip.state==='overdue'?', overdue':'')+'. Change date'} onClick={()=>actions.onSchedule?.(node.id)}><CalendarDays size={12}/>{chip.label}</button>}
+    {board&&<span className="pin-board-chip">{actions.boards.find(b=>b.key===board)?.label||board}</span>}
+    {labels.map(tag=><span key={tag.start}>{tag.raw}</span>)}
+   </div>}
   </div>
-  <footer><span className="pin-source" title={notePath(doc.tables.bullets,node.parentId,idx)}><EmojiText text={idx.byId.get(node.parentId)?.text||'My notes'}/></span><div className="pin-card-actions">
-   <ColourPicker disabled={disabled} value={presentation.color} onChange={color=>change(d=>patchPin(d,node.id,{color}))}/>
-   <button type="button" aria-label={presentation.archived?'Restore card':'Archive card'} title={presentation.archived?'Restore card':'Archive card'} disabled={disabled} onClick={()=>change(d=>patchPin(d,node.id,{archived:!presentation.archived}))}>{presentation.archived?<ArchiveRestore size={17}/>:<Archive size={17}/>}</button>
-   {!presentation.archived&&<details className="pin-move"><summary aria-label="Move card" title="Move card"><MoreVertical size={18}/></summary><div><button type="button" onClick={onOpen}>Edit note</button><button type="button" disabled={disabled||filtered||index===0} onClick={()=>onMove(-1)}>Move earlier</button><button type="button" disabled={disabled||filtered||index===total-1} onClick={()=>onMove(1)}>Move later</button></div></details>}
-   {!presentation.archived&&<button type="button" className="pin-drag" ref={sortable.setActivatorNodeRef} {...sortable.attributes} {...sortable.listeners} disabled={disabled||filtered} aria-label={'Reorder '+title.text.trim()} title="Space to pick up, arrows to move, Space to drop"><GripVertical size={16}/></button>}
-  </div></footer>
+  <footer><span className="pin-source" title={notePath(doc.tables.bullets,node.parentId,idx)}><EmojiText text={idx.byId.get(node.parentId)?.text||'My notes'}/></span>{!actions.selecting&&<div className="pin-card-actions">
+   <span className="pin-wide-only"><ColourPicker disabled={disabled} value={presentation.color} onChange={color=>change(d=>patchPin(d,node.id,{color}),color?'Colour changed':'Colour removed')}/></span>
+   <button type="button" className="pin-wide-only" aria-label={presentation.archived?'Restore card':'Archive card'} title={presentation.archived?'Restore card':'Archive card'} disabled={disabled} onClick={archive}>{presentation.archived?<ArchiveRestore size={17}/>:<Archive size={17}/>}</button>
+   <CardMenu label="Card options">
+    <button type="button" onClick={onOpen}>Edit note</button>
+    <div className="pin-menu-colours" role="group" aria-label="Card colour">{['',...PINBOARD_COLORS].map(color=><button type="button" key={color} disabled={disabled} data-bullet-color={color||undefined} className="pin-colour" aria-label={color?color[0].toUpperCase()+color.slice(1)+' card':'Default card'} aria-pressed={presentation.color===color} onClick={()=>change(d=>patchPin(d,node.id,{color}),color?'Colour changed':'Colour removed')}>{presentation.color===color&&<Check size={12}/>}</button>)}</div>
+    <button type="button" disabled={disabled} onClick={archive}>{presentation.archived?'Restore card':'Archive'}</button>
+    {!presentation.archived&&<>
+     <button type="button" disabled={disabled||filtered||index===0} onClick={()=>onMove('top')}>Move to top</button>
+     <button type="button" disabled={disabled||filtered||index===0} onClick={()=>onMove(-1)}>Move earlier</button>
+     <button type="button" disabled={disabled||filtered||index===total-1} onClick={()=>onMove(1)}>Move later</button>
+     <button type="button" disabled={disabled||filtered||index===total-1} onClick={()=>onMove('bottom')}>Move to bottom</button>
+     <p className="pin-menu-heading">Board</p>
+     {board&&<button type="button" disabled={disabled} onClick={()=>change(d=>setBoard(d,node.id,''),'Moved to the main board')}>Main board</button>}
+     {actions.boards.filter(b=>b.key!==board).map(b=><button key={b.key} type="button" disabled={disabled} onClick={()=>change(d=>setBoard(d,node.id,b.label),'Moved to '+b.label)}>{b.label}</button>)}
+     <button type="button" disabled={disabled} onClick={newBoard}>New board…</button>
+     <p className="pin-menu-heading"> </p>
+     <button type="button" onClick={()=>actions.onStartSelect(node.id)}>Select cards</button>
+    </>}
+    <button type="button" disabled={disabled} onClick={()=>change(d=>setPinned(d,node.id,false),'Unpinned. The note stays in your notes.')}>Unpin</button>
+   </CardMenu>
+   {!presentation.archived&&<button type="button" className="pin-drag pin-wide-only" ref={sortable.setActivatorNodeRef} {...sortable.attributes} {...sortable.listeners} disabled={disabled||filtered} aria-label={'Reorder '+title.text.trim()} title="Space to pick up, arrows to move, Space to drop"><GripVertical size={16}/></button>}
+  </div>}</footer>
  </div></article>;
 }
 function DraftImages({files,onRemove}:{files:File[];onRemove:(index:number)=>void}){
@@ -110,7 +143,7 @@ function NoteComposer({draft,setDraft,files,setFiles,busy,disabled,error,onSave,
    <button type="button" aria-label="Format note text" title="Format text" aria-expanded={format} disabled={busy} onClick={()=>setFormat(!format)}><Type size={19}/></button>
    <ColourPicker disabled={busy} value={draft.color||''} onChange={color=>update({...draft,color})}/>
    <button type="button" aria-label="Checklist" aria-pressed={draft.checklist} title="Checklist" disabled={busy} onClick={()=>update({...draft,checklist:!draft.checklist})}><SquareCheck size={19}/></button>
-   {onDrawing&&<button type="button" aria-label="Add drawing" title="Drawing" disabled={busy||disabled} onClick={onDrawing}><PenLine size={19}/></button>}
+   {onDrawing&&<button type="button" aria-label="Add drawing" title="Drawing" disabled={busy||disabled} onClick={onDrawing}><Brush size={19}/></button>}
    <label className="pin-image-action" title="Add images"><ImagePlus size={19}/><input type="file" aria-label="Add images" accept="image/*" multiple disabled={busy} onChange={e=>{setFiles([...files,...Array.from(e.target.files||[])]);e.target.value='';}}/></label>
    <NoteMore><button type="button" disabled={busy} onClick={onKeep}>Keep draft</button>{draft.checklist&&<button type="button" onClick={e=>{setListText(!listText);e.currentTarget.closest('details')?.removeAttribute('open');}}>{listText?'Show checklist':'Edit checklist as text'}</button>}</NoteMore>
    <button type="button" aria-label="Undo draft" title="Undo" disabled={busy||!history.current.undo.length} onClick={()=>undo()}><Undo2 size={19}/></button>
@@ -118,15 +151,28 @@ function NoteComposer({draft,setDraft,files,setFiles,busy,disabled,error,onSave,
   </div><button type="submit" className="pin-close-action" aria-label="Close new note" disabled={busy||disabled}>{busy?'Saving…':'Close'}</button></footer>
  </form>;
 }
+function TagFilter({labels,value,onChange}:{labels:string[];value:string[];onChange:(v:string[])=>void}){
+ const details=useRef<HTMLDetailsElement>(null),panel=useRef<HTMLDivElement>(null),[open,setOpen]=useState(false);usePalettePosition(open,details,panel);
+ const toggle=(key:string)=>onChange(value.includes(key)?value.filter(v=>v!==key):[...value,key]);
+ const summary=!value.length?'Tags':value.length===1?(value[0]==='__untagged'?'Untagged':'#'+value[0]):value.length+' tags';
+ return <details ref={details} className={'pin-tag-filter format-palette'+(value.length?' is-active':'')} onToggle={e=>setOpen(e.currentTarget.open)}><summary aria-label={'Filter by tag: '+summary}><Tags size={16}/><span>{summary}</span></summary><div ref={panel} className="palette-popover" role="group" aria-label="Filter pinned notes by tag">
+  {labels.map(label=><label key={label}><input type="checkbox" checked={value.includes(label)} onChange={()=>toggle(label)}/>#{label}</label>)}
+  <label><input type="checkbox" checked={value.includes('__untagged')} onChange={()=>toggle('__untagged')}/>Untagged</label>
+  {value.length>0&&<button type="button" onClick={()=>onChange([])}>Clear tag filter</button>}
+ </div></details>;
+}
 export function Pinboard(p:Props){
  const owner=accountLocalKey('pinboard-draft'),[draft,setDraft]=useState<Draft>(()=>{try{const saved=JSON.parse(localStorage.getItem(owner)||'null');if(saved&&typeof saved.id==='string'&&typeof saved.title==='string'&&typeof saved.body==='string')return {...saved,checklist:saved.checklist===true,pinned:saved.pinned!==false,color:PINBOARD_COLORS.includes(saved.color)?saved.color:'',bodyFormatting:typeof saved.bodyFormatting==='string'?saved.bodyFormatting:''};}catch{}return emptyDraft();});
- const [query,setQuery]=useRememberedState('pinboard:query',''),[tag,setTag]=useRememberedState('pinboard:tag',''),[archive,setArchive]=useRememberedState('pinboard:archive',false);
+ const [query,setQuery]=useRememberedState('pinboard:query',''),[rememberedTags,setTags]=useRememberedState<string[]>('pinboard:tags',[]),[board,setBoardView]=useRememberedState('pinboard:board',''),[archive,setArchive]=useRememberedState('pinboard:archive',false);
+ const [selecting,setSelecting]=useState(false),[picked,setPicked]=useState<Set<string>>(new Set()),[toast,setToast]=useState<{message:string;undo?:boolean;open?:string}|null>(null);
+ const tags=Array.isArray(rememberedTags)?rememberedTags.filter(t=>typeof t==='string'):[],tag=tags.join(',');
  const [target,setTarget]=useState<string|null>(null),[compose,setCompose]=useState(false),[files,setFiles]=useState<File[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[help,setHelp]=useState(false),[format,setFormat]=useState(false),[limit,setLimit]=useState(24),[announcement,setAnnouncement]=useState('');
  const composer=useRef<HTMLDivElement>(null),imageInput=useRef<HTMLInputElement>(null),saving=useRef(false),lastBranch=useRef(''),scroll=useRememberedScroll('pinboard:scroll:'+archive+':'+query+':'+tag);
  const all=useMemo<Node[]>(()=>pinnedNotes(p.doc),[p.doc.tables.bullets,p.doc.web.pinboard,p.doc.web.noteTimes]),idx=useMemo(()=>snapshotIndex(p.doc.tables.bullets),[p.doc.tables.bullets]);
- const labels=useMemo<string[]>(()=>[...new Set(all.flatMap(n=>tagsInText(n.text).filter(t=>t.key!=='pin'&&!t.key.startsWith('pin/')).map(t=>String(t.key))))].sort(),[all]);
- const matches=useMemo<Node[]>(()=>{const q=query.trim().toLocaleLowerCase();return all.filter(n=>pinPresentation(p.doc,n.id).archived===archive&&(!tag||tagsInText(n.text).some(t=>t.key===tag))&&(!q||[n,...pinBranch(p.doc,n.id).map(r=>r.node)].some(row=>row.text.toLocaleLowerCase().includes(q))));},[all,p.doc.web.pinboard,archive,query,tag,p.doc.tables.bullets]);
- const filtered=archive||!!query.trim()||!!tag,shown=matches.slice(0,limit),sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:8}}),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates}));
+ const labels=useMemo<string[]>(()=>[...new Set(all.flatMap(n=>cardLabels(n).map(t=>String(t.key))))].sort(),[all]);
+ const boards=useMemo(()=>pinBoards(p.doc),[all,p.doc.web.pinboard]);
+ const matches=useMemo<Node[]>(()=>{const q=query.trim().toLocaleLowerCase();return all.filter(n=>pinPresentation(p.doc,n.id).archived===archive&&(!board||cardBoard(n)===board)&&(!tags.length||tags.some(t=>t==='__untagged'?!cardLabels(n).length:tagsInText(n.text).some(x=>x.key===t)))&&(!q||[n,...pinBranch(p.doc,n.id).map(r=>r.node)].some(row=>row.text.toLocaleLowerCase().includes(q))));},[all,p.doc.web.pinboard,archive,query,tag,board,p.doc.tables.bullets]);
+ const filtered=archive||!!query.trim()||!!tags.length,shown=matches.slice(0,limit),sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:8}}),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates}));
  const more=useInfiniteLimit(matches.length>limit,limit,()=>setLimit(n=>Math.min(matches.length,n+24)),400);
  const change=(update:(d:Workspace)=>Workspace)=>{setError('');try{p.onChange(update);}catch(e){setError(e instanceof Error?e.message:String(e));}};
  const copyText=async()=>{try{if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');await navigator.clipboard.writeText(lastBranch.current);setAnnouncement('Text copied');}catch{setError('Select and copy the text normally.');}};
@@ -136,14 +182,22 @@ export function Pinboard(p:Props){
  const editedAt=selectedBranch.reduce((at,n)=>{const value=Number(p.doc.web.noteTimes?.[n.id]?.updatedAt||p.doc.web.noteTimes?.[n.id]?.createdAt)||0;return Number.isFinite(value)&&Math.abs(value)<=8.64e15?Math.max(at,value):at;},0);
  if(selected)lastBranch.current=selectedBranch.map(n=>n.text).join('\n');
  useEffect(()=>{try{if(draft.title||draft.body)localStorage.setItem(owner,JSON.stringify(draft));else localStorage.removeItem(owner);}catch{setError('Draft recovery is unavailable on this device. Keep this note open until it is saved.');}},[owner,draft]);
- useEffect(()=>{setLimit(24);},[query,tag,archive]);
+ useEffect(()=>{setLimit(24);},[query,tag,archive,board]);
+ useEffect(()=>{if(board&&!boards.some(b=>b.key===board))setBoardView('');},[board,boards]);
+ useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),toast.undo||toast.open?7000:3500);return()=>clearTimeout(timer);},[toast]);
+ const notify=(message:string,undo=false)=>{setToast({message,undo});setAnnouncement(message);};
  useEffect(()=>{if(!announcement)return;const timer=setTimeout(()=>setAnnouncement(''),3500);return()=>clearTimeout(timer);},[announcement]);
  const create=async(draw=false)=>{
   if(!draft.title.trim()&&!draft.body.trim()&&!files.length&&!draw){setCompose(false);return;}
   if(saving.current||p.disabled)return;setError('');saving.current=true;setBusy(true);
-  try{const id=await p.onCreate(draw&&!draft.title.trim()&&!draft.body.trim()?{...draft,title:'Drawing'}:draft,files);try{localStorage.removeItem(owner);}catch{setError('Note saved. This browser could not clear its local draft.');}setDraft(emptyDraft());setFiles([]);setCompose(false);if(draft.pinned===false)setAnnouncement('Saved in Inbox');if(draw){setTarget(id);p.onDrawing?.(id);}}catch(e){setError(e instanceof Error?e.message:String(e));}finally{saving.current=false;setBusy(false);}
+  try{const id=await p.onCreate(draw&&!draft.title.trim()&&!draft.body.trim()?{...draft,title:'Drawing'}:draft,files);try{localStorage.removeItem(owner);}catch{setError('Note saved. This browser could not clear its local draft.');}setDraft(emptyDraft());setFiles([]);setCompose(false);if(draft.pinned===false){setToast({message:'Saved to Inbox (not pinned)',open:id});setAnnouncement('Saved to Inbox');}if(draw){setTarget(id);p.onDrawing?.(id);}}catch(e){setError(e instanceof Error?e.message:String(e));}finally{saving.current=false;setBusy(false);}
  };
- const reorder=(id:string,targetId:string,after=false)=>{if(filtered)return;change(doc=>reorderPin(doc,id,targetId,after));setAnnouncement('Card moved');};
+ const moved=(update:(d:Workspace)=>Workspace,id:string)=>{let position=0,count=0;change(doc=>{const next=update(doc);position=cardPosition(next,id);count=pinnedNotes(next).filter((n:Node)=>!pinPresentation(next,n.id).archived).length;return next;});if(position)notify(`Moved to position ${position} of ${count}`,true);};
+ const reorder=(id:string,targetId:string,after=false)=>{if(filtered)return;moved(doc=>reorderPin(doc,id,targetId,after),id);};
+ const togglePick=(id:string)=>setPicked(prev=>{const next=new Set(prev);next.has(id)?next.delete(id):next.add(id);return next;});
+ const endSelect=()=>{setSelecting(false);setPicked(new Set());};
+ const bulk=(action:any,message:string)=>{const ids=[...picked];if(!ids.length)return;change(d=>bulkPins(d,ids,action));notify(`${message} ${ids.length} card${ids.length===1?'':'s'}`,true);endSelect();};
+ const actions=(node:Node)=>({notify,onSchedule:p.onSchedule,boards,selecting,selected:picked.has(node.id),onSelect:togglePick,onStartSelect:(id:string)=>{setSelecting(true);setPicked(new Set([id]));}});
  useBackClose(compose,()=>{if(!busy)void create();});
  useEffect(()=>{if(!compose)return;const outside=(e:PointerEvent)=>{if(!saving.current&&!composer.current?.contains(e.target as globalThis.Node)&&!(e.target as HTMLElement).closest('dialog[open]'))void create();};document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);});
  const openComposer=(checklist=false)=>{setArchive(false);setDraft({...draft,checklist:checklist||draft.checklist});setCompose(true);setError('');};
@@ -153,35 +207,49 @@ export function Pinboard(p:Props){
    {compose?<NoteComposer key={draft.id} draft={draft} setDraft={setDraft} files={files} setFiles={setFiles} busy={busy} disabled={p.disabled} error={error||p.saveError||''} onSave={()=>void create()} onKeep={()=>setCompose(false)} onDrawing={p.onDrawing?()=>void create(true):undefined}/>:<div className="pin-capture-bar">
     <button type="button" className="pin-capture-text" disabled={p.disabled} onClick={()=>openComposer()}>{draft.title||draft.body?'Resume note draft…':'Take a note…'}</button>
     <button type="button" aria-label="New checklist" title="New checklist" disabled={p.disabled} onClick={()=>openComposer(true)}><SquareCheck size={22}/></button>
-    {p.onDrawing&&<button type="button" aria-label="New drawing" title="New drawing" disabled={p.disabled} onClick={()=>void create(true)}><PenLine size={22}/></button>}
+    {p.onDrawing&&<button type="button" aria-label="New drawing" title="New drawing" disabled={p.disabled} onClick={()=>void create(true)}><Brush size={22}/></button>}
     <button type="button" aria-label="New image note" title="New image note" disabled={p.disabled} onClick={()=>imageInput.current?.click()}><ImagePlus size={22}/></button>
     <input ref={imageInput} type="file" aria-label="New note images" hidden accept="image/*" multiple onChange={e=>{setFiles([...files,...Array.from(e.target.files||[])]);e.target.value='';openComposer();}}/>
    </div>}
   </div>
   {help&&<aside className="pin-help-panel"><strong>Your notes, kept close.</strong><p>Pin any bullet with #pin or its action menu. Its children appear with it. Open a card to edit the original branch. New cards start in Inbox. Archive hides a card and its sidebar shortcut; Unpin removes #pin and keeps your note.</p></aside>}
-  <div className="pinboard-tools"><button type="button" className="pin-help" aria-label="How Pinboard works" onClick={()=>setHelp(!help)}>How it works</button><div className="pin-tabs" role="group" aria-label="Pinboard section"><button type="button" aria-pressed={!archive} onClick={()=>setArchive(false)}><Pin size={15}/>Pinned <span>{all.filter(n=>!pinPresentation(p.doc,n.id).archived).length}</span></button><button type="button" aria-pressed={archive} onClick={()=>setArchive(true)}><Archive size={15}/>Archive</button></div><label className="pin-search"><Search size={17}/><input type="search" aria-label="Search pinned notes" placeholder="Find a note…" value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label="Filter pinned notes by tag" value={tag} onChange={e=>setTag(e.target.value)}><option value="">All tags</option>{labels.map(label=><option key={label} value={label}>#{label}</option>)}</select></div>
-  {filtered&&!archive&&<p className="pin-reorder-hint">Clear search and tag filters to reorder cards.</p>}
+  <div className="pinboard-tools"><div className="pin-tabs" role="group" aria-label="Pinboard section"><button type="button" aria-pressed={!archive} onClick={()=>setArchive(false)}><Pin size={15}/>Pinned <span>{all.filter(n=>!pinPresentation(p.doc,n.id).archived).length}</span></button><button type="button" aria-pressed={archive} onClick={()=>setArchive(true)}><Archive size={15}/>Archive</button></div>
+   <label className="pin-search"><Search size={17}/><input type="search" aria-label="Search pinned notes" placeholder="Find a note…" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+   <TagFilter labels={labels} value={tags} onChange={setTags}/>
+   <button type="button" className={'pin-tool-button'+(selecting?' is-active':'')} aria-pressed={selecting} aria-label="Select cards" title="Select cards" onClick={()=>selecting?endSelect():setSelecting(true)}><ListChecks size={17}/></button>
+   <button type="button" className="pin-tool-button pin-help" aria-label="How Pinboard works" aria-expanded={help} title="How Pinboard works" onClick={()=>setHelp(!help)}><HelpCircle size={17}/></button></div>
+  {boards.length>0&&!archive&&<div className="pin-boards" role="group" aria-label="Boards"><button type="button" aria-pressed={!board} onClick={()=>setBoardView('')}>All</button>{boards.map(b=><button key={b.key} type="button" aria-pressed={board===b.key} onClick={()=>setBoardView(b.key)}>{b.label} <span>{b.count}</span></button>)}</div>}
+  {filtered&&!archive&&!selecting&&<p className="pin-reorder-hint">Clear search and tag filters to reorder cards.</p>}
+  {selecting&&<p className="pin-reorder-hint">Choose cards, then use the bar at the bottom.</p>}
   {error&&<p role="alert" className="pin-error">{error}</p>}
-  {!matches.length&&<div className="pin-empty"><Pin size={30}/><h2>{query||tag?'No matching notes':archive?'Nothing archived':'Keep something close'}</h2><p>{query||tag?'Try another word or clear your filters.':archive?'Archived cards stay in their original notes.':'Pin a bullet and its children from any note, or create a card here.'}</p></div>}
+  {!matches.length&&<div className="pin-empty"><Pin size={30}/><h2>{query||tag||board?'No matching notes':archive?'Nothing archived':'Keep something close'}</h2><p>{query||tag||board?'Try another word or clear your filters.':archive?'Archived cards stay in their original notes.':'Pin a bullet and its children from any note, or create a card here.'}</p></div>}
   <DndContext sensors={sensors} collisionDetection={closestCenter} accessibility={{screenReaderInstructions:{draggable:'Press Space to pick up a card, use arrows to move, Space to drop, or Escape to cancel.'}}} onDragEnd={({active,over})=>{if(over&&active.id!==over.id){const a=matches.findIndex(n=>n.id===active.id),b=matches.findIndex(n=>n.id===over.id);reorder(String(active.id),String(over.id),a<b);}}}>
-   <SortableContext items={shown.map(n=>n.id)} strategy={rectSortingStrategy}><div className="pin-grid">{shown.map((node,i)=><Card key={node.id} {...p} node={node} index={i} total={matches.length} filtered={filtered} onChange={change} onOpen={()=>{p.onEditEnd();setTarget(node.id);}} onMove={direction=>{const other=matches[i+direction];if(other)reorder(node.id,other.id,direction>0);}}/>)}</div></SortableContext>
+   <SortableContext items={shown.map(n=>n.id)} strategy={rectSortingStrategy}><div className="pin-grid">{shown.map((node,i)=><Card key={node.id} {...p} node={node} index={i} total={matches.length} filtered={filtered} onChange={change} actions={actions(node)} onOpen={()=>{p.onEditEnd();setTarget(node.id);}} onMove={direction=>{if(direction==='top'||direction==='bottom'){moved(d=>moveToEdge(d,node.id,direction==='top'),node.id);return;}const other=matches[i+direction];if(other)reorder(node.id,other.id,direction>0);}}/>)}</div></SortableContext>
   </DndContext>
   {matches.length>limit&&<button type="button" className="pin-load-more" ref={el=>{more.current=el;}} onClick={()=>setLimit(n=>n+24)}>Show more notes</button>}
-  <span className={announcement?"pin-announcement":"sr-only"} role="status">{announcement}</span>
+  <span className="sr-only" role="status">{announcement}</span>
+  {selecting&&<div className="pin-select-bar" role="toolbar" aria-label="Selected cards"><strong>{picked.size} selected</strong>
+   <button type="button" onClick={()=>setPicked(picked.size===matches.length?new Set():new Set(matches.map(n=>n.id)))}>{picked.size===matches.length&&matches.length?'Select none':'Select all'}</button>
+   <ColourPicker disabled={p.disabled||!picked.size} value="" onChange={color=>bulk({kind:'color',color},color?'Coloured':'Cleared colour on')}/>
+   <button type="button" aria-label={archive?'Restore selected cards':'Archive selected cards'} disabled={p.disabled||!picked.size} onClick={()=>bulk({kind:'archive',archived:!archive},archive?'Restored':'Archived')}>{archive?<ArchiveRestore size={17}/>:<Archive size={17}/>}<span>{archive?'Restore':'Archive'}</span></button>
+   <button type="button" aria-label="Unpin selected cards" disabled={p.disabled||!picked.size} onClick={()=>bulk({kind:'unpin'},'Unpinned')}><Pin size={17}/><span>Unpin</span></button>
+   <button type="button" className="pin-select-done" onClick={endSelect}>Done</button></div>}
+  {toast&&<div className="pin-toast" role="status"><span>{toast.message}</span>{toast.undo&&p.onUndo&&p.canUndo&&<button type="button" onClick={()=>{p.onUndo?.();setToast(null);setAnnouncement('Undone');}}>Undo</button>}{toast.open&&<button type="button" onClick={()=>{const id=toast.open!;setToast(null);p.onOpen(id);}}>Open</button>}<button type="button" aria-label="Dismiss" onClick={()=>setToast(null)}><X size={15}/></button></div>}
   {target&&<PinDialog title="Pinned note" color={selected?pinPresentation(p.doc,target).color:undefined} onClose={close}>{selected?<>
+   <button type="button" className="pin-editor-back" aria-label="Back to Pinboard" onClick={close}><ArrowLeft size={20}/></button>
    <button type="button" className="pin-editor-pin" aria-pressed={isPinned(selected)} aria-label={isPinned(selected)?'Unpin note':'Pin note'} title="Pin or unpin this note" disabled={p.disabled} onClick={()=>change(d=>setPinned(d,target,!isPinned(snapshotIndex(d.tables.bullets).byId.get(target))))}><Pin size={21} fill={isPinned(selected)?'currentColor':'none'}/></button>
    {error&&<p role="alert" className="pin-error pin-save-error">{error}</p>}
    {p.saveError&&<p role="alert" className="pin-error pin-save-error">{p.saveError} Your changes remain on this device. Close this note to review saving in Account settings.</p>}
    <div className="pin-editor-body">{p.renderEditor(target)}</div>
    <div className="pin-editor-date">{editedAt>0&&<span>Edited {new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric'}).format(editedAt)}</span>}</div>
    {format&&p.renderFormat?.()}
-   <footer className="pin-note-toolbar"><div className="pin-toolbar-actions">
+   <footer className="pin-note-toolbar"><div className="pin-toolbar-actions" ref={el=>{if(el)requestAnimationFrame(()=>{el.scrollLeft=0;});}}>
     {p.renderFormat&&<button type="button" aria-label="Format note text" title="Format text" aria-expanded={format} disabled={p.disabled} onMouseDown={e=>e.preventDefault()} onClick={()=>{setFormat(!format);if(!format)p.onFocusBody?.(target);}}><Type size={19}/></button>}
     <ColourPicker disabled={p.disabled} value={pinPresentation(p.doc,target).color} onChange={color=>change(d=>patchPin(d,target,{color}))}/>
     {p.onSchedule&&<button type="button" aria-label="Schedule note" title="Schedule note" disabled={p.disabled} onClick={()=>p.onSchedule?.(target)}><CalendarDays size={18}/></button>}
-    {p.onDrawing&&<button type="button" aria-label="Add drawing" title="Drawing" disabled={p.disabled} onClick={()=>p.onDrawing?.(target)}><PenLine size={18}/></button>}
+    {p.onDrawing&&<button type="button" aria-label="Add drawing" title="Drawing" disabled={p.disabled} onClick={()=>p.onDrawing?.(target)}><Brush size={18}/></button>}
     {p.onImages&&<label className="pin-image-action" title="Add images"><ImagePlus size={19}/><input type="file" aria-label="Add images" accept="image/*" multiple disabled={p.disabled} onChange={e=>{p.onImages?.(target,Array.from(e.target.files||[]));e.target.value='';}}/></label>}
-    <button type="button" aria-label={pinPresentation(p.doc,target).archived?'Restore card':'Archive card'} title="Archive" disabled={p.disabled} onClick={()=>{change(d=>patchPin(d,target,{archived:!pinPresentation(d,target).archived}));close();}}><Archive size={19}/></button>
+    <button type="button" aria-label={pinPresentation(p.doc,target).archived?'Restore card':'Archive card'} title="Archive" disabled={p.disabled} onClick={()=>{const was=pinPresentation(p.doc,target).archived;change(d=>patchPin(d,target,{archived:!was}));close();notify(was?'Card restored':'Card archived',true);}}><Archive size={19}/></button>
     <NoteMore><button type="button" onClick={()=>{close();p.onOpen(target);}}>Open original</button><button type="button" onClick={()=>{void copyText();}}>Copy text</button><p>{notePath(p.doc.tables.bullets,selected.parentId,idx)}</p></NoteMore>
     {p.onUndo&&<><button type="button" aria-label="Undo note edit" title="Undo" disabled={p.disabled||!p.canUndo} onMouseDown={e=>e.preventDefault()} onClick={()=>p.onUndo?.()}><Undo2 size={19}/></button><button type="button" aria-label="Redo note edit" title="Redo" disabled={p.disabled||!p.canRedo} onMouseDown={e=>e.preventDefault()} onClick={()=>p.onUndo?.(true)}><Redo2 size={19}/></button></>}
    </div><button type="button" className="pin-close-action" aria-label="Close note" onClick={close}>Close</button></footer>

@@ -1,7 +1,7 @@
 import {bullet,marks,encode} from './domain.mjs';
 import {snapshotIndex} from './outline-snapshot.mjs';
 import {contentIndex} from './content-index.mjs';
-import {hasTag,tagsInText,editText,bulletTagStyle} from './tags.mjs';
+import {hasTag,tagsInText,editText,bulletTagStyle,SYSTEM_TAGS} from './tags.mjs';
 import {startInboxCapture} from './inbox.mjs';
 import {withNodes} from './workspace-nodes.mjs';
 export const PINBOARD_COLORS=['red','orange','yellow','green','teal','blue','purple','pink','gray'];
@@ -103,3 +103,62 @@ export function togglePinCheck(doc,id){
  const t=style.checkbox.tag,value=editText(node,[{start:t.start,end:t.end,text:'#'+(style.checkbox.done?'todo':'done')}],marks,encode);
  return withNodes(doc,doc.tables.bullets.map(n=>n.id===source?{...n,...value}:n));
 }
+
+// ---- Boards, labels, dates and bulk actions (December 2026) ----
+const SYSTEM_KEYS=new Set(SYSTEM_TAGS.map(t=>t.key));
+/** Tags shown as chips on a card: never #pin/#pin/<board> or system tags such as #views and #todo. */
+export const cardLabels=node=>tagsInText(node.text).filter(t=>!pinTag(t)&&!SYSTEM_KEYS.has(t.key)).slice(0,4);
+/** The board of a card: the first #pin/<name>, or '' for the main board. */
+export function cardBoard(node){const t=tagsInText(node.text).find(t=>t.key.startsWith('pin/'));return t?t.key.slice(4):'';}
+/** Named boards in use, with their display labels and card counts (archived cards excluded). */
+export function pinBoards(doc){
+ const out=new Map();
+ for(const n of pinnedNotes(doc)){if(pinPresentation(doc,n.id).archived)continue;const t=tagsInText(n.text).find(t=>t.key.startsWith('pin/'));if(!t)continue;const key=t.key.slice(4),b=out.get(key)||{key,label:t.raw.slice(5),count:0};b.count++;out.set(key,b);}
+ return [...out.values()].sort((a,b)=>a.label.localeCompare(b.label));
+}
+const boardName=name=>String(name||'').trim().replace(/^#?pin\//i,'').replace(/[^\p{L}\p{N}_-]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,40);
+/** Moves a card to a named board ('' = main board) by rewriting its pin tag. */
+export function setBoard(doc,id,name){
+ const idx=snapshotIndex(doc.tables.bullets),source=idx.byId.get(id)?.mirrorSourceId||id,node=idx.byId.get(source);
+ if(!node)throw Error('The original note is no longer available.');
+ const board=boardName(name),tags=tagsInText(node.text).filter(pinTag);
+ const tag='#pin'+(board?'/'+board:'');
+ if(tags.length===1&&tags[0].raw===tag)return doc;
+ const edits=tags.map((t,i)=>({start:t.start,end:t.end,text:i===0?tag:''}));
+ if(!tags.length)edits.push({start:node.text.length,end:node.text.length,text:(node.text&&!/\s$/.test(node.text)?' ':'')+tag});
+ return withNodes(doc,doc.tables.bullets.map(n=>n.id===source?{...n,...editText(n,edits,marks,encode)}:n));
+}
+/** Date chip for a card from its bullet date: {label, state:'overdue'|'today'|'soon'|'later'}. */
+export function dateChip(node,today=new Date()){
+ const d=String(node?.dueDate||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return null;
+ const day=s=>Math.round(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5);
+ const t=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`,diff=day(d)-day(t);
+ const label=diff===0?'Today':diff===1?'Tomorrow':diff===-1?'Yesterday':new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',...(d.slice(0,4)!==t.slice(0,4)?{year:'numeric'}:{})}).format(new Date(d+'T12:00:00'));
+ const done=node.taskState==='DONE';
+ return {label,date:d,state:done?'later':diff<0?'overdue':diff===0?'today':diff<=7?'soon':'later'};
+}
+/** Preview rows with checked top-level items (and their children) moved to the end; returns {open, checked}. */
+export function foldChecked(rows){
+ const open=[],checked=[];let inDone=false;
+ for(const row of rows){if(row.depth===0)inDone=row.node.taskState==='DONE';(inDone?checked:open).push(row);}
+ return {open,checked,count:checked.filter(r=>r.depth===0).length};
+}
+/** Moves a card to the very top or bottom of the board. */
+export function moveToEdge(doc,id,top=true){
+ const nodes=pinnedNotes(doc).filter(n=>!pinPresentation(doc,n.id).archived&&n.id!==id);if(!nodes.length)return doc;
+ const rank=top?Math.min(...nodes.map(n=>rankOf(doc,n)))-1024:Math.max(...nodes.map(n=>rankOf(doc,n)))+1024;
+ return patchPin(doc,id,{rank});
+}
+/** One change for several cards: colour, archive, unpin or move to a board. */
+export function bulkPins(doc,ids,action){
+ let next=doc;
+ for(const id of ids){
+  if(action.kind==='color')next=patchPin(next,id,{color:action.color||''});
+  else if(action.kind==='archive')next=patchPin(next,id,{archived:action.archived!==false});
+  else if(action.kind==='unpin')next=setPinned(next,id,false);
+  else if(action.kind==='board')next=setBoard(next,id,action.board||'');
+ }
+ return next;
+}
+/** 1-based position of a card among the visible, non-archived cards. */
+export const cardPosition=(doc,id)=>pinnedNotes(doc).filter(n=>!pinPresentation(doc,n.id).archived).findIndex(n=>n.id===id)+1;
