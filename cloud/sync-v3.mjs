@@ -277,7 +277,8 @@ export class SyncSpace{
     const value=this.pull(Number(url.searchParams.get('since')||0),url.searchParams.get('after')||'',Number(url.searchParams.get('target')||0));
     const body=JSON.stringify(value),buckets=Object.keys(value.updates||{}).length,colo=await this.colo();
     const headers={'Content-Type':'application/json','Cache-Control':'no-store','Server-Timing':`queue;dur=${waited}`,'X-Sync-Pull':`buckets=${buckets};bytes=${body.length};more=${value.more?1:0};object_colo=${colo}`};
-    // Optional gzip for the hop to the Worker (diagnosis: is cross-location transfer the slow part?).
+    // Pages leave the object gzipped (about 5x smaller): the account's object can be far from the Worker
+    // serving a device (Singapore to Los Angeles measured), and that hop was the slow part of full reads.
     if(url.searchParams.get('compress')==='1')return new Response(new Response(body).body.pipeThrough(new CompressionStream('gzip')),{headers:{...headers,'X-Sync-Encoding':'gzip'}});
     return new Response(body,{headers});
    }
@@ -333,8 +334,10 @@ export async function syncV3(request,env,uid,{readLimited}){
  }
  if(request.method==='GET'){
   // Timing per page (docs/SYNC-V3.md "Read performance"): `object` = until the account's object answers,
-  // `transfer` = until its whole page has reached this Worker. `compress=1` gzips that hop (diagnosis).
-  const q=k=>encodeURIComponent(url.searchParams.get(k)||''),compress=url.searchParams.get('compress')==='1',started=Date.now();
+  // `transfer` = until its whole page has reached this Worker. The object-to-Worker hop is gzipped (the
+  // object may be on another continent); `compress=0` turns that off for measurements. Cloudflare
+  // compresses the Worker's reply to the device itself.
+  const q=k=>encodeURIComponent(url.searchParams.get(k)||''),compress=url.searchParams.get('compress')!=='0',started=Date.now();
   const r=await stub(env,uid).fetch(`https://sync-space/pull?since=${q('since')}&after=${q('after')}&target=${q('target')}${compress?'&compress=1':''}`,{headers:{'X-Remo-Uid':uid}});
   if(!r.ok){const data=await r.json().catch(()=>({}));throw Object.assign(Error(data.error||'Sync failed'),{status:r.status,code:data.code});}
   const object=Date.now()-started;

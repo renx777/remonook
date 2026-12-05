@@ -23,7 +23,8 @@ test('full-read timing and state analysis see live and deleted rows', async()=>{
  read=await timedFullRead('https://sync.test',get);
  assert.equal(read.notes,30);assert.ok(read.pages.length>=1);
  const page=read.pages[0];assert.match(page.serverTiming,/queue;dur=\d+, object;dur=\d+/);assert.match(page.info,/^buckets=\d+;bytes=\d+;more=0;object_colo=\?;edge_colo=\?;wire=\d+$/);assert.match(page.serverTiming,/transfer;dur=\d+/);
- const zipped=await timedFullRead('https://sync.test',url=>get(url+'&compress=1'));assert.equal(zipped.notes,30);const wire=Number(zipped.pages[0].info.match(/wire=(\d+)/)[1]),bytes=Number(zipped.pages[0].info.match(/bytes=(\d+)/)[1]);assert.ok(wire<bytes,'the gzip hop carries fewer bytes');
+ const wire=Number(page.info.match(/wire=(\d+)/)[1]),bytes=Number(page.info.match(/bytes=(\d+)/)[1]);assert.ok(wire<bytes,'pages cross the object-to-Worker hop gzipped by default');
+ const plain=await timedFullRead('https://sync.test',url=>get(url+'&compress=0'));assert.equal(plain.notes,30);assert.equal(Number(plain.pages[0].info.match(/wire=(\d+)/)[1]),Number(plain.pages[0].info.match(/bytes=(\d+)/)[1]),'compress=0 sends the page as is');
  const s=summarise(read);assert.equal(s.pages,read.pages.length);assert.ok(s.bytes>0);
  const a=analyseAccount(read.states);
  assert.equal(a.liveRows>=30,true);assert.equal(a.deletedRows,10);assert.ok(a.deletedPayloadBytes>0);assert.ok(a.texts>=40);assert.equal(a.deletedTexts,10);
