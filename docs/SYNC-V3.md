@@ -136,3 +136,39 @@ The frontend speaks only v3. Releasing it before step 1 would stop sync.
   index on `parentId`). Writes and searches with fields, OR or non-ASCII words still read
   the whole document.
 - Spaces and selective cloud sync: add a space id to bucket names.
+
+## Read performance (December 2026 investigation)
+
+**What we saw.** On the shared staging test account (about 7,100 notes), the end-to-end check's full read
+(`GET /sync/v3`, paged) takes either about 11 s or 45–75 s, with nothing in between. Across 16 staging runs
+since 2 December:
+- **Slow periods:** 2 Dec 08:15; 2 Dec 21:20–22:21; 5 Dec 20:07–20:17 UTC. Device sign-in then times out.
+- **Fast:** the runs in between, including one right after the 5 Dec server deploys.
+- **Ruled out:**
+  - **Server changes:** the read path hasn't changed since 30 Nov.
+  - **The GitHub runner's region:** the same regions appear in both fast and slow runs.
+  - **Overlapping staging runs.**
+
+**How a full read works:**
+- The read returns every bucket (up to 273) in pages of up to 4 MiB of raw bytes, about 5.3 MB as base64.
+- The client merges the pages and projects them.
+- Bucket state never sheds history:
+  - deleted rows keep their full content in `_syncDeletedValue`, and their texts stay;
+  - overwritten keys and new client ids accumulate.
+- Every staging e2e run adds and deletes notes with fresh client ids.
+
+**Measuring.**
+- **`scripts/sync-diagnose.mjs`:** read-only. Run it through the manual workflow
+  `sync-diagnose.yml`, with a "rounds" input to catch a slow period. It reports, per full read and per page:
+  - time to first byte, download time, merge and projection time;
+  - bucket sizes and live against deleted rows;
+  - the payload deleted rows keep;
+  - text and client-id counts.
+- **The server:** `GET /sync/v3` now carries `Server-Timing` (`queue` = wait behind serial work in the
+  account's object, `object` = the Worker's round trip to it) and `X-Sync-Pull` (buckets, bytes, more).
+  Pulls over 2 s, and 2% of all pulls, are logged as `sync_pull`.
+- **The Worker** now passes the object's JSON page straight through instead of parsing and serialising it
+  again.
+- **`scripts/e2e-sync.mjs`** prints each server read's time, pages and fetch/projection split.
+
+The cause and the fix are recorded in docs/ENVIRONMENTS.md once measured.
