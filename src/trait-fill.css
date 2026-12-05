@@ -1,0 +1,22 @@
+.trait-fill{width:min(640px,100%)}
+.trait-fill-fields{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.trait-fill-fields legend{font-size:12px;color:var(--muted);margin-bottom:6px;padding:0}
+.trait-fill-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer}
+.trait-fill-chip.on{border-color:var(--accent);background:var(--soft)}
+.trait-fill-chip input{position:absolute;opacity:0;pointer-events:none}
+.trait-fill-chip:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.trait-fill-chip small{color:var(--muted);font-size:11px}
+.trait-fill-check{display:flex;align-items:center;gap:8px;font-size:13px}
+.trait-fill-progress{display:flex;align-items:center;gap:10px;margin:0;font-size:14px}
+.trait-fill-warning{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;color:var(--muted)}
+.trait-fill-review{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.trait-fill-review>li{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.trait-fill-item{display:flex;align-items:center;gap:8px;font-size:14px}
+.trait-fill-review ul{list-style:none;margin:6px 0 0;padding:0 0 0 26px;display:flex;flex-direction:column;gap:4px}
+.trait-fill-review ul label{display:flex;align-items:baseline;gap:8px;font-size:13px;flex-wrap:wrap}
+.trait-fill-key{color:var(--muted);min-width:80px}
+.trait-fill-review s{color:var(--muted)}
+.trait-fill-after{font-weight:600;overflow-wrap:anywhere}
+.trait-fill-ok{margin:0;color:#2f7d4f;font-size:13px}
+.trait-fill-buttons{display:flex;gap:8px}
+@media (prefers-color-scheme:dark){.trait-fill-ok{color:#7cc79a}}

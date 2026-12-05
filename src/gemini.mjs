@@ -1,10 +1,12 @@
 // Gemini with the person's own API key, called straight from the device: the key and the request go
 // only to Google (generativelanguage.googleapis.com), never to RemoNook's server. See docs/AI-GEMINI.md.
-// Used, when chosen in Settings → AI apps, for AI Assist text, photo to notes, spoken-answer grading and
-// YouTube summaries. Prompts and result checks are the same ones RemoNook AI uses.
+// Used, when chosen in Settings → AI apps, for AI Assist text, photo to notes, spoken-answer grading,
+// YouTube summaries, meeting transcripts and summaries, and AI fill for Traits. Prompts and result checks are the same ones RemoNook AI uses.
 import {aiMessages,validateAiResult} from './ai-contract.mjs';
 import {gradePrompt,validateGrade} from './voice-review.mjs';
 import {photoPrompt,validatePhotoResult} from './photo-notes.mjs';
+import {meetingPrompt,validateMeetingResult} from './meeting-notes.mjs';
+import {traitFillPrompt,validateTraitFill} from './trait-fill-contract.mjs';
 
 const API='https://generativelanguage.googleapis.com/v1beta/';
 /** Free-tier models: the stable Flash, then Flash-Lite if Flash is unavailable to this key. */
@@ -75,6 +77,27 @@ export async function geminiYoutube(key,url,{title='',...opts}={}){
  const prompt=`Summarize this YouTube video${title?` ("${title.slice(0,200)}")`:''} for study notes. Return Markdown only: one short overview sentence, then the key points as a bulleted list (use nested bullets for details, at most 3 levels and 40 bullets). Start a point with its time as mm:ss when it marks a distinct section. No headings, no preamble. Use the video's language.`;
  const text=await geminiText(key,{contents:[{role:'user',parts:[{fileData:{fileUri:url}},{text:prompt}]}]},{...opts,maxTokens:3000});
  return text.trim().replace(/^```(?:markdown|md)?\s*|\s*```$/g,'');
+}
+/** Largest recording sent inline to Gemini (the request limit is 20 MB including base64). */
+export const GEMINI_AUDIO_BYTES=14*1024*1024;
+/**
+ * Transcribes a meeting recording (base64 audio without the data: prefix). Returns plain text with a
+ * [mm:ss] mark at the start of each paragraph. Free tier: long audio is fine within the daily allowance.
+ */
+export async function geminiTranscribe(key,mimeType,base64,opts={}){
+ const prompt='Transcribe this meeting recording verbatim in its original language. Start a new paragraph whenever the speaker changes or about every 30 seconds, and begin each paragraph with its start time as [mm:ss] (or [h:mm:ss]). If speakers can be told apart and names are said, put "Name: " after the time. No summary, headings or commentary. If there is no speech, return an empty reply.';
+ const text=await geminiText(key,{contents:[{role:'user',parts:[{inlineData:{mimeType:mimeType.split(';')[0],data:base64}},{text:prompt}]}]},{...opts,maxTokens:60000});
+ return text.trim().replace(/^```(?:text)?\s*|\s*```$/g,'');
+}
+/** Meeting summary from a transcript: same prompt and checks as RemoNook AI. */
+export async function geminiMeeting(key,transcript,meta={},opts={}){
+ const text=await geminiText(key,toGemini(meetingPrompt(transcript,meta)),{...opts,json:true,maxTokens:4000});
+ try{return validateMeetingResult(text);}catch(e){throw new GeminiError(e.message,'invalid');}
+}
+/** AI fill for one batch of up to 10 items. Returns {[itemNumber]: {Field: value}}. */
+export async function geminiTraits(key,input,opts={}){
+ const text=await geminiText(key,toGemini(traitFillPrompt(input.kind,input.fields,input.items)),{...opts,json:true,maxTokens:3000});
+ try{return validateTraitFill(text,input.fields,input.items.map((_,i)=>String(i+1)));}catch(e){throw new GeminiError(e.message,'invalid');}
 }
 /** Checks a key with a cheap model listing. */
 export async function testGeminiKey(key,signal,fetcher=fetch){

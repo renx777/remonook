@@ -25,7 +25,7 @@ test('transcribe sends the audio to Whisper, settles the reservation to the meas
     assert.match(row.id,/^audio:/);assert.equal(row.state,'succeeded');assert.equal(row.reserved,audioReserve(5.93));
     assert.deepEqual(Object.keys(row).sort(),['created_at','day','expires_at','finished_at','id','minute','reserved','state','uid'],'only operational metadata is kept');
     assert.equal(v.remainingSeconds,(await aiStatus(f.env,'alice')).audioRemainingSeconds);
-    assert.ok(v.remainingSeconds>=590&&v.remainingSeconds<600);
+    assert.ok(v.remainingSeconds>=1790&&v.remainingSeconds<1800);
   }finally{f.close();}
 });
 
@@ -40,13 +40,13 @@ test('transcribe rejects bad input before using the model', async()=>{
   }finally{f.close();}
 });
 
-test('each account gets 10 dictation minutes a day, within the shared allowance', async()=>{
+test('each account gets 30 transcription minutes a day (dictation and meetings), within the shared allowance', async()=>{
   const f=fixture({text:'long',transcription_info:{duration:120}});try{
-    for(let i=0;i<5;i++)assert.equal((await call(f,clip())).status,200);
+    for(let i=0;i<15;i++)assert.equal((await call(f,clip())).status,200);
     const over=await call(f,clip());assert.equal(over.status,429);assert.equal((await over.json()).code,'audio_limit');
     assert.equal((await aiStatus(f.env,'alice')).audioRemainingSeconds,0);
-    assert.equal((await aiStatus(f.env,'bob')).audioRemainingSeconds,600,'other accounts keep their minutes');
-    f.sql.prepare("INSERT INTO ai_requests(uid,id,day,minute,reserved,created_at,expires_at) VALUES('x','y',?,0,7400,0,0)").run(new Date().toISOString().slice(0,10));
+    assert.equal((await aiStatus(f.env,'bob')).audioRemainingSeconds,1800,'other accounts keep their minutes');
+    f.sql.prepare("INSERT INTO ai_requests(uid,id,day,minute,reserved,created_at,expires_at) VALUES('x','y',?,0,6300,0,0)").run(new Date().toISOString().slice(0,10));
     const shared=await aiRoute(clip(),f.env,'bob',{readLimited});assert.equal(shared.status,429);assert.equal((await shared.json()).code,'shared_allowance');
   }finally{f.close();}
 });

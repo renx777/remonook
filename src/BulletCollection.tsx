@@ -11,8 +11,9 @@ import {cardDetails} from './card-details.mjs';
 import {useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {UndoToast,type Toast} from './UndoToast';
 import {NoteMetadataContext,type MetadataContext} from './NoteMetadataContext';
-import {LayoutGrid,List,ListTree,Table2,ExternalLink,ArrowUpRight,Plus,ArrowUpDown,Filter,ListChecks,Settings2,Rows3,ChevronDown,Pencil,Trash2,X,Link2,Columns3,CalendarDays,ChevronLeft,ChevronRight,Bookmark,Play,Search,Check} from 'lucide-react';
-import {memo,type ReactNode} from 'react';
+import {LayoutGrid,List,ListTree,Table2,ExternalLink,ArrowUpRight,Plus,ArrowUpDown,Filter,ListChecks,Settings2,Rows3,ChevronDown,Pencil,Trash2,X,Link2,Columns3,CalendarDays,ChevronLeft,ChevronRight,Bookmark,Play,Search,Check,Sparkles} from 'lucide-react';
+import {memo,Suspense,lazy,type ReactNode} from 'react';
+const TraitFill=lazy(()=>import('./TraitFill').then(m=>({default:m.TraitFill})));
 import {useInfiniteLimit} from './useInfiniteLimit';
 import {mediaLinks} from './media.mjs';
 import {snapshotIndex} from './outline-snapshot.mjs';
@@ -240,6 +241,7 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,playlist,
  const newItem=()=>{if(parent.startsWith('supertag:')){onAdd?.();return;}setError('');void addCollectionNote(ctx,parent,available,onOpen).catch(e=>setError(e.message));};
  // Fill from links: each item's page preview adds the traits it is missing (never overwrites).
  const [filling,setFilling]=useState('');
+ const [aiFill,setAiFill]=useState(false);
  const fill=async()=>{const doc=ctx?.doc;if(!doc)return;const targets=items.map(n=>({id:n.mirrorSourceId||n.id,url:itemLink(doc,n.mirrorSourceId||n.id,n.text)})).filter(t=>t.url).slice(0,60);
   if(!targets.length){setFilling('No item has a link yet. Put a link in an item\'s title or a Link trait.');return;}
   let done=0,failed=0;for(const t of targets){setFilling(`Reading ${done+failed+1} of ${targets.length}…`);try{const p=await loadLinkPreview(t.url!);await run(d=>applyPreviewTraits(d,t.id,p));done++;}catch{failed++;}}
@@ -314,7 +316,8 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,playlist,
       <button type="button" className="collection-tab-icon" aria-label={'Remove condition '+(i+1)} disabled={off} onClick={()=>setConds(conds.filter((_,j)=>j!==i))}><X size={13}/></button></div>)}
      {conds.length<8&&<button type="button" className="collection-add-condition" disabled={off} onClick={()=>setConds([...conds,{key:available[0]||'title',op:'contains',value:''}])}><Plus size={13}/>Add condition</button>}</div></>}
    {open==='props'&&<><div className="collection-props">{available.map(k=><label key={k}><input type="checkbox" disabled={off} checked={shown.some(x=>same(x,k))} onChange={()=>toggle(k)}/>{k}</label>)}</div>
-    <div className="collection-fill"><button type="button" disabled={off||/^Reading/.test(filling)} onClick={()=>void fill()}><Link2 size={13}/>Fill traits from links</button><small>{filling||'Reads each item\'s link (IMDb, Letterboxd, Goodreads, shops…) and adds Cover, Year, Director, Author or Site where missing.'}</small></div></>}
+    <div className="collection-fill"><button type="button" disabled={off||/^Reading/.test(filling)} onClick={()=>void fill()}><Link2 size={13}/>Fill traits from links</button><small>{filling||'Reads each item\'s link (IMDb, Letterboxd, Goodreads, shops…) and adds Cover, Year, Director, Author or Site where missing.'}</small></div>
+    <div className="collection-fill"><button type="button" disabled={off||!items.length} onClick={()=>{setOpen('');setAiFill(true);}}><Sparkles size={13}/>Fill with AI</button><small>Suggests missing values such as Director, Year, Author or Genre for every item. You review each change first.</small></div></>}
    {open==='config'&&<>
     {!parent.startsWith('supertag:')&&<><label>Notes from<select aria-label="Collection source" value={view.source} disabled={off} onChange={e=>set({source:e.target.value as View['source']})}><option value="children">Direct children</option><option value="branch">A note branch</option><option value="workspace">Current workspace</option></select></label>
     {view.source==='branch'&&<><label>Find branch<input aria-label="Find collection branch" value={branchSearch} onChange={e=>setBranchSearch(e.target.value)}/></label><label>Branch<select aria-label="Collection branch" value={view.sourceBranch} disabled={off} onChange={e=>set({sourceBranch:e.target.value})}><option value="">Choose a branch</option>{branchChoices.map(n=><option key={n.id} value={n.id}>{sourcePath(ctx!.doc,n.id)} / {n.text||'Untitled'}</option>)}</select></label></>}
@@ -328,6 +331,7 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,playlist,
    </>}
   </div>}
   {error&&<span role="alert" className="trait-error">{error}</span>}
+  {aiFill&&ctx?.doc&&<Suspense fallback={null}><TraitFill items={items} kind={view.recipe||String(ctx.doc.tables.bullets.find(n=>n.id===parent)?.text||'').replace(/#\S+/g,'').trim()} view={{fields:view.fields,recipe:view.recipe}} onClose={()=>setAiFill(false)}/></Suspense>}
  </div>;
 }
 

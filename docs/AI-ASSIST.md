@@ -169,7 +169,8 @@ usual operational row, with an `audio:` id prefix.
 
 Cost: the model is about 46.63 neurons per audio minute; the Worker reserves 56 per
 minute (20% margin) for a full two-minute chunk, then settles the row to the
-measured duration. Each account has 10 dictation minutes per UTC day (counted from
+measured duration. Each account has 30 transcription minutes per UTC day (raised from 10 in
+December 2026; shared by dictation and meeting recordings, counted from
 those rows, separately from text and images) inside the shared 8,000-neuron app
 limit; `/ai/status` reports `audioRemainingSeconds`. Language is detected
 automatically. A sentence can be split where one chunk ends and the next begins.

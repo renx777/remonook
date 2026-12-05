@@ -20,6 +20,10 @@ Then, with Gemini chosen:
 - **YouTube:** **Summarize with Gemini** on a video card. Gemini watches the public video and a
   "Summary (Gemini)" bullet with key points (with times) is added under the note. Free tier: up to
   8 hours of video a day. Public videos only.
+- **Meeting notes** ([MEETING-NOTES.md](MEETING-NOTES.md)): recordings (up to 75 minutes, 14 MB) and uploads go
+  to Gemini for the transcript, and the transcript for the summary. Guests can use it with their own key.
+- **AI fill for Traits** ([AI-TRAIT-FILL.md](AI-TRAIT-FILL.md)): item titles, filled Traits and a little of each
+  item's notes, 10 items per request.
 
 Fallback: when Gemini is busy, its free allowance is used up, or a model is unavailable, RemoNook AI
 answers instead (signed in) and says so. A refused key or a request Gemini declines is shown as an error.
@@ -38,9 +42,9 @@ answers instead (signed in) and says so. A refused key or a request Gemini decli
 ## Code
 
 - `src/gemini.mjs`: requests, errors, model fallback (`gemini-3.8-flash`, then `gemini-3.5-flash-lite`),
-  AI Assist, grading, photo, YouTube and summary insertion.
+  AI Assist, grading, photo, YouTube, meeting transcripts and summaries, AI fill, and summary insertion.
 - `src/ai-client.ts`: AI Assist routing and fallback.
-- `src/PhotoNotes.tsx`, `src/VoiceReview.tsx`, `src/YoutubeDetails.tsx`.
+- `src/PhotoNotes.tsx`, `src/VoiceReview.tsx`, `src/YoutubeDetails.tsx`, `src/MeetingNotes.tsx`, `src/TraitFill.tsx`.
 - `src/ai-provider.ts` and `src/AiProviderChoice.tsx`: the choice.
 - `src/MovieConnections.tsx` (`AiKeyConnections`): the key.
 - Tests: `tests/gemini.test.mjs`.

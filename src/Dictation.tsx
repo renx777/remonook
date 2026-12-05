@@ -1,6 +1,7 @@
 // Dictation: record from the microphone and insert the transcript into a bullet. Audio is recorded
 // in one-minute chunks (each a complete file), sent one after another to the sync server's
-// /ai/transcribe (Whisper on Workers AI) and never stored. Each account has 10 minutes a day.
+// /ai/transcribe (Whisper on Workers AI) and never stored. Each account has 30 minutes a day, shared
+// with meeting recordings; one dictation session lasts up to 10 minutes.
 import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { CLOUD_API } from './cloud-config';
@@ -63,7 +64,7 @@ export function DictationPill({ user, onText, onClose }: { user: Pick<User, 'get
         const status = await call(user, '/ai/status');
         if (status.enabled === false) throw Error('AI is paused right now.');
         const remaining = typeof status.audioRemainingSeconds === 'number' ? status.audioRemainingSeconds : SESSION_SECONDS;
-        if (remaining <= 0) throw Error('Your 10 dictation minutes for today are used. More are available after 00:00 UTC.');
+        if (remaining <= 0) throw Error(`Your ${Math.round((status.audioDailySeconds || 1800) / 60)} transcription minutes for today are used. More are available after 00:00 UTC.`);
         if (status.appAvailable === false) throw Error('Today’s shared AI allowance is used.');
         const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch(() => { throw Error('Allow microphone access to dictate.'); });
         if (!live) { stream.getTracks().forEach(t => t.stop()); return; }

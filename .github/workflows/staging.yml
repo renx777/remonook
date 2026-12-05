@@ -153,3 +153,8 @@ jobs:
         env:
           PINBOARD_URL: https://staging.remonook.com
         run: node scripts/e2e-pinboard.mjs
+
+      - name: Verify meeting notes and AI fill on deployed staging (guest, Gemini mocked)
+        env:
+          MEETING_URL: https://staging.remonook.com
+        run: node scripts/e2e-meeting-traits.mjs
