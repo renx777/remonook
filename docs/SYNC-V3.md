@@ -184,4 +184,30 @@ since 2 December:
   Worker), the Cloudflare locations of the object and of the Worker serving the client, and the bytes on
   that hop. `compress=1` gzips the hop, so the diagnosis compares plain and compressed reads.
 
-The cause and the fix are recorded in docs/ENVIRONMENTS.md once measured.
+**Cause (measured 5 Dec, 21:32–22:00 UTC, three rounds of four reads):**
+- **Where things run:** the test account's object runs in **Singapore** (`object_colo=SIN`), where the
+  account was first used. GitHub's US runners are served by the **Los Angeles** Worker (`edge_colo=LAX`).
+- **The object is fast:** it builds each page in about 0.35 s, with no queue wait.
+- **The slow part is the trans-Pacific hop:** carrying each ~5.4 MB page from the object to the Worker
+  takes about 9–11 s in slow periods (about 0.5 MB/s) and about 1 s in fast periods. That explains the two
+  modes.
+- **Gzipping the hop fixes it:** pages shrink to about 1.06 MB, the hop takes about 2 s even in slow
+  periods, and full reads drop from 47–51 s to 13–16 s.
+
+| Hop | Wire bytes per page | Hop per page (slow period) | Full read (slow period) |
+|---|---|---|---|
+| plain | ~5.4 MB | 9–11 s | 47–51 s |
+| gzip | ~1.06 MB | ~2 s | 13–16 s |
+
+**Fix:**
+- **Gzip by default:** pages now cross the object-to-Worker hop gzipped. `compress=0` disables this, for
+  measurement only.
+- **Device hop:** Cloudflare compresses the Worker's reply to the device itself.
+- **Not affected:** devices near the object (the owner's) were never slow.
+
+**Smaller, separate finding: retained history.**
+- The account stores 17.5 MB for about 7,100 notes. 2,849 deleted rows keep 2.0 MB of their old content,
+  and 2,614 deleted texts remain.
+- One bucket has 569 client ids, because every test browser is a new client.
+- This adds roughly 20–30% to reads. Compacting it is a separate change and needs the owner's approval
+  and a full backup first.

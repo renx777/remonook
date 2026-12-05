@@ -34,9 +34,9 @@ async function token(){
 const auth=await token(),get=url=>fetch(url,{headers:{Authorization:auth,Origin:APP}});
 const reads=[];
 for(let i=0;i<READS;i++){
- // Alternate plain and gzip (compress=1) reads to compare the hop from the account's object to the Worker.
- const compress=i%2===1,read=await timedFullRead(API,compress?url=>get(url+'&compress=1'):get),s=summarise(read);reads.push({at:new Date().toISOString(),compress,...s,pageDetail:read.pages});
-console.log(`read ${i+1}${compress?' (gzip hop)':''}: ${(s.totalMs/1000).toFixed(1)} s · ${s.pages} pages · ${(s.bytes/1048576).toFixed(1)} MB · ${s.notes} notes · first byte ${(s.ttfbMs/1000).toFixed(1)} s · download ${(s.downloadMs/1000).toFixed(1)} s · merge ${(s.mergeMs/1000).toFixed(1)} s · project ${(s.projectMs/1000).toFixed(1)} s · slowest page first byte ${s.slowestTtfbMs} ms`);
+ // Alternate the default gzip hop and a plain one (compress=0) to compare the object-to-Worker transfer.
+ const compress=i%2===0,read=await timedFullRead(API,compress?get:url=>get(url+'&compress=0')),s=summarise(read);reads.push({at:new Date().toISOString(),compress,...s,pageDetail:read.pages});
+console.log(`read ${i+1}${compress?' (gzip hop)':' (plain hop)'}: ${(s.totalMs/1000).toFixed(1)} s · ${s.pages} pages · ${(s.bytes/1048576).toFixed(1)} MB · ${s.notes} notes · first byte ${(s.ttfbMs/1000).toFixed(1)} s · download ${(s.downloadMs/1000).toFixed(1)} s · merge ${(s.mergeMs/1000).toFixed(1)} s · project ${(s.projectMs/1000).toFixed(1)} s · slowest page first byte ${s.slowestTtfbMs} ms`);
  for(const p of read.pages)console.log(`   page ${p.first}…${p.after||'end'}: ${p.buckets} buckets, ${(p.bytes/1048576).toFixed(2)} MB, first byte ${p.ttfbMs} ms, download ${p.downloadMs} ms${p.serverTiming?` · ${p.serverTiming}`:''}${p.info?` · ${p.info.replace(/^buckets=\d+;bytes=\d+;more=\d;/,'')}`:''}`);
  if(i===READS-1){
   const a=analyseAccount(read.states);
