@@ -2,6 +2,63 @@
 
 ## Current state
 
+### Pinboard (Keep-style) and the sync slowness fix on staging — 5 December 2026
+
+Web staging and the staging sync server run `main` at `a8f98e9`, confirmed by staging-source.json.
+
+**Pinboard.** [PR #169](https://github.com/renx777/remonook/pull/169) is web only
+([docs/PINBOARD.md](PINBOARD.md)):
+- **Undo:** an Undo toast for colour, archive, unpin, move and board changes.
+- **Cards and filters:**
+  - named boards from `#pin/<name>`;
+  - date chips;
+  - checked items fold away;
+  - filters by tag, type and colour;
+  - move to top or bottom;
+  - multi-select.
+- **Keep-style tools:**
+  - Remind me (Calendar reminders);
+  - Make a copy;
+  - Delete to Trash;
+  - checklist tools;
+  - list view and shortcuts;
+  - a voice note;
+  - swipe to archive.
+- **Tidier interface:** system tags hidden, a phone ⋮ menu, a card-like editor with Back, and a lighter
+  sidebar.
+
+**Sync slowness.** PRs [#170](https://github.com/renx777/remonook/pull/170),
+[#171](https://github.com/renx777/remonook/pull/171) and [#172](https://github.com/renx777/remonook/pull/172)
+([docs/SYNC-V3.md](SYNC-V3.md) "Read performance"):
+- **Symptom:** full reads of the shared test account took 45–80 s in slow periods, so device sign-in
+  timed out. Both staging runs for #169 failed this way.
+- **Cause, measured with the new read-only diagnosis:**
+  - the account's Durable Object runs in Singapore, and US runners are served from Los Angeles;
+  - each ~5.4 MB page took 9–11 s to cross that hop in slow periods, while the object builds a page in
+    ~0.35 s.
+- **Fix:** pages cross that hop gzipped (~1.06 MB). This adds `Server-Timing` and `X-Sync-Pull`
+  diagnostics and passes pages straight through. No protocol, schema or data change.
+- **Deploys:** the sync server was deployed by CI runs 47568765123, 47571256604 and 47575365279
+  (`sync_staging`, covered by the owner's approval of the investigation plan).
+
+**Checks**
+- [Staging run 47575947277](https://github.com/renx777/remonook/actions/runs/47575947277) passed every
+  step:
+  - **24/24 signed-in sync checks**, **7,097/7,097 notes kept**;
+  - Pinboard on desktop and phone;
+  - meeting notes and AI fill;
+  - the clipper.
+- **Full server reads:** 16–21 s (were 47–80 s).
+- Full CI: 992 tests.
+
+**Still open**
+- **Retained history:** 2,849 deleted rows keep 2.0 MB of their content, and one bucket has 569 client ids.
+  Compacting it needs owner approval and a full backup first.
+- **Device side:** a server read is now about 17 s of fetching for 5 pages. The Worker could pass the
+  gzipped page straight to the device to save more.
+
+This release-record commit changes documentation only.
+
 ### Meeting notes and AI fill for Traits on staging — 5 December 2026
 
 Web staging and the staging sync server run `main` at `fde445f`, confirmed by staging-source.json.
