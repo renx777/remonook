@@ -34,7 +34,7 @@ jobs:
           n=$(( ROUNDS < 1 ? 1 : (ROUNDS > 6 ? 6 : ROUNDS) ))
           for i in $(seq 1 $n); do
             echo "::group::Round $i ($(date -u +%H:%M) UTC)"
-            node scripts/sync-diagnose.mjs --reads 3 --out "sync-diagnose-$i.json"
+            node scripts/sync-diagnose.mjs --reads 4 --out "sync-diagnose-$i.json"
             echo "::endgroup::"
             if [ "$i" -lt "$n" ]; then sleep 600; fi
           done

@@ -11,7 +11,7 @@ import {timedFullRead,analyseAccount,summarise} from './sync-diagnose-lib.mjs';
 const APP='https://staging.remonook.com',API='https://remo-sync-staging.remo-978fb.workers.dev';
 const EMAIL=process.env.E2E_EMAIL,PASSWORD=process.env.E2E_PASSWORD;
 const arg=(name,fallback)=>{const i=process.argv.indexOf('--'+name);return i>0?process.argv[i+1]:fallback;};
-const READS=Math.max(1,Math.min(10,Number(arg('reads',3))||3)),OUT=arg('out','sync-diagnose.json');
+const READS=Math.max(1,Math.min(10,Number(arg('reads',4))||4)),OUT=arg('out','sync-diagnose.json');
 if(!EMAIL||!PASSWORD){console.error('Set E2E_EMAIL and E2E_PASSWORD (the staging test account).');process.exit(2);}
 
 async function token(){
@@ -34,9 +34,10 @@ async function token(){
 const auth=await token(),get=url=>fetch(url,{headers:{Authorization:auth,Origin:APP}});
 const reads=[];
 for(let i=0;i<READS;i++){
- const read=await timedFullRead(API,get),s=summarise(read);reads.push({at:new Date().toISOString(),...s,pageDetail:read.pages});
- console.log(`read ${i+1}: ${(s.totalMs/1000).toFixed(1)} s · ${s.pages} pages · ${(s.bytes/1048576).toFixed(1)} MB · ${s.notes} notes · first byte ${(s.ttfbMs/1000).toFixed(1)} s · download ${(s.downloadMs/1000).toFixed(1)} s · merge ${(s.mergeMs/1000).toFixed(1)} s · project ${(s.projectMs/1000).toFixed(1)} s · slowest page first byte ${s.slowestTtfbMs} ms`);
- for(const p of read.pages)console.log(`   page ${p.first}…${p.after||'end'}: ${p.buckets} buckets, ${(p.bytes/1048576).toFixed(2)} MB, first byte ${p.ttfbMs} ms, download ${p.downloadMs} ms${p.serverTiming?` · ${p.serverTiming}`:''}`);
+ // Alternate plain and gzip (compress=1) reads to compare the hop from the account's object to the Worker.
+ const compress=i%2===1,read=await timedFullRead(API,compress?url=>get(url+'&compress=1'):get),s=summarise(read);reads.push({at:new Date().toISOString(),compress,...s,pageDetail:read.pages});
+console.log(`read ${i+1}${compress?' (gzip hop)':''}: ${(s.totalMs/1000).toFixed(1)} s · ${s.pages} pages · ${(s.bytes/1048576).toFixed(1)} MB · ${s.notes} notes · first byte ${(s.ttfbMs/1000).toFixed(1)} s · download ${(s.downloadMs/1000).toFixed(1)} s · merge ${(s.mergeMs/1000).toFixed(1)} s · project ${(s.projectMs/1000).toFixed(1)} s · slowest page first byte ${s.slowestTtfbMs} ms`);
+ for(const p of read.pages)console.log(`   page ${p.first}…${p.after||'end'}: ${p.buckets} buckets, ${(p.bytes/1048576).toFixed(2)} MB, first byte ${p.ttfbMs} ms, download ${p.downloadMs} ms${p.serverTiming?` · ${p.serverTiming}`:''}${p.info?` · ${p.info.replace(/^buckets=\d+;bytes=\d+;more=\d;/,'')}`:''}`);
  if(i===READS-1){
   const a=analyseAccount(read.states);
   console.log(`\nstate: ${a.buckets} buckets · ${(a.bytes/1048576).toFixed(1)} MB · live rows ${a.liveRows} · deleted rows ${a.deletedRows} (kept payload ${(a.deletedPayloadBytes/1048576).toFixed(1)} MB) · texts ${a.texts} (${a.deletedTexts} of deleted rows) · up to ${a.maxClients} client ids in one bucket`);

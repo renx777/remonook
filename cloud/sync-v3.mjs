@@ -256,6 +256,8 @@ export class SyncSpace{
  webSocketClose(ws,code){try{ws.close(code);}catch{}}
 
  async alarm(){return this.reminders.alarm();}
+ /** Where this account's object runs (a Cloudflare location code), looked up once per instance. */
+ async colo(){if(this._colo!==undefined)return this._colo;if(typeof WebSocketPair==='undefined')return this._colo='?';try{const t=await(await fetch('https://www.cloudflare.com/cdn-cgi/trace',{signal:AbortSignal.timeout(2000)})).text();this._colo=(t.match(/^colo=(\w+)/m)||[])[1]||'?';}catch{this._colo='?';}return this._colo;}
  async fetch(request){
   const url=new URL(request.url),uid=request.headers.get('X-Remo-Uid');
   if(!uid)return json({error:'Missing account'},400);
@@ -273,8 +275,11 @@ export class SyncSpace{
     // Read-performance diagnostics (docs/SYNC-V3.md): queue wait behind serial work, buckets and bytes.
     // Durable Object clocks only advance across I/O, so the Worker times the whole round trip.
     const value=this.pull(Number(url.searchParams.get('since')||0),url.searchParams.get('after')||'',Number(url.searchParams.get('target')||0));
-    const body=JSON.stringify(value),buckets=Object.keys(value.updates||{}).length;
-    return new Response(body,{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Server-Timing':`queue;dur=${waited}`,'X-Sync-Pull':`buckets=${buckets};bytes=${body.length};more=${value.more?1:0}`}});
+    const body=JSON.stringify(value),buckets=Object.keys(value.updates||{}).length,colo=await this.colo();
+    const headers={'Content-Type':'application/json','Cache-Control':'no-store','Server-Timing':`queue;dur=${waited}`,'X-Sync-Pull':`buckets=${buckets};bytes=${body.length};more=${value.more?1:0};object_colo=${colo}`};
+    // Optional gzip for the hop to the Worker (diagnosis: is cross-location transfer the slow part?).
+    if(url.searchParams.get('compress')==='1')return new Response(new Response(body).body.pipeThrough(new CompressionStream('gzip')),{headers:{...headers,'X-Sync-Encoding':'gzip'}});
+    return new Response(body,{headers});
    }
    if(url.pathname==='/read')return json(this.read());
    if(url.pathname==='/subset')return json(this.subset(await request.json()));
@@ -327,13 +332,17 @@ export async function syncV3(request,env,uid,{readLimited}){
   return stub(env,uid).fetch(new Request('https://sync-space/ws',{headers}));
  }
  if(request.method==='GET'){
-  // Pass the object's JSON straight through (no second parse and serialise of ~5 MB pages) and add timing.
-  const q=k=>encodeURIComponent(url.searchParams.get(k)||''),started=Date.now();
-  const r=await stub(env,uid).fetch(`https://sync-space/pull?since=${q('since')}&after=${q('after')}&target=${q('target')}`,{headers:{'X-Remo-Uid':uid}});
+  // Timing per page (docs/SYNC-V3.md "Read performance"): `object` = until the account's object answers,
+  // `transfer` = until its whole page has reached this Worker. `compress=1` gzips that hop (diagnosis).
+  const q=k=>encodeURIComponent(url.searchParams.get(k)||''),compress=url.searchParams.get('compress')==='1',started=Date.now();
+  const r=await stub(env,uid).fetch(`https://sync-space/pull?since=${q('since')}&after=${q('after')}&target=${q('target')}${compress?'&compress=1':''}`,{headers:{'X-Remo-Uid':uid}});
   if(!r.ok){const data=await r.json().catch(()=>({}));throw Object.assign(Error(data.error||'Sync failed'),{status:r.status,code:data.code});}
-  const object=Date.now()-started,info=r.headers.get('X-Sync-Pull')||'';
-  if(object>2000||Math.random()<.02)console.log(JSON.stringify({event:'sync_pull',ms:object,since:Number(url.searchParams.get('since')||0),info,timing:r.headers.get('Server-Timing')||''}));
-  return new Response(r.body,{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Server-Timing':[r.headers.get('Server-Timing'),`object;dur=${object}`].filter(Boolean).join(', '),'X-Sync-Pull':info}});
+  const object=Date.now()-started;
+  let body=await r.arrayBuffer();const wire=body.byteLength;
+  if(r.headers.get('X-Sync-Encoding')==='gzip')body=await new Response(new Response(body).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const transfer=Date.now()-started-object,info=`${r.headers.get('X-Sync-Pull')||''};edge_colo=${request.cf?.colo||'?'};wire=${wire}`;
+  if(object+transfer>2000||Math.random()<.02)console.log(JSON.stringify({event:'sync_pull',object,transfer,since:Number(url.searchParams.get('since')||0),info,timing:r.headers.get('Server-Timing')||''}));
+  return new Response(body,{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Server-Timing':[r.headers.get('Server-Timing'),`object;dur=${object}`,`transfer;dur=${transfer}`].filter(Boolean).join(', '),'X-Sync-Pull':info}});
  }
  if(request.method!=='POST')error('Method not allowed',405);
  let input;try{input=JSON.parse(new TextDecoder().decode(await readLimited(request,url.pathname==='/assets/reconcile'?256*1024:REQUEST_LIMIT)));}catch(e){if(e.status)throw e;error('Invalid sync request');}

@@ -171,4 +171,17 @@ since 2 December:
   again.
 - **`scripts/e2e-sync.mjs`** prints each server read's time, pages and fetch/projection split.
 
+**First measurements (5 Dec, about 7,100 notes, 23 MB in 5 pages):**
+
+| Time (UTC) | Full read | Per page | Notes |
+|---|---|---|---|
+| 20:56 | 77–80 s | first byte 15–19 s | old server |
+| 21:05 | 10–12 s | first byte 0.3–0.6 s | new server; the object answers in about 0.3–0.4 s with no queue wait |
+| 21:2x | about 60 s | about 12 s | e2e run; the object still answers in about 0.3 s |
+
+- **So the object is fast.** The slow part lies between it and the client.
+- **Second step.** Pages now also report `transfer` (the time for the object's whole page to reach the
+  Worker), the Cloudflare locations of the object and of the Worker serving the client, and the bytes on
+  that hop. `compress=1` gzips the hop, so the diagnosis compares plain and compressed reads.
+
 The cause and the fix are recorded in docs/ENVIRONMENTS.md once measured.

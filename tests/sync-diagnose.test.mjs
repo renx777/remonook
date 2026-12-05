@@ -22,7 +22,8 @@ test('full-read timing and state analysis see live and deleted rows', async()=>{
  await push(d=>{d.tables.bullets=d.tables.bullets.filter(b=>!/^n(1\d)$/.test(b.id));});
  read=await timedFullRead('https://sync.test',get);
  assert.equal(read.notes,30);assert.ok(read.pages.length>=1);
- const page=read.pages[0];assert.match(page.serverTiming,/queue;dur=\d+, object;dur=\d+/);assert.match(page.info,/^buckets=\d+;bytes=\d+;more=0$/);
+ const page=read.pages[0];assert.match(page.serverTiming,/queue;dur=\d+, object;dur=\d+/);assert.match(page.info,/^buckets=\d+;bytes=\d+;more=0;object_colo=\?;edge_colo=\?;wire=\d+$/);assert.match(page.serverTiming,/transfer;dur=\d+/);
+ const zipped=await timedFullRead('https://sync.test',url=>get(url+'&compress=1'));assert.equal(zipped.notes,30);const wire=Number(zipped.pages[0].info.match(/wire=(\d+)/)[1]),bytes=Number(zipped.pages[0].info.match(/bytes=(\d+)/)[1]);assert.ok(wire<bytes,'the gzip hop carries fewer bytes');
  const s=summarise(read);assert.equal(s.pages,read.pages.length);assert.ok(s.bytes>0);
  const a=analyseAccount(read.states);
  assert.equal(a.liveRows>=30,true);assert.equal(a.deletedRows,10);assert.ok(a.deletedPayloadBytes>0);assert.ok(a.texts>=40);assert.equal(a.deletedTexts,10);
