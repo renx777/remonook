@@ -2,6 +2,29 @@
 
 ## Current state
 
+### Picture crop, corner Sources/History, cover status labels on web staging — 5 December 2026
+
+Web staging runs `main` at `3be550a`, confirmed by staging-source.json. The owner chose to replace
+`feature/kado-gemini-youtube` on staging. [PR #162](https://github.com/renx777/remonook/pull/162) adds:
+- **Crop for uploaded pictures:** Crop in the picture toolbar and right-click menu, with shapes,
+  handles for mouse and touch, and keyboard moves. It is saved as a new file on the same attachment row,
+  so Undo restores the original. Drawings and image-occlusion copies are excluded.
+- **Sources and History** as two quiet icons at the bottom right of zoomed notes, in place of the text
+  row under the title.
+- **Status labels on collection covers** (Watched / Watchlist / Watching and similar values), translucent
+  at the top right; the trash button moves to the top left.
+
+[PR #163](https://github.com/renx777/remonook/pull/163) keeps the Sources icon's accessible name
+"Sources". The first staging run failed the review/citations check, which finds the button by that
+name.
+
+- [Staging run 47529693531](https://github.com/renx777/remonook/actions/runs/47529693531) passed every
+  step: **24/24 signed-in sync checks**, **7,089/7,089 notes kept**.
+- A local browser check covered crop, undo, the corner icons and the labels on desktop and phone. No
+  server or native change.
+
+This release-record commit changes documentation only.
+
 ### Kado (opt-in) and Gemini (own key) on staging — 2 December 2026
 
 Web staging and the staging sync server run `main` at `24bffba`, confirmed by staging-source.json.
