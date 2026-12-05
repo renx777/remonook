@@ -27,6 +27,18 @@ jobs:
       - run: npm ci
       - run: cp .env.staging.example .env.staging.local
       - run: npm run build:staging
+      - name: Build the web clipper extension (staging)
+        run: npm run build:extension
+      - name: Check the web clipper in Chromium (mocked API)
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/e2e-clipper.mjs
+      - name: Upload the web clipper for Load unpacked
+        uses: actions/upload-artifact@v4
+        with:
+          name: remonook-clipper-staging
+          path: dist-extension/staging/
+          retention-days: 30
       # Fast release-gating checks. The full suite remains in the separate CI workflow.
       - name: Record staging source
         run: |

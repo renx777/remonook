@@ -7,6 +7,7 @@ cloud/worker.bundle.mjs
 # Source-only GitHub repository
 node_modules
 dist/
+dist-extension/
 .env
 .env.*
 !.env.*.example

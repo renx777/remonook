@@ -1,5 +1,6 @@
 import {commitServerChange,readServerDocument} from './sync-v2.mjs';
 import {isV3Account,readSubsetV3,reserveV3Attachment,finishV3Attachment} from './sync-v3.mjs';
+import {storeArticle} from './article-storage.mjs';
 import {TOOLS,INSTRUCTIONS,readTool,applyTool,imageBytesFromArgs,fetchImageUrl,prepareImage} from '../src/mcp-tools.mjs';
 export {TOOLS,applyTool,animateShortcodes} from '../src/mcp-tools.mjs';
 
@@ -97,11 +98,26 @@ export async function callTool(env,auth,name,args,deps){
  // add_image: the bytes are checked and stored first (counted against the account's attachment space);
  // the commit then adds the media row and its asset entry together, so devices download it like any image.
  const image=name==='add_image'?await storeImage(env,auth.uid,args,deps):undefined;
- const committed=await commitServerChange(env,auth.uid,{operationId,requestHash,change:doc=>applyTool(doc,name,args,{image})},deps);
+ // clip: a reader copy built in the browser is stored (like a captured article) before the commit.
+ const snapshot=name==='clip'&&args.kind==='page'&&args.snapshot?await storeClipSnapshot(env,auth.uid,args.snapshot):undefined;
+ const committed=await commitServerChange(env,auth.uid,{operationId,requestHash,change:doc=>applyTool(doc,name,args,{image,snapshot})},deps);
  if(committed.replayed)return {text:'Already applied (same idempotency key). Nothing changed.',structured:{revision:committed.revision}};
  const r=committed.result||{summary:'No change.',ids:[]};
  if(!committed.unchanged)await env.DB.prepare('INSERT INTO mcp_activity(uid,id,token_id,tool,summary,ids,revision,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(auth.uid,crypto.randomUUID(),auth.tokenId,name,r.summary,JSON.stringify(r.ids.slice(0,200)),committed.revision,Date.now()).run();
  return {text:r.text||r.summary,structured:{revision:committed.revision,ids:r.ids}};
+}
+
+/** Validates and stores a clipper reader copy. Returns {hash,size,excerpt,capturedAt,readingMinutes}. */
+export async function storeClipSnapshot(env,uid,raw){
+ if(!env.FILES||!env.DB)fail('Saved copies are not available on this server yet.',503);
+ const s=raw&&typeof raw==='object'?raw:{};
+ const text=v=>typeof v==='string'?v:'';
+ if(s.schema!==1||!text(s.html)||!text(s.title)||!/^https?:\/\//.test(text(s.url)))fail('Invalid reader copy.');
+ const article={schema:1,url:s.url.slice(0,4096),title:s.title.slice(0,1000),html:s.html,text:text(s.text),byline:text(s.byline).slice(0,300),excerpt:text(s.excerpt).slice(0,1000),capturedAt:Number.isFinite(s.capturedAt)?s.capturedAt:Date.now(),captureVersion:3,imageCount:0,source:'clipper'};
+ const bytes=new TextEncoder().encode(JSON.stringify(article));if(bytes.length>2*1024*1024)fail('This page is too large for a saved copy (2 MB).',413);
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');await storeArticle(env,uid,bytes,hash);
+ const words=article.text.split(/\s+/).filter(Boolean).length;
+ return {hash,size:bytes.length,excerpt:article.excerpt,capturedAt:article.capturedAt,readingMinutes:words?Math.max(1,Math.round(words/230)):undefined};
 }
 
 async function storeImage(env,uid,args,deps){

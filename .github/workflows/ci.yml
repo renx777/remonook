@@ -36,6 +36,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - run: npm run check:extension
+      - run: npm run build:extension
 
   sync-staging:
     if: github.event_name == 'workflow_dispatch' && inputs.sync_staging

@@ -6,8 +6,8 @@ when viewing the canonical Inbox outline.
 
 1. **Capture:** New capture opens an ordinary editable bullet under Inbox. There
    is no separate draft form: normal device saving, undo and sync protect typing.
-   Dashboard quick capture, desktop quick capture and untargeted Android note
-   shares use this same branch. Explicitly choosing Bookmarks still saves there.
+   Dashboard quick capture, desktop quick capture, untargeted Android note
+   shares and the [web clipper](WEB-CLIPPER.md) use this same branch. Explicitly choosing Bookmarks still saves there.
 2. **File:** choose a note or My notes. The original branch moves after the
    destination's existing children; its ID, children, attachments, provenance and
    study type stay intact. The destination expands. Existing references still work.
