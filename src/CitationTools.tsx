@@ -2,6 +2,7 @@ import { useContext, useMemo, useLayoutEffect, useRef, useState } from "react";
 import { NoteMetadataContext } from "./NoteMetadataContext";
 import { ReadingCitation } from "./ReadingSources";
 import { ImageDialog } from "./ImageTools";
+import { Icon } from "./icons";
 import { accountLocalKey, storageAccountKey, download } from "./data";
 import { uuid } from "./domain.mjs";
 import {
@@ -39,19 +40,38 @@ const blank = () => ({
   "Snapshot hash": "",
   "Highlight ID": "",
 });
-export function CitationTools({ id }: { id: string }) {
+export function CitationTools({ id, compact = false }: { id: string; compact?: boolean }) {
   const [open, setOpen] = useState(false),
-    account = storageAccountKey();
+    account = storageAccountKey(),
+    ctx = useContext(NoteMetadataContext),
+    count = useMemo(() => {
+      if (!compact || !ctx) return 0;
+      const source = ctx.doc.tables.bullets.find((n) => n.id === id)?.mirrorSourceId || id;
+      try { return citationsFor(ctx.doc, source).length; } catch { return 0; }
+    }, [compact, ctx?.doc, id]);
   useLayoutEffect(() => setOpen(false), [account, id]);
   return (
     <>
-      <button
-        type="button"
-        className="phase6-link"
-        onClick={() => setOpen(true)}
-      >
-        Sources
-      </button>
+      {compact ? (
+        <button
+          type="button"
+          className={"note-corner-button" + (count ? " has-items" : "")}
+          aria-label={count ? `Sources (${count})` : "Sources"}
+          title={count ? `Sources · ${count}` : "Sources"}
+          onClick={() => setOpen(true)}
+        >
+          <Icon name="sources" size={15} />
+          {count > 0 && <span className="note-corner-count" aria-hidden="true">{count}</span>}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="phase6-link"
+          onClick={() => setOpen(true)}
+        >
+          Sources
+        </button>
+      )}
       {open && (
         <CitationPanel
           key={account + ":" + id}

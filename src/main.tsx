@@ -52,6 +52,7 @@ import {CommandPalette} from './CommandPalette';
 import {bindWorkspaceShortcuts,modLabel,shortcutAllowed} from './workspace-shortcuts';
 import {GuidedTours} from './GuidedTours';
 import {VisualToolsContext,VisualToolLoader,type DiagramTarget} from './VisualTools';
+import {replaceMediaFile,extensionFor} from './image-crop.mjs';
 import {saveDiagram} from './visual-notes.mjs';
 import {ReadingSources,ReaderBoundary,ReaderStartup} from './ReadingSources';
 import {addReadingNote,captureReadingImage,readingBook,readingPosition,readingSources,validateReading} from './reading.mjs';
@@ -1952,6 +1953,15 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     pendingAssets.current.set('media/'+fileName,blob);assetsRef.current=nextAssets;setAssets(nextAssets);
     commit(withNodes({...current,tables:{...current.tables,media:[...current.tables.media,item]}},current.tables.bullets as Node[]));setDrawingTarget(null);setNotice('Drawing added to your note.');
   };
+  /** Crop: the cropped picture becomes a new file, and the same attachment row points at it (one undoable step; the original stays for undo). */
+  const cropMedia=(mediaId:string,blob:Blob)=>{
+    const current=docRef.current;if(!current||disabled||failed.current)throw Error('Saving is unavailable. Try again when saving is available.');
+    if(blob.size>2*1024*1024)throw Error('The cropped picture is larger than 2 MB. Choose a smaller area.');
+    const mimeType=blob.type==='image/jpeg'?'image/jpeg':'image/png',fileName=crypto.randomUUID()+'.'+extensionFor(mimeType),next=replaceMediaFile(current,mediaId,{fileName,mimeType});
+    const nextAssets=new Map(assetsRef.current);nextAssets.set('media/'+fileName,blob);checkAttachmentBudget(nextAssets);
+    pendingAssets.current.set('media/'+fileName,blob);assetsRef.current=nextAssets;setAssets(nextAssets);
+    commit(withNodes(next,current.tables.bullets as Node[]));setNotice('Picture cropped. Undo brings back the original.');
+  };
   const insertNotation = (id: string, diagram: boolean) => {
     const node = docRef.current!.tables.bullets.find(node => node.id === id);
     if (!node || unsupportedFormatting(node as Node)) return;
@@ -2020,7 +2030,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       </aside>
   );
   return (
-    <ViewMemoryContext.Provider value={viewMemory}><NoteMetadataContext.Provider value={{doc,disabled,save:saveTraits,saveAssets:saveTraitsAssets,getAssets:()=>assetsRef.current,scope:storageAccountKey(),studying:tab==='study',openNote:id=>navigateTo(id),trash:ids=>removeMultiple(ids),undo:()=>undo(),properties:id=>openPkm('properties',id),templates:id=>openPkm('templates',id)}}><GoogleTasksProvider key={cloudUser?.uid||'guest'} user={cloudUser} onSignIn={()=>accountAction()}><ReadingSources.Provider value={readingSourceValue}><MusicProvider assets={assets}><GalleryContext.Provider value={{doc,onPreviewDetails:disabled?undefined:async(id,url,details)=>{if(failed.current)throw Error('Saving needs attention. Your details remain in this form.');const next=saveCardDetails(docRef.current!,id,url,details);if(next!==docRef.current)commit(next);await flush();if(failed.current)throw Error('Could not save on this device. Your details remain in this form.');},onAdd:disabled?undefined:id=>{mediaTarget.current=id;imageInput.current?.click();}}}><TableContext.Provider value={disabled?null:(id,text)=>mutate(ns=>ns.map(n=>n.id===id?{...n,text}:n))}><SearchContext.Provider value={{times:doc.web.noteTimes||{}}}><VisualToolsContext.Provider value={disabled?{}:{diagram:openDiagram,drawing:openDrawing,ocr:extractImageText}}>
+    <ViewMemoryContext.Provider value={viewMemory}><NoteMetadataContext.Provider value={{doc,disabled,save:saveTraits,saveAssets:saveTraitsAssets,getAssets:()=>assetsRef.current,scope:storageAccountKey(),studying:tab==='study',openNote:id=>navigateTo(id),trash:ids=>removeMultiple(ids),undo:()=>undo(),properties:id=>openPkm('properties',id),templates:id=>openPkm('templates',id)}}><GoogleTasksProvider key={cloudUser?.uid||'guest'} user={cloudUser} onSignIn={()=>accountAction()}><ReadingSources.Provider value={readingSourceValue}><MusicProvider assets={assets}><GalleryContext.Provider value={{doc,onPreviewDetails:disabled?undefined:async(id,url,details)=>{if(failed.current)throw Error('Saving needs attention. Your details remain in this form.');const next=saveCardDetails(docRef.current!,id,url,details);if(next!==docRef.current)commit(next);await flush();if(failed.current)throw Error('Could not save on this device. Your details remain in this form.');},onAdd:disabled?undefined:id=>{mediaTarget.current=id;imageInput.current?.click();}}}><TableContext.Provider value={disabled?null:(id,text)=>mutate(ns=>ns.map(n=>n.id===id?{...n,text}:n))}><SearchContext.Provider value={{times:doc.web.noteTimes||{}}}><VisualToolsContext.Provider value={disabled?{}:{diagram:openDiagram,drawing:openDrawing,ocr:extractImageText,crop:cropMedia}}>
     <TagSettingsContext.Provider value={tagSettings}><ConnectionContext.Provider value={{nodes,onOpenPane:openPane,onNavigate:id=>navigateTo(id),onTag:tag=>{navigateTo(null);setSearch(tag);},onMirror:mirrorHere,onPinTag:(key,pinned)=>saveTagSetting(key,{pinned:pinned||null})}}>
     <EmojiProvider emojis={doc.tables.emojis} assets={assets} animate={doc.preferences.appearance.animateEmojis !== false} onInsert={async (item, id, start, end) => {
       emojiTarget.current = { id, start, end };

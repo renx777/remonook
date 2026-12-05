@@ -24,8 +24,9 @@ import {
   applyPortable,
 } from "./note-portability.mjs";
 import { ImageDialog } from "./ImageTools";
+import { Icon } from "./icons";
 import "./history-portability.css";
-export function NoteHistory({ id }: { id?: string }) {
+export function NoteHistory({ id, compact = false }: { id?: string; compact?: boolean }) {
   const ctx = useContext(NoteMetadataContext),
     account = storageAccountKey(),
     [open, setOpen] = useState(false),
@@ -145,14 +146,16 @@ export function NoteHistory({ id }: { id?: string }) {
     <>
       <button
         type="button"
-        className="history-action"
+        className={compact ? "note-corner-button" : "history-action"}
+        aria-label={compact ? "History" : undefined}
+        title={compact ? "History" : undefined}
         onClick={() => {
           restoreAttempt.current = null;
           setOpen(true);
           setError("");
         }}
       >
-        History
+        {compact ? <Icon name="history" size={15} /> : "History"}
       </button>
       {open && (
         <ImageDialog

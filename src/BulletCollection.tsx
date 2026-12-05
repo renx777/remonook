@@ -4,13 +4,14 @@ import './youtube-course.css';
 import {superRegistry} from './supertags.mjs';
 import {SuperCell,SuperEye,SuperFields,useSupertagsEnabled} from './Supertags';
 import {useRememberedState} from './ViewMemory';
+import {statusBadge} from './status-badge.mjs';
 import {EmojiText} from './AnimatedEmoji';
 import {CardDetailsButton} from './CardDetailsDialog';
 import {cardDetails} from './card-details.mjs';
 import {useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {UndoToast,type Toast} from './UndoToast';
 import {NoteMetadataContext,type MetadataContext} from './NoteMetadataContext';
-import {LayoutGrid,List,ListTree,Table2,ExternalLink,ArrowUpRight,Plus,ArrowUpDown,Filter,ListChecks,Settings2,Rows3,ChevronDown,Pencil,Trash2,X,Link2,Columns3,CalendarDays,ChevronLeft,ChevronRight,Search,Check} from 'lucide-react';
+import {LayoutGrid,List,ListTree,Table2,ExternalLink,ArrowUpRight,Plus,ArrowUpDown,Filter,ListChecks,Settings2,Rows3,ChevronDown,Pencil,Trash2,X,Link2,Columns3,CalendarDays,ChevronLeft,ChevronRight,Bookmark,Play,Search,Check} from 'lucide-react';
 import {memo,type ReactNode} from 'react';
 import {useInfiniteLimit} from './useInfiniteLimit';
 import {mediaLinks} from './media.mjs';
@@ -85,7 +86,7 @@ function VideoCard({doc,node,onOpen,cover,reference,compact,ordinal}:ItemProps&{
  return <article className={'youtube-video-card'+(compact?' is-compact':'')}>
   {compact&&ordinal!==undefined&&<span className="youtube-lesson-number" aria-label={`Lesson ${ordinal}`}>{ordinal}</span>}
   <button type="button" className="youtube-card-open" onClick={()=>onOpen(node.id)}>
-   {cover!=='none'&&<span className="youtube-thumb"><PreviewImage src={image} title=""/></span>}
+   {cover!=='none'&&<span className="youtube-thumb"><PreviewImage src={image} title=""/>{!playlist&&!compact&&<StatusBadge value={noteTrait(doc,id,'Status')}/>}</span>}
    <span className="youtube-card-copy">
     <strong title={title}><EmojiText text={title}/></strong>
     {meta.some(Boolean)&&<small>{meta.filter(Boolean).join(' · ')}</small>}
@@ -96,6 +97,11 @@ function VideoCard({doc,node,onOpen,cover,reference,compact,ordinal}:ItemProps&{
   {compact&&!playlist&&!isWatchedStatus(status)&&ctx?.save&&<button type="button" className="youtube-watch-status" disabled={ctx.disabled||saving} onClick={()=>void markWatched()}>Mark watched</button>}
   {error&&<small role="alert">{error}</small>}
  </article>;
+}
+/** The Status label on a cover's top right (Watched, Watchlist, Watching…); nothing for other values. */
+function StatusBadge({value}:{value:string|null}){
+ const badge=statusBadge(value);if(!badge)return null;
+ return <span className={'poster-status is-'+badge.kind} aria-label={'Status: '+badge.label}>{badge.kind==='done'?<Check size={12} strokeWidth={2.5} aria-hidden="true"/>:badge.kind==='queue'?<Bookmark size={11} strokeWidth={2.5} aria-hidden="true"/>:<Play size={11} strokeWidth={2.5} aria-hidden="true"/>}<span>{badge.label}</span></span>;
 }
 const PosterCard=memo(function PosterCard({doc,node,assets,onOpen,traitKeys,cover,source,onTrash}:ItemProps){
  const item=useItem(doc,node,assets,cover),id=node.mirrorSourceId||node.id;
@@ -110,6 +116,7 @@ const PosterCard=memo(function PosterCard({doc,node,assets,onOpen,traitKeys,cove
    <button type="button" className="poster-image" aria-label={'Open note: '+item.title} onClick={()=>onOpen(node.id)}>
     {cover!=='none'&&<PreviewImage src={covers[selected]?.url||item.image} title={item.title} sizes="(max-width: 600px) 50vw, 300px"/>}
    </button>
+   {cover!=='none'&&<StatusBadge value={noteTrait(doc,id,'Status')}/>}
    {covers.length>1&&<div className="poster-cover-controls">
     <button type="button" aria-label={'Previous cover for '+item.title} onClick={()=>change(-1)}><ChevronLeft size={15}/></button>
     <span aria-live="polite">{covers[selected].provider} · {selected+1}/{covers.length}</span>
