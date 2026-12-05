@@ -1,5 +1,7 @@
 import {validateGradeInput,gradePrompt,validateGrade} from '../src/voice-review.mjs';
 import {photoPrompt,validatePhotoResult,PHOTO_MODES,PHOTO_LIMITS} from '../src/photo-notes.mjs';
+import {meetingPrompt,validateMeetingResult,MEETING_LIMITS} from '../src/meeting-notes.mjs';
+import {validateFillRequest,traitFillPrompt,validateTraitFill} from '../src/trait-fill-contract.mjs';
 import {AI_MODEL,AI_VERSION,AI_STRUCTURE_OPERATIONS,AI_INPUT_BYTES,AI_OUTPUT_TOKENS,byteLength,validateAiInput,validateAiResult} from '../src/ai-contract.mjs';
 import {researchSearch} from './ai-search.mjs';
 import {KADO_OPERATIONS,aiMessages} from '../src/ai-contract.mjs';
@@ -10,7 +12,8 @@ const IMAGE_MODEL='@cf/black-forest-labs/flux-1-schnell', IMAGE_STEPS=4;
 const IMAGE_RESERVED=120, IMAGE_BYTES=2*1024*1024;
 // Dictation: Whisper large-v3-turbo costs about 46.63 neurons per audio minute; reserve 56 (20% margin).
 // A chunk is at most two minutes; the reservation is settled to the measured duration afterwards.
-const AUDIO_MODEL='@cf/openai/whisper-large-v3-turbo', AUDIO_BYTES=3*1024*1024, AUDIO_SECONDS=120, AUDIO_DAILY_SECONDS=600;
+const AUDIO_MODEL='@cf/openai/whisper-large-v3-turbo', AUDIO_BYTES=3*1024*1024, AUDIO_SECONDS=120, AUDIO_DAILY_SECONDS=1800;
+// 30 minutes a day, shared by dictation and meeting recordings (Gemini with the person's own key has no limit here).
 export const audioReserve=seconds=>Math.max(1,Math.ceil(Math.min(Math.max(seconds,1),3600)/60*56));
 const AUDIO_TYPES=/^audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|x-m4a|aac)\b/;
 // Per-account daily allowances for each feature, counted from ai_requests rows by id prefix.
@@ -24,6 +27,10 @@ const GRADE_DAILY=1500;
 // Reserve for up to 1,600 output tokens, settle to actual use; 600 neurons a day per account.
 const PHOTO_DAILY=600, PHOTO_RESERVED=Math.ceil((1500*9091+1600*27273)/1e6*1.2);
 const IMAGE_TYPES=/^image\/(jpeg|png|webp)$/;
+// Meeting summaries and AI fill for Traits: Gemma 4 JSON replies, reserved from input bytes (about 3 per
+// token) plus the output budget, settled to measured use. Per-account allowances in neurons a day.
+const MEETING_DAILY=1500, MEETING_OUTPUT=2500, TRAITS_DAILY=1500, TRAITS_OUTPUT=1500;
+export const textReserve=(bytes,output)=>Math.max(1,Math.ceil((bytes/3*9091+output*27273)/1e6*1.2));
 const EMBED_MODEL='@cf/baai/bge-m3', EMBED_DIMS=1024, EMBED_DAILY=400, EMBED_TEXTS=64, EMBED_BYTES=32000;
 export const embedReserve=bytes=>Math.max(1,Math.ceil(bytes/3/1000*1.8));
 const audioLeft=used=>Math.max(0,Math.floor((audioReserve(AUDIO_DAILY_SECONDS)-used)/56*60));
@@ -33,7 +40,7 @@ export async function aiStatus(env,uid,now=Date.now()){
  const day=new Date(now).toISOString().slice(0,10);
  const app=await env.DB.prepare('SELECT COALESCE(SUM(reserved),0) AS used FROM ai_requests WHERE day=?').bind(day).first();
  const audio=await audioUsed(env,uid,day),embed=await kindUsed(env,uid,day,'embed');
- return {enabled:aiEnabled(env),appAvailable:app.used<8000,audioRemainingSeconds:audioLeft(audio),meaningAvailable:embed<EMBED_DAILY,photoAvailable:(await kindUsed(env,uid,day,'photo'))+PHOTO_RESERVED<=PHOTO_DAILY,voiceReviewAvailable:(await kindUsed(env,uid,day,'grade'))<GRADE_DAILY-20,resetsAt:new Date(Date.parse(day)+86400000).toISOString(),model:AI_MODEL,version:AI_VERSION,
+ return {enabled:aiEnabled(env),appAvailable:app.used<8000,audioRemainingSeconds:audioLeft(audio),audioDailySeconds:AUDIO_DAILY_SECONDS,meetingAvailable:(await kindUsed(env,uid,day,'meeting'))+textReserve(20000,MEETING_OUTPUT)<=MEETING_DAILY,traitsAvailable:(await kindUsed(env,uid,day,'traits'))+textReserve(4000,TRAITS_OUTPUT)<=TRAITS_DAILY,meaningAvailable:embed<EMBED_DAILY,photoAvailable:(await kindUsed(env,uid,day,'photo'))+PHOTO_RESERVED<=PHOTO_DAILY,voiceReviewAvailable:(await kindUsed(env,uid,day,'grade'))<GRADE_DAILY-20,resetsAt:new Date(Date.parse(day)+86400000).toISOString(),model:AI_MODEL,version:AI_VERSION,
   kado:kadoAvailable(env)?{available:true,remaining:Math.max(0,KADO_DAILY-await kadoUsed(env,uid,day)),operations:[...KADO_OPERATIONS,'grade']}:{available:false}};
 }
 // ---- Kado (opt-in, structured requests only; docs/AI-KADO.md) ----
@@ -106,7 +113,7 @@ async function transcribe(request,env,uid,readLimited,waitUntil){
  const bytes=await readLimited(request,AUDIO_BYTES);
  if(bytes.length<256)fail('The recording was empty. Try again.');
  const now=Date.now(),day=new Date(now).toISOString().slice(0,10);
- if(audioLeft(await audioUsed(env,uid,day))<=0)fail('Your 10 dictation minutes for today are used. More are available after 00:00 UTC.',429,'audio_limit');
+ if(audioLeft(await audioUsed(env,uid,day))<=0)fail(`Your ${AUDIO_DAILY_SECONDS/60} transcription minutes for today are used. More are available after 00:00 UTC.`,429,'audio_limit');
  if(request.signal.aborted)fail('Request cancelled.',499);
  const id='audio:'+requestId;
  await reserveAi(env,uid,id,audioReserve(AUDIO_SECONDS),now);
@@ -167,6 +174,34 @@ async function readPhoto(request,env,uid,readLimited,waitUntil){
  }finally{waitUntil(env.DB.prepare('UPDATE ai_requests SET state=?,reserved=?,finished_at=? WHERE uid=? AND id=?').bind(success?'succeeded':'failed',reserved,Date.now(),uid,id).run().catch(()=>{}));}
 }
 
+/** One JSON reply from Gemma 4 under a per-account allowance; the reservation is settled to measured use. */
+async function jsonReply(env,uid,{kind,requestId,messages,bytes,output,daily,limitMessage,failMessage,validate,waitUntil,signal}){
+ const now=Date.now(),day=new Date(now).toISOString().slice(0,10),reserve=textReserve(bytes,output);
+ if(await kindUsed(env,uid,day,kind)+reserve>daily)fail(limitMessage,429,kind+'_limit');
+ const id=kind+':'+requestId;await reserveAi(env,uid,id,reserve,now);let success=false,reserved=reserve;
+ try{
+  let result;try{result=await env.AI.run(AI_MODEL,{messages,max_tokens:output,max_completion_tokens:output,temperature:.1,chat_template_kwargs:{enable_thinking:false},store:false,response_format:{type:'json_object'}},{signal:AbortSignal.any([signal,AbortSignal.timeout(90000)])});}catch{fail(failMessage,502);}
+  const used=Number(result?.usage?.neurons);if(used>0)reserved=Math.max(1,Math.ceil(used*1.2));
+  const text=typeof result?.response==='string'?result.response:result?.response&&typeof result.response==='object'?result.response:result?.choices?.[0]?.message?.content;
+  let value;try{value=validate(text);}catch(e){fail(e.message,422);}
+  success=true;return value;
+ }finally{waitUntil(env.DB.prepare('UPDATE ai_requests SET state=?,reserved=?,finished_at=? WHERE uid=? AND id=?').bind(success?'succeeded':'failed',reserved,Date.now(),uid,id).run().catch(()=>{}));
+  console.log(JSON.stringify({event:'ai_request',operation:kind,result:success?'completed':'failed',reserved,bytes,version:AI_VERSION}));}
+}
+/** Summarises a meeting transcript into notes (summary, decisions, actions, topics). Nothing is stored. */
+async function summarizeMeeting(request,env,uid,raw,waitUntil){
+ let messages;try{messages=meetingPrompt(raw.transcript,{title:typeof raw.title==='string'?raw.title:'',date:typeof raw.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(raw.date)?raw.date:''});}catch(e){fail(e.message);}
+ const value=await jsonReply(env,uid,{kind:'meeting',requestId:raw.requestId,messages,bytes:byteLength(messages[1].content),output:MEETING_OUTPUT,daily:MEETING_DAILY,limitMessage:'Today’s meeting summaries are used. Your transcript is kept here; summarise it after 00:00 UTC, or with your own Gemini key.',failMessage:'The meeting could not be summarised. Try again.',validate:validateMeetingResult,waitUntil,signal:request.signal});
+ return json(value);
+}
+/** Suggests Trait values for up to 10 collection items. Items are numbered; nothing is stored. */
+async function fillTraits(request,env,uid,raw,waitUntil){
+ let input,messages;try{input=validateFillRequest(raw);messages=traitFillPrompt(input.kind,input.fields,input.items);}catch(e){fail(e.message);}
+ const ids=input.items.map((_,i)=>String(i+1));
+ const values=await jsonReply(env,uid,{kind:'traits',requestId:raw.requestId,messages,bytes:byteLength(messages[1].content),output:TRAITS_OUTPUT,daily:TRAITS_DAILY,limitMessage:'Today’s AI fill is used. More is available after 00:00 UTC, or connect your own Gemini key.',failMessage:'AI fill could not finish this batch. Try again.',validate:text=>validateTraitFill(text,input.fields,ids),waitUntil,signal:request.signal});
+ return json({values});
+}
+
 /** Embeds note texts for on-device meaning search. Vectors are returned (unit length, as int8) and never stored. */
 async function embed(env,uid,raw,waitUntil){
  const texts=Array.isArray(raw.texts)?raw.texts:null;
@@ -189,17 +224,19 @@ export async function aiRoute(request,env,uid,{readLimited,waitUntil=p=>p.catch(
  const deps={fetch:fetcher};
  const path=new URL(request.url).pathname;
  if(path==='/ai/status'&&request.method==='GET'){try{return json(await aiStatus(env,uid));}catch{return json({error:'AI usage status is unavailable.'},503);}}
- if(!['/ai/generate','/ai/image','/ai/transcribe','/ai/embed','/ai/grade','/ai/photo'].includes(path)||request.method!=='POST')return json({error:'Not found.'},404);
+ if(!['/ai/generate','/ai/image','/ai/transcribe','/ai/embed','/ai/grade','/ai/photo','/ai/meeting','/ai/traits'].includes(path)||request.method!=='POST')return json({error:'Not found.'},404);
  try{
   if(!aiEnabled(env))fail('AI assist is paused. Your drafts and notes are still available.',503);
   if(path==='/ai/transcribe')return await transcribe(request,env,uid,readLimited,waitUntil);
   if(path==='/ai/photo')return await readPhoto(request,env,uid,readLimited,waitUntil);
   if(!request.headers.get('Content-Type')?.startsWith('application/json'))fail('Send a JSON request.',415);
-  let raw;try{raw=JSON.parse(new TextDecoder().decode(await readLimited(request,path==='/ai/embed'?40000:18000)));}catch{fail('Invalid AI request.');}
+  let raw;try{raw=JSON.parse(new TextDecoder().decode(await readLimited(request,path==='/ai/embed'?40000:path==='/ai/meeting'?MEETING_LIMITS.transcript*3+4000:path==='/ai/traits'?40000:18000)));}catch{fail('Invalid AI request.');}
   if(typeof raw?.requestId!=='string'||!/^[a-f\d-]{36}$/i.test(raw.requestId))fail('Invalid request identity.');
   if(path==='/ai/image')return await generateImage(request,env,uid,raw,waitUntil);
   if(path==='/ai/embed')return await embed(env,uid,raw,waitUntil);
   if(path==='/ai/grade')return await gradeAnswer(env,uid,raw,waitUntil,deps);
+  if(path==='/ai/meeting')return await summarizeMeeting(request,env,uid,raw,waitUntil);
+  if(path==='/ai/traits')return await fillTraits(request,env,uid,raw,waitUntil);
   let input;try{input=validateAiInput(raw);}catch(e){fail(e.message);}let sources=[];
   if(input.mode==='web'){
    const response=await researchSearch(new Request('https://internal.invalid/api/research/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:input.question})}));

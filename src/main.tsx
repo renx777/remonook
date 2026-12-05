@@ -31,6 +31,9 @@ import {aiBulletTargets,aiContext,insertAi,insertBulkAnswers} from './ai-assist.
 import {joinTranscript} from './dictation-text.mjs';
 import {useMeaning} from './useMeaning';
 import {insertPhotoResult} from './photo-notes.mjs';
+import {insertMeeting} from './meeting-notes.mjs';
+import {geminiKeyInUse} from './ai-provider';
+import {ensureInbox} from './inbox-node.mjs';
 import {MeaningSearch,RelatedNotes,DuplicateCards} from './MeaningPanels';
 import type {AiAnswer,AiQuestion} from './AiBulletDialog';
 import {useResearchDrafts} from './ai-drafts';
@@ -221,6 +224,7 @@ const ReaderBookNotes = React.lazy(()=>import('./ReaderBookNotes').then(module=>
 const AiBulletDialog = React.lazy(()=>import('./AiBulletDialog'));
 const NO_NODES:Node[]=[];
 const PhotoNotes = React.lazy(()=>import('./PhotoNotes').then(m=>({default:m.PhotoNotes})));
+const MeetingNotes = React.lazy(()=>import('./MeetingNotes').then(m=>({default:m.MeetingNotes})));
 const DictationPill = React.lazy(()=>import('./Dictation').then(m=>({default:m.DictationPill})));
 const AiAssist = React.lazy(()=>import('./AiAssist'));
 const AiDraftList = React.lazy(()=>import('./AiAssist').then(m=>({default:m.AiDraftList})));
@@ -882,6 +886,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const [photoTarget,setPhotoTarget]=useState<{id:string;account:string}|null>(null);
   const checkDuplicateCard=(id:string)=>{const m=meaningRef.current;if(!m.enabled||!m.indexed(id))return;const questions=new Set((docRef.current?.tables.bullets||[]).filter(n=>n.kind==='QUESTION'&&n.id!==id).map(n=>n.id));const hit=m.similarTo(id,questions)[0];const d=hit&&m.describe(hit.id);if(d)setNotice(`A similar flashcard already exists: “${d.title.slice(0,80)}”. Study Desk → Find duplicates lists them.`);};
   const [dictateTarget,setDictateTarget]=useState<{id:string;account:string}|null>(null);
+  const [meetingTarget,setMeetingTarget]=useState<{id:string;account:string}|null>(null);
   const insertDictation=(id:string,text:string)=>{
     const e=editor.current,nodes=docRef.current?.tables.bullets||[],target=sourceId(nodes,id);
     if(e&&!e.isDestroyed&&editingRef.current&&sourceId(nodes,editingRef.current)===target){const add=joinTranscript(e.state.doc.textBetween(0,e.state.selection.from,'\n'),text);if(add)e.chain().insertContent({type:'text',text:add}).run();return;}
@@ -1388,6 +1393,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     }
     if(action==='action:ai-bulk'){void openBulletAi('answers',selectedIds||[id]);return;}
     if(action==='action:photo'){if(!cloudUser){setNotice('Sign in to read photos with AI.');return;}setPhotoTarget({id:sourceId(docRef.current!.tables.bullets,id),account:storageAccountKey()});return;}
+    if(action==='action:meeting'){if(!cloudUser&&!geminiKeyInUse()){setNotice('Sign in, or connect your own Gemini key, to take meeting notes with AI.');return;}setMeetingTarget({id:sourceId(docRef.current!.tables.bullets,id),account:storageAccountKey()});return;}
     if(action==='action:dictate'){if(!cloudUser){setNotice('Sign in to dictate.');return;}setDictateTarget({id,account:storageAccountKey()});return;}
     if(action==='action:ai-image'){void openBulletAi('image',[id]);return;}
     // Answer each child of this bullet as its own question (the slash command for bulk answers).
@@ -2468,6 +2474,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       </React.Suspense>}
       {relatedTarget&&doc&&<RelatedNotes meaning={meaning} id={relatedTarget} onOpen={id=>{setRelatedTarget(null);revealBullet(id);}} onClose={()=>setRelatedTarget(null)}/>}
       {duplicatesOpen&&doc&&<DuplicateCards meaning={meaning} questionIds={doc.tables.bullets.filter(n=>n.kind==='QUESTION').map(n=>n.id)} onOpen={id=>{setDuplicatesOpen(false);revealBullet(id);}} onClose={()=>setDuplicatesOpen(false)}/>}
+      {meetingTarget&&meetingTarget.account===storageAccountKey()&&doc&&<React.Suspense fallback={null}><MeetingNotes user={cloudUser||null} account={meetingTarget.account} target={meetingTarget.id} targetTitle={doc.tables.bullets.find(n=>n.id===meetingTarget.id)?.text||''} disabled={disabled||failed.current} onClose={()=>setMeetingTarget(null)} onSave={async v=>{await flush();if(failed.current||meetingTarget.account!==storageAccountKey())throw Error('Saving needs attention first.');let current=docRef.current!;if(meetingTarget.id===INBOX_ID)current=ensureInbox(current);const next=insertMeeting(current,meetingTarget.id,v.result,v.transcript,crypto.randomUUID(),{date:v.date,duration:v.duration,keepTranscript:v.keepTranscript});commit(withNodes(next,next.tables.bullets as Node[]),undefined,true);const tasks=v.result.actions.length;setNotice(`Meeting notes added${tasks?` with ${tasks} task${tasks===1?'':'s'}`:''}. Undo removes them together.`);}}/></React.Suspense>}
       {dictateTarget&&dictateTarget.account===storageAccountKey()&&<React.Suspense fallback={null}><DictationPill key={dictateTarget.id} user={cloudUser} onText={text=>insertDictation(dictateTarget.id,text)} onClose={()=>setDictateTarget(null)}/></React.Suspense>}
       {aiBulletTarget&&aiBulletTarget.account===storageAccountKey()&&<React.Suspense fallback={null}>
         {aiBulletTarget.mode==='image'
@@ -2487,6 +2494,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             <button disabled={disabled} onClick={()=>openPkm('save-template',menuNode.id)}><Icon name="notes" size={16}/><span>Save as note template…</span></button>
             {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button disabled={disabled} onClick={()=>{setMenu(null);command('action:dictate',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Dictate</span></button>}
             {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button disabled={disabled} onClick={()=>{setMenu(null);command('action:photo',menuNode.id,0,0);}}><Icon name="camera" size={16}/><span>Photo to notes…</span></button>}
+            {(cloudUser||geminiKeyInUse())&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button disabled={disabled} onClick={()=>{setMenu(null);command('action:meeting',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Meeting notes…</span></button>}
             {cloudUser&&<button onClick={()=>{setMenu(null);setRelatedTarget(sourceId(docRef.current!.tables.bullets,menuNode.id));}}><Icon name="link" size={16}/><span>Related notes</span></button>}
             {menuSelection.current.length>1&&<button disabled={disabled} onClick={()=>void openBulletAi('answers',[...menuSelection.current])}><Icon name="study" size={16}/><span>Answer selected bullets…</span></button>}
             {menuNode.blockStyle!=='divider'&&<button disabled={disabled} onClick={()=>void openBulletAi('image',[menuNode.id])}><Icon name="image" size={16}/><span>Generate image…</span></button>}
@@ -2696,6 +2704,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       <WorkspaceOverlaySurface store={overlayStore}>{({dialog,settingsPanel,settingsList})=><>
       {dialog === "jump" && <CommandPalette nodes={nodes} onClose={()=>setDialog(value=>value==='jump'?null:value)} onChoose={async id=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');navigateTo(id);}} actions={[
         ...[['pinboard','Open Pinboard','pin'],['notes','Open notes','notes'],['inbox','Open Inbox','inbox'],['tasks','Open Tasks','check'],['dashboard','Open dashboard','dashboard'],['bookmarks','Open Bookmarks','link'],['bookshelf','Open bookshelf','study'],['study','Open Study Desk','study'],['calendar','Open calendar','calendar'],['mindmap','Open Mindmaps','mindmap']].map(([id,label,icon])=>({id,label,icon,keywords:id==='study'?['review','cards','learn']:id==='bookshelf'?['pdf','epub','reader','books']:[],run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');setEditing(null);if(id==='mindmap')setMindmapTarget(null);setTab(id);setSearch('');if(id==='notes')setScope(null);}})),
+        {id:'meeting-notes',label:'Record a meeting',icon:'mic',keywords:['meeting','notes','record','transcribe','minutes','voice','summary'],disabled:disabled||(!cloudUser&&!geminiKeyInUse()),run:()=>setMeetingTarget({id:INBOX_ID,account:storageAccountKey()})},
         {id:'note-templates',label:'New note from template',icon:'notes',keywords:['template','meeting','project','daily review'],disabled,run:()=>openPkm('templates',null)},
         {id:'new-note',label:'Create a new note',icon:'plus',keywords:['add','bullet'],disabled,run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before adding a note.');setTab('notes');setScope(null);setSearch('');add(null);}},
         {id:'sidebar',label:'Toggle sidebar',icon:'pane',run:toggleSidebar},
