@@ -56,3 +56,33 @@ test('bulk actions are one change: colour, archive, board, unpin', ()=>{
  doc=bulkPins(doc,['d'],{kind:'unpin'});assert.ok(!pinnedNotes(doc).some(n=>n.id==='d'));assert.ok(doc.tables.bullets.some(n=>n.id==='d'),'the note is kept');
  assert.throws(()=>bulkPins(doc,['gone'],{kind:'color',color:'red'}),/no longer available/);
 });
+
+import {duplicatePin,setChecklist,hasChecklist,uncheckAll,checkedItems,cardReminder,setPinReminder,clearPinReminder,reminderChoices,cardTypes} from '../src/pinboard.mjs';
+test('make a copy: next to the original, same colour, fresh ids, original untouched', ()=>{
+ let doc=patchPin(board(),'a',{color:'teal'});const n=()=>doc.tables.bullets.length,before=n();let k=0;
+ const r=duplicatePin(doc,'a',()=>'copy-'+(k++));doc=r.doc;
+ assert.equal(n(),before+4);const copy=doc.tables.bullets.find(x=>x.id===r.id);assert.equal(copy.text,'Groceries #pin/Home #todo #errands');
+ assert.deepEqual(pinBranch(doc,r.id).map(x=>x.node.text),['Milk','Oat','Bread']);assert.equal(pinPresentation(doc,r.id).color,'teal');
+ assert.deepEqual(ids(doc).slice(0,2),['a',r.id],'placed right after the original');
+ assert.equal(doc.tables.bullets.find(x=>x.id==='b').position,2,'later siblings move down');
+});
+test('checklist tools: show, hide, uncheck, checked items', ()=>{
+ let doc=board();assert.equal(hasChecklist(doc,'a'),true);assert.deepEqual(checkedItems(doc,'a'),['a1']);
+ doc=uncheckAll(doc,'a');assert.deepEqual(checkedItems(doc,'a'),[]);
+ doc=setChecklist(doc,'a',false);assert.equal(hasChecklist(doc,'a'),false);
+ doc=setChecklist(doc,'a',true);assert.deepEqual(pinBranch(doc,'a').filter(r=>r.depth===0).map(r=>r.node.taskState),['TODO','TODO']);
+ assert.equal(doc.tables.bullets.find(x=>x.id==='a1x').taskState,'NONE','deeper rows are left alone');
+});
+test('reminders are Calendar reminders for the card', ()=>{
+ let doc=setPinReminder(board(),'b',{date:'2026-12-06',time:'08:00'});const r=cardReminder(doc,'b');
+ assert.equal(r.title,'Launch plan #views');assert.equal(r.time,'08:00');assert.match(r.notes,/\[\[.*\|b\]\]/);
+ doc=setPinReminder(doc,'b',{date:'2026-12-07',time:'18:00'});assert.equal(doc.web.calendarEvents.length,1,'updates in place');
+ doc=clearPinReminder(doc,'b');assert.equal(cardReminder(doc,'b'),null);
+ const evening=reminderChoices(new Date(2026,11,5,20)),morning=reminderChoices(new Date(2026,11,5,9));
+ assert.deepEqual(evening.map(c=>c.label),['Tomorrow','Next week']);assert.equal(morning[0].label,'Later today');assert.equal(morning[0].time,'18:00');
+ assert.equal(morning.find(c=>c.label==='Next week').date,'2026-12-07','next Monday');
+});
+test('card types for filters', ()=>{
+ const doc=board();assert.deepEqual(cardTypes(doc,'a'),{list:true,images:false,links:false,reminders:false});
+ assert.equal(cardTypes(doc,'b').reminders,true);
+});

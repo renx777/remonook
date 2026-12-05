@@ -32,7 +32,7 @@ try{for(const mobile of [false,true]){
  await card('reading').getByRole('button',{name:/^Edit Reading list/}).click();await dialog.locator('.outline-row').waitFor();assert.equal(await dialog.locator('.bullet-collection').count(),0);await closeNote();
  await page.getByRole('searchbox',{name:'Search pinned notes'}).fill('hills');assert.equal(await page.locator('.pin-card-wrap').count(),1);await page.getByRole('searchbox',{name:'Search pinned notes'}).fill('');
  assert.equal(await card('reading').locator('.pin-labels').getByText('#views').count(),0,'system tags are not shown as chips');
- await page.locator('.pin-tag-filter summary').click();await page.getByRole('group',{name:'Filter pinned notes by tag'}).getByLabel('#ideas').check();await card('ideas').waitFor();assert.equal(await page.locator('.pin-card-wrap').count(),1);await page.getByRole('button',{name:'Clear tag filter'}).click();await page.locator('.pin-tag-filter summary').click();await card('trip').waitFor();
+ await page.locator('.pin-tag-filter summary').click();await page.getByRole('group',{name:'Filter pinned notes by tag'}).getByLabel('#ideas').check();await card('ideas').waitFor();assert.equal(await page.locator('.pin-card-wrap').count(),1);await page.getByRole('button',{name:'Clear filters'}).click();await page.locator('.pin-tag-filter summary').click();await card('trip').waitFor();
  await card('trip').getByLabel('Card options',{exact:true}).click();await card('trip').locator('.pin-menu-colours').getByRole('button',{name:'Blue card',exact:true}).click();assert.equal(await card('trip').locator('.pin-card').getAttribute('data-bullet-color'),'blue');
  await page.locator('.pin-toast').getByRole('button',{name:'Undo'}).click();await page.waitForFunction(()=>document.querySelector('[data-pin-id="trip"] .pin-card')?.getAttribute('data-bullet-color')==='yellow');
  await card('trip').getByLabel('Card options',{exact:true}).click();await card('trip').locator('.pin-menu-colours').getByRole('button',{name:'Blue card',exact:true}).click();assert.equal(await card('trip').locator('.pin-card').getAttribute('data-bullet-color'),'blue');
@@ -47,6 +47,22 @@ try{for(const mobile of [false,true]){
  await page.getByRole('button',{name:'Select cards',exact:true}).click();await card('links').locator('.pin-heading').click();await card('photo').locator('.pin-heading').click();
  const bar=page.getByRole('toolbar',{name:'Selected cards'});await bar.getByText('2 selected').waitFor();await bar.getByRole('button',{name:/Archive/}).click();
  await card('links').waitFor({state:'hidden'});await page.locator('.pin-toast').getByText('Archived 2 cards').waitFor();await page.locator('.pin-toast').getByRole('button',{name:'Undo'}).click();await card('links').waitFor();await card('photo').waitFor();
+ // Keep-style tools: make a copy (then undo), a reminder chip, type filter, delete to Trash (then undo), list view.
+ const count=async()=>page.locator('.pin-card-wrap').count(),before=await count();
+ await card('ideas').getByLabel('Card options',{exact:true}).click();await card('ideas').getByRole('button',{name:'Make a copy',exact:true}).click();
+ await page.waitForFunction(n=>document.querySelectorAll('.pin-card-wrap').length===n+1,before);await page.locator('.pin-toast').getByRole('button',{name:'Undo'}).click();await page.waitForFunction(n=>document.querySelectorAll('.pin-card-wrap').length===n,before);
+ await card('links').getByLabel('Card options',{exact:true}).click();await card('links').getByRole('button',{name:/^Tomorrow/}).click();await card('links').locator('.pin-reminder').waitFor();await page.locator('.pin-toast').getByText(/Reminder set: tomorrow at 08:00/).waitFor();
+ await page.locator('.pin-tag-filter summary').click();await page.getByRole('group',{name:'Filter pinned notes'}).getByLabel('Checklists').check();await page.locator('.pin-tag-filter summary').click();
+ assert.ok(await card('trip').isVisible()&&!(await card('links').isVisible()),'type filter keeps checklists only');
+ await page.locator('.pin-tag-filter summary').click();await page.getByRole('button',{name:'Clear filters'}).click();await page.locator('.pin-tag-filter summary').click();await card('links').waitFor();
+ await card('photo').getByLabel('Card options',{exact:true}).click();await card('photo').getByRole('button',{name:'Delete note',exact:true}).click();await card('photo').waitFor({state:'hidden'});
+ await page.locator('.pin-toast').getByText('Moved to Trash').waitFor();await page.locator('.pin-toast').getByRole('button',{name:'Undo'}).click();await card('photo').waitFor();
+ if(mobile){await page.locator('.pin-toast').waitFor({state:'hidden',timeout:9000}).catch(()=>{});
+  await card('links').locator('.pin-card').evaluate(el=>{const r=el.getBoundingClientRect(),y=r.top+40,x=r.left+r.width/2,ev=(type,dx)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:7,pointerType:'touch',clientX:x+dx,clientY:y,isPrimary:true}));ev('pointerdown',0);for(const dx of [20,60,110,150])ev('pointermove',dx);ev('pointerup',150);});
+  await card('links').waitFor({state:'hidden'});await page.locator('.pin-toast').getByText('Card archived').waitFor();await page.locator('.pin-toast').getByRole('button',{name:'Undo'}).click();await card('links').waitFor();}
+ if(!mobile){await page.getByRole('button',{name:'List view',exact:true}).click();await page.locator('.pin-grid.is-list').waitFor();
+  await page.locator('.pin-card-wrap').first().locator('.pin-heading').focus();await page.keyboard.press('j');assert.equal(await page.evaluate(()=>document.activeElement?.closest('.pin-card-wrap')===document.querySelectorAll('.pin-card-wrap')[1]),true,'j moves to the next card');
+  await page.getByRole('button',{name:'Grid view',exact:true}).click();}
  if(!mobile){
   const before=await page.locator('.pin-card-wrap').evaluateAll(els=>els.map(el=>el.dataset.pinId)),handle=card('reading').getByRole('button',{name:/^Reorder Reading list/});
   await handle.focus();await page.keyboard.press('Space');await page.locator('[data-pin-id="reading"].is-dragging').waitFor();

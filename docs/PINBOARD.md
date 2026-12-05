@@ -47,6 +47,30 @@ The same pins remain available in the sidebar.
   appear under Tags. Pinned tags are now called **Favourite tags**.
 - **Inbox:** a new note saved unpinned shows "Saved to Inbox · Open".
 
+## Google Keep comparison (December 2026)
+
+Keep is the reference. What RemoNook now matches, and what it leaves out on purpose:
+
+| Keep | RemoNook Pinboard |
+|---|---|
+| Take a note / list / drawing / image, plus a voice note | Same capture bar, plus a **mic**: it creates a pinned "Voice note" and dictates into it (needs sign-in; RemoNook AI transcribes). |
+| Remind me (Later today, Tomorrow, Next week, pick a date) | **⋮ → Remind me** creates a Calendar reminder for the card, shown as a 🔔 chip (select it to remove it). **Pick a date…** sets the bullet date. |
+| Labels | Tags as chips, plus named **boards** (`#pin/<name>`). |
+| Colours | Same 9 colours plus the default. |
+| Archive, Delete, Make a copy | **Archive**, **Delete note** (to RemoNook's Trash, with Undo) and **Make a copy** (next to the original). |
+| Show/hide checkboxes, Uncheck all, Delete checked items, checked items at the bottom | All four, in **⋮**. Checked items fold under "Show N checked items". |
+| Search by type and colour | **Filter**: types (checklists, images, links, dates/reminders), colours and tags. |
+| Grid or list view | **List view** toggle (desktop), remembered. |
+| Select several cards | **Select**: colour, archive or restore, unpin or delete together. |
+| Swipe to archive (phones) | Swipe a card sideways on a touch screen. Undo is offered. |
+| Keyboard shortcuts | `c` new note · `l` new list · `/` search · `j`/`k` next or previous card · Enter open · `e` archive · `x` select · `?` help. |
+
+**Left out on purpose:**
+- **Collaborators:** accounts aren't shared.
+- **Location reminders:** these would need background location access.
+- **Background images on cards:** colours keep cards readable in both themes.
+- **Link previews that fetch websites:** cards never contact other sites. Links stay clickable.
+
 Use **Open original** to navigate to the normal note. Ordinary save, undo, offline
 editing, synchronization and full backups apply. A mirror resolves to its original;
 explicit pins on a parent and child remain separate cards. If a source disappears
@@ -77,7 +101,7 @@ remain visible and never imply pending edits are synchronized.
 
 ## Verification
 
-`tests/pinboard.test.mjs` and `tests/pinboard-boards.test.mjs` (boards, chips, dates, folding, edge moves and bulk actions) cover canonical membership, archive and colours, typed
+`tests/pinboard.test.mjs` and `tests/pinboard-boards.test.mjs` (boards, chips, dates, folding, edge moves, bulk actions, copies, checklist tools, reminders and type filters) cover canonical membership, archive and colours, typed
 pin transitions, idempotent Inbox insertion, checks, backups and simultaneous
 source/presentation edits through sync v3. `scripts/e2e-pinboard.mjs` uses isolated
 guest notebooks on local or staging only; it never edits signed-in user data.

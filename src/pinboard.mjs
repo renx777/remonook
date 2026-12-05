@@ -4,6 +4,8 @@ import {contentIndex} from './content-index.mjs';
 import {hasTag,tagsInText,editText,bulletTagStyle,SYSTEM_TAGS} from './tags.mjs';
 import {startInboxCapture} from './inbox.mjs';
 import {withNodes} from './workspace-nodes.mjs';
+import {calendarEvents,saveCalendarEvent,removeCalendarEvent,localDate} from './calendar-events.mjs';
+import {internalLink} from './relations.mjs';
 export const PINBOARD_COLORS=['red','orange','yellow','green','teal','blue','purple','pink','gray'];
 const pinTag=t=>t.key==='pin'||t.key.startsWith('pin/');
 export const isPinned=node=>!!node&&!node.codeLanguage&&hasTag(node.text,'pin');
@@ -162,3 +164,48 @@ export function bulkPins(doc,ids,action){
 }
 /** 1-based position of a card among the visible, non-archived cards. */
 export const cardPosition=(doc,id)=>pinnedNotes(doc).filter(n=>!pinPresentation(doc,n.id).archived).findIndex(n=>n.id===id)+1;
+
+// ---- Keep-style tools (December 2026): copy, checklist tools, reminders, type and colour filters ----
+/** A copy of the card's branch next to the original, with the same colour. Attachments stay with the original. */
+export function duplicatePin(doc,id,make=()=>crypto.randomUUID()){
+ const idx=snapshotIndex(doc.tables.bullets),source=idx.byId.get(id)?.mirrorSourceId||id,root=idx.byId.get(source);
+ if(!root)throw Error('The original note is no longer available.');
+ const ids=new Map(),fresh=old=>{if(!ids.has(old))ids.set(old,make());return ids.get(old);};
+ const copy=(n,parentId,position)=>({...n,id:fresh(n.id),parentId,position,mirrorSourceId:undefined,mirrorRootId:undefined});
+ const siblings=idx.children.get(root.parentId)||[],after=siblings.filter(n=>n.position>root.position);
+ const nodes=doc.tables.bullets.map(n=>after.some(a=>a.id===n.id)?{...n,position:n.position+1}:n);
+ const out=[copy(root,root.parentId,root.position+1)];
+ for(const row of pinBranch(doc,source))out.push(copy(row.node,fresh(row.node.parentId),row.node.position));
+ const newId=ids.get(source),p=pinPresentation(doc,source),copied=patchPin(withNodes(doc,[...nodes,...out]),newId,{color:p.color,rank:rankOf(doc,root),archived:false});
+ return {doc:pinPresentation(doc,source).archived?copied:reorderPin(copied,newId,source,true),id:newId};
+}
+/** Show checkboxes on the card's direct children (or hide them). Deeper rows are left alone. */
+export function setChecklist(doc,id,on){
+ const idx=snapshotIndex(doc.tables.bullets),source=idx.byId.get(id)?.mirrorSourceId||id,kids=new Set((idx.children.get(source)||[]).filter(n=>!n.codeLanguage&&n.blockStyle!=='divider').map(n=>n.id));
+ return withNodes(doc,doc.tables.bullets.map(n=>!kids.has(n.id)?n:on?(n.taskState==='NONE'?{...n,taskState:'TODO'}:n):(n.taskState!=='NONE'?{...n,taskState:'NONE'}:n)));
+}
+export const hasChecklist=(doc,id)=>pinBranch(doc,id).some(r=>r.depth===0&&r.node.taskState!=='NONE');
+export function uncheckAll(doc,id){const ids=new Set(pinBranch(doc,id).filter(r=>r.node.taskState==='DONE').map(r=>r.node.id));return ids.size?withNodes(doc,doc.tables.bullets.map(n=>ids.has(n.id)?{...n,taskState:'TODO'}:n)):doc;}
+/** Checked direct children (with their branches), for "Delete checked items" through Trash. */
+export const checkedItems=(doc,id)=>pinBranch(doc,id).filter(r=>r.depth===0&&r.node.taskState==='DONE').map(r=>r.node.id);
+export const pinReminderId=id=>'pin-reminder-'+id;
+export const cardReminder=(doc,id)=>calendarEvents(doc).find(e=>e.id===pinReminderId(id))||null;
+/** A Calendar reminder for the card (date, optional time), shown and delivered like other reminders. */
+export function setPinReminder(doc,id,{date,time=''}){
+ const node=snapshotIndex(doc.tables.bullets).byId.get(id);if(!node)throw Error('The original note is no longer available.');
+ const prior=cardReminder(doc,id),title=(pinTitle(node).text.replace(/\s+/g,' ').trim()||'Pinned note').slice(0,160);
+ return saveCalendarEvent(doc,{...(prior||{kind:'other',repeat:'none',leadDays:0,countdown:false}),id:prior?.id,title,notes:internalLink(node),date,time},()=>pinReminderId(id));
+}
+export const clearPinReminder=(doc,id)=>cardReminder(doc,id)?removeCalendarEvent(doc,pinReminderId(id)):doc;
+/** Keep's quick reminder choices, relative to `now`. */
+export function reminderChoices(now=new Date()){
+ const at=(days,h)=>{const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+days,h);return {date:localDate(d),time:`${String(h).padStart(2,'0')}:00`};};
+ const monday=((8-now.getDay())%7)||7;
+ return [...(now.getHours()<18?[{label:'Later today',...at(0,18)}]:[]),{label:'Tomorrow',...at(1,8)},{label:'Next week',...at(monday,8)}];
+}
+/** Keep-style search filters: card types and colours. */
+export function cardTypes(doc,id){
+ const rows=pinBranch(doc,id),ids=new Set([id,...rows.map(r=>r.node.mirrorSourceId||r.node.id)]),node=snapshotIndex(doc.tables.bullets).byId.get(id);
+ const text=[node?.text||'',...rows.map(r=>r.node.text)].join('\n');
+ return {list:rows.some(r=>r.node.taskState!=='NONE'),images:doc.tables.media.some(m=>ids.has(m.bulletId)&&String(m.mimeType).startsWith('image/')),links:/https?:\/\//.test(text),reminders:!!node?.dueDate||!!cardReminder(doc,id)};
+}
