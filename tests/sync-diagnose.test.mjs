@@ -22,7 +22,7 @@ test('full-read timing and state analysis see live and deleted rows', async()=>{
  await push(d=>{d.tables.bullets=d.tables.bullets.filter(b=>!/^n(1\d)$/.test(b.id));});
  read=await timedFullRead('https://sync.test',get);
  assert.equal(read.notes,30);assert.ok(read.pages.length>=1);
- const page=read.pages[0];assert.match(page.serverTiming,/queue;dur=\d+, object;dur=\d+/);assert.match(page.info,/^buckets=\d+;bytes=\d+;more=0;object_colo=\?;edge_colo=\?;wire=\d+$/);assert.match(page.serverTiming,/transfer;dur=\d+/);
+ const page=read.pages[0];assert.match(page.serverTiming,/queue;dur=\d+, object;dur=\d+/);assert.match(page.info,/^buckets=\d+;bytes=\d+;more=0;object_colo=\?;edge_colo=\?;wire=\d+;device_encoding=identity$/);assert.match(page.serverTiming,/transfer;dur=\d+/);
  const wire=Number(page.info.match(/wire=(\d+)/)[1]),bytes=Number(page.info.match(/bytes=(\d+)/)[1]);assert.ok(wire<bytes,'pages cross the object-to-Worker hop gzipped by default');
  const plain=await timedFullRead('https://sync.test',url=>get(url+'&compress=0'));assert.equal(plain.notes,30);assert.equal(Number(plain.pages[0].info.match(/wire=(\d+)/)[1]),Number(plain.pages[0].info.match(/bytes=(\d+)/)[1]),'compress=0 sends the page as is');
  const s=summarise(read);assert.equal(s.pages,read.pages.length);assert.ok(s.bytes>0);
@@ -30,3 +30,14 @@ test('full-read timing and state analysis see live and deleted rows', async()=>{
  assert.equal(a.liveRows>=30,true);assert.equal(a.deletedRows,10);assert.ok(a.deletedPayloadBytes>0);assert.ok(a.texts>=40);assert.equal(a.deletedTexts,10);
  assert.ok(a.largest.length>0&&a.largest[0].bytes>=a.largest.at(-1).bytes);
 });
+
+test('a device that accepts gzip gets the gzipped page as is; others get plain JSON', async()=>{
+ const env=setup();
+ const get=(enc)=>route(new Request('https://sync.test/sync/v3?since=0',{headers:{Authorization:'Bearer alice',...(enc?{'Accept-Encoding':enc}:{})}}),env,async t=>t);
+ const plain=await get(),json=await plain.text();assert.equal(plain.headers.get('Content-Encoding'),null);assert.equal(JSON.parse(json).protocol,3);
+ const zipped=await get('gzip, deflate, br');assert.equal(zipped.headers.get('Content-Encoding'),'gzip');assert.match(zipped.headers.get('X-Sync-Pull'),/device_encoding=gzip/);
+ const raw=new Uint8Array(await zipped.arrayBuffer());assert.deepEqual([raw[0],raw[1]],[0x1f,0x8b],'gzip bytes');
+ const decoded=await new Response(new Response(raw).body.pipeThrough(new DecompressionStream('gzip'))).text();assert.deepEqual(JSON.parse(decoded),JSON.parse(json));
+ assert.equal((await get('identity')).headers.get('Content-Encoding'),null);
+});
+
