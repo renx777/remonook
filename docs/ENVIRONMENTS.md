@@ -2,6 +2,32 @@
 
 ## Current state
 
+### Gzipped sync pages to devices on staging — 6 December 2026
+
+The staging sync server and web staging run `main` at `201ed6b`.
+
+**What changed.** [PR #174](https://github.com/renx777/remonook/pull/174): a device that accepts gzip now
+receives each full-read page gzipped (about 1.06 MB instead of 5.4 MB), with `Content-Encoding: gzip`.
+Other clients get plain JSON. `X-Sync-Pull` reports `device_encoding=gzip`.
+
+**Deploy.** CI run 47588782239 (`sync_staging`).
+
+**Checks**
+- [Staging run 47589228811](https://github.com/renx777/remonook/actions/runs/47589228811): **24/24 sync
+  checks**, **7,097/7,097 notes kept**, Pinboard on desktop and phone.
+- [Diagnosis run 47590725777](https://github.com/renx777/remonook/actions/runs/47590725777):
+  - `device_encoding=gzip` confirmed;
+  - device download about 40 ms per page.
+
+**What this changed, measured honestly**
+- **On these test machines:** little. Full reads stayed about 16–19 s. The time is still the
+  Singapore-to-US hop inside Cloudflare, now about 3.2 s per gzipped page, against 13 s per plain page in
+  the same window (a plain read took 66 s then).
+- **Still worth having:** devices on slow or metered connections, such as phones, now download about 5x
+  fewer bytes on a full read.
+
+This release-record commit changes documentation only.
+
 ### Pinboard (Keep-style) and the sync slowness fix on staging — 5 December 2026
 
 Web staging and the staging sync server run `main` at `a8f98e9`, confirmed by staging-source.json.

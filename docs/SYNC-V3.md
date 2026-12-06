@@ -213,3 +213,10 @@ since 2 December:
 - One bucket has 569 client ids, because every test browser is a new client.
 - This adds roughly 20–30% to reads. Compacting it is a separate change and needs the owner's approval
   and a full backup first.
+
+**After sending gzip to devices (6 Dec):**
+- Devices download about 1.06 MB per page in about 40 ms.
+- Full reads from the US test machines stay about 16–21 s. Almost all of it is the object-to-Worker hop
+  from Singapore: about 3.2 s per gzipped page in a slow period, 13 s per plain page.
+- Further gains would need fewer bytes (compacting retained history) or a nearer object for those
+  devices.
