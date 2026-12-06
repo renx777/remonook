@@ -202,7 +202,9 @@ since 2 December:
 **Fix:**
 - **Gzip by default:** pages now cross the object-to-Worker hop gzipped. `compress=0` disables this, for
   measurement only.
-- **Device hop:** Cloudflare compresses the Worker's reply to the device itself.
+- **Device hop (6 Dec):** a device that sends `Accept-Encoding: gzip` (browsers, the apps' webviews and
+  Node fetch) now receives the object's gzipped page as is, with `Content-Encoding: gzip`. Others still get
+  plain JSON. `X-Sync-Pull` reports `device_encoding`.
 - **Not affected:** devices near the object (the owner's) were never slow.
 
 **Smaller, separate finding: retained history.**

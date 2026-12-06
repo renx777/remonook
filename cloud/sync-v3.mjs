@@ -335,17 +335,19 @@ export async function syncV3(request,env,uid,{readLimited}){
  if(request.method==='GET'){
   // Timing per page (docs/SYNC-V3.md "Read performance"): `object` = until the account's object answers,
   // `transfer` = until its whole page has reached this Worker. The object-to-Worker hop is gzipped (the
-  // object may be on another continent); `compress=0` turns that off for measurements. Cloudflare
-  // compresses the Worker's reply to the device itself.
+  // object may be on another continent); `compress=0` turns that off for measurements.
   const q=k=>encodeURIComponent(url.searchParams.get(k)||''),compress=url.searchParams.get('compress')!=='0',started=Date.now();
   const r=await stub(env,uid).fetch(`https://sync-space/pull?since=${q('since')}&after=${q('after')}&target=${q('target')}${compress?'&compress=1':''}`,{headers:{'X-Remo-Uid':uid}});
   if(!r.ok){const data=await r.json().catch(()=>({}));throw Object.assign(Error(data.error||'Sync failed'),{status:r.status,code:data.code});}
   const object=Date.now()-started;
-  let body=await r.arrayBuffer();const wire=body.byteLength;
-  if(r.headers.get('X-Sync-Encoding')==='gzip')body=await new Response(new Response(body).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  const transfer=Date.now()-started-object,info=`${r.headers.get('X-Sync-Pull')||''};edge_colo=${request.cf?.colo||'?'};wire=${wire}`;
+  let body=await r.arrayBuffer();const wire=body.byteLength,zipped=r.headers.get('X-Sync-Encoding')==='gzip';
+  // A device that accepts gzip gets the object's gzipped page as is (about 5x fewer bytes on its last hop);
+  // others get plain JSON. encodeBody:'manual' keeps the runtime from compressing it a second time.
+  const passGzip=zipped&&/\bgzip\b/i.test(request.headers.get('Accept-Encoding')||'');
+  if(zipped&&!passGzip)body=await new Response(new Response(body).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const transfer=Date.now()-started-object,info=`${r.headers.get('X-Sync-Pull')||''};edge_colo=${request.cf?.colo||'?'};wire=${wire};device_encoding=${passGzip?'gzip':'identity'}`;
   if(object+transfer>2000||Math.random()<.02)console.log(JSON.stringify({event:'sync_pull',object,transfer,since:Number(url.searchParams.get('since')||0),info,timing:r.headers.get('Server-Timing')||''}));
-  return new Response(body,{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Server-Timing':[r.headers.get('Server-Timing'),`object;dur=${object}`,`transfer;dur=${transfer}`].filter(Boolean).join(', '),'X-Sync-Pull':info}});
+  return new Response(body,{headers:{'Content-Type':'application/json','Cache-Control':'no-store',...(passGzip?{'Content-Encoding':'gzip'}:{}),'Server-Timing':[r.headers.get('Server-Timing'),`object;dur=${object}`,`transfer;dur=${transfer}`].filter(Boolean).join(', '),'X-Sync-Pull':info},...(passGzip?{encodeBody:'manual'}:{})});
  }
  if(request.method!=='POST')error('Method not allowed',405);
  let input;try{input=JSON.parse(new TextDecoder().decode(await readLimited(request,url.pathname==='/assets/reconcile'?256*1024:REQUEST_LIMIT)));}catch(e){if(e.status)throw e;error('Invalid sync request');}
