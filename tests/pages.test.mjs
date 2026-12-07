@@ -7,6 +7,7 @@ import {makePage, pageScope, pageFlashcard} from '../src/pages.mjs';
 import {applyDocument, mergeUpdates, projectBuckets} from '../src/sync-buckets.mjs';
 import {instantiateNoteTemplate, saveNoteTemplate} from '../src/note-templates.mjs';
 import {pagePassage, findPagePassage, readPageCardSource} from '../src/page-passages.mjs';
+import {exportPortable, preparePortable, applyPortable} from '../src/note-portability.mjs';
 
 function fixture() {
   const existing = [bullet('shelf', {text: 'Projects'}), bullet('outline', {parentId: 'shelf', text: 'Outline'})];
@@ -74,6 +75,14 @@ test('A page selection creates one study question and retains its source in back
   const source=readPageCardSource(card.node.pageCardSource);
   assert.equal(source.pageId,'page');
   assert.equal(source.exact,'A paragraph.');
+
+  const exported=await exportPortable(next,new Map());
+  const prepared=await preparePortable(new File([exported.blob],'page.zip'));
+  const imported=applyPortable(empty(),prepared);
+  const copied=imported.tables.bullets.find(node=>node.kind==='QUESTION');
+  const copiedSource=readPageCardSource(copied.pageCardSource);
+  assert.equal(copiedSource.pageId,copied.parentId);
+  assert.notEqual(copiedSource.pageId,source.pageId);
 });
 
 test('Page source passages follow edits and use context to resolve repeated text', () => {

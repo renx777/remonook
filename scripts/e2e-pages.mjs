@@ -82,7 +82,7 @@ try {
       await body.press('ControlOrMeta+Home');
       await body.pressSequentially('New context. ');
       if(mobile)await page.getByRole('button',{name:'Open navigation'}).click();
-      const sidebar = mobile ? page.getByRole('dialog',{name:'Navigation'}) : page.locator('.outline-sidebar');
+      const sidebar = page.getByRole('navigation',{name:'Main navigation'});
       await sidebar.getByRole('button',{name:/^Study Desk(?: |$)/}).click();
       await page.getByRole('button',{name:'Open All flashcards notebook'}).click();
       await page.getByText('What did the heading say?',{exact:true}).waitFor();

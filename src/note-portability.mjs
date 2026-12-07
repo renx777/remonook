@@ -1,3 +1,4 @@
+import {readPageCardSource} from './page-passages.mjs';
 import {
   emojiFiles,
   mergePortableEmojis,
@@ -355,6 +356,9 @@ export async function preparePortable(
       id: ids.get(n.id),
       parentId: ids.get(n.parentId) || root.id,
     };
+    const pageSource = readPageCardSource(next.pageCardSource);
+    if (pageSource && ids.has(pageSource.pageId))
+      next.pageCardSource = JSON.stringify({...pageSource, pageId: ids.get(pageSource.pageId)});
     // Copies get new identities; immutable creation seeds belong to their source.
     delete next.supertagSeed;
     if (n.mirrorSourceId && !ids.has(n.mirrorSourceId)) {
