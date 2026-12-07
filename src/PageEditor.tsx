@@ -1,0 +1,248 @@
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import type {FormEvent, ReactNode} from 'react';
+import {Editor} from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import {Markdown} from '@tiptap/markdown';
+import Image from '@tiptap/extension-image';
+import {TaskList, TaskItem} from '@tiptap/extension-list';
+import {TableKit} from '@tiptap/extension-table';
+import {Bold, Italic, Underline, List, ListOrdered, ListTodo, Link2, Plus, Redo2, Undo2} from 'lucide-react';
+import {download, type Node} from './data';
+import {safeLink} from './media.mjs';
+
+const LinkedImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      src: {default: null, renderHTML: attributes => {
+        const src = typeof attributes.src === 'string' ? safeLink(attributes.src) : null;
+        return src ? {src, loading: 'lazy', referrerpolicy: 'no-referrer'} : {};
+      }},
+    };
+  },
+});
+
+type Props = {
+  page: Node;
+  body: Node;
+  disabled: boolean;
+  focusTitle: boolean;
+  onTitleFocused: () => void;
+  readBody: () => string | undefined;
+  onTitle: (title: string) => void;
+  onBody: (markdown: string) => void;
+  onImages: (files: File[]) => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: (redo: boolean) => void;
+  tools?: ReactNode;
+  attachments?: ReactNode;
+};
+
+export default function PageEditor(props: Props) {
+  const {page, body, disabled} = props;
+  const host = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLInputElement>(null);
+  const markdownInput = useRef<HTMLInputElement>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const insert = useRef<HTMLDetailsElement>(null);
+  const latest = useRef(props);
+  latest.current = props;
+  const [editor, setEditor] = useState<Editor|null>(null);
+  const [, renderSelection] = useState(0);
+  const [error, setError] = useState('');
+  const [link, setLink] = useState<string|null>(null);
+  const linkSelection = useRef<{from:number;to:number}|null>(null);
+
+  useLayoutEffect(() => {
+    if (!host.current) return;
+    const instance = new Editor({
+      element: host.current,
+      extensions: [
+        StarterKit.configure({undoRedo: false, link: {openOnClick: false}}),
+        Markdown.configure({markedOptions: {gfm: true}}),
+        TaskList,
+        TaskItem.configure({nested: true}),
+        TableKit,
+        LinkedImage,
+      ],
+      content: latest.current.body.text,
+      contentType: 'markdown',
+      editable: !latest.current.disabled,
+      editorProps: {
+        attributes: {'aria-label': 'Page content', role: 'textbox', 'aria-multiline': 'true', class: 'page-prose', spellcheck: 'true'},
+        handleKeyDown: (view, event) => {
+          const {empty, $from} = view.state.selection;
+          if (!event.isComposing && event.key === '/' && empty && !$from.parent.content.size && $from.parent.type.name==='paragraph' && insert.current) {
+            insert.current.open = true;
+            insert.current.querySelector('summary')?.focus();
+            return true;
+          }
+          if (event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return false;
+          event.preventDefault();
+          latest.current.onUndo(event.shiftKey);
+          return true;
+        },
+        handlePaste: (_view, event) => {
+          const imageFiles = Array.from(event.clipboardData?.files || []).filter(file => file.type.startsWith('image/'));
+          if (!imageFiles.length || latest.current.disabled) return false;
+          latest.current.onImages(imageFiles);
+          return true;
+        },
+        handleDrop: (_view, event) => {
+          const imageFiles = Array.from(event.dataTransfer?.files || []).filter(file => file.type.startsWith('image/'));
+          if (!imageFiles.length || latest.current.disabled) return false;
+          latest.current.onImages(imageFiles);
+          return true;
+        },
+        handleDOMEvents: {
+          compositionstart: view => {view.dom.dataset.composing = 'true'; return false;},
+          compositionend: view => {delete view.dom.dataset.composing; return false;},
+        },
+      },
+      onUpdate: ({editor}) => latest.current.onBody(editor.isEmpty ? '' : editor.getMarkdown()),
+      onTransaction: () => renderSelection(value => value + 1),
+    });
+    setEditor(instance);
+    if (latest.current.focusTitle) {
+      title.current?.focus();
+      title.current?.select();
+      latest.current.onTitleFocused();
+    }
+    return () => { instance.destroy(); };
+  }, [body.id]);
+
+  useEffect(() => {
+    editor?.setEditable(!disabled, false);
+  }, [editor, disabled]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || editor.view.composing || body.text !== latest.current.readBody()) return;
+    const markdown = editor.isEmpty ? '' : editor.getMarkdown();
+    if (markdown === body.text) return;
+    const {from, to} = editor.state.selection;
+    editor.commands.setContent(body.text, {contentType: 'markdown', emitUpdate: false});
+    if (editor.isFocused && editor.state.doc.content.size > 1) {
+      const end = editor.state.doc.content.size - 1;
+      editor.commands.setTextSelection({from: Math.min(from, end), to: Math.min(to, end)});
+    }
+  }, [editor, body.text]);
+
+  const importMarkdown = async (file?: File) => {
+    if (!file || !editor || disabled) return;
+    setError('');
+    try {
+      if (file.size > 512 * 1024) throw Error('Choose a Markdown file under 512 KiB.');
+      const markdown = await file.text();
+      if (editor.isDestroyed || latest.current.disabled) return;
+      if (!editor.chain().focus().insertContent(markdown, {contentType: 'markdown'}).run())
+        throw Error('This Markdown could not be inserted.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'This Markdown could not be opened.');
+    }
+  };
+  const saveLink = (event: FormEvent) => {
+    event.preventDefault();
+    if (!editor || disabled || link === null || !linkSelection.current) return;
+    const href = link.trim() ? safeLink(link.trim()) : null;
+    if (link.trim() && !href) {setError('Enter a full URL beginning with https:// or http://.'); return;}
+    const chain = editor.chain().focus().setTextSelection(linkSelection.current);
+    if (!href) chain.extendMarkRange('link').unsetLink().run();
+    else if (linkSelection.current.from === linkSelection.current.to && !editor.isActive('link'))
+      chain.insertContent({type: 'text', text: href, marks: [{type: 'link', attrs: {href}}]}).run();
+    else chain.extendMarkRange('link').setLink({href}).run();
+    setLink(null);
+    setError('');
+  };
+  const headings: {text:string;level:number;position:number}[] = [];
+  editor?.state.doc.descendants((node, position) => {
+    if (node.type.name === 'heading' && node.textContent.trim())
+      headings.push({text: node.textContent, level: node.attrs.level, position});
+  });
+  const heading = editor?.isActive('heading', {level: 1}) ? '1'
+    : editor?.isActive('heading', {level: 2}) ? '2' : editor?.isActive('heading', {level: 3}) ? '3' : 'paragraph';
+  const toolbarDisabled = disabled || !editor;
+  const action = (label: string, icon: ReactNode, command: () => void, pressed?: boolean, blocked = toolbarDisabled) =>
+    <button type="button" disabled={blocked} aria-label={label} title={label} aria-pressed={pressed}
+      onMouseDown={event => event.preventDefault()} onClick={command}>{icon}</button>;
+
+  return <section className="document-page" aria-label="Page">
+    <div className="document-page-sheet">
+      <header className="document-page-heading">
+        <input className="document-page-title" aria-label="Page title" ref={title}
+          placeholder="Untitled page" value={page.text} readOnly={disabled}
+          onChange={event => props.onTitle(event.target.value)}
+          onKeyDown={event => {if (event.key === 'Enter' && !event.nativeEvent.isComposing) {event.preventDefault();editor?.commands.focus('start');}}}
+          onCompositionStart={event => {event.currentTarget.dataset.composing = 'true';}}
+          onCompositionEnd={event => {delete event.currentTarget.dataset.composing;}}/>
+        {headings.length>0&&<details className="page-popover"><summary>Contents</summary>
+          <div className="page-popover-menu">{headings.map(item =>
+            <button type="button" key={item.position} style={{paddingInlineStart: 12 + (item.level - 1) * 12}}
+              onClick={event => {
+                event.currentTarget.closest('details')?.removeAttribute('open');
+                const element = editor?.view.nodeDOM(item.position);
+                if (element instanceof HTMLElement) element.scrollIntoView({block: 'start'});
+              }}>{item.text}</button>)}</div>
+        </details>}
+        {props.tools}
+      </header>
+      <div className="document-page-toolbar" role="toolbar" aria-label="Page formatting">
+        <select aria-label="Paragraph style" value={heading} disabled={toolbarDisabled} onChange={event => {
+          const value = event.target.value;
+          if (value==='paragraph') editor?.chain().focus().setParagraph().run();
+          else editor?.chain().focus().setHeading({level: Number(value) as 1|2|3}).run();
+        }}>
+          <option value="paragraph">Paragraph</option><option value="1">Heading 1</option><option value="2">Heading 2</option><option value="3">Heading 3</option>
+        </select>
+        {action('Bold', <Bold size={16}/>, () => editor?.chain().focus().toggleBold().run(), editor?.isActive('bold'))}
+        {action('Italic', <Italic size={16}/>, () => editor?.chain().focus().toggleItalic().run(), editor?.isActive('italic'))}
+        {action('Underline', <Underline size={16}/>, () => editor?.chain().focus().toggleUnderline().run(), editor?.isActive('underline'))}
+        <span className="page-toolbar-separator" aria-hidden="true"/>
+        {action('Bulleted list', <List size={16}/>, () => editor?.chain().focus().toggleBulletList().run(), editor?.isActive('bulletList'))}
+        {action('Numbered list', <ListOrdered size={16}/>, () => editor?.chain().focus().toggleOrderedList().run(), editor?.isActive('orderedList'))}
+        {action('Checklist', <ListTodo size={16}/>, () => editor?.chain().focus().toggleTaskList().run(), editor?.isActive('taskList'))}
+        {action('Link', <Link2 size={16}/>, () => {
+          if (!editor) return;
+          linkSelection.current = {from: editor.state.selection.from, to: editor.state.selection.to};
+          setLink(editor.getAttributes('link').href || '');
+          setError('');
+        })}
+        <details ref={insert} className="page-popover" onKeyDown={event => {
+          if(event.key==='Escape'&&insert.current?.open){
+            event.preventDefault();event.stopPropagation();insert.current.open=false;editor?.commands.focus();
+          }
+        }}><summary aria-label="Insert"><Plus size={17}/>Insert</summary>
+          <div className="page-popover-menu" onClick={event => {
+            if ((event.target as Element).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');
+          }}>
+            <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().toggleBlockquote().run()}>Quote</button>
+            <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().toggleCodeBlock().run()}>Code block</button>
+            <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().setHorizontalRule().run()}>Divider</button>
+            <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().insertTable({rows: 3, cols: 3, withHeaderRow: true}).run()}>Table</button>
+            {editor?.isActive('table')&&<>
+              <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().addRowAfter().run()}>Add table row</button>
+              <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().addColumnAfter().run()}>Add table column</button>
+            </>}
+            <button disabled={toolbarDisabled} onClick={() => imageInput.current?.click()}>Attach image</button>
+            <button disabled={toolbarDisabled} onClick={() => markdownInput.current?.click()}>Import Markdown</button>
+            <button disabled={!editor} onClick={() => {
+              const name = page.text.trim().replace(/[\\/:*?"<>|]/g, '-').slice(0, 100) || 'Untitled page';
+              download(new Blob([editor?.getMarkdown() || ''], {type:'text/markdown;charset=utf-8'}), name+'.md');
+            }}>Export Markdown</button>
+          </div>
+        </details>
+        {action('Undo page edit', <Undo2 size={16}/>, () => props.onUndo(false), undefined, disabled||!props.canUndo)}
+        {action('Redo page edit', <Redo2 size={16}/>, () => props.onUndo(true), undefined, disabled||!props.canRedo)}
+      </div>
+      {link!==null&&<form onSubmit={saveLink} className="page-link-form">
+        <input type="url" autoFocus aria-label="Link address" placeholder="https://" value={link} onChange={e=>setLink(e.target.value)}/>
+        <button type="submit">Apply</button><button type="button" onClick={()=>{setLink(null);setError('');editor?.commands.focus();}}>Cancel</button>
+      </form>}
+      {error&&<p className="page-error" role="alert">{error}</p>}
+      <div ref={host} data-empty={!body.text || undefined}/>
+      {props.attachments}
+      <input ref={markdownInput} type="file" accept=".md,.markdown,text/markdown,text/plain" hidden onChange={event => {void importMarkdown(event.target.files?.[0]);event.target.value='';}}/>
+      <input ref={imageInput} type="file" accept="image/*" multiple hidden onChange={event => {if (event.target.files?.length) props.onImages(Array.from(event.target.files));event.target.value='';}}/>
+    </div>
+  </section>;
+}

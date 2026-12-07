@@ -182,6 +182,10 @@ import {
   syncOperation,
 } from "./data";
 import { OutlineView } from "./OutlineView";
+import { MediaContent } from './MediaContent';
+import { CitationTools } from './CitationTools';
+import { isPage, isPageBody, makePage, pageScope } from './pages.mjs';
+import './page-editor.css';
 import { OutlinePopover, OutlineSidebar } from "./OutlineChrome";
 import { StudyDesk } from "./StudyDesk";
 import { imageType, mediaLink, mediaLinks } from "./media.mjs";
@@ -241,6 +245,7 @@ const PropertiesDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m
 const TemplatesDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m.TemplatesDialog})));
 const SupertagConfig=React.lazy(()=>import('./SupertagConfig'));
 const SaveTemplateDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m.SaveTemplateDialog})));
+const PageEditor = React.lazy(()=>import('./PageEditor'));
 const MindmapView = React.lazy(()=>import('./MindmapView').then(module=>({default:module.MindmapView})));
 let recoveryDraft: () => { doc: Workspace | null; assets: Map<string, Blob> } = () => ({ doc: null, assets: new Map() });
 async function downloadRecovery() {
@@ -743,7 +748,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     setEditing(id);
     setCaret(pos);
   };
-  const openPane=(id:string|null=scope)=>{if(!docRef.current)return;views.add(id,docRef.current.tables.bullets as Node[]);setTab('notes');setEditing(null);setMenu(null);};
+  const openPane=(id:string|null=scope)=>{if(!docRef.current)return;const nodes=docRef.current.tables.bullets as Node[];views.add(pageScope(snapshotIndex(nodes),id),nodes);setTab('notes');setEditing(null);setMenu(null);};
   useEffect(()=>{
     (window as any).remoOpenWidgetStudy=(link:string)=>{
       if(!docRef.current||failed.current)return false;
@@ -1211,6 +1216,20 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   };
   const outlineRows=useRef(new Map<string,readonly string[]>());
   const reportOutlineRows=(key:string,ids:readonly string[]|null)=>{if(ids)outlineRows.current.set(key,ids);else outlineRows.current.delete(key);};
+  const newPageFocus = useRef<string|null>(null);
+  const createPage = (paneId: string, parentId: string|null) => {
+    if (disabled || failed.current) return;
+    try {
+      const current = docRef.current!;
+      const nodes = current.tables.bullets as Node[];
+      const page = makePage(nodes, snapshotIndex(nodes), parentId);
+      commit(withNodes(current, page.nodes));
+      newPageFocus.current = page.id;
+      views.setActivePane(paneId);
+      views.navigate(paneId, page.id);
+      setEditing(null);
+    } catch (error) { showError(error); }
+  };
   const add = (customParent?: any) => {
     const mirrorParent=typeof customParent==="string"?docRef.current!.tables.bullets.find(n=>n.id===customParent):null;
     const mirrorContext=mirrorParent?.mirrorRootId||docRef.current!.tables.bullets.find(n=>n.id===editing)?.mirrorRootId;
@@ -1921,6 +1940,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   // Opens a bullet on its page in the view it belongs to, with the cursor in it.
   const revealBullet = (id: string) => {
     const current=docRef.current!,n=current.tables.bullets.find(x=>x.id===id);if(!n)return;
+    if (isPage(n) || isPageBody(n)) {
+      navigateTo(pageScope(snapshotIndex(current.tables.bullets), id));
+      return;
+    }
     const to=outlineDestination(current,id),parent=n.parentId||null;
     setDialog(null);setSearch('');setTab(to);
     if(to==='notes')setScope(parent);
@@ -1928,7 +1951,9 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     setTimeout(()=>focus(id,0),80);
   };
   const navigateTo = (id: string | null) => {
-    const destination=id?outlineDestination(docRef.current!,id):'notes';
+    const current=docRef.current!;
+    if (id) id=pageScope(snapshotIndex(current.tables.bullets),id);
+    const destination=id?outlineDestination(current,id):'notes';
     setTab(destination);
     if(destination==='notes')setScope(id);
     else{setViewOutlines(value=>({...value,[destination]:true}));setOutlineScopes(value=>({...value,[destination]:id}));}
@@ -2204,14 +2229,45 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             <section className="page-heading page-heading-hidden" aria-hidden="true"><h1>{current?.text||"My notes"}</h1><button className="primary" disabled={disabled} onClick={()=>add()}>Add bullet</button></section>
             {isTagQuery(search)&&!(superEnabled&&superRegistry(doc).byKey.has(tagKey(search.trim())))&&<TagHeader nodes={nodes} tag={search.trim()} settings={tagSettings} disabled={disabled} onEdit={setTagEditor} onFlashcards={ids=>{const set=new Set(ids);if(mutate(ns=>ns.map(n=>set.has(n.id)&&n.kind==='NOTE'?{...n,kind:'QUESTION'}:n)))setNotice(`Made ${ids.length} flashcard${ids.length===1?'':'s'}. Answers are the bullets under each question.`);}} onTag={tag=>{setSearch(tag);}} onClose={()=>setSearch('')}/>}
             {superEnabled&&isTagQuery(search)&&superRegistry(doc).byKey.has(tagKey(search.trim()))?<SupertagPage key={tagKey(search.trim())} tag={search.trim()} assets={assets} onConfigure={id=>setSuperEditor({id})} onOpen={id=>navigateTo(id)}/>:<div className={`notes-panes ${outlinePanes.length===1?'is-single':''}`} aria-label={tab==='notes'?'Notes outline':`${tab} outline`}>
-            {outlinePanes.map((pane,i)=><React.Fragment key={pane.id}><section className={`note-pane ${views.activePane===pane.id?'is-active':''}`} data-pane-id={pane.id} aria-label={`Note pane ${i+1}`} style={{flex:`0 0 ${pane.width}px`}} onPointerDownCapture={()=>{if(views.activePane!==pane.id){views.setActivePane(pane.id);setEditing(null);}}}>
+            {outlinePanes.map((pane,i)=>{
+              const scoped = idx.byId.get(pageScope(idx, pane.scope));
+              const page = tab==='notes'&&!pane.search&&isPage(scoped) ? scoped : null;
+              const pageBody = page&&(idx.children.get(page.id)||[]).find(isPageBody);
+              return <React.Fragment key={pane.id}><section className={`note-pane ${views.activePane===pane.id?'is-active':''}`} data-pane-id={pane.id} aria-label={`Note pane ${i+1}`} style={{flex:`0 0 ${pane.width}px`}} onPointerDownCapture={()=>{if(views.activePane!==pane.id){views.setActivePane(pane.id);setEditing(null);}}}>
             {tab==='notes'&&views.panes.length>1&&<div className="pane-bar">
              <PaneSearchBar value={pane.search} onChange={q=>views.update(pane.id,{search:q})} label={`Search pane ${i+1}`} onFocus={()=>{if(views.activePane!==pane.id){views.setActivePane(pane.id);setEditing(null);}}}/>
              <button className="icon-button pane-close" aria-label={`Close pane ${i+1}`} title="Close pane" onClick={()=>views.close(pane.id)}><Icon name="close" size={14}/></button>
             </div>}
             {pane.scope===INBOX_ID&&<div className="canvas-open-banner"><span>Decide what comes next for your captures.</span><button onClick={()=>{setEditing(null);setTab('inbox');}}>Process Inbox</button></div>}
             {canvasEnabled&&pane.scope&&canvasRoots.get(pane.scope)&&<div className="canvas-open-banner"><span>This page is a canvas.</span><button onClick={()=>{setCanvasOpen({id:canvasRoots.get(pane.scope!)!,n:Date.now()});setEditing(null);setTab('canvas');}}><Icon name="canvas" size={14}/>Open canvas</button></div>}
-            {dedicatedOutline&&!pane.scope&&notesFilterRoots&&!notesFilterRoots[pane.id]?.length?<div className="notes-filter-empty"><p>No {({study:'study notes',notes:'notes',calendar:'calendar entries',flashcards:'flashcards',mcqs:'MCQs',mindmaps:'mindmaps',bookmarks:'bookmark notes',docs:'PDF or EPUB notes'} as Record<string,string>)[notesFilter]} yet.</p>{!disabled&&<button className="primary" onClick={addInView}>{({study:'Add a flashcard',calendar:"Add an entry for this day",mindmap:'Add a mindmap',bookmarks:'Open the bookmark library',bookshelf:'Open the bookshelf'} as Record<string,string>)[tab]}</button>}</div>:<OutlineView
+            {page && pageBody ? <PageEditor
+              key={storageAccountKey()+':'+page.id}
+              page={page} body={pageBody} disabled={disabled||failed.current} focusTitle={newPageFocus.current===page.id}
+              onTitleFocused={()=>{if(newPageFocus.current===page.id)newPageFocus.current=null;}}
+              readBody={()=>readCurrentNode(pageBody.id)?.text}
+              onTitle={text=>changeBulletContent(page.id,{text,formatting:''})}
+              onBody={text=>{
+                try {
+                  const current=docRef.current!;
+                  const next=updateBulletContent(current,pageBody.id,{text,formatting:''});
+                  if(next!==current)commit(next,pageBody.id,true,false);
+                } catch(error) {showError(error);}
+              }}
+              onImages={files=>{void attachImages(page.id,files);}}
+              canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0}
+              onUndo={undo}
+              tools={<details className="page-popover"><summary>Details</summary><div className="page-popover-menu">
+                <button type="button" disabled={disabled} onClick={()=>openPkm('properties',page.id)}>Properties</button>
+                <button type="button" disabled={disabled} onClick={()=>openPkm('save-template',page.id)}>Save as template</button>
+                <CitationTools id={page.id}/>
+                <button type="button" disabled={disabled} onClick={()=>toggleStar(page.id)}>{doc.web.starredNodes?.includes(page.id)?'Unstar page':'Star page'}</button>
+                {(idx.children.get(page.id)||[]).filter((child:Node)=>!isPageBody(child)).map((child:Node)=>
+                  <button type="button" key={child.id} onClick={()=>{views.navigate(pane.id,child.id);setEditing(null);}}>{child.text.trim()||'Untitled note'}</button>)}
+              </div></details>}
+              attachments={<MediaContent nodeId={page.id} text="" media={doc.tables.media} assets={assets}
+                onRemove={disabled?undefined:removeMedia} onResize={disabled?undefined:resizeMedia} onOcclude={disabled?undefined:setOcclusionImage}/>}
+            /> : page ? <section className="secondary-page" role="status">The page body is unavailable.</section>
+            : dedicatedOutline&&!pane.scope&&notesFilterRoots&&!notesFilterRoots[pane.id]?.length?<div className="notes-filter-empty"><p>No {({study:'study notes',notes:'notes',calendar:'calendar entries',flashcards:'flashcards',mcqs:'MCQs',mindmaps:'mindmaps',bookmarks:'bookmark notes',docs:'PDF or EPUB notes'} as Record<string,string>)[notesFilter]} yet.</p>{!disabled&&<button className="primary" onClick={addInView}>{({study:'Add a flashcard',calendar:"Add an entry for this day",mindmap:'Add a mindmap',bookmarks:'Open the bookmark library',bookshelf:'Open the bookshelf'} as Record<string,string>)[tab]}</button>}</div>:<OutlineView
               onVisibleRows={ids=>reportOutlineRows(tab+':'+pane.id,ids)}
               rootIds={notesFilterRoots?.[pane.id]||null}
               excludedIds={notesFilter==='notes'&&!pane.scope&&!pane.search?ordinaryProjection?.excluded:undefined}
@@ -2231,6 +2287,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               disabled={disabled}
               assets={assets}
               media={doc.tables.media}
+              onCreatePage={tab==='notes'?parentId=>createPage(pane.id,parentId):undefined}
               onAdd={(parentId) => {
                 const target=parentId===undefined?pane.scope:parentId;
                 if(!dedicatedOutline||target){add(target);return;}
@@ -2238,11 +2295,14 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               }}
               onEdit={(id) => {
                 views.setActivePane(pane.id);
-                if (id) focus(id);
+                const target=id&&idx.byId.get(id);
+                if(id&&(isPage(target)||isPageBody(target))){
+                  views.navigate(pane.id,pageScope(idx,id));setEditing(null);
+                }else if (id) focus(id);
                 else setEditing(null);
               }}
               onZoom={(id) => {
-                views.setActivePane(pane.id);if(dedicatedOutline)setOutlineScopes(value=>({...value,[tab]:id}));else views.navigate(pane.id,id);setEditing(null);
+                views.setActivePane(pane.id);if(dedicatedOutline)setOutlineScopes(value=>({...value,[tab]:id}));else views.navigate(pane.id,pageScope(idx,id));setEditing(null);
               }}
               onMindmap={(id)=>{setViewOutlines(value=>({...value,mindmap:false}));setMindmapTarget(id);setTab('mindmap');setEditing(null);}}
               onOpenPane={openPane}
@@ -2273,7 +2333,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               setNotice={setNotice}
             />}
               <ConnectionPanel id={pane.scope||(views.activePane===pane.id?editing:null)}/>
-            </section>{tab==='notes'&&i<views.panes.length-1&&<PaneDivider onResize={delta=>views.resize(pane.id,views.panes[i+1].id,delta)}/>}</React.Fragment>)}
+            </section>{tab==='notes'&&i<views.panes.length-1&&<PaneDivider onResize={delta=>views.resize(pane.id,views.panes[i+1].id,delta)}/>}</React.Fragment>;})}
             </div>}
             {selected&&<SelectionFormatting editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style=>command('dividerStyle:'+style,selected.id,0,0)} onDividerColor={color=>command('dividerColor:'+color,selected.id,0,0)}/>}
           </>
@@ -2678,6 +2738,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           <button className="menu-history" aria-label="Undo last change" disabled={!history.current.undo.length||disabled} onClick={()=>{setViewMenu(false);undo();}}><Icon name="undo" size={16}/><span>Undo</span></button>
           <button className="menu-history" aria-label="Redo last change" disabled={!history.current.redo.length||disabled} onClick={()=>{setViewMenu(false);undo(true);}}><Icon name="redo" size={16}/><span>Redo</span></button>
           {dedicatedKind&&<button className="menu-outline-toggle" onClick={()=>{setViewMenu(false);void toggleOutlineView();}}><Icon name="notes" size={16}/><span>{dedicatedOutline?'Back to the page view':'Show as outline'}</span></button>}
+          {tab==='notes'&&<button type="button" disabled={disabled} onClick={()=>{setViewMenu(false);createPage(views.activePane,scope);}}>
+            <Icon name="notes" size={16}/><span>New page</span></button>}
           <button disabled={!research.state} onClick={()=>{setViewMenu(false);setResearchTarget('');}}>AI drafts</button>
           <button disabled={disabled} onClick={() => editorPrefs("showCompleted", !showCompleted)}><Icon name="check" size={16} /><span>{showCompleted ? "Hide completed" : "Show completed"}</span></button>
           {[false, true].map(collapsed => <button key={String(collapsed)} disabled={disabled} onClick={() => { mutate(ns => { const ids = new Set(rows(ns, scope, true).map((row: any) => row.bullet.id)); return ns.map(n => ids.has(n.id) ? { ...n, collapsed } : n); }); setViewMenu(false); }}><Icon name={collapsed ? "collapse" : "expand"} size={16} /><span>{collapsed ? "Collapse all" : "Expand all"}</span></button>)}

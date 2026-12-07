@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import {chromium} from '@playwright/test';
+
+const url = process.env.PAGES_TEST_URL || 'http://127.0.0.1:5412';
+if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url)) throw Error('Use a local test app.');
+
+const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_PATH, args:['--no-sandbox']});
+try {
+  for (const mobile of [false,true]) {
+    const page = await browser.newPage({isMobile:mobile, hasTouch:mobile, viewport:mobile?{width:390,height:844}:{width:1280,height:900}});
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(url+'/#app');
+    await page.getByRole('button',{name:'New page',exact:true}).click();
+    const title = page.getByRole('textbox',{name:'Page title'});
+    const body = page.getByRole('textbox',{name:'Page content'});
+    await title.fill('An ordinary page');
+    await title.press('Enter');
+    await body.press('ControlOrMeta+b');
+    await body.pressSequentially('A full document');
+    await body.press('ControlOrMeta+b');
+    await body.press('Enter');
+    await body.pressSequentially('Separate paragraph');
+    assert.equal(await body.locator('p').count(),2);
+    assert.equal(await body.locator('strong').textContent(),'A full document');
+    await page.getByRole('combobox',{name:'Paragraph style'}).selectOption('2');
+    await body.locator('h2').getByText('Separate paragraph').waitFor();
+    await body.press('End');
+    await body.press('Enter');
+    await body.press('/');
+    const insert = page.locator('details[open]').filter({has:page.getByText('Import Markdown',{exact:true})});
+    await insert.waitFor();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button',{name:'Import Markdown',exact:true}).click();
+    await (await chooser).setFiles({name:'draft.md',mimeType:'text/markdown',buffer:Buffer.from('- [ ] Keep this\n\n| A | B |\n| - | - |\n| c | d |')});
+    await body.locator('table').waitFor();
+    await body.locator('input[type=checkbox]').check();
+    await page.getByRole('button',{name:'Undo page edit'}).click();
+    await page.getByRole('button',{name:'Redo page edit'}).click();
+    await body.locator('input[type=checkbox]:checked').waitFor();
+    await page.getByLabel('Insert',{exact:true}).click();
+    const imageChooser = page.waitForEvent('filechooser');
+    await page.getByRole('button',{name:'Attach image',exact:true}).click();
+    await (await imageChooser).setFiles({name:'Page image.png',mimeType:'image/png',buffer:Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64')});
+    await page.getByRole('button',{name:'View full image Page image.png'}).waitFor();
+    await page.locator('.breadcrumbs').getByRole('button',{name:'My notes',exact:true}).click();
+    const pageRow = page.locator('.outline-row').filter({hasText:'An ordinary page'});
+    await pageRow.getByRole('button',{name:'Open page',exact:true}).click();
+    await body.locator('table').waitFor();
+    await page.waitForTimeout(450);
+    await page.reload();
+    await title.or(pageRow).first().waitFor();
+    if (!await title.isVisible()) await pageRow.getByRole('button',{name:'Open page',exact:true}).click();
+    await body.locator('h2').getByText('Separate paragraph').waitFor();
+    await body.locator('input[type=checkbox]:checked').waitFor();
+    await page.getByRole('button',{name:'View full image Page image.png'}).waitFor();
+    assert.equal(await title.inputValue(),'An ordinary page');
+    await page.locator('.breadcrumbs').getByRole('button',{name:'My notes',exact:true}).click();
+    if (!await page.getByPlaceholder('Search notes').isVisible()) await page.getByRole('button',{name:'Open search',exact:true}).click();
+    const search = page.getByPlaceholder('Search notes');
+    await search.fill('Separate paragraph');
+    await search.press('Enter');
+    await pageRow.getByRole('button',{name:'Open page',exact:true}).click();
+    assert.equal(await title.inputValue(),'An ordinary page');
+    assert.deepEqual(errors,[]);
+    console.log(mobile ? 'Mobile Pages passed' : 'Desktop Pages passed');
+    await page.close();
+  }
+} finally { await browser.close(); }

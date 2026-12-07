@@ -1,3 +1,4 @@
+import {isPage,isPageBody} from './pages.mjs';
 import {YoutubeLesson,YoutubeLessonPlayer} from './YoutubeLesson';
 import {youtubeRef} from './youtube.mjs';
 import {kindFromTags} from './lookup-sources.mjs';
@@ -80,6 +81,7 @@ type Props = {
   onTask: (id: string) => void;
   onMenu: (id: string, anchor?: HTMLElement, selectedIds?: string[]) => void;
   onAdd?: (parentId?: string | null) => void;
+  onCreatePage?: (parentId: string | null) => void;
   onDeleteNodes?: (ids: string[]) => void;
   setNotice?: (msg: string) => void;
 };
@@ -150,7 +152,7 @@ function OutlineCanvas(p:Props){
             if (row.depth <= completion.depth) completion.depth = -1;
             const hidden = !p.showCompleted && !/(?:^|\s)is:complete(?:\s|$)/i.test(p.search) && (row.bullet.taskState === "DONE" || completion.depth >= 0);
             if (hidden && completion.depth < 0) completion.depth = row.depth;
-            return (showTraits||!lessonTraits.has(row.bullet.id))&&!hiddenSuperTraits.has(row.bullet.id)&&!p.excludedIds?.has(row.bullet.id)&&(!hidden || row.bullet.id === p.editing);
+            return (!!p.search || !isPageBody(row.bullet) || !isPage(idx.byId.get(row.bullet.parentId))) && (showTraits||!lessonTraits.has(row.bullet.id))&&!hiddenSuperTraits.has(row.bullet.id)&&!p.excludedIds?.has(row.bullet.id)&&(!hidden || row.bullet.id === p.editing);
           });
         const query = p.search.trim().toLowerCase();
         if (!query) return available;
@@ -163,7 +165,8 @@ function OutlineCanvas(p:Props){
             current = idx.byId.get(current.parentId);
           }
         }
-        return available.filter((row: any) => keep.has(row.bullet.id));
+        return available.filter((row: any) => keep.has(row.bullet.id) &&
+          (!isPageBody(row.bullet) || row.bullet.parentId===p.scope || !isPage(idx.byId.get(row.bullet.parentId))));
       },
       [idx, p.scope, p.search, p.showCompleted, p.editing,matches,p.rootIds,p.excludedIds,hiddenSuperTraits,lessonTraits,showTraits],
     );
@@ -835,7 +838,7 @@ function OutlineCanvas(p:Props){
         {visible.map((r: any) => {
           const n = r.bullet as Node,
             ts = n.codeLanguage ? null : bulletTagStyle(n.text, tagSettings),
-            childCount = (idx.children.get(n.id) || []).length,
+            childCount = (idx.children.get(n.id) || []).filter((child:Node)=>!isPageBody(child)).length,
             selected = n.id === p.editing,
             drop = drag?.active && drag.target === n.id && drag.id !== n.id;
           return (
@@ -952,8 +955,8 @@ function OutlineCanvas(p:Props){
               <button
                 className={`bullet-dot-btn ${n.listType === "ORDERED" ? "is-numbered" : ""} ${childCount > 0 ? "has-children" : "no-children"} ${childCount > 0 && n.collapsed ? "is-collapsed outer-slate" : "is-expanded"}`}
                 data-bullet-color={bulletColorOf(n.bulletColor)}
-                aria-label="Zoom into bullet"
-                title="Click to zoom; drag to move"
+                aria-label={isPage(n)||isPageBody(n)?"Open page":"Zoom into bullet"}
+                title={isPage(n)||isPageBody(n)?"Open page":"Click to zoom; drag to move"}
                 disabled={p.disabled}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -978,7 +981,7 @@ function OutlineCanvas(p:Props){
                   });
                 }}
               >
-                {n.listType === "ORDERED" ? <span className="list-marker">{`${ordinals.get(n.id)}. `}</span> : ts?.question ? <span className={`tag-glyph tag-glyph-question ${ts.question === "answered" ? "is-answered" : ""}`} aria-hidden="true">{ts.question === "answered" ? "✓" : "?"}</span> : ts?.icon ? <span className="tag-glyph" aria-hidden="true">{ts.icon}</span> : <svg className="bullet-glyph" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                {isPage(n)||isPageBody(n)?<Icon name="notes" size={14}/> : n.listType === "ORDERED" ? <span className="list-marker">{`${ordinals.get(n.id)}. `}</span> : ts?.question ? <span className={`tag-glyph tag-glyph-question ${ts.question === "answered" ? "is-answered" : ""}`} aria-hidden="true">{ts.question === "answered" ? "✓" : "?"}</span> : ts?.icon ? <span className="tag-glyph" aria-hidden="true">{ts.icon}</span> : <svg className="bullet-glyph" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
                   <circle className="bullet-outer-circle" cx="10" cy="10" r="7.5" fill="none" />
                   <circle className="bullet-inner-dot" cx="10" cy="10" r="3" />
                 </svg>}
@@ -1157,6 +1160,8 @@ function OutlineCanvas(p:Props){
             >
               <span className="zoomed-plus-icon">+</span>{lessonHref&&!rs.length&&<span>Add a note</span>}
             </button>
+            {p.onCreatePage&&!p.disabled&&!p.search&&!lessonHref&&<button type="button" className="outline-new-page"
+              onClick={event=>{event.stopPropagation();p.onCreatePage?.(p.scope);}}><Icon name="notes" size={14}/>New page</button>}
             {scopedNode&&<div className="note-corner-tools"><CitationTools compact key={"sources-"+scopedNode.id} id={scopedNode.id}/><NoteHistory compact key={"history-"+scopedNode.id} id={scopedNode.id}/></div>}
           </div>
         )}
