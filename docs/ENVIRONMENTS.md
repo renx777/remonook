@@ -2,6 +2,30 @@
 
 ## Current state
 
+### Pages and passage-linked flashcards on web staging — 7 December 2026
+
+Web staging serves `feature/pages-editor` at
+`f917cde829936b1ed710be6c87b3b6445257baa9`, release marker `2026-11-14.1`.
+An earlier Pages-only build from `0e49ea4d6b48ed30822c5b182da09c017ef90798`
+was used to verify writing, attachments, Markdown import, undo, search, reload
+and scrolling through a 100-paragraph page.
+
+Selecting a passage in Pages now creates an ordinary Study Desk flashcard.
+Open source returns to the quoted text using surrounding context. If the
+quotation has changed or cannot be found, the page opens with an explanation.
+The source link survives full backups and portable imports that include the
+source page.
+
+All 998 application tests passed. Hosted desktop and mobile browser checks
+verified the page and flashcard workflow. The two-device merge regression uses
+isolated CRDT fixtures. The broader signed-in staging check was still running
+when this release was recorded.
+
+[PR #176](https://github.com/renx777/remonook/pull/176) ·
+[CI](https://github.com/renx777/remonook/actions/runs/47816826444) ·
+[Pages-only staging](https://github.com/renx777/remonook/actions/runs/47815635401) ·
+[Pages and flashcards staging](https://github.com/renx777/remonook/actions/runs/47817058970).
+
 ### Gzipped sync pages to devices on staging — 6 December 2026
 
 The staging sync server and web staging run `main` at `201ed6b`.
