@@ -129,3 +129,32 @@
 @media (pointer: coarse), (max-width: 600px) {
   .document-page-toolbar :is(button,select,summary) { min-height: 44px; min-width: 44px; }
 }
+
+.page-card-form {
+  display: grid;
+  gap: .7rem;
+  padding: .9rem;
+  margin-block-end: 1rem;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: .9rem;
+}
+.page-card-form label { display: grid; gap: .3rem; }
+.page-card-form input { width: 100%; min-height: 38px; }
+.page-card-form blockquote {
+  margin: .35rem 0 0;
+  padding-inline-start: .7rem;
+  border-inline-start: 2px solid var(--line);
+  color: var(--muted);
+  max-height: 8rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.page-card-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+.page-source-highlight {
+  background: color-mix(in srgb, var(--accent) 26%, var(--bg));
+  box-shadow: inset 0 -2px var(--accent);
+}
+.page-source-notice { color: var(--muted); font-size: .86rem; }

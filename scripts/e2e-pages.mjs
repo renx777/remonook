@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 
 const url = process.env.PAGES_TEST_URL || 'http://127.0.0.1:5412';
-if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url)) throw Error('Use a local test app.');
+if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url) && url!=='https://staging.remonook.com')
+  throw Error('Use a local test app or web staging.');
 
 const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_PATH, args:['--no-sandbox']});
 try {
@@ -63,6 +64,46 @@ try {
     await search.press('Enter');
     await pageRow.getByRole('button',{name:'Open page',exact:true}).click();
     assert.equal(await title.inputValue(),'An ordinary page');
+    if (process.env.PAGES_TEST_FLASHCARDS==='true') {
+      await body.locator('h2').evaluate(element=>{
+        const selection=window.getSelection();
+        const range=document.createRange();
+        range.selectNodeContents(element);
+        element.closest('[contenteditable]')?.focus();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      });
+      await page.getByRole('button',{name:'Create flashcard from selection'}).click();
+      const form = page.getByRole('form',{name:'Create flashcard'});
+      await form.getByLabel('Question').fill('What did the heading say?');
+      await form.getByText('Separate paragraph',{exact:true}).waitFor();
+      await form.getByRole('button',{name:'Add flashcard'}).click();
+      await page.getByText('Flashcard added to Study Desk.',{exact:true}).waitFor();
+      await body.press('ControlOrMeta+Home');
+      await body.pressSequentially('New context. ');
+      if(mobile)await page.getByRole('button',{name:'Open navigation'}).click();
+      const sidebar = mobile ? page.getByRole('dialog',{name:'Navigation'}) : page.locator('.outline-sidebar');
+      await sidebar.getByRole('button',{name:/^Study Desk(?: |$)/}).click();
+      await page.getByRole('button',{name:'Open All flashcards notebook'}).click();
+      await page.getByText('What did the heading say?',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Show answer',exact:true}).click();
+      await page.getByText('Separate paragraph',{exact:true}).waitFor();
+      await page.getByRole('button',{name:'Open source',exact:true}).click();
+      await body.locator('.page-source-highlight').getByText('Separate paragraph',{exact:true}).waitFor();
+      assert.equal(await title.inputValue(),'An ordinary page');
+    }
+    if (process.env.PAGES_TEST_LONG==='true') {
+      await body.press('ControlOrMeta+End');
+      await page.getByLabel('Insert',{exact:true}).click();
+      const longFile = page.waitForEvent('filechooser');
+      await page.getByRole('button',{name:'Import Markdown',exact:true}).click();
+      await (await longFile).setFiles({name:'long.md',mimeType:'text/markdown',
+        buffer:Buffer.from(Array.from({length:100},(_,index)=>'Writing sample paragraph '+(index+1)).join('\n\n'))});
+      const last=body.getByText('Writing sample paragraph 100',{exact:true});
+      await last.scrollIntoViewIfNeeded();
+      assert.ok(await page.getByRole('region',{name:'Page',exact:true}).evaluate(el=>el.scrollTop>0&&el.scrollWidth<=el.clientWidth+1));
+      await page.getByRole('toolbar',{name:'Page formatting'}).waitFor();
+    }
     assert.deepEqual(errors,[]);
     console.log(mobile ? 'Mobile Pages passed' : 'Desktop Pages passed');
     await page.close();

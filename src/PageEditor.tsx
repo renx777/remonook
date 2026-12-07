@@ -6,9 +6,13 @@ import {Markdown} from '@tiptap/markdown';
 import Image from '@tiptap/extension-image';
 import {TaskList, TaskItem} from '@tiptap/extension-list';
 import {TableKit} from '@tiptap/extension-table';
-import {Bold, Italic, Underline, List, ListOrdered, ListTodo, Link2, Plus, Redo2, Undo2} from 'lucide-react';
+import {Bold, Italic, Underline, List, ListOrdered, ListTodo, Link2, Plus, Redo2, Undo2, BookOpen} from 'lucide-react';
 import {download, type Node} from './data';
 import {safeLink} from './media.mjs';
+import {findPagePassage, pagePassage, MAX_PAGE_PASSAGE} from './page-passages.mjs';
+import {PagePassageDecoration, pagePassageKey, pageRange, pageText} from './page-passage-decoration';
+
+type Passage = NonNullable<ReturnType<typeof pagePassage>>;
 
 const LinkedImage = Image.extend({
   addAttributes() {
@@ -32,6 +36,9 @@ type Props = {
   onTitle: (title: string) => void;
   onBody: (markdown: string) => void;
   onImages: (files: File[]) => void;
+  onFlashcard: (id: string, question: string, passage: Passage) => Promise<void>;
+  sourcePassage?: Passage;
+  onSourceOpened: () => void;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: (redo: boolean) => void;
@@ -53,6 +60,9 @@ export default function PageEditor(props: Props) {
   const [error, setError] = useState('');
   const [link, setLink] = useState<string|null>(null);
   const linkSelection = useRef<{from:number;to:number}|null>(null);
+  const [card, setCard] = useState<{id:string; question:string; passage:Passage}|null>(null);
+  const [savingCard, setSavingCard] = useState(false);
+  const [sourceNotice, setSourceNotice] = useState('');
 
   useLayoutEffect(() => {
     if (!host.current) return;
@@ -65,6 +75,7 @@ export default function PageEditor(props: Props) {
         TaskItem.configure({nested: true}),
         TableKit,
         LinkedImage,
+        PagePassageDecoration,
       ],
       content: latest.current.body.text,
       contentType: 'markdown',
@@ -127,6 +138,49 @@ export default function PageEditor(props: Props) {
       editor.commands.setTextSelection({from: Math.min(from, end), to: Math.min(to, end)});
     }
   }, [editor, body.text]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !props.sourcePassage) return;
+    const doc = editor.state.doc;
+    const match = findPagePassage(pageText(doc), props.sourcePassage);
+    if (match) {
+      editor.view.dispatch(editor.state.tr.setMeta(pagePassageKey, pageRange(doc, match.start, match.end)));
+      setSourceNotice('');
+      editor.view.dom.querySelector('.page-source-highlight')?.scrollIntoView({block: 'center'});
+    } else {
+      setSourceNotice('The original passage has changed or cannot be located in this page.');
+      editor.view.dispatch(editor.state.tr.setMeta(pagePassageKey, null));
+    }
+    latest.current.onSourceOpened();
+  }, [editor, props.sourcePassage]);
+
+  const startCard = () => {
+    if (!editor || disabled) return;
+    const {doc, selection} = editor.state;
+    const passage = pagePassage(pageText(doc), pageText(doc, selection.from).length, pageText(doc, selection.to).length);
+    if (!passage) return;
+    if (passage.exact.length > MAX_PAGE_PASSAGE) {
+      setError('Select up to 4,000 characters for the answer.');
+      return;
+    }
+    setLink(null);
+    setError('');
+    setCard({id: crypto.randomUUID(), question: '', passage});
+  };
+  const createCard = async (event: FormEvent) => {
+    event.preventDefault();
+    if (disabled || !card?.question.trim() || savingCard) return;
+    setError('');
+    setSavingCard(true);
+    try {
+      await props.onFlashcard(card.id, card.question, card.passage);
+      setCard(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The flashcard could not be saved.');
+    } finally {
+      setSavingCard(false);
+    }
+  };
 
   const importMarkdown = async (file?: File) => {
     if (!file || !editor || disabled) return;
@@ -204,9 +258,12 @@ export default function PageEditor(props: Props) {
         {action('Link', <Link2 size={16}/>, () => {
           if (!editor) return;
           linkSelection.current = {from: editor.state.selection.from, to: editor.state.selection.to};
+          setCard(null);
           setLink(editor.getAttributes('link').href || '');
           setError('');
         })}
+        {editor&&!editor.state.selection.empty&&!card&&
+          action('Create flashcard from selection', <BookOpen size={16}/>, startCard)}
         <details ref={insert} className="page-popover" onKeyDown={event => {
           if(event.key==='Escape'&&insert.current?.open){
             event.preventDefault();event.stopPropagation();insert.current.open=false;editor?.commands.focus();
@@ -238,6 +295,16 @@ export default function PageEditor(props: Props) {
         <input type="url" autoFocus aria-label="Link address" placeholder="https://" value={link} onChange={e=>setLink(e.target.value)}/>
         <button type="submit">Apply</button><button type="button" onClick={()=>{setLink(null);setError('');editor?.commands.focus();}}>Cancel</button>
       </form>}
+      {card&&<form onSubmit={createCard} className="page-card-form" aria-label="Create flashcard">
+        <label>Question<input autoFocus maxLength={600} required value={card.question} disabled={savingCard}
+          onChange={event=>setCard({...card, question:event.target.value})}/></label>
+        <div><span>Answer</span><blockquote>{card.passage.exact}</blockquote></div>
+        <div className="page-card-actions">
+          <button type="button" disabled={savingCard} onClick={()=>{setCard(null);setError('');editor?.commands.focus();}}>Cancel</button>
+          <button className="primary" type="submit" disabled={disabled||savingCard||!card.question.trim()}>{savingCard?'Saving…':'Add flashcard'}</button>
+        </div>
+      </form>}
+      {sourceNotice&&<p className="page-source-notice" role="status">{sourceNotice}</p>}
       {error&&<p className="page-error" role="alert">{error}</p>}
       <div ref={host} data-empty={!body.text || undefined}/>
       {props.attachments}

@@ -184,7 +184,8 @@ import {
 import { OutlineView } from "./OutlineView";
 import { MediaContent } from './MediaContent';
 import { CitationTools } from './CitationTools';
-import { isPage, isPageBody, makePage, pageScope } from './pages.mjs';
+import { isPage, isPageBody, makePage, pageFlashcard, pageScope } from './pages.mjs';
+import { readPageCardSource } from './page-passages.mjs';
 import './page-editor.css';
 import { OutlinePopover, OutlineSidebar } from "./OutlineChrome";
 import { StudyDesk } from "./StudyDesk";
@@ -1217,6 +1218,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const outlineRows=useRef(new Map<string,readonly string[]>());
   const reportOutlineRows=(key:string,ids:readonly string[]|null)=>{if(ids)outlineRows.current.set(key,ids);else outlineRows.current.delete(key);};
   const newPageFocus = useRef<string|null>(null);
+  const [pageSource, setPageSource] = useState<ReturnType<typeof readPageCardSource>>(null);
   const createPage = (paneId: string, parentId: string|null) => {
     if (disabled || failed.current) return;
     try {
@@ -1959,6 +1961,15 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     else{setViewOutlines(value=>({...value,[destination]:true}));setOutlineScopes(value=>({...value,[destination]:id}));}
     setEditing(null);setSearch('');setDialog(null);
   };
+  const openStudySource = (id: string|null) => {
+    const source = id ? readPageCardSource(readCurrentNode(id)?.pageCardSource) : null;
+    if (source && isPage(readCurrentNode(source.pageId))) {
+      navigateTo(source.pageId);
+      setPageSource(source);
+    } else {
+      navigateTo(id);
+    }
+  };
   const theme = resolveWorkspaceTheme(ap.theme, systemDark);
   const style: React.CSSProperties = {
     "--reading-size": `${ap.size || 16}px`,
@@ -2254,6 +2265,16 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                 } catch(error) {showError(error);}
               }}
               onImages={files=>{void attachImages(page.id,files);}}
+              sourcePassage={pageSource&&pageSource.pageId===page.id&&views.activePane===pane.id?pageSource:undefined}
+              onSourceOpened={()=>setPageSource(null)}
+              onFlashcard={async(id,question,passage)=>{
+                await saveTraits(current=>{
+                  const nodes=current.tables.bullets as Node[];
+                  const next=pageFlashcard(nodes,snapshotIndex(nodes),page.id,id,question,passage) as Node[];
+                  return next===nodes?current:withNodes(current,next);
+                });
+                setNotice('Flashcard added to Study Desk.');
+              }}
               canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0}
               onUndo={undo}
               tools={<details className="page-popover"><summary>Details</summary><div className="page-popover-menu">
@@ -2411,7 +2432,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         ) : tab === "bookshelf" ? (
           <React.Suspense fallback={<section className="secondary-page" role="status">Loading bookshelf…</section>}><Bookshelf key={cloudUser?.uid||'guest'} user={cloudUser} doc={doc} disabled={disabled} onRead={openReader} onNotes={id=>navigateTo(id)} onSignIn={()=>accountAction()} onChange={async update=>{const current=docRef.current!,next=update(current);if(next!==current){commit(next,undefined,false);await flush();if(failed.current)throw Error('Book metadata could not be saved. The original remains on this device; try adding it again.');}}}/></React.Suspense>
         ) : tab === "study" ? (
-          <StudyDesk doc={doc} assets={assets} disabled={disabled} onChange={next => commit(next, undefined, false)} onLibraryChange={next=>commit(next)} onSaveFolder={saveFolderDesign} onSource={id => navigateTo(id || null)} onSaveDesign={saveDeckDesign} onSaveReactions={saveQuizReactions} onDuplicates={cloudUser?()=>setDuplicatesOpen(true):undefined} user={cloudUser} />
+          <StudyDesk doc={doc} assets={assets} disabled={disabled} onChange={next => commit(next, undefined, false)} onLibraryChange={next=>commit(next)} onSaveFolder={saveFolderDesign} onSource={id => openStudySource(id || null)} onSaveDesign={saveDeckDesign} onSaveReactions={saveQuizReactions} onDuplicates={cloudUser?()=>setDuplicatesOpen(true):undefined} user={cloudUser} />
         ) : tab === "canvas" && canvasEnabled ? (
           <React.Suspense fallback={<section role="status">Loading canvas…</section>}><CanvasStudio doc={doc} disabled={disabled||failed.current} onChange={update=>{if(disabled||failed.current)throw Error('Saving needs attention before editing this canvas.');const next=update(docRef.current!);validateCanvases(next.web.canvases);commit(next);}} onText={changeEditorContent} readCurrentNode={readCurrentNode} onUndo={undo} onOpenNote={id=>navigateAiResult(id)} assets={assets} onStoreImages={storeImages} open={canvasOpen} user={cloudUser}/></React.Suspense>
         ) : tab === "mindmap" ? (

@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {archive, empty, parseArchive, withNodes} from './.build/data.mjs';
-import {bullet} from '../src/domain.mjs';
+import {bullet, flashcardSources} from '../src/domain.mjs';
 import {snapshotIndex} from '../src/outline-snapshot.mjs';
-import {makePage, pageScope} from '../src/pages.mjs';
+import {makePage, pageScope, pageFlashcard} from '../src/pages.mjs';
 import {applyDocument, mergeUpdates, projectBuckets} from '../src/sync-buckets.mjs';
 import {instantiateNoteTemplate, saveNoteTemplate} from '../src/note-templates.mjs';
+import {pagePassage, findPagePassage, readPageCardSource} from '../src/page-passages.mjs';
 
 function fixture() {
   const existing = [bullet('shelf', {text: 'Projects'}), bullet('outline', {parentId: 'shelf', text: 'Outline'})];
@@ -55,4 +56,32 @@ test('Text-only page templates retain the Page type and body', () => {
   assert.equal(idx.byId.get(result.id).pageRole, 'page');
   assert.equal(idx.children.get(result.id)[0].pageRole, 'body');
   assert.equal(idx.children.get(result.id)[0].text, '# First\n\nA paragraph.\n\n# Last');
+});
+
+test('A page selection creates one study question and retains its source in backups', async () => {
+  const original=fixture();
+  const body=original.tables.bullets.find(row=>row.id==='body');
+  const start=body.text.indexOf('A paragraph.');
+  const passage=pagePassage(body.text,start,start+'A paragraph.'.length);
+  const created=pageFlashcard(original.tables.bullets,snapshotIndex(original.tables.bullets),'page','quiz','What was written?',passage);
+  const retry=pageFlashcard(created,snapshotIndex(created),'page','quiz','What was written?',passage);
+  assert.equal(retry,created);
+  const next=withNodes(original,created);
+  const {doc}=await parseArchive(await archive(next,new Map()));
+  const [card]=flashcardSources(doc.tables.bullets, doc.tables.decks);
+  assert.equal(card.id,'quiz');
+  assert.equal(card.answerRows[0].node.text,'A paragraph.');
+  const source=readPageCardSource(card.node.pageCardSource);
+  assert.equal(source.pageId,'page');
+  assert.equal(source.exact,'A paragraph.');
+});
+
+test('Page source passages follow edits and use context to resolve repeated text', () => {
+  const original='Notes about metals: Heat rises. Notes about gases: Heat rises. Continue here.';
+  const start=original.lastIndexOf('Heat rises.');
+  const anchor=pagePassage(original,start,start+'Heat rises.'.length);
+  const edited='Introduction. '+original;
+  assert.deepEqual(findPagePassage(edited,anchor),{start:start+14,end:start+25});
+  assert.equal(findPagePassage('Heat rises. Heat rises.',{exact:'Heat rises.',prefix:'',suffix:''}),null);
+  assert.equal(findPagePassage('Heat falls.',anchor),null);
 });
