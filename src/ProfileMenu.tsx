@@ -95,7 +95,7 @@ export function ProfileMenu({
             ) : (
               <>
                 {activeLocalWorkspace()
-                  ? <p className="profile-note">This is a device-only workspace. Your account and sync are in “My notes” (switch at the top of the sidebar).</p>
+                  ? <p className="profile-note">This is a device-only workspace. Your account and sync are in “Notes” (switch at the top of the sidebar).</p>
                   : <button className="profile-signin" onClick={act(onSignIn)}>Sign in or create account</button>}
                 <button onClick={act(() => onSettings("backups"))}><Icon name="download" size={16} />Backups</button>
                 <button onClick={act(() => onSettings("appearance"))}><Icon name="settings" size={16} />Settings</button>

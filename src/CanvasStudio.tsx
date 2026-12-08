@@ -1,3 +1,4 @@
+import {appleYoutubeFrame} from './apple-youtube';
 // Canvas: boards of cards (text, notes, images, links and videos, files, groups) joined by
 // connections, stored as JSON Canvas. Cards are edited where they sit, Obsidian-style: double-click
 // (or Enter) to type, a floating bar above the selection for colour, edit, zoom and remove, a
@@ -150,7 +151,7 @@ function VideoBody({ url }: { url: string }) {
     return (
       <iframe
         className="canvas-video nodrag nowheel"
-        src={src.href}
+        src={m.kind==="youtube"?appleYoutubeFrame(src.href)?.href||src.href:src.href}
         title={m.title}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture; fullscreen"
         allowFullScreen

@@ -2139,7 +2139,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                   }}
                 >
                   <Icon name="home" size={16} />
-                  My notes
+                  Notes
                 </button>
                 {visibleAncestors.map((n, i) => (
                   <React.Fragment key={n.id}>
@@ -2237,7 +2237,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         <React.Suspense fallback={<section className="secondary-page" role="status">Opening view…</section>}>
         {tab === "notes" || dedicatedOutline ? (
           <>
-            <section className="page-heading page-heading-hidden" aria-hidden="true"><h1>{current?.text||"My notes"}</h1><button className="primary" disabled={disabled} onClick={()=>add()}>Add bullet</button></section>
+            <section className="page-heading page-heading-hidden" aria-hidden="true"><h1>{current?.text||"Notes"}</h1><button className="primary" disabled={disabled} onClick={()=>add()}>Add bullet</button></section>
             {isTagQuery(search)&&!(superEnabled&&superRegistry(doc).byKey.has(tagKey(search.trim())))&&<TagHeader nodes={nodes} tag={search.trim()} settings={tagSettings} disabled={disabled} onEdit={setTagEditor} onFlashcards={ids=>{const set=new Set(ids);if(mutate(ns=>ns.map(n=>set.has(n.id)&&n.kind==='NOTE'?{...n,kind:'QUESTION'}:n)))setNotice(`Made ${ids.length} flashcard${ids.length===1?'':'s'}. Answers are the bullets under each question.`);}} onTag={tag=>{setSearch(tag);}} onClose={()=>setSearch('')}/>}
             {superEnabled&&isTagQuery(search)&&superRegistry(doc).byKey.has(tagKey(search.trim()))?<SupertagPage key={tagKey(search.trim())} tag={search.trim()} assets={assets} onConfigure={id=>setSuperEditor({id})} onOpen={id=>navigateTo(id)}/>:<div className={`notes-panes ${outlinePanes.length===1?'is-single':''}`} aria-label={tab==='notes'?'Notes outline':`${tab} outline`}>
             {outlinePanes.map((pane,i)=>{

@@ -14,7 +14,7 @@ export type CopyTarget = { key: string; name: string; storage: string; synced: b
 /** Workspaces a bullet can be copied to from the one that is open. */
 export function copyTargets(): CopyTarget[] {
   const active = activeLocalWorkspace(), uid = authenticatedUid(), out: CopyTarget[] = [];
-  if (active) out.push({ key: 'main', name: 'My notes', storage: uid ? 'remo-web-user-' + uid : 'remo-web', synced: !!uid });
+  if (active) out.push({ key: 'main', name: 'Notes', storage: uid ? 'remo-web-user-' + uid : 'remo-web', synced: !!uid });
   for (const w of localWorkspaces()) if (w.id !== active?.id) out.push({ key: w.id, name: w.name, storage: workspaceStorageName(w), synced: false });
   return out;
 }

@@ -95,7 +95,7 @@ function VideoCard({doc,node,onOpen,cover,reference,compact,ordinal}:ItemProps&{
     {playlist&&<small className="youtube-open-course">Open course <ArrowUpRight size={12}/></small>}
    </span>
   </button>
-  {compact&&!playlist&&!isWatchedStatus(status)&&ctx?.save&&<button type="button" className="youtube-watch-status" disabled={ctx.disabled||saving} onClick={()=>void markWatched()}>Mark watched</button>}
+  {!playlist&&!isWatchedStatus(status)&&ctx?.save&&<button type="button" className="youtube-watch-status" disabled={ctx.disabled||saving} onClick={()=>void markWatched()}>Mark watched</button>}
   {error&&<small role="alert">{error}</small>}
  </article>;
 }

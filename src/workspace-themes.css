@@ -130,3 +130,35 @@
 .app[data-theme="Catppuccin Latte"], .app[data-theme="Catppuccin Mocha"] { --card-radius: 16px; }
 .app .flashcard, .app .dash-widget { border-radius: var(--card-radius, 10px); }
 .app .cal2 .calendar-date-pill h1 { font-family: var(--title-font); }
+
+:is(.app, .theme-sample)[data-theme="Classic Light"] {
+  --bg: #fffefc;
+  --panel: #fffefc;
+  --sidebar: #f6f4f0;
+  --text: #2b2926;
+  --muted: #6b6862;
+  --writing: #2b6a8a;
+  --soft: #e6f0f5;
+  --hover: #efece7;
+  --line: #ebe8e2;
+  --planning: #2b6a8a;
+  --recall: #2b6a8a;
+  --archive: #2b6a8a;
+}
+
+:is(.app, .theme-sample)[data-theme="Classic Dark"] {
+  --bg: #141414;
+  --panel: #1a1a1a;
+  --sidebar: #2b2b2b;
+  --text: #dcdbdb;
+  --muted: #999999;
+  --writing: #71afd0;
+  --soft: #263a46;
+  --hover: #363636;
+  --line: #303030;
+  --planning: #71afd0;
+  --recall: #71afd0;
+  --archive: #71afd0;
+}
+
+.app:is([data-theme="Classic Light"],[data-theme="Classic Dark"]) .study-desk:not(.has-study-background) { background: var(--bg); }
