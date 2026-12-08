@@ -197,9 +197,16 @@ try {
    await settings.locator('input[value="Classic Dark"]').check();
    await page.locator('.app[data-theme="Classic Dark"]').waitFor();
    assert.equal(await page.locator('.app').evaluate(el=>getComputedStyle(el).getPropertyValue('--bg').trim()),'#141414');
+   const accent = () => page.locator('.app').evaluate(el=>getComputedStyle(el).getPropertyValue('--accent').trim());
+   assert.equal(await accent(),'#d2d2d2');
+   await settings.getByText('Violet',{exact:true}).click();
+   assert.equal(await accent(),'#b9a4ed');
    await settings.locator('input[value="Classic Light"]').check();
    await page.locator('.app[data-theme="Classic Light"]').waitFor();
    assert.equal(await page.locator('.app').evaluate(el=>getComputedStyle(el).getPropertyValue('--bg').trim()),'#fffefc');
+   assert.equal(await accent(),'#6250a4');
+   await settings.getByText('Theme default',{exact:true}).click();
+   assert.equal(await accent(),'#2b6a8a');
   }
   if(!mobile)await page.keyboard.press('Escape');
   const playlist=page.getByRole('navigation',{name:'Playlist lessons'});

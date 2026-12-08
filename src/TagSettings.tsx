@@ -1,15 +1,14 @@
 import {useMemo,useState} from 'react';
 import type {Node} from './data';
-import {tagIndex,tagKey,tagSettings as effective,TAG_COLORS,TAG_EFFECTS,EFFECT_LABELS,BUILTIN_TAGS} from './tags.mjs';
+import {tagIndex,tagKey,isTagQuery,tagSettings as effective,TAG_COLORS,TAG_EFFECTS,EFFECT_LABELS,BUILTIN_TAGS} from './tags.mjs';
 
 const ICONS=['💡','📌','⭐','🔥','📚','🎯','🧠','✅','❓','🏏','💼','🏠','✈️','💰','🎵','🧪'];
-const RENAME_PATTERN=/^#?[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*$/u;
 
 /** Settings for one tag: look, behaviour, and rename / merge / remove everywhere. */
 export function TagSettingsForm({nodes,tag,settings,disabled,onSave,onRename,onClose,onSupertag}:{nodes:Node[];tag:string;settings:Record<string,any>;disabled:boolean;onSave:(key:string,patch:Record<string,any>)=>void;onRename:(from:string,to:string|null)=>void;onClose:()=>void;onSupertag?:()=>void}){
   const key=tagKey(tag),idx=useMemo(()=>tagIndex(nodes),[nodes]),info=idx.get(key),own=settings[key]||{},eff=effective(key,settings),builtin=(BUILTIN_TAGS as Record<string,any>)[key];
   const [name,setName]=useState(info?.label||key),[confirmRemove,setConfirmRemove]=useState(false),[iconText,setIconText]=useState(own.icon||'');
-  const target=name.trim().replace(/^#/,''),targetKey=target.toLowerCase(),valid=RENAME_PATTERN.test(target),changedName=valid&&target!==(info?.label||key),merge=changedName&&targetKey!==key&&idx.has(targetKey),nested=targetKey.startsWith(key+'/');
+  const target=name.trim().replace(/^#/,''),targetKey=target.toLowerCase(),valid=isTagQuery('#'+target),changedName=valid&&target!==(info?.label||key),merge=changedName&&targetKey!==key&&idx.has(targetKey),nested=targetKey.startsWith(key+'/');
   const save=(patch:Record<string,any>)=>onSave(key,patch);
   return <div className="tag-settings">
     <form className="tag-settings-name" onSubmit={e=>{e.preventDefault();if(changedName&&!nested){onRename(key,target);onClose();}}}>

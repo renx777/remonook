@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { resolveWorkspaceTheme, workspaceThemes } from './workspace-themes';
+import { resolveWorkspaceTheme, workspaceThemes, workspaceAccents, resolveWorkspaceAccent } from './workspace-themes';
 
 const query = '(prefers-color-scheme: dark)';
 function subscribe(notify: () => void) {
@@ -27,5 +27,21 @@ export function WorkspaceThemePicker({ value, systemDark, disabled, onChange }: 
         <span className="theme-caption"><strong>{name}</strong><small>{mode}</small></span>
       </label>
     )}</div>
+  </fieldset>;
+}
+
+export function WorkspaceAccentPicker({ value, theme, disabled, onChange }: {
+  value?: string; theme: string; disabled: boolean; onChange: (value: string) => void;
+}) {
+  const options = [{id: 'theme', name: 'Theme default'}, ...workspaceAccents];
+  const selected = options.some(option => option.id === value) ? value : 'theme';
+  return <fieldset className="workspace-accent-picker" disabled={disabled}>
+    <legend>Accent color</legend>
+    <div className="accent-choices">{options.map(({id, name}) =>
+      <label key={id} className="accent-choice">
+        <input type="radio" name="workspace-accent" value={id} checked={selected === id} onChange={() => onChange(id)}/>
+        <span className="accent-swatch" aria-hidden="true" style={{backgroundColor: resolveWorkspaceAccent(id, theme)}}/>
+        <span>{name}</span>
+      </label>)}</div>
   </fieldset>;
 }

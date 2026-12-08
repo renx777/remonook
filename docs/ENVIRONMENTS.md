@@ -2,6 +2,26 @@
 
 ## Current state
 
+### Page typography and workspace accents on web staging — 9 December 2026
+
+Web staging serves `feature/pages-typography-accents` at
+`5184763fa608cc2cccba08b0c3d692f2b7e1026d`, release marker `2026-11-14.1`.
+
+Pages default to 18 px, with a workspace Page font size of 14–28 px. Paragraphs
+and list markers use the same size, and Page zoom still works independently.
+The highlight tool uses a line icon with a small color indicator. Standalone
+numeric references such as `#10` remain searchable text and are excluded from
+tag results. Classic Dark uses neutral controls by default. Appearance offers
+six optional workspace accents that adapt to light and dark themes.
+
+An initial build at `d22b9999fdf83c4a21e371363bec51ea1b292edf` shipped the
+typography and accent changes. The follow-up aligns tag search, note titles,
+and editor highlighting with the sidebar tag rules.
+
+[PR #178](https://github.com/renx777/remonook/pull/178) ·
+[CI](https://github.com/renx777/remonook/actions/runs/48138424205) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/48139934291).
+
 ### Page formatting, zoom and Classic themes on web staging — 8 December 2026
 
 Web staging serves `feature/pages-formatting-zoom` at
