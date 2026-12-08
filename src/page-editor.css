@@ -94,11 +94,12 @@
   outline: none;
   color: var(--text);
   font-family: var(--reading-font, sans-serif);
-  font-size: calc(var(--reading-size, 16px) * var(--page-zoom, 1));
+  font-size: calc(var(--page-font-size, 18px) * var(--page-zoom, 1));
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
-.page-prose p { margin: 0 0 .9em; }
+.page-prose p { margin: 0 0 .9em; font-size: inherit; line-height: inherit; }
+.page-prose ol > li::marker { font-size: inherit; }
 .page-prose :is(h1,h2,h3,h4,h5,h6) { margin-block: 1.55em .35em; line-height: 1.25; scroll-margin-block-start: 16px; }
 .page-prose > :first-child { margin-top: 0; }
 .page-prose a { color: var(--accent); }
@@ -137,7 +138,6 @@
 }
 .outline-add-row .outline-new-page:hover { color: var(--text); background: var(--soft); }
 @media (pointer: coarse), (max-width: 600px) {
-  .document-page .page-prose { font-size: calc(max(16px, var(--reading-size, 16px)) * var(--page-zoom, 1)); }
   .document-page-toolbar :is(button,select,summary) { min-height: 44px; min-width: 44px; }
 }
 

@@ -39,10 +39,20 @@ try {
       await page.getByRole('button',{name:'Yellow highlight',exact:true}).click();
       await body.locator('[data-remo-color="2463BB"]').getByText('A full document',{exact:true}).waitFor();
       await body.locator('[data-remo-highlight="FFE082"]').getByText('A full document',{exact:true}).waitFor();
-      const oldSize=await body.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+      const proseSize = () => body.locator('p').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+      assert.equal(await proseSize(),18);
+      const fontSize = page.getByRole('combobox',{name:'Page font size'});
+      await fontSize.selectOption('22');
+      assert.equal(await proseSize(),22);
+      await page.getByRole('button',{name:'Numbered list',exact:true}).click();
+      assert.deepEqual(await body.locator('ol > li').first().evaluate(el=>[
+        getComputedStyle(el,'::marker').fontSize, getComputedStyle(el.querySelector('p')).fontSize,
+      ]),['22px','22px']);
+      await page.getByRole('button',{name:'Numbered list',exact:true}).click();
+      const oldSize=await proseSize();
       const oldWidth=await body.evaluate(el=>el.clientWidth);
       await page.getByRole('button',{name:'Zoom in',exact:true}).click();
-      assert.ok(await body.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))>oldSize);
+      assert.ok(await proseSize()>oldSize);
       assert.equal(await body.evaluate(el=>el.clientWidth),oldWidth);
       await title.focus();
       assert.equal(await title.evaluate(el=>getComputedStyle(el).outlineStyle),'none');
@@ -92,6 +102,7 @@ try {
     if (process.env.PAGES_TEST_FORMATTING==='true') {
       await body.locator('[data-remo-color="2463BB"]').getByText('A full document',{exact:true}).waitFor();
       await body.locator('[data-remo-highlight="FFE082"]').getByText('A full document',{exact:true}).waitFor();
+      assert.equal(await page.getByRole('combobox',{name:'Page font size'}).inputValue(),'22');
       assert.equal(await page.getByRole('button',{name:'Reset page zoom'}).textContent(),'110%');
     }
 

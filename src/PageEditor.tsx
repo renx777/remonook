@@ -8,6 +8,7 @@ import {TaskList, TaskItem} from '@tiptap/extension-list';
 import {TableKit} from '@tiptap/extension-table';
 import {Bold, Italic, Underline, List, ListOrdered, ListTodo, Link2, Plus, Redo2, Undo2, BookOpen, Minus, Strikethrough, Code2, EyeOff, RemoveFormatting} from 'lucide-react';
 import {accountLocalKey, download, type Node} from './data';
+import {pageFontSizes} from './pages.mjs';
 import {FormattingPalette} from './FormattingPalette';
 import {RoughAnnotationPicker} from './RoughAnnotationPicker';
 import {pageFormatMarks} from './page-format-marks';
@@ -34,6 +35,8 @@ type Props = {
   body: Node;
   disabled: boolean;
   focusTitle: boolean;
+  fontSize: number;
+  onFontSize: (size: number) => void;
   onTitleFocused: () => void;
   readBody: () => string | undefined;
   onTitle: (title: string) => void;
@@ -236,7 +239,7 @@ export default function PageEditor(props: Props) {
     <button type="button" disabled={blocked} aria-label={label} title={label} aria-pressed={pressed}
       onMouseDown={event => event.preventDefault()} onClick={command}>{icon}</button>;
 
-  return <section className="document-page" aria-label="Page" style={{'--page-zoom': zoom / 100} as CSSProperties}>
+  return <section className="document-page" aria-label="Page" style={{'--page-zoom': zoom / 100, '--page-font-size': `${props.fontSize}px`} as CSSProperties}>
     <div className="document-page-sheet">
       <header className="document-page-heading">
         <input className="document-page-title" aria-label="Page title" ref={title}
@@ -268,6 +271,10 @@ export default function PageEditor(props: Props) {
           else editor?.chain().focus().setHeading({level: Number(value) as 1|2|3}).run();
         }}>
           <option value="paragraph">Paragraph</option><option value="1">Heading 1</option><option value="2">Heading 2</option><option value="3">Heading 3</option>
+        </select>
+        <select aria-label="Page font size" title="Page font size" value={props.fontSize} disabled={disabled}
+          onChange={event => props.onFontSize(Number(event.target.value))}>
+          {pageFontSizes.map(size => <option key={size} value={size}>{size} px</option>)}
         </select>
         {action('Bold', <Bold size={16}/>, () => editor?.chain().focus().toggleBold().run(), editor?.isActive('bold'))}
         {action('Italic', <Italic size={16}/>, () => editor?.chain().focus().toggleItalic().run(), editor?.isActive('italic'))}

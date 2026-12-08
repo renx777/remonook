@@ -4,7 +4,9 @@ import {noteLinks} from './relations.mjs';
    case-insensitive: the key is lower case, the label keeps the first spelling seen. */
 export const TAG_SOURCE = '#[\\p{L}\\p{N}_-]+(?:\\/[\\p{L}\\p{N}_-]+)*';
 export const tagPattern = () => new RegExp(`(?:^|(?<=\\s))(${TAG_SOURCE})`, 'gu');
-export const isTagQuery = q => new RegExp(`^${TAG_SOURCE}$`, 'u').test(q.trim());
+// Bare numbers usually label episodes, rankings or steps in prose.
+const isNumberReference = tag => /^#?\p{Nd}+$/u.test(tag);
+export const isTagQuery = q => new RegExp(`^${TAG_SOURCE}$`, 'u').test(q.trim()) && !isNumberReference(q.trim());
 export const tagKey = tag => tag.replace(/^#/, '').toLowerCase();
 /** True when `tag` is `query` or nested under it (#study matches #study/ml). */
 export const tagMatches = (tag, query) => { const t = tagKey(tag), q = tagKey(query); return t === q || t.startsWith(q + '/'); };
@@ -13,7 +15,7 @@ export const tagMatches = (tag, query) => { const t = tagKey(tag), q = tagKey(qu
 export function tagsInText(text) {
   if (!text || !text.includes('#')) return [];
   const links = noteLinks(text);
-  return [...text.matchAll(tagPattern())].filter(m => !links.some(l => m.index >= l.start && m.index < l.end))
+  return [...text.matchAll(tagPattern())].filter(m => !isNumberReference(m[0]) && !links.some(l => m.index >= l.start && m.index < l.end))
     .map(m => ({ raw: m[0], key: tagKey(m[0]), start: m.index, end: m.index + m[0].length }));
 }
 
@@ -99,7 +101,7 @@ export const systemTag = key => SYSTEM_BY_KEY.get(tagKey(key)) || null;
 export function tagMenu(idx, query, settings = registry, { system = true, limit = 8, supertags = /** @type {any[]} */([]) } = {}) {
   const q = tagKey(query || ''), items = new Map();
   for (const t of idx.values()) items.set(t.key, { key: t.key, label: t.label, count: t.count, lastUsed: t.lastUsed, kind: 'used' });
-  for (const [key, s] of Object.entries(settings || {})) if (s?.pinned) { const t = items.get(key); items.set(key, { ...(t || { label: key, count: 0, lastUsed: 0 }), key, kind: 'pinned', pinned: true }); }
+  for (const [key, s] of Object.entries(settings || {})) if (s?.pinned && !isNumberReference(key)) { const t = items.get(key); items.set(key, { ...(t || { label: key, count: 0, lastUsed: 0 }), key, kind: 'pinned', pinned: true }); }
   for(const t of supertags){const own=items.get(t.key);items.set(t.key,{label:t.key,count:0,lastUsed:0,...own,key:t.key,supertag:true,about:`${t.fieldCount} fields · ${t.description||'Reusable note structure'}`});}
   for (const t of SYSTEM_TAGS) {
     const own = items.get(t.key);

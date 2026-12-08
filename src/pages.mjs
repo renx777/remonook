@@ -1,6 +1,9 @@
 import {bullet, move, uuid} from './domain.mjs';
 import {readPageCardSource} from './page-passages.mjs';
 
+export const pageFontSizes = [14, 16, 18, 20, 22, 24, 26, 28];
+export const resolvePageFontSize = size => pageFontSizes.includes(size) ? size : 18;
+
 export const isPage = node => node?.pageRole === 'page';
 export const isPageBody = node => node?.pageRole === 'body';
 

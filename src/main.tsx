@@ -185,7 +185,7 @@ import {
 import { OutlineView } from "./OutlineView";
 import { MediaContent } from './MediaContent';
 import { CitationTools } from './CitationTools';
-import { isPage, isPageBody, makePage, pageFlashcard, pageScope } from './pages.mjs';
+import { isPage, isPageBody, makePage, pageFlashcard, pageScope, resolvePageFontSize } from './pages.mjs';
 import { readPageCardSource } from './page-passages.mjs';
 import './page-editor.css';
 import { OutlinePopover, OutlineSidebar } from "./OutlineChrome";
@@ -221,8 +221,8 @@ import "./mobile.css";
 import "./navigation-refinement.css";
 import "./design-tokens.css";
 import "./workspace-themes.css";
-import { WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
-import { resolveWorkspaceTheme } from "./workspace-themes";
+import { WorkspaceAccentPicker, WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
+import { resolveWorkspaceAccent, resolveWorkspaceTheme } from "./workspace-themes";
 import { MovieConnections, LookupConnections, AiKeyConnections } from "./MovieConnections";
 import { syncListProgress } from "./lookup-progress.mjs";
 const Bookmarks=React.lazy(()=>import('./Bookmarks').then(module=>({default:module.Bookmarks})));
@@ -1973,6 +1973,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   };
   const theme = resolveWorkspaceTheme(ap.theme, systemDark);
   const style: React.CSSProperties = {
+    "--workspace-accent": resolveWorkspaceAccent(ap.accent, theme),
     "--reading-size": `${ap.size || 16}px`,
     "--outline-line-height": `${(ap.size || 16) * 1.5}px`,
     "--reading-font":
@@ -2262,6 +2263,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               key={storageAccountKey()+':'+page.id}
               page={page} body={pageBody} disabled={disabled||failed.current} focusTitle={newPageFocus.current===page.id}
               onTitleFocused={()=>{if(newPageFocus.current===page.id)newPageFocus.current=null;}}
+              fontSize={resolvePageFontSize(ap.pageFontSize)}
+              onFontSize={size=>prefs("pageFontSize", size)}
               readBody={()=>readCurrentNode(pageBody.id)?.text}
               onTitle={text=>changeBulletContent(page.id,{text,formatting:''})}
               onBody={text=>{
@@ -2818,6 +2821,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
           {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Feel at home.</h3><p>Choose how your workspace looks and reads.</p></div><SystemTagToggle/>
           <WorkspaceThemePicker value={ap.theme} systemDark={systemDark} disabled={disabled} onChange={value => prefs("theme", value)} />
+          <WorkspaceAccentPicker value={ap.accent} theme={theme} disabled={disabled} onChange={value=>prefs("accent", value)} />
           <div className="settings-tabs">
             <label className="field-label">
               Font
