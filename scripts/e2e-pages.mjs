@@ -24,6 +24,39 @@ try {
     await body.pressSequentially('Separate paragraph');
     assert.equal(await body.locator('p').count(),2);
     assert.equal(await body.locator('strong').textContent(),'A full document');
+    if (process.env.PAGES_TEST_FORMATTING==='true') {
+      await body.locator('strong').evaluate(element=>{
+        element.closest('[contenteditable]')?.focus();
+        const range=document.createRange();
+        range.selectNodeContents(element);
+        const selection=window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      });
+      await page.getByLabel('Text color',{exact:true}).click();
+      await page.getByRole('button',{name:'Blue text',exact:true}).click();
+      await page.getByLabel('Highlight color',{exact:true}).click();
+      await page.getByRole('button',{name:'Yellow highlight',exact:true}).click();
+      await body.locator('[data-remo-color="2463BB"]').getByText('A full document',{exact:true}).waitFor();
+      await body.locator('[data-remo-highlight="FFE082"]').getByText('A full document',{exact:true}).waitFor();
+      const oldSize=await body.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+      const oldWidth=await body.evaluate(el=>el.clientWidth);
+      await page.getByRole('button',{name:'Zoom in',exact:true}).click();
+      assert.ok(await body.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))>oldSize);
+      assert.equal(await body.evaluate(el=>el.clientWidth),oldWidth);
+      await title.focus();
+      assert.equal(await title.evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+      await body.locator('p').last().evaluate(element=>{
+        element.closest('[contenteditable]')?.focus();
+        const range=document.createRange();
+        range.selectNodeContents(element);
+        range.collapse(false);
+        const selection=window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      });
+    }
+
     await page.getByRole('combobox',{name:'Paragraph style'}).selectOption('2');
     await body.locator('h2').getByText('Separate paragraph').waitFor();
     await body.press('End');
@@ -45,7 +78,7 @@ try {
     await (await imageChooser).setFiles({name:'Page image.png',mimeType:'image/png',buffer:Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64')});
     await page.getByRole('button',{name:'View full image Page image.png'}).waitFor();
-    await page.locator('.breadcrumbs').getByRole('button',{name:'My notes',exact:true}).click();
+    await page.locator('.breadcrumbs').getByRole('button',{name:/^(My )?Notes$/}).click();
     const pageRow = page.locator('.outline-row').filter({hasText:'An ordinary page'});
     await pageRow.getByRole('button',{name:'Open page',exact:true}).click();
     await body.locator('table').waitFor();
@@ -56,8 +89,14 @@ try {
     await body.locator('h2').getByText('Separate paragraph').waitFor();
     await body.locator('input[type=checkbox]:checked').waitFor();
     await page.getByRole('button',{name:'View full image Page image.png'}).waitFor();
+    if (process.env.PAGES_TEST_FORMATTING==='true') {
+      await body.locator('[data-remo-color="2463BB"]').getByText('A full document',{exact:true}).waitFor();
+      await body.locator('[data-remo-highlight="FFE082"]').getByText('A full document',{exact:true}).waitFor();
+      assert.equal(await page.getByRole('button',{name:'Reset page zoom'}).textContent(),'110%');
+    }
+
     assert.equal(await title.inputValue(),'An ordinary page');
-    await page.locator('.breadcrumbs').getByRole('button',{name:'My notes',exact:true}).click();
+    await page.locator('.breadcrumbs').getByRole('button',{name:/^(My )?Notes$/}).click();
     if (!await page.getByPlaceholder('Search notes').isVisible()) await page.getByRole('button',{name:'Open search',exact:true}).click();
     const search = page.getByPlaceholder('Search notes');
     await search.fill('Separate paragraph');

@@ -126,6 +126,7 @@ import { createRoot } from "react-dom/client";
 import type { Editor } from "@tiptap/core";
 import { parseClipboard, type ClipboardInput } from "./clipboard";
 import { SelectionFormatting } from "./SelectionFormatting";
+import { requestTextFormatting } from "./FloatingFormatbar";
 import { textColors } from "./color-palettes";
 import { prepareCoverImage, type DeckDesign } from "./deck-designs";
 import { configureMcq, configureMcqBranch, bulkMcqPlan, validateReactionGif } from "./mcq.mjs";
@@ -2195,6 +2196,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             {doc&&<ViewStats doc={doc} tab={tab} scope={scope} scopeTitle={String(current?.text||'').replace(/<[^>]*>/g,'').trim()} calendarDate={calendarDate} counts={notesFilterCounts} kinds={NOTE_FILTERS as any}/>}
             <button data-guide-help className="icon-button" aria-label="Show me how" title="Show me how" onClick={()=>{setViewMenu(false);setMenu(null);setDialog("help");}}><Icon name="help" size={17}/></button>
             <CloudDeviceSaveIndicator signal={deviceStatus} isPending={()=>!!cloudUser&&(dirty.current||persisted.current?.revision!==cloud.acknowledgedRevision)} cloudSignal={cloud.signal} connected={!!cloudUser} onOpen={()=>{setSettingsPanel('account');setDialog('settings');}}/>
+            {selected&&activeEditor&&!activeEditor.isDestroyed&&<button type="button" className="icon-button outline-format-trigger"
+              aria-label="Format selected text" title="Format selected text · Alt+F10"
+              onMouseDown={event=>event.preventDefault()}
+              onClick={()=>{if(activeEditor.state.selection.empty)setNotice('Select text in the bullet to format it.');else requestTextFormatting(activeEditor);}}>
+              <Icon name="bold" size={16}/>
+            </button>}
             <WorkspaceOverlaySurface store={overlayStore}>{({viewMenu})=><button className="icon-button" aria-label="Outline options" aria-expanded={viewMenu} title="Outline options" onClick={event => { viewAnchor.current = event.currentTarget; setViewMenu(value => !value); setMenu(null); }}><Icon name="more" /></button>}</WorkspaceOverlaySurface>
             {tab==='notes'&&views.panes.length>1&&<button className="icon-button" aria-label="Close pane" title="Close pane · Alt+W" onClick={()=>{views.close(views.activePane);setEditing(null);}}><Icon name="close" size={16}/></button>}
             {tab==='notes'&&<button className="icon-button" aria-label="New pane" title="New pane · Alt+R" onClick={()=>openPane()}><Icon name="pane" size={17}/></button>}
@@ -2356,7 +2363,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               <ConnectionPanel id={pane.scope||(views.activePane===pane.id?editing:null)}/>
             </section>{tab==='notes'&&i<views.panes.length-1&&<PaneDivider onResize={delta=>views.resize(pane.id,views.panes[i+1].id,delta)}/>}</React.Fragment>;})}
             </div>}
-            {selected&&<SelectionFormatting editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style=>command('dividerStyle:'+style,selected.id,0,0)} onDividerColor={color=>command('dividerColor:'+color,selected.id,0,0)}/>}
+            {selected&&<SelectionFormatting manual editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style=>command('dividerStyle:'+style,selected.id,0,0)} onDividerColor={color=>command('dividerColor:'+color,selected.id,0,0)}/>}
           </>
         ) : tab === "tasks" ? (
           <React.Suspense fallback={<section className="secondary-page" role="status">Opening Tasks…</section>}><TasksView key={storageAccountKey()} storageKey={accountLocalKey('tasks-google-list')} doc={doc} disabled={disabled||failed.current} canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0} onUndo={redo=>{undo(redo);setEditing(null);}} onOpen={id=>navigateTo(id)} onInbox={()=>{setEditing(null);setTab('inbox');}} onNew={()=>{
@@ -2412,7 +2419,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               onImages={(id,files)=>{void attachImages(id,files);}} onImageDrop={(id,input)=>{void attachImages(id,input);}} onRemoveMedia={removeMedia} onResizeMedia={resizeMedia} onOccludeMedia={setOcclusionImage}
               onVisibleRows={ids=>{if(ids)outlineRows.current.set('pinboard:'+views.activePane,ids);else outlineRows.current.delete('pinboard:'+views.activePane);}}
             />
-              {selected&&<SelectionFormatting editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)}/>}
+              {selected&&<SelectionFormatting manual editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)}/>}
             </>;}}
           /></React.Suspense>
         ) : tab === "dashboard" ? (
@@ -2519,7 +2526,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             onDeleteNodes={removeMultiple}
             setNotice={setNotice}
           />
-          {selected && <SelectionFormatting editor={activeEditor} disabled={disabled || unsupportedFormatting(selected)} blockStyle={selected.blockStyle || 'paragraph'} onBlock={type => command('block:' + type, selected.id, 0, 0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style => command('dividerStyle:' + style, selected.id, 0, 0)} onDividerColor={color => command('dividerColor:' + color, selected.id, 0, 0)} />}
+          {selected && <SelectionFormatting manual editor={activeEditor} disabled={disabled || unsupportedFormatting(selected)} blockStyle={selected.blockStyle || 'paragraph'} onBlock={type => command('block:' + type, selected.id, 0, 0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style => command('dividerStyle:' + style, selected.id, 0, 0)} onDividerColor={color => command('dividerColor:' + color, selected.id, 0, 0)} />}
           </>
         )}
         </React.Suspense>

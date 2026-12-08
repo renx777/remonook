@@ -1,13 +1,16 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import type {FormEvent, ReactNode} from 'react';
+import type {CSSProperties, FormEvent, ReactNode} from 'react';
 import {Editor} from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import {Markdown} from '@tiptap/markdown';
 import Image from '@tiptap/extension-image';
 import {TaskList, TaskItem} from '@tiptap/extension-list';
 import {TableKit} from '@tiptap/extension-table';
-import {Bold, Italic, Underline, List, ListOrdered, ListTodo, Link2, Plus, Redo2, Undo2, BookOpen} from 'lucide-react';
-import {download, type Node} from './data';
+import {Bold, Italic, Underline, List, ListOrdered, ListTodo, Link2, Plus, Redo2, Undo2, BookOpen, Minus, Strikethrough, Code2, EyeOff, RemoveFormatting} from 'lucide-react';
+import {accountLocalKey, download, type Node} from './data';
+import {FormattingPalette} from './FormattingPalette';
+import {RoughAnnotationPicker} from './RoughAnnotationPicker';
+import {pageFormatMarks} from './page-format-marks';
 import {safeLink} from './media.mjs';
 import {findPagePassage, pagePassage, MAX_PAGE_PASSAGE} from './page-passages.mjs';
 import {PagePassageDecoration, pagePassageKey, pageRange, pageText} from './page-passage-decoration';
@@ -63,6 +66,18 @@ export default function PageEditor(props: Props) {
   const [card, setCard] = useState<{id:string; question:string; passage:Passage}|null>(null);
   const [savingCard, setSavingCard] = useState(false);
   const [sourceNotice, setSourceNotice] = useState('');
+  const zoomKey = accountLocalKey('remo-page-zoom');
+  const [zoom, setZoom] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem(zoomKey));
+      return saved >= 80 && saved <= 160 ? saved : 100;
+    } catch { return 100; }
+  });
+  const changeZoom = (value: number) => {
+    const next = Math.max(80, Math.min(160, value));
+    setZoom(next);
+    try { localStorage.setItem(zoomKey, String(next)); } catch {}
+  };
 
   useLayoutEffect(() => {
     if (!host.current) return;
@@ -76,6 +91,7 @@ export default function PageEditor(props: Props) {
         TableKit,
         LinkedImage,
         PagePassageDecoration,
+        ...pageFormatMarks,
       ],
       content: latest.current.body.text,
       contentType: 'markdown',
@@ -220,7 +236,7 @@ export default function PageEditor(props: Props) {
     <button type="button" disabled={blocked} aria-label={label} title={label} aria-pressed={pressed}
       onMouseDown={event => event.preventDefault()} onClick={command}>{icon}</button>;
 
-  return <section className="document-page" aria-label="Page">
+  return <section className="document-page" aria-label="Page" style={{'--page-zoom': zoom / 100} as CSSProperties}>
     <div className="document-page-sheet">
       <header className="document-page-heading">
         <input className="document-page-title" aria-label="Page title" ref={title}
@@ -239,6 +255,11 @@ export default function PageEditor(props: Props) {
               }}>{item.text}</button>)}</div>
         </details>}
         {props.tools}
+        <div className="page-zoom" role="group" aria-label="Page zoom">
+          {action('Zoom out', <Minus size={15}/>, () => changeZoom(zoom - 10), undefined, zoom <= 80)}
+          {action('Reset page zoom', <span>{zoom}%</span>, () => changeZoom(100))}
+          {action('Zoom in', <Plus size={15}/>, () => changeZoom(zoom + 10), undefined, zoom >= 160)}
+        </div>
       </header>
       <div className="document-page-toolbar" role="toolbar" aria-label="Page formatting">
         <select aria-label="Paragraph style" value={heading} disabled={toolbarDisabled} onChange={event => {
@@ -251,6 +272,13 @@ export default function PageEditor(props: Props) {
         {action('Bold', <Bold size={16}/>, () => editor?.chain().focus().toggleBold().run(), editor?.isActive('bold'))}
         {action('Italic', <Italic size={16}/>, () => editor?.chain().focus().toggleItalic().run(), editor?.isActive('italic'))}
         {action('Underline', <Underline size={16}/>, () => editor?.chain().focus().toggleUnderline().run(), editor?.isActive('underline'))}
+        {action('Strikethrough', <Strikethrough size={16}/>, () => editor?.chain().focus().toggleStrike().run(), editor?.isActive('strike'))}
+        {action('Inline code', <Code2 size={16}/>, () => editor?.chain().focus().toggleCode().run(), editor?.isActive('code'))}
+        {action('Mask text', <EyeOff size={16}/>, () => editor?.chain().focus().toggleMark('remoMask').run(), editor?.isActive('remoMask'))}
+        <FormattingPalette editor={editor} disabled={toolbarDisabled} allowCaret/>
+        <FormattingPalette editor={editor} disabled={toolbarDisabled} mode="highlight" allowCaret/>
+        <RoughAnnotationPicker editor={editor} disabled={toolbarDisabled}/>
+        {action('Clear formatting', <RemoveFormatting size={16}/>, () => editor?.chain().focus().unsetAllMarks().run())}
         <span className="page-toolbar-separator" aria-hidden="true"/>
         {action('Bulleted list', <List size={16}/>, () => editor?.chain().focus().toggleBulletList().run(), editor?.isActive('bulletList'))}
         {action('Numbered list', <ListOrdered size={16}/>, () => editor?.chain().focus().toggleOrderedList().run(), editor?.isActive('orderedList'))}
