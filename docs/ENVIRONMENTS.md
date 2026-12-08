@@ -2,6 +2,27 @@
 
 ## Current state
 
+### Page formatting, zoom and Classic themes on web staging — 8 December 2026
+
+Web staging serves `feature/pages-formatting-zoom` at
+`e541a631bfaa029168ab64e5374d8f2e1f47b7a7`, release marker `2026-11-14.1`.
+This combines the Pages and YouTube staging branches with the current main
+line. Appearance includes Classic Light and Classic Dark again.
+
+Pages share the outline's text and highlight palettes and support
+strikethrough, inline code, masking, sketch annotations and formatting reset.
+Page zoom enlarges the writing inside the same column. Outline selection
+formatting opens on request. The Page title no longer displays a focus box.
+
+All 1,000 application tests passed. Hosted desktop and mobile smoke checks
+covered Page formatting and zoom through reload, flashcard source links,
+and the YouTube lesson flow. The broader signed-in staging sync check was
+still running when this release was recorded.
+
+[PR #177](https://github.com/renx777/remonook/pull/177) ·
+[CI](https://github.com/renx777/remonook/actions/runs/48131510216) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/48131571564).
+
 ### Pages and passage-linked flashcards on web staging — 7 December 2026
 
 Web staging serves `feature/pages-editor` at
