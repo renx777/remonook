@@ -1,3 +1,4 @@
+import {stripTags} from './tags.mjs';
 import {youtubeRef} from './youtube.mjs';
 import {isWatchedStatus} from './lookup-progress.mjs';
 import './youtube-course.css';
@@ -64,7 +65,7 @@ function VideoCard({doc,node,onOpen,cover,reference,compact,ordinal}:ItemProps&{
  const [error,setError]=useState('');
  const [saving,setSaving]=useState(false);
  const id=node.mirrorSourceId||node.id;
- const title=node.text.split('\n')[0].replace(/\s+#[\p{L}\p{N}_/-]+/gu,'').trim()||'Untitled';
+ const title=stripTags(node.text.split('\n')[0]).trim()||'Untitled';
  const playlist=!reference.video&&!!reference.list;
  const watched=noteTrait(doc,id,'Watched');
  const status=noteTrait(doc,id,'Status')||'To watch';
@@ -195,7 +196,7 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
  const onTrash=useCallback((nodeId:string,title:string)=>{if(!metadata?.trash||metadata.disabled)return;metadata.trash([nodeId]);setToast({id:Date.now(),text:`Moved “${title.slice(0,48)}” to Trash`,undo:!!metadata.undo});},[metadata?.trash,metadata?.disabled]);
  const items=nodes.slice(0,limit),props=(node:Node)=>({doc,node,assets,onOpen,childCount:(idx.children.get(node.id)||[]).filter((c:any)=>!isTraitsBlock(c)).length,traitKeys,links,cover:view.cover,source:view.source!=='children',onTrash:metadata?.trash&&!metadata.disabled?onTrash:undefined});
  const dateKeys:string[]=useMemo(()=>dateTraitKeys(doc,members.map(n=>n.mirrorSourceId||n.id),idx),[doc,members,idx]);
- const renderItems=(list:Node[])=>mode==='outline'?<div className="super-note-list">{list.map(n=><article key={n.id}><div className="super-note-title"><button onClick={()=>onOpen(n.id)}>{n.text.replace(/\s*#[\p{L}\p{N}_/-]+/gu,'')}</button><SuperEye id={n.id}/></div><SuperFields id={n.id} summary/>{doc.tables.bullets.filter(c=>c.parentId===n.id&&!isTraitsBlock(c)).map(c=><button className="super-child-link" key={c.id} onClick={()=>onOpen(c.id)}>• {c.text}</button>)}</article>)}</div>:mode==='board'?<Board doc={doc} parent={parent} view={view} available={available} items={list} assets={assets} onOpen={onOpen}/>
+ const renderItems=(list:Node[])=>mode==='outline'?<div className="super-note-list">{list.map(n=><article key={n.id}><div className="super-note-title"><button onClick={()=>onOpen(n.id)}>{stripTags(n.text).trim()}</button><SuperEye id={n.id}/></div><SuperFields id={n.id} summary/>{doc.tables.bullets.filter(c=>c.parentId===n.id&&!isTraitsBlock(c)).map(c=><button className="super-child-link" key={c.id} onClick={()=>onOpen(c.id)}>• {c.text}</button>)}</article>)}</div>:mode==='board'?<Board doc={doc} parent={parent} view={view} available={available} items={list} assets={assets} onOpen={onOpen}/>
   :mode==='calendar'?<TraitCalendar doc={doc} view={view} dateKeys={dateKeys} items={list} onOpen={onOpen}/>
   :mode==='table'?<div className="collection-table-scroll" role="region" aria-label="Comparison table" tabIndex={0}><table><caption className={links?undefined:'sr-only'}>{links?'Child notes and page previews. Prices are captured page data and may change.':'Items and their traits'}</caption><thead><tr><th scope="col">Item</th>{traitKeys.map(k=><th scope="col" key={k}>{k}</th>)}{links&&<><th scope="col">Website</th><th scope="col">Price</th><th scope="col">Availability</th></>}<th scope="col"><span className="sr-only">Open note</span></th></tr></thead><tbody>{list.map(node=><CollectionTableRow key={node.id} {...props(node)}/>)}</tbody>{available.length>0&&<Totals doc={doc} parent={parent} view={view} keys={traitKeys} items={list} links={links}/>}</table></div>
   :mode==='grid'&&available.length>0?<div className={'poster-grid'+(videoCollection||course?' youtube-video-grid':'')} style={{'--card':view.cardSize+'px','--ratio':String(view.ratio),'--fit':view.fit} as React.CSSProperties}>{list.map(node=>{

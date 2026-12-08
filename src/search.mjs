@@ -1,5 +1,6 @@
 import {localDate,validEventDate} from './calendar-events.mjs';
 import {noteLinks} from './relations.mjs';
+import {isTagQuery,tagsInText,tagMatches} from './tags.mjs';
 const DAY=86400000,stamp=d=>Date.parse(d+'T00:00:00Z'),iso=d=>new Date(d).toISOString().slice(0,10);
 export function dateRange(value,today=localDate()){
  const text=value.toLowerCase().trim(),t=stamp(today),d=new Date(t),y=d.getUTCFullYear(),m=d.getUTCMonth();
@@ -11,7 +12,7 @@ export function dateRange(value,today=localDate()){
  if(/^(this|next|last) year$/.test(text)){const year=y+(text.startsWith('next')?1:text.startsWith('last')?-1:0);return [`${year}-01-01`,`${year}-12-31`];}
  return null;
 }
-export function collectLabels(nodes,prefix='#'){const out=new Set();for(const n of nodes){if(n.codeLanguage)continue;const links=noteLinks(n.text);for(const m of n.text.matchAll(/(?:^|(?<=\s))([#@][\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*)/gu))if(m[0][0]===prefix&&!links.some(l=>m.index>=l.start&&m.index<l.end))out.add(m[0]);}return [...out].sort((a,b)=>a.localeCompare(b));}
+export function collectLabels(nodes,prefix='#'){const out=new Set();for(const n of nodes){if(n.codeLanguage)continue;if(prefix==='#'){for(const tag of tagsInText(n.text))out.add(tag.raw);continue;}const links=noteLinks(n.text);for(const m of n.text.matchAll(/(?:^|(?<=\s))([@][\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*)/gu))if(m[0][0]===prefix&&!links.some(l=>m.index>=l.start&&m.index<l.end))out.add(m[0]);}return [...out].sort((a,b)=>a.localeCompare(b));}
 export function searchMatcher(nodes,media=[],times={},now=Date.now(),metadata=(node)=>''){
  const idx=new Map(nodes.map(n=>[n.id,n])),images=new Set(media.map(m=>m.bulletId)),incoming=new Set(nodes.filter(n=>!n.codeLanguage&&!n.mirrorSourceId).flatMap(n=>noteLinks(n.text).map(l=>l.id))),today=localDate(new Date(now)),parents=new Set(nodes.map(n=>n.parentId)),dateCache=new Map();
  const dates=n=>{if(dateCache.has(n.id))return dateCache.get(n.id);const values=new Set([n.dueDate,n.journalDate,...(n.codeLanguage?[]:[...n.text.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)].map(m=>m[0]))].filter(validEventDate));let parent=n,seen=new Set();while(parent&&!seen.has(parent.id)){seen.add(parent.id);const d=parent.journalDate||/^journal-(\d{4}-\d{2}-\d{2})$/.exec(parent.id)?.[1];if(validEventDate(d))values.add(d);parent=idx.get(parent.parentId);}const result=[...values];dateCache.set(n.id,result);return result;};
@@ -25,7 +26,8 @@ export function searchMatcher(nodes,media=[],times={},now=Date.now(),metadata=(n
   if(field==='trait')return metadata(n).toLowerCase().includes(value);
   if(field==='text')return (n.formatting||'').toLowerCase().includes(value==='highlight'?'highlight':value);
   if(field==='highlight')return (n.formatting||'').toLowerCase().includes(value==='any'?'highlight':'highlight_'+value.replace('#',''));
-  if(/^[@#][\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*$/u.test(value)){if(n.codeLanguage)return false;return collectLabels([n],value[0]).some(tag=>{const t=tag.toLowerCase();return t===value||(value[0]==='#'&&t.startsWith(value+'/'));});}
+  if(isTagQuery(value))return !n.codeLanguage&&tagsInText(n.text).some(tag=>tagMatches(tag.raw,value));
+  if(/^@[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*$/u.test(value))return !n.codeLanguage&&collectLabels([n],'@').some(mention=>mention.toLowerCase()===value);
   if(field)return n.text.toLowerCase().includes(raw.toLowerCase());
   return n.text.toLowerCase().includes(value)||metadata(n).toLowerCase().includes(value);
  };

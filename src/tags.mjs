@@ -19,6 +19,11 @@ export function tagsInText(text) {
     .map(m => ({ raw: m[0], key: tagKey(m[0]), start: m.index, end: m.index + m[0].length }));
 }
 
+export function stripTags(text) {
+  for (const {start, end} of tagsInText(text).reverse()) text = text.slice(0, start) + text.slice(end);
+  return text;
+}
+
 /** Every tag with its count of tagged bullets (a parent counts bullets of its sub-tags too). */
 export function tagIndex(nodes) {
   const tags = new Map();
