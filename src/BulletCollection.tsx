@@ -1,3 +1,5 @@
+import {TierList} from './TierList';
+import {hasRankedItems,rankedRows} from './tier-list.mjs';
 import {stripTags} from './tags.mjs';
 import {youtubeRef} from './youtube.mjs';
 import {isWatchedStatus} from './lookup-progress.mjs';
@@ -27,9 +29,9 @@ import {newSmartCollectionItem,smartMembers,traitBulletIds,sourcePath,dateTraitK
 import {TIME_SORTS,searchCollection,traitImageRow,FILTER_OPS,setNoteTrait,itemLink,applyPreviewTraits,switchTraitTab,addTraitTab,renameTraitTab,deleteTraitTab,imageTraitNames,noteTraits,ratingOf,ratingText,setTraitValue,groupCollection,collectionTraitKeys,noteTrait,traitCover,alternateTraitCovers,isTraitsBlock,isUrl,traitView,setTraitView,arrangeCollection,shownTraits} from './traits-block.mjs';
 import type {Node,Workspace} from './data';
 import './bullet-collection.css';
-const VIEWS=[['outline','Outline',ListTree],['grid','Grid',LayoutGrid],['list','Compact list',List],['table','Table',Table2]] as const;// Board and Calendar layouts are held back from this release.
-export function BulletViewSwitch({value,onChange,disabled=false,compact=false}:{value:string;onChange:(view:string)=>void;disabled?:boolean;compact?:boolean}){
- return <div className={'bullet-view-switch'+(compact?' is-compact':'')} role="group" aria-label="Child bullet view">{VIEWS.map(([key,label,Icon])=><button type="button" key={key} aria-pressed={value===key} aria-label={label+' view'} title={label} disabled={disabled} onClick={()=>onChange(key)}><Icon size={compact?15:14}/>{!compact&&<span>{label}</span>}</button>)}</div>;
+const VIEWS=[['outline','Outline',ListTree],['grid','Grid',LayoutGrid],['list','Compact list',List],['table','Table',Table2],['tier','Tier list',Rows3]] as const;// Board and Calendar layouts are held back from this release.
+export function BulletViewSwitch({value,onChange,disabled=false,compact=false,showTier=false}:{value:string;onChange:(view:string)=>void;disabled?:boolean;compact?:boolean;showTier?:boolean}){
+ return <div className={'bullet-view-switch'+(compact?' is-compact':'')} role="group" aria-label="Child bullet view">{VIEWS.filter(([key])=>key!=='tier'||showTier||value==='tier').map(([key,label,Icon])=><button type="button" key={key} aria-pressed={value===key} aria-label={label+' view'} title={label} disabled={disabled} onClick={()=>onChange(key)}><Icon size={compact?15:14}/>{!compact&&<span>{label}</span>}</button>)}</div>;
 }
 function useItem(doc:Workspace,node:Node,assets:Map<string,Blob>,cover='auto'){
  const link=useMemo(()=>mediaLinks(node.text)[0]||null,[node.text]),url=link?.href||null;
@@ -130,6 +132,14 @@ const PosterCard=memo(function PosterCard({doc,node,assets,onOpen,traitKeys,cove
    {shown.map(([k,v])=><div key={k} className="poster-trait"><span>{k}</span>{isRating(doc,node,k)?<Stars doc={doc} node={node} k={k}/>:<strong>{v}</strong>}</div>)}</div>
  </article>;
 });
+const TierCard=memo(function TierCard({doc,node,assets,cover,onOpen}: Pick<ItemProps,'doc'|'node'|'assets'|'cover'|'onOpen'>) {
+ const item=useItem(doc,node,assets,cover);
+ const title=stripTags(item.title).trim()||item.title;
+ return <div ref={item.root} className="tier-card-wrap"><button type="button" className={`tier-card${item.image?' has-cover':''}`} aria-label={`Open note: ${title}`} onClick={()=>onOpen(node.id)}>
+  {item.image&&<span className="tier-cover"><PreviewImage src={item.image} title="" sizes="158px"/></span>}
+  <span className="tier-card-title"><EmojiText text={title}/></span>
+ </button></div>;
+});
 const CollectionCard=memo(function CollectionCard({doc,node,assets,onOpen,childCount,traitKeys,cover,source,onTrash}:ItemProps){
  const item=useItem(doc,node,assets,cover),[imageFailed,setImageFailed]=useState(false);useEffect(()=>setImageFailed(false),[item.image]);
  return <article ref={item.root} className={'collection-card'+(item.url||item.image?' has-cover':'')}>
@@ -191,9 +201,10 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
  const sourceUnavailable=view.source==='branch'&&(!idx.byId.has(view.sourceBranch)||traitBulletIds(doc.tables.bullets).has(idx.byId.get(view.sourceBranch)?.mirrorSourceId||view.sourceBranch));
  const links=useMemo(()=>!available.length||members.some(n=>mediaLinks(n.text).length>0),[members,available]);
  const loadMore=()=>setPaging(p=>({key:pageKey,limit:(p.key===pageKey?p.limit:24)+24}));
- const sentinel=useInfiniteLimit(nodes.length>limit,limit,loadMore);
+ const sentinel=useInfiniteLimit(mode!=='tier'&&nodes.length>limit,limit,loadMore);
  const [toast,setToast]=useState<Toast>(null);
  const onTrash=useCallback((nodeId:string,title:string)=>{if(!metadata?.trash||metadata.disabled)return;metadata.trash([nodeId]);setToast({id:Date.now(),text:`Moved “${title.slice(0,48)}” to Trash`,undo:!!metadata.undo});},[metadata?.trash,metadata?.disabled]);
+ const tierRows=useMemo(()=>mode==='tier'?rankedRows(doc,nodes,idx):[],[mode,doc,nodes,idx]);
  const items=nodes.slice(0,limit),props=(node:Node)=>({doc,node,assets,onOpen,childCount:(idx.children.get(node.id)||[]).filter((c:any)=>!isTraitsBlock(c)).length,traitKeys,links,cover:view.cover,source:view.source!=='children',onTrash:metadata?.trash&&!metadata.disabled?onTrash:undefined});
  const dateKeys:string[]=useMemo(()=>dateTraitKeys(doc,members.map(n=>n.mirrorSourceId||n.id),idx),[doc,members,idx]);
  const renderItems=(list:Node[])=>mode==='outline'?<div className="super-note-list">{list.map(n=><article key={n.id}><div className="super-note-title"><button onClick={()=>onOpen(n.id)}>{stripTags(n.text).trim()}</button><SuperEye id={n.id}/></div><SuperFields id={n.id} summary/>{doc.tables.bullets.filter(c=>c.parentId===n.id&&!isTraitsBlock(c)).map(c=><button className="super-child-link" key={c.id} onClick={()=>onOpen(c.id)}>• {c.text}</button>)}</article>)}</div>:mode==='board'?<Board doc={doc} parent={parent} view={view} available={available} items={list} assets={assets} onOpen={onOpen}/>
@@ -219,12 +230,15 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
   {sourceUnavailable&&<p role="status">Choose an ordinary source branch in Configure. This view has no results until then.</p>}{addError&&<p role="alert">{addError}</p>}
   {members.length>0&&nodes.length===0&&<p role="status">No notes match this view. Adjust its filters or fill the new item’s Traits.</p>}
   {!members.length&&<div className="collection-empty"><LayoutGrid size={25}/><p>A little room for a collection.</p><small>Add child notes or paste website links, then choose how to see them.</small>{add&&<button type="button" disabled={!!metadata?.disabled||smartAdd&&!metadata?.save} onClick={add}>Add your first item</button>}</div>}
-  {nodes.length>0&&(view.group&&mode!=='board'&&mode!=='calendar'?groupCollection(doc,items,view.group,view.groupDir,idx).map((g:{label:string;items:Node[]})=>{const key=g.label.toLocaleLowerCase()||'\u0000';const isClosed=closed.has(key);
+  {mode==='tier'&&tierRows.length>0&&<div style={{'--tier-image-fit':view.fit} as React.CSSProperties}>
+   <TierList rows={tierRows} renderItem={node=><TierCard doc={doc} node={node} assets={assets} cover={view.cover} onOpen={onOpen}/>}/>
+  </div>}
+  {mode!=='tier'&&nodes.length>0&&(view.group&&mode!=='board'&&mode!=='calendar'?groupCollection(doc,items,view.group,view.groupDir,idx).map((g:{label:string;items:Node[]})=>{const key=g.label.toLocaleLowerCase()||'\u0000';const isClosed=closed.has(key);
     return <section key={key} className="collection-group"><button type="button" className="collection-group-head" aria-expanded={!isClosed} onClick={()=>setClosed(c=>{const n=new Set(c);if(n.has(key))n.delete(key);else n.add(key);return n;})}><ChevronDown size={14} className={isClosed?'is-closed':''}/><span>{g.label||'No '+view.group}</span><small>{g.items.length}</small></button>{!isClosed&&renderItems(g.items)}</section>;})
    :renderItems(items))}
-  {nodes.length>limit&&<button ref={sentinel as any} className="collection-more" type="button" aria-label={`Load ${Math.min(24,nodes.length-limit)} more`} onClick={loadMore}><span className="collection-more-dots" aria-hidden="true"><i/><i/><i/></span></button>}
-  {nodes.length>24&&nodes.length<=limit&&<p className="collection-end">All {nodes.length} shown</p>}
-  {nodes.length>0&&!videoCollection&&!course&&<p className="collection-footnote">Your original notes, in a different view. Website details may be unavailable or change.</p>}
+  {mode!=='tier'&&nodes.length>limit&&<button ref={sentinel as any} className="collection-more" type="button" aria-label={`Load ${Math.min(24,nodes.length-limit)} more`} onClick={loadMore}><span className="collection-more-dots" aria-hidden="true"><i/><i/><i/></span></button>}
+  {mode!=='tier'&&nodes.length>24&&nodes.length<=limit&&<p className="collection-end">All {nodes.length} shown</p>}
+  {mode!=='tier'&&nodes.length>0&&!videoCollection&&!course&&<p className="collection-footnote">Your original notes, in a different view. Website details may be unavailable or change.</p>}
   <UndoToast toast={toast} onUndo={()=>{setToast(null);metadata?.undo?.();}} onClose={()=>setToast(null)}/>
  </div>;
 }
@@ -286,13 +300,13 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,playlist,
    <label className={'collection-search'+(search?' has-value':'')}><Search size={14}/><input ref={searchBox} type="search" aria-label="Search this collection" placeholder={`Find in ${total}`} value={search} onChange={e=>onSearch(e.target.value)} onKeyDown={e=>{if(e.key==='Escape'&&search){e.stopPropagation();onSearch('');}}}/></label>
    <button type="button" className={'collection-sort-chip'+(view.sort?' is-active':'')} aria-label="Sort" title="Sort" aria-expanded={open==='sort'} onClick={()=>setOpen(open==='sort'?'':'sort')}><ArrowUpDown size={15}/><span>{view.sort?sortName(view.sort)+(view.dir==='desc'?' ↓':' ↑'):'Sort'}</span></button>
    {tab('filter','Filter',Filter,filterCount>0,false,filterCount)}
-   {tab('group','Group',Rows3,!!view.group,true)}{tab('props','Properties',ListChecks,false,true)}{tab('config','Configure',Settings2,false,true)}
+   {mode!=='tier'&&tab('group','Group',Rows3,!!view.group,true)}{tab('props','Properties',ListChecks,false,true)}{tab('config','Configure',Settings2,false,true)}
    {extras}
    {(onAdd||available.length>0)&&<button type="button" className="collection-new" aria-label={available.length||view.recipe||view.source!=='children'?'New item':'Add note or link'} title="New item" disabled={off} onClick={available.length||view.recipe||view.source!=='children'?newItem:onAdd}><Plus size={15}/><span>New</span></button>}
   </div>
   {open==='new-view'&&<form className="collection-panel collection-panel-left collection-new-tab super-create-view" onSubmit={e=>{e.preventDefault();void createView();}}>
    <label>Name<input autoFocus aria-label="New view name" placeholder="e.g. Watchlist" maxLength={40} value={newViewName} onChange={e=>setNewViewName(e.target.value)}/></label>
-   <label>Layout<select value={newLayout} onChange={e=>setNewLayout(e.target.value)}>{VIEWS.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+   <label>Layout<select value={newLayout} onChange={e=>setNewLayout(e.target.value)}>{VIEWS.filter(([key])=>key!=='tier'||mode==='tier'||(ctx?.doc&&hasRankedItems(ctx.doc,items))).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
    <div><button type="submit" disabled={off||!newViewName.trim()}>Create</button><button type="button" onClick={()=>setOpen('')}>Cancel</button></div>
   </form>}
   {open==='views'&&<div className="collection-panel collection-panel-left" role="group" aria-label="Saved views">
@@ -306,7 +320,7 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,playlist,
   {open&&open!=='views'&&open!=='new-view'&&<div className="collection-panel" role="group" aria-label={{sort:'Sort',group:'Group',filter:'Filter',props:'Properties',config:'Configure view'}[open]}>
    {open==='sort'&&<><div className="collection-sort-list" role="radiogroup" aria-label="Sort by">{([['',playlist?'Playlist order':'Outline order'],['title','Title'],...TIME_SORTS,...available.map(k=>[k,k])] as string[][]).map(([k,l])=><button type="button" key={k||'outline'} role="radio" aria-checked={view.sort===k} disabled={off} onClick={()=>set({sort:k,...(k.startsWith('__')&&!view.sort.startsWith('__')?{dir:'desc' as const}:{})})}><span>{l}</span>{view.sort===k&&<Check size={14}/>}</button>)}</div>
     {view.sort&&<div className="rn-seg collection-sort-dir" role="group" aria-label="Sort order"><button type="button" aria-pressed={view.dir!=='desc'} disabled={off} onClick={()=>set({dir:'asc'})}>{timeSort?'Oldest first':'Ascending ↑'}</button><button type="button" aria-pressed={view.dir==='desc'} disabled={off} onClick={()=>set({dir:'desc'})}>{timeSort?'Newest first':'Descending ↓'}</button></div>}</>}
-   {open==='group'&&<><label>Group by<select aria-label="Group by" value={view.group} disabled={off} onChange={e=>set({group:e.target.value})}><option value="">No grouping</option>{options}</select></label>
+   {mode!=='tier'&&open==='group'&&<><label>Group by<select aria-label="Group by" value={view.group} disabled={off} onChange={e=>set({group:e.target.value})}><option value="">No grouping</option>{options}</select></label>
     {view.group&&<label>Group order<select aria-label="Group order" value={view.groupDir} disabled={off} onChange={e=>set({groupDir:e.target.value as 'asc'|'desc'})}><option value="asc">Ascending (A→Z, 1→9)</option><option value="desc">Descending (Z→A, 9→1)</option></select></label>}</>}
    {open==='filter'&&<>{ctx&&superRegistry(ctx.doc).tags.length>0&&<><label>Supertag<select aria-label="Filter supertag" value={view.supertag} disabled={off} onChange={e=>set({supertag:e.target.value})}><option value="">Any tag</option>{superRegistry(ctx.doc).tags.map((t:any)=><option key={t.id} value={t.id}>#{t.key}</option>)}</select></label>{view.supertag&&<label><input type="checkbox" checked={view.exactTag} onChange={e=>set({exactTag:e.target.checked})}/>Exact tag only</label>}</>}<label>Trait<select aria-label="Filter trait" value={view.filterKey} disabled={off} onChange={e=>set({filterKey:e.target.value})}><option value="">Any trait or title</option>{options}</select></label>
     <label>Contains<input type="search" autoFocus aria-label="Filter text" placeholder="Type to filter" value={filter} disabled={off} onChange={e=>setFilter(e.target.value)}/></label>

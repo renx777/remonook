@@ -1,6 +1,7 @@
+import {rankedRows} from "../src/tier-list.mjs";
 import {saveCardDetails,cardDetails} from '../src/card-details.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {bulletView,setBulletView} from '../src/bullet-views.mjs';import {bullet} from '../src/domain.mjs';
+import {bulletView,childCollectionView,setBulletView} from '../src/bullet-views.mjs';import {bullet} from '../src/domain.mjs';
 import {seed,sharedState,openShared,applyIntent,Y,project} from '../src/sync-crdt.mjs';
 const base=()=>({tables:{bullets:[bullet('a',{text:'Wishlist'}),bullet('b',{text:'Reading list',position:1}),bullet('child',{parentId:'a',text:'https://example.com/product'})],decks:[],media:[],cards:[]},columns:{bullets:[],decks:[],media:[],cards:[]},preferences:{},web:{}});
 test('views are per bullet and never move, duplicate or change its children',()=>{const doc=base(),before=structuredClone(doc);let out=setBulletView(doc,'a','grid');assert.equal(bulletView(out,'a'),'grid');assert.equal(bulletView(out,'b'),'outline');for(const view of ['table','list','outline'])out=setBulletView(out,'a',view);assert.deepEqual(out.tables,doc.tables);assert.deepEqual(doc,before);assert.equal(setBulletView(doc,'missing','grid'),doc);assert.throws(()=>setBulletView(doc,'a','kanban'));});
@@ -15,4 +16,30 @@ test('collection notes open in Grid by default and keep an explicitly saved view
  assert.equal(bulletView(doc,'a'),'grid');
  assert.equal(bulletView(doc,'b'),'outline');
  assert.equal(bulletView(setBulletView(doc,'a','outline'),'a'),'outline');
+});
+
+test('a valid child Rank activates Tier list and an explicit layout wins', () => {
+ const doc=base();
+ doc.tables.bullets.push(bullet('traits',{parentId:'child',text:'Traits'}),bullet('rank',{parentId:'traits',text:'rAnK: s＋'}));
+ assert.deepEqual(childCollectionView(doc,'a'),{enabled:true,tierAvailable:true,mode:'tier'});
+ assert.deepEqual(childCollectionView(doc,'b'),{enabled:false,tierAvailable:false,mode:'outline'});
+ assert.equal(childCollectionView(setBulletView(doc,'a','outline'),'a').mode,'outline');
+ assert.equal(childCollectionView(setBulletView(doc,'a','grid'),'a').mode,'grid');
+ doc.tables.bullets.at(-1).text='Rank: 5';
+ const refreshed={...doc,tables:{...doc.tables,bullets:[...doc.tables.bullets]}};
+ assert.equal(childCollectionView(refreshed,'a').enabled,false);
+ assert.equal(childCollectionView(setBulletView(refreshed,'a','tier'),'a').mode,'tier');
+});
+
+test('tiers order modifiers and keep blank and unsupported ranks in Unranked', () => {
+ const doc=base();
+ const values=['C','S-','S+','A−','s','A+','B','later','', 'F'];
+ const items=values.map((value,i)=>bullet('item'+i,{parentId:'a',text:'Item '+i,position:i}));
+ doc.tables.bullets.push(...items);
+ for(const [i,item] of items.entries()){
+  doc.tables.bullets.push(bullet('traits'+i,{parentId:item.id,text:'Traits'}),bullet('rank'+i,{parentId:'traits'+i,text:'Rank: '+values[i]}));
+ }
+ const rows=rankedRows(doc,items);
+ assert.deepEqual(rows.map(row=>row.rank),['S+','S','S-','A+','A-','B','C','F','']);
+ assert.deepEqual(rows.at(-1).items.map(item=>item.id),['item7','item8']);
 });
