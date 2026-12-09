@@ -19,7 +19,7 @@ import {startTask} from "./tasks.mjs";
 import {ImageTextDialog,type ImageTextSource} from './ImageTextDialog';
 import {fetchDroppedImage} from './image-drop';
 import {saveCardDetails} from './card-details.mjs';
-import {bulletView,setBulletView} from './bullet-views.mjs';
+import {childCollectionView,setBulletView} from './bullet-views.mjs';
 import {BulletViewSwitch} from './BulletCollection';
 import {IncomingAndroidShare} from './IncomingAndroidShare';
 import {incomingShare} from './android-share.mjs';
@@ -1971,6 +1971,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       navigateTo(id);
     }
   };
+  const menuCollection = menuNode ? childCollectionView(doc,menuNode.id) : null;
   const theme = resolveWorkspaceTheme(ap.theme, systemDark);
   const style: React.CSSProperties = {
     "--workspace-accent": resolveWorkspaceAccent(ap.accent, theme),
@@ -2658,7 +2659,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             {menuNode.mirrorSourceId&&<button onClick={()=>{navigateTo(menuNode.mirrorSourceId);setMenu(null);}}><Icon name="mirror" size={16}/><span>Open mirror source</span></button>}
             {menuNode.mirrorSourceId&&<button disabled={disabled} onClick={()=>{mutate(ns=>detachMirror(ns,menuNode.id));setMenu(null);setNotice('Mirror detached. This branch is now independent.');}}><Icon name="mirror" size={16}/><span>Detach mirror</span></button>}
 
-</div></details><details className="bullet-action-section"><summary><Icon name="organize" size={16}/><span>Organize branch</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">{hasTag(String(menuNode.text||''),'views')?<div className="bullet-view-menu"><span>View child notes</span><BulletViewSwitch value={bulletView(doc,menuNode.id)} disabled={disabled} onChange={view=>command('view:'+view,menuNode.id,0,0)}/></div>:<p className="bullet-view-hint">Add <code>#views</code> to this bullet to show its children as a grid, compact list or table.</p>}
+</div></details><details className="bullet-action-section"><summary><Icon name="organize" size={16}/><span>Organize branch</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">{menuCollection?.enabled?<div className="bullet-view-menu"><span>View child notes</span><BulletViewSwitch value={menuCollection.mode} showTier={menuCollection.tierAvailable} disabled={disabled} onChange={view=>command('view:'+view,menuNode.id,0,0)}/></div>:<p className="bullet-view-hint">Add <code>#views</code> to this bullet to show its children as a grid, compact list or table.</p>}
           {copyTargets().map(target => <button key={target.key} className="wide action" disabled={disabled} onClick={async () => {
             setMenu(null);
             try { await flush(); const count = await copyBranch(docRef.current!, menuNode.id, target); setNotice(`Copied ${count} bullet${count === 1 ? "" : "s"} to “${target.name}”.${target.synced ? " It syncs the next time you open that workspace." : ""} Images and attachments are not copied.`); }

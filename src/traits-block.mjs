@@ -87,7 +87,7 @@ const OPS=new Set(FILTER_OPS.map(([k])=>k));
 const clamp=(v,lo,hi,d)=>{v=Number(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d;};
 /** Cleans one view's settings (anything stored, possibly by an older or newer app). */
 function settingsOf(v){v=v&&typeof v==='object'?v:{};return {
- layout:['outline','grid','list','table'].includes(v.layout)?v.layout:'table',
+ layout:['outline','grid','list','table','tier'].includes(v.layout)?v.layout:'table',
  supertag:typeof v.supertag==='string'?v.supertag:'',exactTag:v.exactTag===true,
  source:['children','branch','workspace'].includes(v.source)?v.source:'children',sourceBranch:typeof v.sourceBranch==='string'?v.sourceBranch:'',recipe:Object.hasOwn(TRAIT_RECIPES,v.recipe)?v.recipe:'',
  fields:Array.isArray(v.fields)?v.fields.filter(f=>typeof f==='string').slice(0,12):null,sort:String(v.sort||''),dir:v.dir==='desc'?'desc':'asc',
