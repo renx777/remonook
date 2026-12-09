@@ -2,6 +2,21 @@
 
 ## Current state
 
+### Tier list view on web staging — 9 December 2026
+
+Web staging serves `feature/trait-tier-list` at
+`e775fbc4d6d229ab0de3e9af87d883660b324744`, release marker `2026-11-14.1`.
+
+A valid child `Rank` trait makes Tier list available. It opens by default for
+collections without a saved layout. Occupied tiers appear from S+ through F−,
+and unranked notes remain visible. Each row scrolls independently and reuses
+the collection's covers, search, and filters. Ranked Supertag collections can
+also select Tier list.
+
+[PR #179](https://github.com/renx777/remonook/pull/179) ·
+[CI](https://github.com/renx777/remonook/actions/runs/48278602530) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/48278622721).
+
 ### Page typography and workspace accents on web staging — 9 December 2026
 
 Web staging serves `feature/pages-typography-accents` at
