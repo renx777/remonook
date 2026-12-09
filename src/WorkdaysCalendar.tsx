@@ -32,6 +32,7 @@ type Props = {
   onDate: (date: string) => void;
   onChange: (fn: (d: Workspace) => Workspace) => void;
   onClose: () => void;
+  initialTab?: string;
 };
 export function WorkdaysCalendar({
   doc,
@@ -40,9 +41,10 @@ export function WorkdaysCalendar({
   onDate,
   onChange,
   onClose,
+  initialTab,
 }: Props) {
   const w = workdaysV2(doc, date),
-    [tab, setTab] = useState("overview"),
+    [tab, setTab] = useState(initialTab || "overview"),
     [anchor, setAnchor] = useState(date),
     [selected, setSelected] = useState<string[]>([]),
     [dialog, setDialog] = useState(""),

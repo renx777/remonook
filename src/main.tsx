@@ -114,9 +114,12 @@ import {ConnectionContext,ConnectionChooser,ConnectionPanel,SystemTagToggle} fro
 import {createMirror,detachMirror,internalLink,sourceId} from "./relations.mjs";
 import {OcclusionEditor} from "./OcclusionEditor";
 import {ReminderTabs,ReminderEditor,useReminderClock,type ReminderTarget} from './CalendarReminders';
-import {CalendarAgenda,MiniMonth,WorkdaysLine} from './CalendarAgenda';
+import {CalendarAgenda,MiniMonth} from './CalendarAgenda';
 import {articleSnapshotHashes,bookmarkNote} from './bookmarks.mjs';
 import {CalendarTrackers} from './CalendarTrackers';
+import {CalendarBar,CalendarMonth,ThisMonthCard,setWorkdaysEnabled} from './CalendarModes';
+import {useCalendarPrefs,setCalendarMode,setWeekStart} from './calendar-prefs';
+import {shiftPeriod} from './tracker-stats.mjs';
 import {patchMindmapStyle,renameMindmapBullet} from './mindmap-style.mjs';
 import {calendarEvents,eventsOnDate,validEventDate} from './calendar-events.mjs';
 import {enableStudyBranch,saveStudyFolder} from './study-library.mjs';
@@ -219,6 +222,7 @@ import { WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
 import { resolveWorkspaceTheme } from "./workspace-themes";
 import { MovieConnections, LookupConnections, AiKeyConnections } from "./MovieConnections";
 import { syncListProgress } from "./lookup-progress.mjs";
+const CalendarStats=React.lazy(()=>import('./CalendarStats').then(module=>({default:module.CalendarStats})));
 const Bookmarks=React.lazy(()=>import('./Bookmarks').then(module=>({default:module.Bookmarks})));
 const ReaderBookNotes = React.lazy(()=>import('./ReaderBookNotes').then(module=>({default:module.ReaderBookNotes})));
 const AiBulletDialog = React.lazy(()=>import('./AiBulletDialog'));
@@ -345,6 +349,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     [nodeDate,setNodeDate]=useState<{id:string;date:string}|null>(null),
     [reminderEditor,setReminderEditor]=useState<ReminderTarget|null>(null),
     [workdaysOpen,setWorkdaysOpen]=useState(false),
+    [workdaysTab,setWorkdaysTab]=useState<string|undefined>(undefined),
+    [trackerSettings,setTrackerSettings]=useState(false),
     [remindersVisible,setRemindersVisible]=useState(true),
     [deviceStatus] = useState(()=>createUiSignal("Loading")),
     [error, setError] = useState<string | null>(null),
@@ -627,6 +633,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const changeEditorContent=(id:string,value:{text:string;formatting:string})=>changeBulletContent(id,value,false);
   const [emptyTrashIds,setEmptyTrashIds]=React.useState<string[]>([]);
   const calendarToday=useReminderClock();
+  const calendarPrefs=useCalendarPrefs(),calendarMode=calendarPrefs.mode,calendarWeekStart=calendarPrefs.weekStart;
+  // Rendered during the page's return, after every value it uses is defined.
+  const calendarPick=(date:string)=>{setCalendarDate(date);setEditing(null);};
+  const calendarBar=(extra:{title?:React.ReactNode;onPrev?:()=>void;onNext?:()=>void;prevLabel?:string;nextLabel?:string}={})=><CalendarBar mode={calendarMode} onMode={setCalendarMode} onToday={()=>calendarPick(calendarToday)} weekStart={calendarWeekStart} onWeekStart={setWeekStart} workdays={!!calendarWorkdays.enabled} onWorkdays={on=>{if(!disabled)commit(setWorkdaysEnabled(on)(docRef.current!));}} onTrackers={()=>setTrackerSettings(true)} disabled={disabled} {...extra}/>;
   const [viewOutlines,setViewOutlines]=useState<Record<string,boolean>>({});
   const [outlineScopes,setOutlineScopes]=useState<Record<string,string|null>>({});
   const dedicatedKind=({study:'study',calendar:'calendar',mindmap:'mindmaps',bookmarks:'bookmarks',bookshelf:'docs'} as Record<string,string>)[tab];
@@ -2358,17 +2368,34 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           <React.Suspense fallback={<section className="secondary-page" role="status">Loading mindmap…</section>}><MindmapView styles={doc.web.mindmapStyles||{}} onStyle={(id,patch,branch)=>commit(patchMindmapStyle(docRef.current!,sourceId(nodes,id),patch,branch))} nodes={nodes} scope={mindmapTarget} disabled={disabled} onOpen={id=>navigateTo(id)} onConvert={id=>{if(!disabled)mutate(ns=>ns.map(n=>n.id===id?{...n,mindmap:true}:n));}} onNotes={()=>{setTab('notes');setEditing(null);}} onToggleCollapse={id=>command('toggleCollapse',sourceId(nodes,id),0,0)} onExpandBranch={id=>command('expandBranch',sourceId(nodes,id),0,0)} onCollapseBranch={id=>command('collapseBranch',sourceId(nodes,id),0,0)} onAddChild={(parentId,newId)=>{const pid=sourceId(nodes,parentId);mutate(ns=>{const kids=index(ns).children.get(pid)||[];return move([...ns.map(n=>n.id===pid?{...n,collapsed:false}:n),bullet(newId)],newId,pid,kids.length);});}} onAddSibling={(id,newId)=>{const sid=sourceId(nodes,id);mutate(ns=>{const n=ns.find(x=>x.id===sid);if(!n)return ns;const sibs=(index(ns).children.get(n.parentId)||[]) as Node[];return move([...ns,bullet(newId)],newId,n.parentId,sibs.findIndex(x=>x.id===sid)+1);});}} onRename={(id,text)=>{const sid=sourceId(nodes,id);mutate(ns=>renameMindmapBullet(ns,sid,text));}} onDelete={id=>remove(sourceId(nodes,id))} onReorder={(id,at)=>{const sid=sourceId(nodes,id);mutate(ns=>{const n=ns.find(x=>x.id===sid);if(!n)return ns;return move(ns,sid,n.parentId,at);});}}/></React.Suspense>
         ) : (
           <>
-          <CalendarView
-            dayPlan={<CalendarTasks doc={doc} date={calendarDate} disabled={disabled||failed.current} onOpen={id=>navigateTo(id)} onChange={update=>{if(disabled||failed.current)throw Error('Saving needs attention.');const current=docRef.current!,next=update(current);if(next!==current)commit(next);}}/>}
+          {(()=>{
+            const pickDate=calendarPick,openDay=(date:string)=>{pickDate(date);setCalendarMode('day');};
+            const trackersEl=(hideRow:boolean)=><CalendarTrackers hideRow={hideRow} workModeInHeader workspaceOpen={workdaysOpen} workspaceTab={workdaysTab} onWorkspace={open=>{setWorkdaysOpen(open);if(!open)setWorkdaysTab(undefined);}} settingsOpen={trackerSettings} onSettings={setTrackerSettings} onDate={pickDate} doc={doc} date={calendarDate} disabled={disabled} onChange={update=>commit(update(docRef.current!))}/>;
+            const bar=calendarBar;
+            if(calendarMode==='month')return <section className="cal3-page" aria-label="Calendar month">
+              {bar({title:parseLocalDate(calendarDate).toLocaleDateString(undefined,{month:'long',year:'numeric'}),onPrev:()=>pickDate(shiftPeriod(calendarDate,'month',-1)),onNext:()=>pickDate(shiftPeriod(calendarDate,'month',1)),prevLabel:'Previous month',nextLabel:'Next month'})}
+              <CalendarMonth key={calendarDate.slice(0,7)} doc={doc} date={calendarDate} today={calendarToday} weekStart={calendarWeekStart} workdays={!!calendarWorkdays.enabled} onOpenDay={openDay}/>
+              {trackersEl(true)}
+            </section>;
+            if(calendarMode==='stats')return <section className="cal3-page" aria-label="Calendar stats">
+              {bar()}
+              <React.Suspense fallback={<p role="status">Loading stats…</p>}><CalendarStats doc={doc} anchor={calendarDate} today={calendarToday} weekStart={calendarWeekStart} onAnchor={pickDate} onManageWorkdays={()=>{setWorkdaysTab('plan');setWorkdaysOpen(true);}} onManageTrackers={()=>setTrackerSettings(true)} onOpenDay={openDay}/></React.Suspense>
+              {trackersEl(true)}
+            </section>;
+            return null;
+          })()}
+          {calendarMode==='day'&&<CalendarView
+            topBar={calendarBar()}
+            weekStartsOn={calendarWeekStart}
+            dayPlan={<CalendarTasks doc={doc} date={calendarDate} disabled={disabled||failed.current} onOpen={id=>navigateTo(id)} onEditReminder={setReminderEditor} onChange={update=>{if(disabled||failed.current)throw Error('Saving needs attention.');const current=docRef.current!,next=update(current);if(next!==current)commit(next);}}/>}
             autoOpen={false}
             workdayMarker={calendarWorkdays.enabled?date=><WorkdayMarker w={calendarWorkdays} date={date}/>:undefined}
-            trackers={<CalendarTrackers workModeInHeader workspaceOpen={workdaysOpen} onWorkspace={setWorkdaysOpen} onDate={date=>{setCalendarDate(date);setEditing(null);}} doc={doc} date={calendarDate} disabled={disabled} onChange={update=>commit(update(docRef.current!))}/>}
+            trackers={<CalendarTrackers workModeInHeader workspaceOpen={workdaysOpen} workspaceTab={workdaysTab} onWorkspace={open=>{setWorkdaysOpen(open);if(!open)setWorkdaysTab(undefined);}} settingsOpen={trackerSettings} onSettings={setTrackerSettings} onDate={date=>{setCalendarDate(date);setEditing(null);}} doc={doc} date={calendarDate} disabled={disabled} onChange={update=>commit(update(docRef.current!))}/>}
             headerExtra={calendarWorkdays.enabled?<WorkMode compact doc={doc} date={calendarDate} disabled={disabled} onChange={update=>commit(update(docRef.current!))}/>:null}
             aside={<>
-              <MiniMonth doc={doc} date={calendarDate} today={calendarToday} workdays={!!calendarWorkdays.enabled} onSelectDate={date=>{setCalendarDate(date);setEditing(null);}}/>
-              {calendarWorkdays.enabled&&<WorkdaysLine doc={doc} date={calendarDate} today={calendarToday} onOpen={()=>setWorkdaysOpen(true)}/>}
-
-              <CalendarAgenda doc={doc} date={calendarDate} disabled={disabled} onChange={next=>commit(next)} onEdit={setReminderEditor} onSelectDate={date=>{setCalendarDate(date);setEditing(null);}}/>
+              <MiniMonth doc={doc} date={calendarDate} today={calendarToday} weekStart={calendarWeekStart} workdays={!!calendarWorkdays.enabled} onSelectDate={date=>{setCalendarDate(date);setEditing(null);}}/>
+              <ThisMonthCard doc={doc} date={calendarDate} today={calendarToday} onOpenStats={()=>setCalendarMode('stats')}/>
+              <CalendarAgenda comingUp doc={doc} date={calendarDate} disabled={disabled} onChange={next=>commit(next)} onEdit={setReminderEditor} onSelectDate={date=>{setCalendarDate(date);setEditing(null);}}/>
             </>}
             onCreateNote={(date,value,id)=>mutate(ns=>{const prepared=ensureCalendarHierarchy(ns,date);return move([...prepared.nodes,bullet(id,{parentId:prepared.dayId,...value})],id,prepared.dayId,(index(prepared.nodes).children.get(prepared.dayId)||[]).length);})}
             monthView={false}
@@ -2437,7 +2464,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               onOccludeMedia={setOcclusionImage}
             onDeleteNodes={removeMultiple}
             setNotice={setNotice}
-          />
+          />}
           {selected && <SelectionFormatting editor={activeEditor} disabled={disabled || unsupportedFormatting(selected)} blockStyle={selected.blockStyle || 'paragraph'} onBlock={type => command('block:' + type, selected.id, 0, 0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style => command('dividerStyle:' + style, selected.id, 0, 0)} onDividerColor={color => command('dividerColor:' + color, selected.id, 0, 0)} />}
           </>
         )}

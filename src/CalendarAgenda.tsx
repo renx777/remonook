@@ -22,6 +22,7 @@ import {
   monthGrid,
 } from "./workdays-stats";
 import { SplitBar } from "./WorkdaysOverview";
+import { monthCells, weekdayLetters } from "./tracker-stats.mjs";
 import "./calendar-v2.css";
 
 const kindFor = (id: string) => eventKinds.find((k) => k.id === id) || eventKinds.at(-1)!;
@@ -44,12 +45,14 @@ export function MiniMonth({
   today,
   workdays,
   onSelectDate,
+  weekStart = 0,
 }: {
   doc: Workspace;
   date: string;
   today: string;
   workdays: boolean;
   onSelectDate: (date: string) => void;
+  weekStart?: 0 | 1;
 }) {
   const [view, setView] = useState(date.slice(0, 7) + "-01");
   useEffect(() => setView(date.slice(0, 7) + "-01"), [date.slice(0, 7)]);
@@ -70,12 +73,12 @@ export function MiniMonth({
         </button>
       </div>
       <div className="cal2-grid" role="grid" aria-label={title}>
-        {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+        {weekdayLetters(weekStart).map((d, i) => (
           <span key={i} className="cal2-wd" aria-hidden="true">
             {d}
           </span>
         ))}
-        {monthGrid(view).map((d) => {
+        {monthCells(view, weekStart).map(({ date: d }) => {
           const inMonth = d.slice(0, 7) === view.slice(0, 7),
             count = eventsOnDate(events, d).length,
             taskCount=taskDates.get(d)||0,
@@ -175,6 +178,8 @@ type AgendaProps = {
   onSelectDate: (date: string) => void;
   onChange: (doc: Workspace) => void;
   onEdit: (target: ReminderTarget) => void;
+  /** The day's own reminders are in the Day plan; the rail shows only what is coming up. */
+  comingUp?: boolean;
 };
 
 function groupTitle(occurrence: string, days: number, today: string) {
@@ -189,7 +194,7 @@ function groupTitle(occurrence: string, days: number, today: string) {
   });
 }
 
-export function CalendarAgenda({ doc, date, disabled, onSelectDate, onChange, onEdit }: AgendaProps) {
+export function CalendarAgenda({ doc, date, disabled, onSelectDate, onChange, onEdit, comingUp = false }: AgendaProps) {
   const [all, setAll] = useState(false),
     today = useReminderClock(),
     now = useNow(),
@@ -222,7 +227,7 @@ export function CalendarAgenda({ doc, date, disabled, onSelectDate, onChange, on
   return (
     <section className="cal2-agenda" aria-label="Calendar reminders">
       <div className="cal2-agenda-head">
-        <h2>Agenda</h2>
+        <h2>{comingUp ? "Coming up" : "Agenda"}</h2>
         <button
           className="icon-button"
           aria-expanded={all}
@@ -274,7 +279,7 @@ export function CalendarAgenda({ doc, date, disabled, onSelectDate, onChange, on
         </div>
       ) : (
         <>
-          <div className="cal2-group cal2-day-group">
+          {!comingUp && <div className="cal2-group cal2-day-group">
             <h3>
               {dayTitle} <span>· {day.length}</span>
             </h3>
@@ -313,7 +318,8 @@ export function CalendarAgenda({ doc, date, disabled, onSelectDate, onChange, on
               ];
             })}
             {nowAt && day.length > 0 && nowIndex === day.length && nowLine}
-          </div>
+          </div>}
+          {comingUp && groups.length === 0 && countdowns.length === 0 && <p className="cal2-empty">Nothing coming up.</p>}
           {groups.map((g) => (
             <div className="cal2-group cal2-later" key={g.title}>
               <h3>

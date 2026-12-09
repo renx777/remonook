@@ -1,0 +1,140 @@
+/* Calendar v3: Day · Month · Stats (docs/CALENDAR.md). Uses the app's theme tokens, light and dark. */
+.cal3-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.cal3-modes{display:flex;background:var(--soft);border-radius:10px;padding:3px}
+.cal3-modes button{border:0;background:none;color:var(--muted);border-radius:8px;padding:7px 16px;min-height:34px;font:inherit;font-size:13px;cursor:pointer}
+.cal3-modes button[aria-selected=true]{background:var(--bg);color:var(--text);font-weight:600;box-shadow:0 1px 2px #0002}
+.cal3-title{margin:0 0 0 8px;font-family:var(--title-font);font-weight:600;font-size:24px;letter-spacing:-.01em}
+.cal3-spacer{flex:1}
+.cal3-today{border:1px solid var(--text);background:var(--text);color:var(--bg);border-radius:9px;padding:0 14px;min-height:34px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.cal3-settings{position:relative}
+.cal3-settings-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:290px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0003;padding:14px;display:flex;flex-direction:column;gap:12px}
+.cal3-settings-panel fieldset{border:0;padding:0;margin:0;display:flex;gap:14px;flex-wrap:wrap}
+.cal3-settings-panel legend{font-size:12px;color:var(--muted);margin-bottom:6px;width:100%}
+.cal3-settings-panel label{display:flex;align-items:center;gap:6px;font-size:14px}
+.cal3-switch{justify-content:space-between}.cal3-switch span{display:flex;flex-direction:column;gap:2px}.cal3-switch small{color:var(--muted);font-size:12px}
+.cal3-settings-link,.cal3-settings-done{border:0;background:none;text-align:left;padding:6px 0;font:inherit;font-size:14px;color:var(--accent);cursor:pointer}
+.cal3-settings-done{align-self:flex-end;color:var(--text);font-weight:600}
+/* Day header: keep the long date readable beside the arrows and the work mode switch. */
+.cal2 .cal2-header .calendar-title-wrap{flex:1 1 360px}
+/* Month and Stats pages */
+.cal3-page{height:100%;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;padding:28px 40px 56px}
+/* Day: check-in chips */
+.cal2 .calendar-checkins,.calendar-checkins{padding:0;border:0;background:none;margin:0}
+.calendar-checkins.is-hidden{margin:0;display:contents}
+.checkin-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.checkin-label{font-size:12px;color:var(--muted);margin-right:2px}
+.checkin-chip{position:relative}
+.checkin-chip>button{display:flex;align-items:center;gap:6px;border:1px dashed var(--line);background:none;color:var(--muted);border-radius:999px;padding:6px 12px;min-height:34px;font:inherit;font-size:13px;cursor:pointer}
+.checkin-chip>button b{font-weight:500}
+.checkin-chip.is-set>button{border-style:solid;border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 10%,var(--bg));color:var(--text)}
+.checkin-chip.is-set>button b{font-weight:600}
+.checkin-options{position:absolute;left:0;top:calc(100% + 6px);z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:8px;display:block!important;grid-template-columns:none!important;min-width:0}
+.checkin-options .daily-tracker-options{display:flex;flex-wrap:wrap;gap:6px}
+.calendar-trackers .checkin-add{border:0;background:none;color:var(--muted);font:inherit;font-size:13px;padding:6px 8px;min-height:34px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+/* Day plan: reminders with tasks */
+.cal-add-reminder{white-space:nowrap;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto;padding:4px 8px}
+.cal-reminders li{display:flex;align-items:center;gap:8px}
+.cal-reminder-done{width:20px;height:20px;border-radius:50%;border:1.5px solid #8b74e0;background:none;color:#6b48c8;font-size:12px;display:grid;place-items:center;padding:0;flex-shrink:0;cursor:pointer}
+.cal-reminder.is-complete>button:last-child{text-decoration:line-through;color:var(--muted)}
+/* Rail: This month */
+.cal3-summary{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.cal3-summary-head{display:flex;align-items:center}.cal3-summary-head h2{margin:0;flex:1;font-size:14px;font-weight:600}
+.cal3-summary-head button{border:0;background:none;color:var(--accent);font:inherit;font-size:12px;font-weight:600;display:flex;align-items:center;gap:2px;cursor:pointer}
+.cal3-summary-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;border:0;background:none;padding:0;color:inherit;font-family:inherit;width:100%;text-align:left;cursor:default}
+button.cal3-summary-row{cursor:pointer}
+.cal3-summary-row small{color:var(--muted)}
+.cal3-split{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--soft)}
+.cal3-summary-note{margin:0;font-size:12px;color:var(--muted)}
+/* Month */
+.cal3-month{display:flex;gap:18px;min-height:0}
+.cal3-month-grid-wrap{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.cal3-month-head{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;font-size:12px;color:var(--muted);padding:0 4px}
+.cal3-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal3-cell{min-height:104px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:4px;text-align:left;color:var(--text);font:inherit;cursor:pointer;min-width:0;overflow:hidden}
+.cal3-cell.out{opacity:.45}.cal3-cell.holiday{background:var(--soft)}
+.cal3-cell.today{border:2px solid var(--text)}.cal3-cell.picked{box-shadow:0 0 0 2px var(--accent)}
+.cal3-cell-top{display:flex;align-items:center;gap:6px}.cal3-cell-top b{font-weight:600}
+.cal3-band{margin-left:auto;width:26px;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%)}
+.cal3-band.planned{background:none;border:1.5px solid var(--a);box-sizing:border-box}
+.cal3-cell-line{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal3-cell-meta{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted)}
+.cal3-cell-meta .is-reminder{color:#6b48c8}.cal3-cell-meta .is-note{color:var(--accent)}
+.cal3-day-panel{width:320px;flex-shrink:0;border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;align-self:flex-start;background:var(--bg)}
+.cal3-day-panel-head{display:flex;align-items:flex-start;gap:8px}.cal3-day-panel-head>div{flex:1}.cal3-day-panel-head small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.cal3-day-panel h2{margin:0;font-family:var(--title-font);font-size:22px;font-weight:600}
+.cal3-day-work{margin:0;font-size:13px;color:var(--muted)}
+.cal3-day-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.cal3-day-list li{display:flex;gap:10px;font-size:14px;padding:8px 10px;border-radius:9px;background:var(--soft)}
+.cal3-day-list li span{width:56px;flex-shrink:0;color:var(--muted);font-size:12px}
+.cal3-day-list li.is-reminder{background:color-mix(in srgb,#8b74e0 12%,var(--bg))}
+.cal3-day-notes{display:flex;flex-direction:column;gap:4px;font-size:13px}.cal3-day-notes p{margin:0;color:var(--muted)}
+.cal3-open-day{border:1px solid var(--text);background:var(--text);color:var(--bg);border-radius:9px;padding:10px;font:inherit;font-weight:600;cursor:pointer}
+.cal3-muted{color:var(--muted);font-size:13px;margin:0}
+/* Stats */
+.cal3-stats{display:flex;flex-direction:column;gap:14px;max-width:1240px}
+.cal3-stats-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cal3-stats-head h2{margin:0 8px 0 0;font-family:var(--title-font);font-size:26px;font-weight:600;flex:1;min-width:160px}
+.cal3-periods{display:flex;background:var(--soft);border-radius:10px;padding:3px}
+.cal3-periods button{border:0;background:none;color:var(--muted);border-radius:8px;padding:6px 12px;min-height:32px;font:inherit;font-size:13px;cursor:pointer}
+.cal3-periods button[aria-pressed=true]{background:var(--bg);color:var(--text);font-weight:600;box-shadow:0 1px 2px #0002}
+.cal3-stats-summary{margin:0;color:var(--muted);font-size:14px}
+.cal3-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
+.cal3-card{border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;background:var(--bg);min-width:0}
+.cal3-card-wide{grid-column:1/-1}
+.cal3-card-head{display:flex;align-items:center;gap:8px}.cal3-card-head h2{margin:0;font-size:16px;font-weight:600;flex:1}
+.cal3-card-action{border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}
+.cal3-card-add{border-style:dashed;text-align:left;align-items:flex-start;justify-content:flex-start;cursor:pointer;font:inherit;color:var(--muted)}.cal3-card-add strong{color:var(--text);font-size:15px}
+.cal3-work{display:flex;gap:24px;flex-wrap:wrap}
+.cal3-work-head{width:220px;display:flex;flex-direction:column;gap:4px}
+.cal3-big{margin:0;font-family:var(--title-font);font-size:40px;font-weight:600;line-height:1}
+.cal3-status{margin:2px 0;align-self:flex-start;font-size:12px;border-radius:999px;padding:3px 9px;background:var(--soft)}
+.cal3-status.is-met,.cal3-status.is-track{background:color-mix(in srgb,#1baf7a 15%,var(--bg));color:color-mix(in srgb,#1baf7a 60%,var(--text))}
+.cal3-status.is-below,.cal3-status.is-risk{background:color-mix(in srgb,#eb6834 15%,var(--bg));color:color-mix(in srgb,#eb6834 70%,var(--text))}
+.cal3-work-counts{margin:0;font-size:13px}
+.cal3-attention{margin:4px 0 0;font-size:12px;color:color-mix(in srgb,#eb6834 70%,var(--text))}
+.cal3-heat{flex:1;min-width:240px;display:flex;flex-direction:column;gap:4px}
+.cal3-heat-row{display:flex;align-items:center;gap:8px}
+.cal3-heat-name{width:30px;font-size:11px;color:var(--muted);flex-shrink:0}
+.cal3-heat-days{display:flex;flex-wrap:wrap;gap:3px}
+.cal3-heat-day{width:16px;height:16px;border-radius:3px;border:0;padding:0;background:var(--soft);cursor:pointer}
+.cal3-heat-small .cal3-heat-day{width:13px;height:13px}
+.cal3-heat-day[data-set]{background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%)}
+.cal3-heat-day[data-set].planned{background:none;box-shadow:inset 0 0 0 1.5px var(--a)}
+.cal3-heat-day.off{opacity:.45}.cal3-heat-day.future{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+.cal3-heat-day.today{outline:2px solid var(--text);outline-offset:1px}
+.cal3-heat-day:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cal3-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.cal3-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cal3-legend i.planned{box-shadow:inset 0 0 0 1.5px var(--muted)}
+.cal3-breakdown{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--soft)}
+.cal3-counts{display:flex;flex-wrap:wrap;gap:12px;margin:0;font-size:13px}
+.cal3-counts i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.cal3-past summary{cursor:pointer;color:var(--muted);font-size:14px;padding:6px 0}
+.cal3-stats-foot{font-size:12px}
+@media(max-width:760px){
+ .cal3-page{padding:14px 16px 40px}
+ .cal-plan-header{flex-wrap:wrap}.cal-plan-header h2{flex:1 1 100%}.cal-plan-header .cal-add-reminder{margin-left:-8px;margin-right:auto}
+ /* Day on phones: one explicit order (the page and rail use display:contents). */
+ .cal2>.cal2-page>.cal3-bar{order:0;margin:12px 16px 0}
+ .cal2 .cal2-header{order:1}
+ .cal2 .cal-week{order:2;margin-inline:12px}
+ .cal2 .calendar-checkins{order:3;margin:0 18px 8px}
+ .cal2 .cal-tasks{order:4;margin-inline:18px}
+ .cal2 .calendar-notes-section{order:5}
+ .cal2-notes-hint{display:none}
+ .cal2 .cal2-aside-controls{order:6;margin:8px 8px 0}
+ .cal2 .cal2-aside .cal2-month{order:7}
+ .cal2 .cal3-summary{order:8;margin:14px 18px 0}
+ .cal2 .cal2-agenda{order:9}
+ .cal3-bar{gap:6px}.cal3-bar .cal3-modes{flex:1 1 auto;min-width:0}.cal3-bar .cal3-modes button{flex:1;padding:8px 10px;min-height:40px}.cal3-bar .cal3-today{min-height:40px}
+ .cal3-title{order:5;width:100%;margin:6px 0 0;font-size:22px}
+ .cal3-month{flex-direction:column}
+ .cal3-cell{min-height:56px;padding:5px;gap:2px;align-items:center}
+ .cal3-cell-line,.cal3-cell-meta span{display:none}
+ .cal3-cell-meta:has(span)::after{content:'';width:5px;height:5px;border-radius:50%;background:var(--muted)}
+ .cal3-band{margin:0 auto 0;width:18px}
+ .cal3-cell-top{flex-direction:column;gap:3px}
+ .cal3-day-panel{width:auto;align-self:stretch}
+ .cal3-work-head{width:100%}
+ .cal3-settings-panel{right:-8px;width:min(290px,calc(100vw - 32px))}
+}

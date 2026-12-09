@@ -24,6 +24,10 @@ export function CalendarTrackers({
   workModeInHeader = false,
   workspaceOpen,
   onWorkspace,
+  settingsOpen,
+  onSettings,
+  hideRow = false,
+  workspaceTab,
 }: {
   doc: Workspace;
   date: string;
@@ -33,12 +37,22 @@ export function CalendarTrackers({
   workModeInHeader?: boolean;
   workspaceOpen?: boolean;
   onWorkspace?: (open: boolean) => void;
+  /** Controlled tracker settings dialog (Calendar settings opens it). */
+  settingsOpen?: boolean;
+  onSettings?: (open: boolean) => void;
+  /** Month and Stats views keep only the dialogs (Workdays, tracker settings), not the check-in row. */
+  hideRow?: boolean;
+  /** Which Workdays tab opens first (Stats → Manage opens Plan). */
+  workspaceTab?: string;
   onChange: (update: (doc: Workspace) => Workspace) => void;
 }) {
   const [ownWorkspace, setOwnWorkspace] = useState(false),
     workspace = workspaceOpen ?? ownWorkspace,
     setWorkspace = onWorkspace ?? setOwnWorkspace,
-    [open, setOpen] = useState(false),
+    [ownOpen, setOwnOpen] = useState(false),
+    open = settingsOpen ?? ownOpen,
+    setOpen = onSettings ?? setOwnOpen,
+    [chip, setChip] = useState<string | null>(null),
     [label, setLabel] = useState(""),
     [options, setOptions] = useState(""),
     [error, setError] = useState("");
@@ -56,67 +70,75 @@ export function CalendarTrackers({
     }
   };
   return (
-    <section className="calendar-trackers" aria-label="Daily trackers">
-      <div className="calendar-trackers-heading">
-        <strong>Daily trackers</strong>
-        <button
-          aria-label="Manage daily trackers"
-          onClick={() => setOpen(true)}
-        >
-          <Icon name="sliders" size={16} />
-          {w.enabled || enabled.length ? "Edit" : "Set up"}
-        </button>
-      </div>
-      {w.enabled && !workModeInHeader && (
-        <WorkMode
-          doc={doc}
-          date={date}
-          disabled={disabled}
-          onChange={onChange}
-          onWorkspace={() => setWorkspace(true)}
-        />
-      )}
-      {enabled.map((field) => (
-        <div
-          className="daily-tracker-field"
-          role="group"
-          aria-label={field.label}
-          key={field.id}
-        >
-          <span className="daily-tracker-label">{field.label}</span>
-          <div className="daily-tracker-options">
-            {Object.entries(field.options).map(([id, name]) => (
-              <label
-                key={id}
-                className={
-                  data.entries[date]?.[field.id] === id ? "selected" : ""
-                }
-              >
-                <input
-                  type="radio"
-                  disabled={disabled}
-                  name={field.id + "-" + date}
-                  checked={data.entries[date]?.[field.id] === id}
-                  onChange={() =>
-                    change((d) => setDailyTracker(d, date, field.id, id))
-                  }
-                />
-                <span>{name as string}</span>
-              </label>
-            ))}
-            <button
-              aria-label={"Clear " + field.label}
-              hidden={!data.entries[date]?.[field.id]}
+    <section className={"calendar-trackers calendar-checkins" + (hideRow ? " is-hidden" : "")} aria-label={hideRow ? undefined : "Daily check-in"}>
+      {!hideRow && (
+        <div className="checkin-row">
+          <span className="checkin-label">Check-in</span>
+          {w.enabled && !workModeInHeader && (
+            <WorkMode
+              doc={doc}
+              date={date}
               disabled={disabled}
-              onClick={() =>
-                change((d) => setDailyTracker(d, date, field.id, null))
-              }
-            >
-              <Icon name="close" size={14} />
-            </button>
-          </div>
+              onChange={onChange}
+              onWorkspace={() => setWorkspace(true)}
+            />
+          )}
+          {enabled.map((field) => {
+            const value = data.entries[date]?.[field.id] as string | undefined,
+              answer = value ? (field.options[value] as string) : "";
+            return (
+              <div className={"checkin-chip" + (answer ? " is-set" : "") + (chip === field.id ? " is-open" : "")} key={field.id}>
+                <button
+                  type="button"
+                  aria-expanded={chip === field.id}
+                  aria-label={`${field.label}: ${answer || "not logged"}. Change`}
+                  onClick={() => setChip(chip === field.id ? null : field.id)}
+                >
+                  <span>{field.label}</span>
+                  <b>{answer || "add"}</b>
+                </button>
+                {chip === field.id && (
+                  <div className="daily-tracker-field checkin-options" role="group" aria-label={field.label}>
+                    <div className="daily-tracker-options">
+                      {Object.entries(field.options).map(([id, name]) => (
+                        <label key={id} className={value === id ? "selected" : ""}>
+                          <input
+                            type="radio"
+                            disabled={disabled}
+                            name={field.id + "-" + date}
+                            checked={value === id}
+                            onChange={() => {
+                              change((d) => setDailyTracker(d, date, field.id, id));
+                              setChip(null);
+                            }}
+                          />
+                          <span>{name as string}</span>
+                        </label>
+                      ))}
+                      {value && (
+                        <button
+                          type="button"
+                          aria-label={"Clear " + field.label}
+                          disabled={disabled}
+                          onClick={() => {
+                            change((d) => setDailyTracker(d, date, field.id, null));
+                            setChip(null);
+                          }}
+                        >
+                          <Icon name="close" size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <button type="button" className="checkin-add" aria-label="Manage daily trackers" onClick={() => setOpen(true)}>
+            {enabled.length ? "Edit" : "+ Add a tracker"}
+          </button>
         </div>
-      ))}
+      )}
       {error && !open && <p role="alert">{error}</p>}
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal
@@ -252,6 +274,7 @@ export function CalendarTrackers({
             onChange={onChange}
             onDate={onDate || (() => {})}
             onClose={() => setWorkspace(false)}
+            initialTab={workspaceTab}
           />
         </Suspense>
       )}
