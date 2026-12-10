@@ -2,6 +2,39 @@
 
 ## Current state
 
+### Tier list and Pages work merged into main; Calendar follows the theme and accent — 10 December 2026
+
+Web staging runs `main` at `d60d49d`, confirmed by staging-source.json. `main` now holds everything previously split
+across branches: Codex's `feature/trait-tier-list` was merged in (merge commit; that branch was not changed), together
+with the Calendar redesign.
+
+**What changed**
+- **[PR #182](https://github.com/renx777/remonook/pull/182):**
+  - Merged `feature/trait-tier-list`: Pages editor and flashcards, Page formatting and zoom, Page typography,
+    workspace accents and Classic themes, YouTube lesson and playlist work, and the Tier list.
+  - Calendar and Stats now follow the workspace theme and accent:
+    - theme surfaces;
+    - accent-filled actions and today markers;
+    - design-token colours for reminders, goals and deadlines;
+    - trackers follow the accent by default;
+    - `.app[data-mode]` gives Classic Dark the dark steps.
+- **[PR #183](https://github.com/renx777/remonook/pull/183):** the emoji pack staging check now pins its collection
+  to the outline view. Collections open in Grid since d7ca0bb, which had broken the check.
+
+**Checks**
+- **[Run 48491247101](https://github.com/renx777/remonook/actions/runs/48491247101)** (PR #182): deployed, then
+  stopped at the emoji pack check, which PR #183 fixed.
+- **[Run 48494642483](https://github.com/renx777/remonook/actions/runs/48494642483)** (PR #183): green.
+  - **24/24 sync checks**, with **7,948/7,948 notes kept**;
+  - the emoji pack check, including offline reuse;
+  - the Calendar Day/Month/Stats check, including Classic Dark with the Rose accent, and the trackers check;
+  - the YouTube course and Apple embed checks;
+  - Pinboard, meeting notes and view performance.
+- **Not part of the staging workflow:** Codex's `e2e-pages` and `e2e-tier-list` passed locally against the merged code.
+
+There is no sync server or D1 change, and production is untouched. This release-record commit changes documentation
+only.
+
 ### Calendar Day · Month · Stats and custom trackers on staging — 10 December 2026
 
 Web staging runs `main` at `cca6df2`, confirmed by staging-source.json. This replaced Codex's
