@@ -88,12 +88,20 @@ async function removeLegacyBaseline(){
 const describe=page=>page.evaluate(()=>{const visible=[...document.querySelectorAll('[role=alert],[role=status],.save-status,.access-error,h1,h2')].filter(e=>e.offsetParent||e.classList.contains('save-status')).map(e=>(e.title||e.textContent||'').replace(/\s+/g,' ').trim()).filter(Boolean);return visible.slice(0,6).join(' | ')||document.body.innerText.slice(0,200);}).catch(e=>'page unavailable: '+e.message);
 /** `hold` (optional) is a promise: until it resolves, this device's changes are not sent, so the
  account can be recorded exactly as it was before the device's first sync. */
+/** Opens the app signed out. A cold staging load occasionally misses 30 s on CI runners, so this waits 45 s,
+ logs what the page showed, and reloads once before failing with that description. */
+async function openSignedOut(page,name){
+ for(let attempt=1;;attempt++){
+  try{await page.goto(APP+'/#app');await page.waitForSelector('[aria-label="Account: not signed in"]',{timeout:45000});return;}
+  catch(e){const seen=await describe(page);if(attempt>=2)throw Error(`${name}: the signed-out app did not appear after ${attempt} loads (page: ${seen})`);console.log(`${name}: app not ready after 45 s (page: ${seen}); reloading once`);}
+ }
+}
 async function device(browser,name,hold){
  const ctx=await browser.newContext({viewport:{width:1280,height:850}}),page=await ctx.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('request',r=>{if(!token&&r.url().startsWith(API+'/sync/v3'))token=r.headers().authorization||null;});
  if(hold)await page.route(url=>url.href.startsWith(API+'/sync/v3'),async route=>{if(route.request().method()==='POST')await hold;await route.continue();});
- await page.goto(APP+'/#app');await page.waitForSelector('[aria-label="Account: not signed in"]',{timeout:30000});
+ await openSignedOut(page,name);
  await page.click('[aria-label="Account: not signed in"]');await page.getByText(/Sign in or create account/i).first().click();
  await page.fill('input[type=email]',EMAIL);await page.fill('input[type=password]',PASSWORD);
  await page.getByRole('button',{name:'Sign in',exact:true}).click();

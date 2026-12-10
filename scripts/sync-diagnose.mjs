@@ -21,7 +21,8 @@ async function token(){
   // Read-only: the page may pull, but its sync writes never leave the browser.
   await page.route(url=>url.href.startsWith(API),route=>route.request().method()==='GET'||route.request().method()==='OPTIONS'?route.continue():route.abort());
   page.on('request',r=>{if(!found&&r.url().startsWith(API+'/sync/v3'))found=r.headers().authorization||null;});
-  await page.goto(APP+'/#app');await page.waitForSelector('[aria-label="Account: not signed in"]',{timeout:30000});
+  // A cold load occasionally misses 30 s on CI runners: wait 45 s, then reload once.
+  await page.goto(APP+'/#app');await page.waitForSelector('[aria-label="Account: not signed in"]',{timeout:45000}).catch(async()=>{await page.reload();await page.waitForSelector('[aria-label="Account: not signed in"]',{timeout:45000});});
   await page.click('[aria-label="Account: not signed in"]');await page.getByText(/Sign in or create account/i).first().click();
   await page.fill('input[type=email]',EMAIL);await page.fill('input[type=password]',PASSWORD);
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
