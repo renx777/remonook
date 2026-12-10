@@ -25,7 +25,10 @@ try{
  }
  console.log(JSON.stringify({readiness:process.env.VIEW_CONTENT_READY?'planner and all five default widgets':'view shell',startupMs:startup,timings},null,2));assert.equal(await page.locator('[data-node-id="view-0"]').count(),1);
  if(process.env.VIEW_ACCEPTANCE){
-  const go=async label=>{await page.locator(process.env.VIEW_PHONE?'.mobile-nav':'.sidebar-nav').getByRole('button',{name:label,exact:true}).click();await page.waitForTimeout(80);};
+  // Wait until the view is showing: on staging the Dashboard chunk can arrive after a fixed pause, and a
+  // late-loading view racing a newer tap is covered by the cold-navigation check below, not here.
+  const pageOf={Notes:'notes',Dashboard:'dashboard',Calendar:'calendar'};
+  const go=async label=>{await page.locator(process.env.VIEW_PHONE?'.mobile-nav':'.sidebar-nav').getByRole('button',{name:label,exact:true}).click();if(pageOf[label])await page.locator(`.app[data-page="${pageOf[label]}"]`).waitFor({timeout:30000});await page.waitForTimeout(80);};
   await page.locator('.outline-scroll').evaluate(el=>{el.scrollTop=12000;});await page.waitForTimeout(150);
   const top=await page.locator('.outline-scroll').evaluate(el=>el.scrollTop);
   await go('Dashboard');await page.locator('[aria-label="Quick capture note"]').waitFor();
