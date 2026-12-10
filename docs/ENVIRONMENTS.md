@@ -2,6 +2,17 @@
 
 ## Current state
 
+### Timeline scheduling and tier moves on web staging — 10 December 2026
+
+Web staging serves `feature/timeline-tier-interactions` at
+`f6d3bd967535f64b4d55e92f9c22005793fbff2c`, release marker `2026-11-14.1`.
+
+Desktop and mobile guest checks confirmed slot-based task and event scheduling,
+tier moves and note navigation. The desktop check used pointer dragging. The
+mobile check used the tier picker. [PR #193](https://github.com/renx777/remonook/pull/193)
+· [CI](https://github.com/renx777/remonook/actions/runs/48604341821)
+· [Staging frontend](https://github.com/renx777/remonook/actions/runs/48607034784).
+
 ### Calendar Week view on staging — 10 December 2026
 
 Web staging runs `main` at `12dae17`. [PR #191](https://github.com/renx777/remonook/pull/191) adds Calendar's
