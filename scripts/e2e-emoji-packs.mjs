@@ -76,13 +76,16 @@ try {
       const { data, bullet } = globalThis.fixture;
       await data.save(
         await data.load(),
-        data.withNodes(data.empty(), [
-          bullet("emoji-source", { text: "My collection #views" }),
-          bullet("emoji-note", {
-            parentId: "emoji-source",
-            text: "Expression ",
-          }),
-        ]),
+        // Collections open in Grid by default; this check edits the note text, so it uses the outline view.
+        (d => ({ ...d, web: { ...d.web, bulletViews: { "emoji-source": "outline" } } }))(
+          data.withNodes(data.empty(), [
+            bullet("emoji-source", { text: "My collection #views" }),
+            bullet("emoji-note", {
+              parentId: "emoji-source",
+              text: "Expression ",
+            }),
+          ]),
+        ),
         "emoji fixture",
       );
     });
