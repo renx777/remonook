@@ -94,6 +94,17 @@ test("selection menu stays hidden for carets, preserves formatting selection, an
   await act(async () => { editor.commands.setContent("<p>   </p>"); editor.commands.setTextSelection({ from: 1, to: 3 }); });
   await settle();
   assert.ok(bar.hidden, "Whitespace-only selections do not open formatting");
+  await act(async () => {
+    root.render(React.createElement(SelectionFormatting, { editor, disabled: false, manual: true }));
+    editor.commands.setContent('<p>Formatting stays available</p>');
+    editor.commands.setTextSelection({from:1,to:10});
+    editor.view.focus();
+  });
+  await settle();
+  assert.ok(bar.hidden, 'Outline selection does not automatically open the formatting bar');
+  await act(async () => window.dispatchEvent(new window.CustomEvent('remo-request-text-formatting', {detail:editor})));
+  await settle();
+  assert.equal(bar.hidden,false, 'The requested formatting bar works with the existing selection');
   await act(async () => { root.unmount(); editor.destroy(); });
   dom.window.close();
 });

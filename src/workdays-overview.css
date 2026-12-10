@@ -7,7 +7,7 @@
   --wd-off: color-mix(in srgb, var(--text) 9%, var(--bg));
   --wd-now: #c43b2b;
 }
-.app:is([data-theme="Dark"], [data-theme="Dracula"], [data-theme="Nord"], [data-theme="Gruvbox"], [data-theme="Catppuccin Mocha"]) {
+.app[data-mode="dark"] {
   --wd-WFO: #3987e5;
   --wd-WFH: #199e70;
   --wd-Leave: #d95926;
@@ -428,10 +428,10 @@
   background: var(--wd-off);
 }
 .wd2-cal-day.selected .wd2-cal-num {
-  box-shadow: inset 0 0 0 1.5px var(--text);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 .wd2-cal-day.today .wd2-cal-num {
-  background: var(--text);
+  background: var(--accent);
   color: var(--bg);
   font-weight: 700;
 }

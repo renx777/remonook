@@ -410,7 +410,7 @@ export function PortabilityTools() {
             ))}
           </ul>
           <p>
-            A new branch and import report will be added at My notes. Existing
+            A new branch and import report will be added at Notes. Existing
             notes stay unchanged.
           </p>
           <button

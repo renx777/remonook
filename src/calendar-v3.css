@@ -1,13 +1,15 @@
-/* Calendar v3: Day · Month · Stats (docs/CALENDAR.md). Uses the app's theme tokens, light and dark. */
+/* Calendar v3: Day · Month · Stats (docs/CALENDAR.md). Follows the workspace theme and accent: surfaces use
+   --panel, actions and today use --accent, reminders/goals/deadlines use the design tokens, and dark steps
+   key off .app[data-mode="dark"] so every dark theme (Classic Dark included) gets them. */
 .cal3-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .cal3-modes{display:flex;background:var(--soft);border-radius:10px;padding:3px}
 .cal3-modes button{border:0;background:none;color:var(--muted);border-radius:8px;padding:7px 16px;min-height:34px;font:inherit;font-size:13px;cursor:pointer}
-.cal3-modes button[aria-selected=true]{background:var(--bg);color:var(--text);font-weight:600;box-shadow:0 1px 2px #0002}
+.cal3-modes button[aria-selected=true]{background:var(--panel);color:var(--accent);font-weight:600;box-shadow:0 1px 2px #0002}
 .cal3-title{margin:0 0 0 8px;font-family:var(--title-font);font-weight:600;font-size:24px;letter-spacing:-.01em}
 .cal3-spacer{flex:1}
-.cal3-today{border:1px solid var(--text);background:var(--text);color:var(--bg);border-radius:9px;padding:0 14px;min-height:34px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.cal3-today{border:1px solid var(--accent);background:var(--accent);color:var(--bg);border-radius:9px;padding:0 14px;min-height:34px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .cal3-settings{position:relative}
-.cal3-settings-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:290px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0003;padding:14px;display:flex;flex-direction:column;gap:12px}
+.cal3-settings-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:290px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0003;padding:14px;display:flex;flex-direction:column;gap:12px}
 .cal3-settings-panel fieldset{border:0;padding:0;margin:0;display:flex;gap:14px;flex-wrap:wrap}
 .cal3-settings-panel legend{font-size:12px;color:var(--muted);margin-bottom:6px;width:100%}
 .cal3-settings-panel label{display:flex;align-items:center;gap:6px;font-size:14px}
@@ -26,15 +28,15 @@
 .checkin-chip{position:relative}
 .checkin-chip>button{display:flex;align-items:center;gap:6px;border:1px dashed var(--line);background:none;color:var(--muted);border-radius:999px;padding:6px 12px;min-height:34px;font:inherit;font-size:13px;cursor:pointer}
 .checkin-chip>button b{font-weight:500}
-.checkin-chip.is-set>button{border-style:solid;border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 10%,var(--bg));color:var(--text)}
+.checkin-chip.is-set>button{border-style:solid;border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 10%,var(--panel));color:var(--text)}
 .checkin-chip.is-set>button b{font-weight:600}
-.checkin-options{position:absolute;left:0;top:calc(100% + 6px);z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:8px;display:block!important;grid-template-columns:none!important;min-width:0}
+.checkin-options{position:absolute;left:0;top:calc(100% + 6px);z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:8px;display:block!important;grid-template-columns:none!important;min-width:0}
 .checkin-options .daily-tracker-options{display:flex;flex-wrap:wrap;gap:6px}
 .calendar-trackers .checkin-add{border:0;background:none;color:var(--muted);font:inherit;font-size:13px;padding:6px 8px;min-height:34px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 /* Day plan: reminders with tasks */
 .cal-add-reminder{white-space:nowrap;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto;padding:4px 8px}
 .cal-reminders li{display:flex;align-items:center;gap:8px}
-.cal-reminder-done{width:20px;height:20px;border-radius:50%;border:1.5px solid #8b74e0;background:none;color:#6b48c8;font-size:12px;display:grid;place-items:center;padding:0;flex-shrink:0;cursor:pointer}
+.cal-reminder-done{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--reminder);background:none;color:var(--reminder-ink);font-size:12px;display:grid;place-items:center;padding:0;flex-shrink:0;cursor:pointer}
 .cal-reminder.is-complete>button:last-child{text-decoration:line-through;color:var(--muted)}
 /* Rail: This month */
 .cal3-summary{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;margin:14px 0}
@@ -50,25 +52,25 @@ button.cal3-summary-row{cursor:pointer}
 .cal3-month-grid-wrap{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .cal3-month-head{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;font-size:12px;color:var(--muted);padding:0 4px}
 .cal3-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.cal3-cell{min-height:104px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:4px;text-align:left;color:var(--text);font:inherit;cursor:pointer;min-width:0;overflow:hidden}
+.cal3-cell{min-height:104px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:4px;text-align:left;color:var(--text);font:inherit;cursor:pointer;min-width:0;overflow:hidden}
 .cal3-cell.out{opacity:.45}.cal3-cell.holiday{background:var(--soft)}
-.cal3-cell.today{border:2px solid var(--text)}.cal3-cell.picked{box-shadow:0 0 0 2px var(--accent)}
+.cal3-cell.today{border:2px solid var(--accent)}.cal3-cell.picked{box-shadow:0 0 0 2px var(--accent)}
 .cal3-cell-top{display:flex;align-items:center;gap:6px}.cal3-cell-top b{font-weight:600}
 .cal3-band{margin-left:auto;width:26px;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%)}
 .cal3-band.planned{background:none;border:1.5px solid var(--a);box-sizing:border-box}
 .cal3-cell-line{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cal3-cell-meta{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted)}
-.cal3-cell-meta .is-reminder{color:#6b48c8}.cal3-cell-meta .is-note{color:var(--accent)}
-.cal3-day-panel{width:320px;flex-shrink:0;border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;align-self:flex-start;background:var(--bg)}
+.cal3-cell-meta .is-reminder{color:var(--reminder)}.cal3-cell-meta .is-note{color:var(--accent)}
+.cal3-day-panel{width:320px;flex-shrink:0;border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;align-self:flex-start;background:var(--panel)}
 .cal3-day-panel-head{display:flex;align-items:flex-start;gap:8px}.cal3-day-panel-head>div{flex:1}.cal3-day-panel-head small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .cal3-day-panel h2{margin:0;font-family:var(--title-font);font-size:22px;font-weight:600}
 .cal3-day-work{margin:0;font-size:13px;color:var(--muted)}
 .cal3-day-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .cal3-day-list li{display:flex;gap:10px;font-size:14px;padding:8px 10px;border-radius:9px;background:var(--soft)}
 .cal3-day-list li span{width:56px;flex-shrink:0;color:var(--muted);font-size:12px}
-.cal3-day-list li.is-reminder{background:color-mix(in srgb,#8b74e0 12%,var(--bg))}
+.cal3-day-list li.is-reminder{background:var(--reminder-soft)}
 .cal3-day-notes{display:flex;flex-direction:column;gap:4px;font-size:13px}.cal3-day-notes p{margin:0;color:var(--muted)}
-.cal3-open-day{border:1px solid var(--text);background:var(--text);color:var(--bg);border-radius:9px;padding:10px;font:inherit;font-weight:600;cursor:pointer}
+.cal3-open-day{border:1px solid var(--accent);background:var(--accent);color:var(--bg);border-radius:9px;padding:10px;font:inherit;font-weight:600;cursor:pointer}
 .cal3-muted{color:var(--muted);font-size:13px;margin:0}
 /* Stats */
 .cal3-stats{display:flex;flex-direction:column;gap:14px;max-width:1240px}
@@ -76,10 +78,10 @@ button.cal3-summary-row{cursor:pointer}
 .cal3-stats-head h2{margin:0 8px 0 0;font-family:var(--title-font);font-size:26px;font-weight:600;flex:1;min-width:160px}
 .cal3-periods{display:flex;background:var(--soft);border-radius:10px;padding:3px}
 .cal3-periods button{border:0;background:none;color:var(--muted);border-radius:8px;padding:6px 12px;min-height:32px;font:inherit;font-size:13px;cursor:pointer}
-.cal3-periods button[aria-pressed=true]{background:var(--bg);color:var(--text);font-weight:600;box-shadow:0 1px 2px #0002}
+.cal3-periods button[aria-pressed=true]{background:var(--panel);color:var(--accent);font-weight:600;box-shadow:0 1px 2px #0002}
 .cal3-stats-summary{margin:0;color:var(--muted);font-size:14px}
 .cal3-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
-.cal3-card{border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;background:var(--bg);min-width:0}
+.cal3-card{border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;background:var(--panel);min-width:0}
 .cal3-card-wide{grid-column:1/-1}
 .cal3-card-head{display:flex;align-items:center;gap:8px}.cal3-card-head h2{margin:0;font-size:16px;font-weight:600;flex:1}
 .cal3-card-action{border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}
@@ -88,10 +90,10 @@ button.cal3-summary-row{cursor:pointer}
 .cal3-work-head{width:220px;display:flex;flex-direction:column;gap:4px}
 .cal3-big{margin:0;font-family:var(--title-font);font-size:40px;font-weight:600;line-height:1}
 .cal3-status{margin:2px 0;align-self:flex-start;font-size:12px;border-radius:999px;padding:3px 9px;background:var(--soft)}
-.cal3-status.is-met,.cal3-status.is-track{background:color-mix(in srgb,#1baf7a 15%,var(--bg));color:color-mix(in srgb,#1baf7a 60%,var(--text))}
-.cal3-status.is-below,.cal3-status.is-risk{background:color-mix(in srgb,#eb6834 15%,var(--bg));color:color-mix(in srgb,#eb6834 70%,var(--text))}
+.cal3-status.is-met,.cal3-status.is-track{background:color-mix(in srgb,var(--done) 15%,var(--panel));color:color-mix(in srgb,var(--done) 75%,var(--text))}
+.cal3-status.is-below,.cal3-status.is-risk{background:var(--deadline-soft);color:var(--deadline-ink)}
 .cal3-work-counts{margin:0;font-size:13px}
-.cal3-attention{margin:4px 0 0;font-size:12px;color:color-mix(in srgb,#eb6834 70%,var(--text))}
+.cal3-attention{margin:4px 0 0;font-size:12px;color:var(--deadline-ink)}
 .cal3-heat{flex:1;min-width:240px;display:flex;flex-direction:column;gap:4px}
 .cal3-heat-row{display:flex;align-items:center;gap:8px}
 .cal3-heat-name{width:30px;font-size:11px;color:var(--muted);flex-shrink:0}
@@ -101,7 +103,7 @@ button.cal3-summary-row{cursor:pointer}
 .cal3-heat-day[data-set]{background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%)}
 .cal3-heat-day[data-set].planned{background:none;box-shadow:inset 0 0 0 1.5px var(--a)}
 .cal3-heat-day.off{opacity:.45}.cal3-heat-day.future{background:none;box-shadow:inset 0 0 0 1px var(--line)}
-.cal3-heat-day.today{outline:2px solid var(--text);outline-offset:1px}
+.cal3-heat-day.today{outline:2px solid var(--accent);outline-offset:1px}
 .cal3-heat-day:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .cal3-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .cal3-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
@@ -142,8 +144,8 @@ button.cal3-summary-row{cursor:pointer}
 /* ── Trackers (phase 2). One hue per tracker, stepped toward the surface for strength. Reference palette,
    light and dark steps; the card names the tracker, so colour never carries identity alone. ── */
 .app{--trk-teal:#00b894;--trk-blue:#257de0;--trk-violet:#6a4ce2;--trk-orange:#f47230;--trk-rose:#ee7fac;--trk-green:#008a17}
-.app:is([data-theme="Dark"],[data-theme="Dracula"],[data-theme="Nord"],[data-theme="Gruvbox"],[data-theme="Catppuccin Mocha"]){--trk-teal:#00a888;--trk-blue:#338ced;--trk-violet:#9887ef;--trk-orange:#e76624;--trk-rose:#e24d8b;--trk-green:#0aac23}
-.cal3-card,.trk-panel,.trk-template{--trk:var(--trk-teal)}
+.app[data-mode="dark"]{--trk-teal:#00a888;--trk-blue:#338ced;--trk-violet:#9887ef;--trk-orange:#e76624;--trk-rose:#e24d8b;--trk-green:#0aac23}
+.cal3-card,.trk-panel,.trk-template,.trk-accent{--trk:var(--accent)}
 .trk-teal{--trk:var(--trk-teal)}.trk-blue{--trk:var(--trk-blue)}.trk-violet{--trk:var(--trk-violet)}.trk-orange{--trk:var(--trk-orange)}.trk-rose{--trk:var(--trk-rose)}.trk-green{--trk:var(--trk-green)}
 .cal3-card-head .trk-title{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
 .cal3-card-head .trk-title:hover{text-decoration:underline;text-underline-offset:3px}
@@ -159,9 +161,9 @@ button.cal3-summary-row{cursor:pointer}
 .trk-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .trk-month-head{font-size:10px;color:var(--muted);text-align:center}
 .trk-month-day{aspect-ratio:1.4;border:0;border-radius:6px;background:var(--soft);color:var(--text);font:inherit;font-size:11px;padding:0;cursor:pointer;min-height:24px}
-.trk-month-day.is-filled{color:#fff;font-weight:600;text-shadow:0 1px 1px #0004}
+.trk-month-day.is-filled{color:var(--text);font-weight:600}.trk-month-day.is-strong{color:var(--panel)}
 .trk-month-day.out{opacity:.35}.trk-month-day.future{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
-.trk-month-day.off{opacity:.5}.trk-month-day.today{outline:2px solid var(--text);outline-offset:1px}
+.trk-month-day.off{opacity:.5}.trk-month-day.today{outline:2px solid var(--accent);outline-offset:1px}
 /* Streak, ring */
 .trk-streak{display:flex;flex-direction:column;gap:2px}
 .trk-ring{display:flex;align-items:center;gap:14px}.trk-ring p{margin:0}.trk-ring-value{font-size:15px}.trk-ring-value b{font-size:22px;font-family:var(--title-font)}
@@ -172,7 +174,7 @@ button.cal3-summary-row{cursor:pointer}
 .trk-bar-hit{fill:transparent}
 .trk-axis{font-size:9px;fill:var(--muted)}
 .trk-goal-line{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
-.trk-dot{fill:var(--trk);stroke:var(--bg);stroke-width:2;vector-effect:non-scaling-stroke}
+.trk-dot{fill:var(--trk);stroke:var(--panel);stroke-width:2;vector-effect:non-scaling-stroke}
 .trk-bars figcaption,.trk-trend figcaption{font-size:11px}
 /* Tracker panel */
 .trk-panel{width:640px;display:flex;flex-direction:column;gap:12px}
@@ -180,11 +182,11 @@ button.cal3-summary-row{cursor:pointer}
 .trk-panel-view{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
 .trk-panel-view h3{margin:0;font-size:13px;font-weight:600;color:var(--muted)}
 .trk-panel-actions{display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px}
-.trk-panel-actions button,.trk-form-actions button,.tracker-setting-actions button,.tracker-new{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
+.trk-panel-actions button,.trk-form-actions button,.tracker-setting-actions button,.tracker-new{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
 /* Editor */
 .trk-editor{width:520px}
 .trk-templates{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:12px}
-.tracker-dialog .trk-template{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:12px;padding:12px;font:inherit;cursor:pointer;min-height:72px}
+.tracker-dialog .trk-template{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:12px;padding:12px;font:inherit;cursor:pointer;min-height:72px}
 .trk-template i{width:18px;height:6px;border-radius:3px;background:var(--trk);margin-bottom:6px}
 .trk-template small{color:var(--muted);font-size:12px}
 .trk-template:hover:not(:disabled){border-color:var(--trk)}.trk-template:disabled{opacity:.45;cursor:default}
@@ -193,31 +195,30 @@ button.cal3-summary-row{cursor:pointer}
 .trk-form>label{display:grid;gap:6px;margin:0!important}
 .trk-form fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}
 .trk-form legend{font-size:13px;margin-bottom:6px;width:100%;padding:0}
-.trk-form select{font:inherit;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.trk-form select{font:inherit;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
 .trk-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.trk-row>label{display:grid;gap:6px;flex:1;min-width:120px;margin:0!important}
 .trk-row input[type=number]{width:96px!important}
 .trk-goal-field{flex-direction:column}
 .trk-segment label,.trk-days label{display:inline-flex!important;align-items:center;gap:6px;margin:0!important;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
-.trk-segment label.selected,.trk-days label.selected{border-color:var(--text);background:var(--text);color:var(--bg)}
+.trk-segment label.selected,.trk-days label.selected{border-color:var(--accent);background:var(--soft);color:var(--text);font-weight:600;box-shadow:inset 0 0 0 1px var(--accent)}
 .trk-segment input,.trk-days input,.trk-colors input{position:absolute;opacity:0;width:1px!important;height:1px!important;pointer-events:none}
 .trk-segment label:focus-within,.trk-days label:focus-within,.trk-colors label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .trk-days label{width:34px;height:34px;padding:0;justify-content:center}
 .trk-colors label{display:inline-flex!important;margin:0!important;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;cursor:pointer;border:2px solid transparent}
 .trk-colors label i{width:20px;height:20px;border-radius:50%;background:var(--trk)}
-.trk-colors label.selected{border-color:var(--text)}
+.trk-colors label.selected{border-color:var(--accent)}
 .trk-form-actions{display:flex;gap:8px;justify-content:flex-end}
-.trk-form-actions .trk-primary{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}
+.trk-form-actions .trk-primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
 .tracker-setting-actions{display:flex!important;flex-direction:row!important;gap:6px}
 .tracker-new{margin-top:14px;display:inline-flex;align-items:center;gap:6px}
 /* Check-in inputs */
-.checkin-chip.trk-teal>button,.checkin-chip[class*=" trk-"]>button{--trk-c:var(--trk)}
-.checkin-chip[class*=" trk-"].is-set>button{border-color:color-mix(in srgb,var(--trk) 45%,var(--line));background:color-mix(in srgb,var(--trk) 12%,var(--bg))}
+.checkin-chip[class*=" trk-"].is-set>button{border-color:color-mix(in srgb,var(--trk) 45%,var(--line));background:color-mix(in srgb,var(--trk) 12%,var(--panel))}
 .checkin-options{display:flex!important;flex-direction:column;gap:8px}
 .checkin-buttons,.checkin-number{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.calendar-trackers .checkin-buttons button,.calendar-trackers .checkin-number button,.calendar-trackers .checkin-clear{padding:7px 12px;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:13px}
-.calendar-trackers .checkin-buttons button[aria-pressed=true]{border-color:var(--text);background:var(--text);color:var(--bg)}
-.checkin-number input{width:64px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:14px}
-.calendar-trackers .checkin-number .checkin-save{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}
+.calendar-trackers .checkin-buttons button,.calendar-trackers .checkin-number button,.calendar-trackers .checkin-clear{padding:7px 12px;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font-size:13px}
+.calendar-trackers .checkin-buttons button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--bg)}
+.checkin-number input{width:64px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:14px}
+.calendar-trackers .checkin-number .checkin-save{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
 .calendar-trackers .checkin-clear{align-self:flex-start;border:0;color:var(--muted);padding:4px 0;min-height:0}
 .calendar-trackers .checkin-new{text-decoration:none;padding:6px}
 @media(max-width:760px){

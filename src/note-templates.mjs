@@ -24,7 +24,7 @@ export function saveNoteTemplate(doc,id,name,uuid=()=>crypto.randomUUID(),replac
  const nodes=branch.map(n=>{
   const renamed=rebase(n.text,n.formatting,noteLinks(n.text).filter(link=>ids.has(link.id)).map(link=>({start:link.start,end:link.end,value:`[[${link.label}|@template/${ids.get(link.id)}]]`})));
   const text=renamed.text;
-  const fields={};for(const key of ['kind','listType','codeLanguage','blockStyle','bulletColor','dividerStyle','dividerColor','autoHighlight','collapsed'])if(n[key]!==undefined)fields[key]=n[key];
+  const fields={};for(const key of ['kind','listType','codeLanguage','blockStyle','bulletColor','dividerStyle','dividerColor','autoHighlight','collapsed','pageRole'])if(n[key]!==undefined)fields[key]=n[key];
   const values=Object.fromEntries(defs.flatMap(d=>{const v=propertyValue(doc,n.id,d.id);return v===null&&!propertyHistory(doc,n.id,d.id).length?[]:[[d.id,d.type==='note'&&ids.has(v)?'@template/'+ids.get(v):v]];}));
   return {...fields,key:ids.get(n.id),parent:n.id===root?null:ids.get(n.parentId),text,formatting:renamed.formatting,taskState:n.taskState==='NONE'?'NONE':'TODO',properties:values};
  });
@@ -63,7 +63,7 @@ export function instantiateNoteTemplate(doc,templateId,parentId=null,variables={
   const remaps=noteLinks(value.text).filter(link=>link.id.startsWith('@template/')).map(link=>{const target=ids.get(link.id.slice(10));if(!target)throw Error('A template link has no destination.');return {start:link.start,end:link.end,value:`[[${link.label}|${target}]]`};});
   const mapped=rebase(value.text,value.formatting,remaps),text=mapped.text;
   const parent=n.parent===null?parentId:ids.get(n.parent),position=n.parent===null?base:(counts.get(n.parent)||0);counts.set(n.parent,position+1);
-  const fields={};for(const key of ['kind','listType','codeLanguage','blockStyle','bulletColor','dividerStyle','dividerColor','autoHighlight','collapsed','taskState'])if(n[key]!==undefined)fields[key]=n[key];
+  const fields={};for(const key of ['kind','listType','codeLanguage','blockStyle','bulletColor','dividerStyle','dividerColor','autoHighlight','collapsed','pageRole','taskState'])if(n[key]!==undefined)fields[key]=n[key];
   const id=ids.get(n.key);if(n.parent===null)root=id;
   added.push(bullet(id,{...fields,parentId:parent,position,text,formatting:mapped.formatting}));
  }

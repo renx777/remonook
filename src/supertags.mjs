@@ -1,3 +1,4 @@
+import {isPageBody} from './pages.mjs';
 // Values live in Traits bullets. Definitions and receipts never replace note text.
 import {bullet,marks,encode} from './domain.mjs';
 import {tagsInText,isTagQuery,tagKey,SYSTEM_TAGS} from './tags.mjs';
@@ -82,13 +83,13 @@ export function effectiveSuper(doc,id){
  };visit(id);const result={fields:[...fields.values()],templates,actions,defaultChild,ancestors:visited};cached?.set(id,result);return result;
 }
 export function nodeSupertags(doc,node){
- if(!node||node.mirrorSourceId||node.codeLanguage||node.blockStyle==='divider'||block(node)||!node.text.includes('#'))return [];
+ if(!node||isPageBody(node)||node.mirrorSourceId||node.codeLanguage||node.blockStyle==='divider'||block(node)||!node.text.includes('#'))return [];
  const reg=superRegistry(doc),code=marks(node.formatting||'',node.text.length).filter(m=>m.style==='CODE');
  return tagsInText(node.text).filter(t=>!code.some(m=>m.start<=t.start&&m.end>=t.end)).flatMap(t=>reg.byKey.has(t.key)?[reg.byKey.get(t.key)]:[]).sort((a,b)=>a.id.localeCompare(b.id));
 }
 // A shelf lends its schema one level down. No literal tag or template is copied.
 function childTraitTags(doc,node){
- if(!node?.parentId || !node.text.trim() || node.mirrorSourceId || node.supertagSeed || node.codeLanguage || node.blockStyle==='divider' || block(node))return [];
+ if(!node?.parentId || isPageBody(node) || !node.text.trim() || node.mirrorSourceId || node.supertagSeed || node.codeLanguage || node.blockStyle==='divider' || block(node))return [];
  const parent=snapshotIndex(doc.tables.bullets).byId.get(node.parentId);
  return nodeSupertags(doc,parent).filter(tag=>tag.childTraits!==false && !effectiveSuper(doc,tag.id).defaultChild);
 }
@@ -176,7 +177,7 @@ export function applySupertags(doc,ids,{fillMissing=false,now=Date.now()}={}){
 /** @returns {any} */
 export function applyNewSupertags(doc,before){
  if(!superStore(doc))return doc;const old=snapshotIndex(before),nodes=doc.tables.bullets;let next=doc,ids=[];
- for(const n of nodes){if(n.mirrorSourceId||old.byId.get(n.id)===n)continue;const prev=old.byId.get(n.id);
+ for(const n of nodes){if(isPageBody(n)||n.mirrorSourceId||old.byId.get(n.id)===n)continue;const prev=old.byId.get(n.id);
   if(!prev&&n.parentId&&!block(n)&&!n.traitFieldId&&!n.supertagSeed){const p=snapshotIndex(next.tables.bullets).byId.get(n.parentId);const child=nodeSupertags(next,p).map(t=>effectiveSuper(next,t.id).defaultChild).find(Boolean),t=superRegistry(next).byId.get(child);if(t&&!tagsInText(n.text).some(x=>x.key===t.key)){next={...next,tables:{...next.tables,bullets:next.tables.bullets.map(x=>x.id===n.id?{...x,text:(x.text+' #'+t.key).trim()}:x)}};}}
   const current=snapshotIndex(next.tables.bullets).byId.get(n.id);
   const finishedTag=(!prev||/\s$/.test(n.text))&&nodeSupertags(next,current).length;

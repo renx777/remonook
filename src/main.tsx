@@ -19,7 +19,7 @@ import {startTask} from "./tasks.mjs";
 import {ImageTextDialog,type ImageTextSource} from './ImageTextDialog';
 import {fetchDroppedImage} from './image-drop';
 import {saveCardDetails} from './card-details.mjs';
-import {bulletView,setBulletView} from './bullet-views.mjs';
+import {childCollectionView,setBulletView} from './bullet-views.mjs';
 import {BulletViewSwitch} from './BulletCollection';
 import {IncomingAndroidShare} from './IncomingAndroidShare';
 import {incomingShare} from './android-share.mjs';
@@ -130,6 +130,7 @@ import { createRoot } from "react-dom/client";
 import type { Editor } from "@tiptap/core";
 import { parseClipboard, type ClipboardInput } from "./clipboard";
 import { SelectionFormatting } from "./SelectionFormatting";
+import { requestTextFormatting } from "./FloatingFormatbar";
 import { textColors } from "./color-palettes";
 import { prepareCoverImage, type DeckDesign } from "./deck-designs";
 import { configureMcq, configureMcqBranch, bulkMcqPlan, validateReactionGif } from "./mcq.mjs";
@@ -186,6 +187,11 @@ import {
   syncOperation,
 } from "./data";
 import { OutlineView } from "./OutlineView";
+import { MediaContent } from './MediaContent';
+import { CitationTools } from './CitationTools';
+import { isPage, isPageBody, makePage, pageFlashcard, pageScope, resolvePageFontSize } from './pages.mjs';
+import { readPageCardSource } from './page-passages.mjs';
+import './page-editor.css';
 import { OutlinePopover, OutlineSidebar } from "./OutlineChrome";
 import { StudyDesk } from "./StudyDesk";
 import { imageType, mediaLink, mediaLinks } from "./media.mjs";
@@ -219,8 +225,8 @@ import "./mobile.css";
 import "./navigation-refinement.css";
 import "./design-tokens.css";
 import "./workspace-themes.css";
-import { WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
-import { resolveWorkspaceTheme } from "./workspace-themes";
+import { WorkspaceAccentPicker, WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
+import { resolveWorkspaceAccent, resolveWorkspaceTheme, workspaceThemes } from "./workspace-themes";
 import { MovieConnections, LookupConnections, AiKeyConnections } from "./MovieConnections";
 import { syncListProgress } from "./lookup-progress.mjs";
 const CalendarStats=React.lazy(()=>import('./CalendarStats').then(module=>({default:module.CalendarStats})));
@@ -246,6 +252,7 @@ const PropertiesDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m
 const TemplatesDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m.TemplatesDialog})));
 const SupertagConfig=React.lazy(()=>import('./SupertagConfig'));
 const SaveTemplateDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m.SaveTemplateDialog})));
+const PageEditor = React.lazy(()=>import('./PageEditor'));
 const MindmapView = React.lazy(()=>import('./MindmapView').then(module=>({default:module.MindmapView})));
 let recoveryDraft: () => { doc: Workspace | null; assets: Map<string, Blob> } = () => ({ doc: null, assets: new Map() });
 async function downloadRecovery() {
@@ -755,7 +762,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     setEditing(id);
     setCaret(pos);
   };
-  const openPane=(id:string|null=scope)=>{if(!docRef.current)return;views.add(id,docRef.current.tables.bullets as Node[]);setTab('notes');setEditing(null);setMenu(null);};
+  const openPane=(id:string|null=scope)=>{if(!docRef.current)return;const nodes=docRef.current.tables.bullets as Node[];views.add(pageScope(snapshotIndex(nodes),id),nodes);setTab('notes');setEditing(null);setMenu(null);};
   useEffect(()=>{
     (window as any).remoOpenWidgetStudy=(link:string)=>{
       if(!docRef.current||failed.current)return false;
@@ -1223,6 +1230,21 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   };
   const outlineRows=useRef(new Map<string,readonly string[]>());
   const reportOutlineRows=(key:string,ids:readonly string[]|null)=>{if(ids)outlineRows.current.set(key,ids);else outlineRows.current.delete(key);};
+  const newPageFocus = useRef<string|null>(null);
+  const [pageSource, setPageSource] = useState<ReturnType<typeof readPageCardSource>>(null);
+  const createPage = (paneId: string, parentId: string|null) => {
+    if (disabled || failed.current) return;
+    try {
+      const current = docRef.current!;
+      const nodes = current.tables.bullets as Node[];
+      const page = makePage(nodes, snapshotIndex(nodes), parentId);
+      commit(withNodes(current, page.nodes));
+      newPageFocus.current = page.id;
+      views.setActivePane(paneId);
+      views.navigate(paneId, page.id);
+      setEditing(null);
+    } catch (error) { showError(error); }
+  };
   const add = (customParent?: any) => {
     const mirrorParent=typeof customParent==="string"?docRef.current!.tables.bullets.find(n=>n.id===customParent):null;
     const mirrorContext=mirrorParent?.mirrorRootId||docRef.current!.tables.bullets.find(n=>n.id===editing)?.mirrorRootId;
@@ -1933,6 +1955,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   // Opens a bullet on its page in the view it belongs to, with the cursor in it.
   const revealBullet = (id: string) => {
     const current=docRef.current!,n=current.tables.bullets.find(x=>x.id===id);if(!n)return;
+    if (isPage(n) || isPageBody(n)) {
+      navigateTo(pageScope(snapshotIndex(current.tables.bullets), id));
+      return;
+    }
     const to=outlineDestination(current,id),parent=n.parentId||null;
     setDialog(null);setSearch('');setTab(to);
     if(to==='notes')setScope(parent);
@@ -1940,14 +1966,27 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     setTimeout(()=>focus(id,0),80);
   };
   const navigateTo = (id: string | null) => {
-    const destination=id?outlineDestination(docRef.current!,id):'notes';
+    const current=docRef.current!;
+    if (id) id=pageScope(snapshotIndex(current.tables.bullets),id);
+    const destination=id?outlineDestination(current,id):'notes';
     setTab(destination);
     if(destination==='notes')setScope(id);
     else{setViewOutlines(value=>({...value,[destination]:true}));setOutlineScopes(value=>({...value,[destination]:id}));}
     setEditing(null);setSearch('');setDialog(null);
   };
+  const openStudySource = (id: string|null) => {
+    const source = id ? readPageCardSource(readCurrentNode(id)?.pageCardSource) : null;
+    if (source && isPage(readCurrentNode(source.pageId))) {
+      navigateTo(source.pageId);
+      setPageSource(source);
+    } else {
+      navigateTo(id);
+    }
+  };
+  const menuCollection = menuNode ? childCollectionView(doc,menuNode.id) : null;
   const theme = resolveWorkspaceTheme(ap.theme, systemDark);
   const style: React.CSSProperties = {
+    "--workspace-accent": resolveWorkspaceAccent(ap.accent, theme),
     "--reading-size": `${ap.size || 16}px`,
     "--outline-line-height": `${(ap.size || 16) * 1.5}px`,
     "--reading-font":
@@ -2054,7 +2093,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       emojiTarget.current = { id, start, end };
       await chooseEmoji(item, true);
     }}>
-    <div className="app" data-theme={theme} data-page={tab} data-outline={dedicatedOutline} data-editing={!!selected && (tab==='notes'||tab==='calendar'||tab==='pinboard'||dedicatedOutline)} style={style}>
+    <div className="app" data-theme={theme} data-mode={workspaceThemes.find(option=>option.id===theme)?.mode||"light"} data-page={tab} data-outline={dedicatedOutline} data-editing={!!selected && (tab==='notes'||tab==='calendar'||tab==='pinboard'||dedicatedOutline)} style={style}>
       {renderSidebar()}
       {mobileSidebar&&<Dialog title="Navigation" className="mobile-sidebar-dialog" onClose={()=>setMobileSidebar(false)}><div onClick={event=>{if((event.target as HTMLElement).closest('.sidebar-nav button,.outline-sidebar>button,.outline-sidebar .sidebar-tag,.outline-sidebar .sidebar-tag-more,.sidebar-footer [aria-label="Settings"],.sidebar-footer [aria-label^="Trash"],.sidebar-help-menu [role="menuitem"]'))setMobileSidebar(false);}}>{renderSidebar(true)}</div></Dialog>}
 
@@ -2115,7 +2154,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                   }}
                 >
                   <Icon name="home" size={16} />
-                  My notes
+                  Notes
                 </button>
                 {visibleAncestors.map((n, i) => (
                   <React.Fragment key={n.id}>
@@ -2171,6 +2210,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             {doc&&<ViewStats doc={doc} tab={tab} scope={scope} scopeTitle={String(current?.text||'').replace(/<[^>]*>/g,'').trim()} calendarDate={calendarDate} counts={notesFilterCounts} kinds={NOTE_FILTERS as any}/>}
             <button data-guide-help className="icon-button" aria-label="Show me how" title="Show me how" onClick={()=>{setViewMenu(false);setMenu(null);setDialog("help");}}><Icon name="help" size={17}/></button>
             <CloudDeviceSaveIndicator signal={deviceStatus} isPending={()=>!!cloudUser&&(dirty.current||persisted.current?.revision!==cloud.acknowledgedRevision)} cloudSignal={cloud.signal} connected={!!cloudUser} onOpen={()=>{setSettingsPanel('account');setDialog('settings');}}/>
+            {selected&&activeEditor&&!activeEditor.isDestroyed&&<button type="button" className="icon-button outline-format-trigger"
+              aria-label="Format selected text" title="Format selected text · Alt+F10"
+              onMouseDown={event=>event.preventDefault()}
+              onClick={()=>{if(activeEditor.state.selection.empty)setNotice('Select text in the bullet to format it.');else requestTextFormatting(activeEditor);}}>
+              <Icon name="bold" size={16}/>
+            </button>}
             <WorkspaceOverlaySurface store={overlayStore}>{({viewMenu})=><button className="icon-button" aria-label="Outline options" aria-expanded={viewMenu} title="Outline options" onClick={event => { viewAnchor.current = event.currentTarget; setViewMenu(value => !value); setMenu(null); }}><Icon name="more" /></button>}</WorkspaceOverlaySurface>
             {tab==='notes'&&views.panes.length>1&&<button className="icon-button" aria-label="Close pane" title="Close pane · Alt+W" onClick={()=>{views.close(views.activePane);setEditing(null);}}><Icon name="close" size={16}/></button>}
             {tab==='notes'&&<button className="icon-button" aria-label="New pane" title="New pane · Alt+R" onClick={()=>openPane()}><Icon name="pane" size={17}/></button>}
@@ -2213,17 +2258,60 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         <React.Suspense fallback={<section className="secondary-page" role="status">Opening view…</section>}>
         {tab === "notes" || dedicatedOutline ? (
           <>
-            <section className="page-heading page-heading-hidden" aria-hidden="true"><h1>{current?.text||"My notes"}</h1><button className="primary" disabled={disabled} onClick={()=>add()}>Add bullet</button></section>
+            <section className="page-heading page-heading-hidden" aria-hidden="true"><h1>{current?.text||"Notes"}</h1><button className="primary" disabled={disabled} onClick={()=>add()}>Add bullet</button></section>
             {isTagQuery(search)&&!(superEnabled&&superRegistry(doc).byKey.has(tagKey(search.trim())))&&<TagHeader nodes={nodes} tag={search.trim()} settings={tagSettings} disabled={disabled} onEdit={setTagEditor} onFlashcards={ids=>{const set=new Set(ids);if(mutate(ns=>ns.map(n=>set.has(n.id)&&n.kind==='NOTE'?{...n,kind:'QUESTION'}:n)))setNotice(`Made ${ids.length} flashcard${ids.length===1?'':'s'}. Answers are the bullets under each question.`);}} onTag={tag=>{setSearch(tag);}} onClose={()=>setSearch('')}/>}
             {superEnabled&&isTagQuery(search)&&superRegistry(doc).byKey.has(tagKey(search.trim()))?<SupertagPage key={tagKey(search.trim())} tag={search.trim()} assets={assets} onConfigure={id=>setSuperEditor({id})} onOpen={id=>navigateTo(id)}/>:<div className={`notes-panes ${outlinePanes.length===1?'is-single':''}`} aria-label={tab==='notes'?'Notes outline':`${tab} outline`}>
-            {outlinePanes.map((pane,i)=><React.Fragment key={pane.id}><section className={`note-pane ${views.activePane===pane.id?'is-active':''}`} data-pane-id={pane.id} aria-label={`Note pane ${i+1}`} style={{flex:`0 0 ${pane.width}px`}} onPointerDownCapture={()=>{if(views.activePane!==pane.id){views.setActivePane(pane.id);setEditing(null);}}}>
+            {outlinePanes.map((pane,i)=>{
+              const scoped = idx.byId.get(pageScope(idx, pane.scope));
+              const page = tab==='notes'&&!pane.search&&isPage(scoped) ? scoped : null;
+              const pageBody = page&&(idx.children.get(page.id)||[]).find(isPageBody);
+              return <React.Fragment key={pane.id}><section className={`note-pane ${views.activePane===pane.id?'is-active':''}`} data-pane-id={pane.id} aria-label={`Note pane ${i+1}`} style={{flex:`0 0 ${pane.width}px`}} onPointerDownCapture={()=>{if(views.activePane!==pane.id){views.setActivePane(pane.id);setEditing(null);}}}>
             {tab==='notes'&&views.panes.length>1&&<div className="pane-bar">
              <PaneSearchBar value={pane.search} onChange={q=>views.update(pane.id,{search:q})} label={`Search pane ${i+1}`} onFocus={()=>{if(views.activePane!==pane.id){views.setActivePane(pane.id);setEditing(null);}}}/>
              <button className="icon-button pane-close" aria-label={`Close pane ${i+1}`} title="Close pane" onClick={()=>views.close(pane.id)}><Icon name="close" size={14}/></button>
             </div>}
             {pane.scope===INBOX_ID&&<div className="canvas-open-banner"><span>Decide what comes next for your captures.</span><button onClick={()=>{setEditing(null);setTab('inbox');}}>Process Inbox</button></div>}
             {canvasEnabled&&pane.scope&&canvasRoots.get(pane.scope)&&<div className="canvas-open-banner"><span>This page is a canvas.</span><button onClick={()=>{setCanvasOpen({id:canvasRoots.get(pane.scope!)!,n:Date.now()});setEditing(null);setTab('canvas');}}><Icon name="canvas" size={14}/>Open canvas</button></div>}
-            {dedicatedOutline&&!pane.scope&&notesFilterRoots&&!notesFilterRoots[pane.id]?.length?<div className="notes-filter-empty"><p>No {({study:'study notes',notes:'notes',calendar:'calendar entries',flashcards:'flashcards',mcqs:'MCQs',mindmaps:'mindmaps',bookmarks:'bookmark notes',docs:'PDF or EPUB notes'} as Record<string,string>)[notesFilter]} yet.</p>{!disabled&&<button className="primary" onClick={addInView}>{({study:'Add a flashcard',calendar:"Add an entry for this day",mindmap:'Add a mindmap',bookmarks:'Open the bookmark library',bookshelf:'Open the bookshelf'} as Record<string,string>)[tab]}</button>}</div>:<OutlineView
+            {page && pageBody ? <PageEditor
+              key={storageAccountKey()+':'+page.id}
+              page={page} body={pageBody} disabled={disabled||failed.current} focusTitle={newPageFocus.current===page.id}
+              onTitleFocused={()=>{if(newPageFocus.current===page.id)newPageFocus.current=null;}}
+              fontSize={resolvePageFontSize(ap.pageFontSize)}
+              onFontSize={size=>prefs("pageFontSize", size)}
+              readBody={()=>readCurrentNode(pageBody.id)?.text}
+              onTitle={text=>changeBulletContent(page.id,{text,formatting:''})}
+              onBody={text=>{
+                try {
+                  const current=docRef.current!;
+                  const next=updateBulletContent(current,pageBody.id,{text,formatting:''});
+                  if(next!==current)commit(next,pageBody.id,true,false);
+                } catch(error) {showError(error);}
+              }}
+              onImages={files=>{void attachImages(page.id,files);}}
+              sourcePassage={pageSource&&pageSource.pageId===page.id&&views.activePane===pane.id?pageSource:undefined}
+              onSourceOpened={()=>setPageSource(null)}
+              onFlashcard={async(id,question,passage)=>{
+                await saveTraits(current=>{
+                  const nodes=current.tables.bullets as Node[];
+                  const next=pageFlashcard(nodes,snapshotIndex(nodes),page.id,id,question,passage) as Node[];
+                  return next===nodes?current:withNodes(current,next);
+                });
+                setNotice('Flashcard added to Study Desk.');
+              }}
+              canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0}
+              onUndo={undo}
+              tools={<details className="page-popover"><summary>Details</summary><div className="page-popover-menu">
+                <button type="button" disabled={disabled} onClick={()=>openPkm('properties',page.id)}>Properties</button>
+                <button type="button" disabled={disabled} onClick={()=>openPkm('save-template',page.id)}>Save as template</button>
+                <CitationTools id={page.id}/>
+                <button type="button" disabled={disabled} onClick={()=>toggleStar(page.id)}>{doc.web.starredNodes?.includes(page.id)?'Unstar page':'Star page'}</button>
+                {(idx.children.get(page.id)||[]).filter((child:Node)=>!isPageBody(child)).map((child:Node)=>
+                  <button type="button" key={child.id} onClick={()=>{views.navigate(pane.id,child.id);setEditing(null);}}>{child.text.trim()||'Untitled note'}</button>)}
+              </div></details>}
+              attachments={<MediaContent nodeId={page.id} text="" media={doc.tables.media} assets={assets}
+                onRemove={disabled?undefined:removeMedia} onResize={disabled?undefined:resizeMedia} onOcclude={disabled?undefined:setOcclusionImage}/>}
+            /> : page ? <section className="secondary-page" role="status">The page body is unavailable.</section>
+            : dedicatedOutline&&!pane.scope&&notesFilterRoots&&!notesFilterRoots[pane.id]?.length?<div className="notes-filter-empty"><p>No {({study:'study notes',notes:'notes',calendar:'calendar entries',flashcards:'flashcards',mcqs:'MCQs',mindmaps:'mindmaps',bookmarks:'bookmark notes',docs:'PDF or EPUB notes'} as Record<string,string>)[notesFilter]} yet.</p>{!disabled&&<button className="primary" onClick={addInView}>{({study:'Add a flashcard',calendar:"Add an entry for this day",mindmap:'Add a mindmap',bookmarks:'Open the bookmark library',bookshelf:'Open the bookshelf'} as Record<string,string>)[tab]}</button>}</div>:<OutlineView
               onVisibleRows={ids=>reportOutlineRows(tab+':'+pane.id,ids)}
               rootIds={notesFilterRoots?.[pane.id]||null}
               excludedIds={notesFilter==='notes'&&!pane.scope&&!pane.search?ordinaryProjection?.excluded:undefined}
@@ -2243,6 +2331,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               disabled={disabled}
               assets={assets}
               media={doc.tables.media}
+              onCreatePage={tab==='notes'?parentId=>createPage(pane.id,parentId):undefined}
               onAdd={(parentId) => {
                 const target=parentId===undefined?pane.scope:parentId;
                 if(!dedicatedOutline||target){add(target);return;}
@@ -2250,11 +2339,14 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               }}
               onEdit={(id) => {
                 views.setActivePane(pane.id);
-                if (id) focus(id);
+                const target=id&&idx.byId.get(id);
+                if(id&&(isPage(target)||isPageBody(target))){
+                  views.navigate(pane.id,pageScope(idx,id));setEditing(null);
+                }else if (id) focus(id);
                 else setEditing(null);
               }}
               onZoom={(id) => {
-                views.setActivePane(pane.id);if(dedicatedOutline)setOutlineScopes(value=>({...value,[tab]:id}));else views.navigate(pane.id,id);setEditing(null);
+                views.setActivePane(pane.id);if(dedicatedOutline)setOutlineScopes(value=>({...value,[tab]:id}));else views.navigate(pane.id,pageScope(idx,id));setEditing(null);
               }}
               onMindmap={(id)=>{setViewOutlines(value=>({...value,mindmap:false}));setMindmapTarget(id);setTab('mindmap');setEditing(null);}}
               onOpenPane={openPane}
@@ -2285,9 +2377,9 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               setNotice={setNotice}
             />}
               <ConnectionPanel id={pane.scope||(views.activePane===pane.id?editing:null)}/>
-            </section>{tab==='notes'&&i<views.panes.length-1&&<PaneDivider onResize={delta=>views.resize(pane.id,views.panes[i+1].id,delta)}/>}</React.Fragment>)}
+            </section>{tab==='notes'&&i<views.panes.length-1&&<PaneDivider onResize={delta=>views.resize(pane.id,views.panes[i+1].id,delta)}/>}</React.Fragment>;})}
             </div>}
-            {selected&&<SelectionFormatting editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style=>command('dividerStyle:'+style,selected.id,0,0)} onDividerColor={color=>command('dividerColor:'+color,selected.id,0,0)}/>}
+            {selected&&<SelectionFormatting manual editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style=>command('dividerStyle:'+style,selected.id,0,0)} onDividerColor={color=>command('dividerColor:'+color,selected.id,0,0)}/>}
           </>
         ) : tab === "tasks" ? (
           <React.Suspense fallback={<section className="secondary-page" role="status">Opening Tasks…</section>}><TasksView key={storageAccountKey()} storageKey={accountLocalKey('tasks-google-list')} doc={doc} disabled={disabled||failed.current} canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0} onUndo={redo=>{undo(redo);setEditing(null);}} onOpen={id=>navigateTo(id)} onInbox={()=>{setEditing(null);setTab('inbox');}} onNew={()=>{
@@ -2343,7 +2435,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               onImages={(id,files)=>{void attachImages(id,files);}} onImageDrop={(id,input)=>{void attachImages(id,input);}} onRemoveMedia={removeMedia} onResizeMedia={resizeMedia} onOccludeMedia={setOcclusionImage}
               onVisibleRows={ids=>{if(ids)outlineRows.current.set('pinboard:'+views.activePane,ids);else outlineRows.current.delete('pinboard:'+views.activePane);}}
             />
-              {selected&&<SelectionFormatting editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)}/>}
+              {selected&&<SelectionFormatting manual editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)}/>}
             </>;}}
           /></React.Suspense>
         ) : tab === "dashboard" ? (
@@ -2363,7 +2455,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         ) : tab === "bookshelf" ? (
           <React.Suspense fallback={<section className="secondary-page" role="status">Loading bookshelf…</section>}><Bookshelf key={cloudUser?.uid||'guest'} user={cloudUser} doc={doc} disabled={disabled} onRead={openReader} onNotes={id=>navigateTo(id)} onSignIn={()=>accountAction()} onChange={async update=>{const current=docRef.current!,next=update(current);if(next!==current){commit(next,undefined,false);await flush();if(failed.current)throw Error('Book metadata could not be saved. The original remains on this device; try adding it again.');}}}/></React.Suspense>
         ) : tab === "study" ? (
-          <StudyDesk doc={doc} assets={assets} disabled={disabled} onChange={next => commit(next, undefined, false)} onLibraryChange={next=>commit(next)} onSaveFolder={saveFolderDesign} onSource={id => navigateTo(id || null)} onSaveDesign={saveDeckDesign} onSaveReactions={saveQuizReactions} onDuplicates={cloudUser?()=>setDuplicatesOpen(true):undefined} user={cloudUser} />
+          <StudyDesk doc={doc} assets={assets} disabled={disabled} onChange={next => commit(next, undefined, false)} onLibraryChange={next=>commit(next)} onSaveFolder={saveFolderDesign} onSource={id => openStudySource(id || null)} onSaveDesign={saveDeckDesign} onSaveReactions={saveQuizReactions} onDuplicates={cloudUser?()=>setDuplicatesOpen(true):undefined} user={cloudUser} />
         ) : tab === "canvas" && canvasEnabled ? (
           <React.Suspense fallback={<section role="status">Loading canvas…</section>}><CanvasStudio doc={doc} disabled={disabled||failed.current} onChange={update=>{if(disabled||failed.current)throw Error('Saving needs attention before editing this canvas.');const next=update(docRef.current!);validateCanvases(next.web.canvases);commit(next);}} onText={changeEditorContent} readCurrentNode={readCurrentNode} onUndo={undo} onOpenNote={id=>navigateAiResult(id)} assets={assets} onStoreImages={storeImages} open={canvasOpen} user={cloudUser}/></React.Suspense>
         ) : tab === "mindmap" ? (
@@ -2467,7 +2559,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             onDeleteNodes={removeMultiple}
             setNotice={setNotice}
           />}
-          {selected && <SelectionFormatting editor={activeEditor} disabled={disabled || unsupportedFormatting(selected)} blockStyle={selected.blockStyle || 'paragraph'} onBlock={type => command('block:' + type, selected.id, 0, 0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style => command('dividerStyle:' + style, selected.id, 0, 0)} onDividerColor={color => command('dividerColor:' + color, selected.id, 0, 0)} />}
+          {selected && <SelectionFormatting manual editor={activeEditor} disabled={disabled || unsupportedFormatting(selected)} blockStyle={selected.blockStyle || 'paragraph'} onBlock={type => command('block:' + type, selected.id, 0, 0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style => command('dividerStyle:' + style, selected.id, 0, 0)} onDividerColor={color => command('dividerColor:' + color, selected.id, 0, 0)} />}
           </>
         )}
         </React.Suspense>
@@ -2596,7 +2688,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             {menuNode.mirrorSourceId&&<button onClick={()=>{navigateTo(menuNode.mirrorSourceId);setMenu(null);}}><Icon name="mirror" size={16}/><span>Open mirror source</span></button>}
             {menuNode.mirrorSourceId&&<button disabled={disabled} onClick={()=>{mutate(ns=>detachMirror(ns,menuNode.id));setMenu(null);setNotice('Mirror detached. This branch is now independent.');}}><Icon name="mirror" size={16}/><span>Detach mirror</span></button>}
 
-</div></details><details className="bullet-action-section"><summary><Icon name="organize" size={16}/><span>Organize branch</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">{hasTag(String(menuNode.text||''),'views')?<div className="bullet-view-menu"><span>View child notes</span><BulletViewSwitch value={bulletView(doc,menuNode.id)} disabled={disabled} onChange={view=>command('view:'+view,menuNode.id,0,0)}/></div>:<p className="bullet-view-hint">Add <code>#views</code> to this bullet to show its children as a grid, compact list or table.</p>}
+</div></details><details className="bullet-action-section"><summary><Icon name="organize" size={16}/><span>Organize branch</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">{menuCollection?.enabled?<div className="bullet-view-menu"><span>View child notes</span><BulletViewSwitch value={menuCollection.mode} showTier={menuCollection.tierAvailable} disabled={disabled} onChange={view=>command('view:'+view,menuNode.id,0,0)}/></div>:<p className="bullet-view-hint">Add <code>#views</code> to this bullet to show its children as a grid, compact list or table.</p>}
           {copyTargets().map(target => <button key={target.key} className="wide action" disabled={disabled} onClick={async () => {
             setMenu(null);
             try { await flush(); const count = await copyBranch(docRef.current!, menuNode.id, target); setNotice(`Copied ${count} bullet${count === 1 ? "" : "s"} to “${target.name}”.${target.synced ? " It syncs the next time you open that workspace." : ""} Images and attachments are not copied.`); }
@@ -2707,6 +2799,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           <button className="menu-history" aria-label="Undo last change" disabled={!history.current.undo.length||disabled} onClick={()=>{setViewMenu(false);undo();}}><Icon name="undo" size={16}/><span>Undo</span></button>
           <button className="menu-history" aria-label="Redo last change" disabled={!history.current.redo.length||disabled} onClick={()=>{setViewMenu(false);undo(true);}}><Icon name="redo" size={16}/><span>Redo</span></button>
           {dedicatedKind&&<button className="menu-outline-toggle" onClick={()=>{setViewMenu(false);void toggleOutlineView();}}><Icon name="notes" size={16}/><span>{dedicatedOutline?'Back to the page view':'Show as outline'}</span></button>}
+          {tab==='notes'&&<button type="button" disabled={disabled} onClick={()=>{setViewMenu(false);createPage(views.activePane,scope);}}>
+            <Icon name="notes" size={16}/><span>New page</span></button>}
           <button disabled={!research.state} onClick={()=>{setViewMenu(false);setResearchTarget('');}}>AI drafts</button>
           <button disabled={disabled} onClick={() => editorPrefs("showCompleted", !showCompleted)}><Icon name="check" size={16} /><span>{showCompleted ? "Hide completed" : "Show completed"}</span></button>
           {[false, true].map(collapsed => <button key={String(collapsed)} disabled={disabled} onClick={() => { mutate(ns => { const ids = new Set(rows(ns, scope, true).map((row: any) => row.bullet.id)); return ns.map(n => ids.has(n.id) ? { ...n, collapsed } : n); }); setViewMenu(false); }}><Icon name={collapsed ? "collapse" : "expand"} size={16} /><span>{collapsed ? "Collapse all" : "Expand all"}</span></button>)}
@@ -2757,6 +2851,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
           {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Feel at home.</h3><p>Choose how your workspace looks and reads.</p></div><SystemTagToggle/>
           <WorkspaceThemePicker value={ap.theme} systemDark={systemDark} disabled={disabled} onChange={value => prefs("theme", value)} />
+          <WorkspaceAccentPicker value={ap.accent} theme={theme} disabled={disabled} onChange={value=>prefs("accent", value)} />
           <div className="settings-tabs">
             <label className="field-label">
               Font

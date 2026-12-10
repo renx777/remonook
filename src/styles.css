@@ -541,10 +541,10 @@ p {
 .outline-row.is-multi-selected .text-button {
   color: inherit;
 }
-[data-theme="Dark"] .outline-row.is-multi-selected {
+:is([data-theme="Dark"],[data-theme="Classic Dark"]) .outline-row.is-multi-selected {
   background: rgba(45, 151, 194, 0.5) !important;
 }
-[data-theme="Dark"] .outline-row.is-multi-selected .text-button {
+:is([data-theme="Dark"],[data-theme="Classic Dark"]) .outline-row.is-multi-selected .text-button {
   color: inherit;
 }
 .selection-marquee {
@@ -1973,8 +1973,8 @@ hr {
    rules below once scrollbar-width is set, which showed a plain white bar in the macOS app. */
 @supports (scrollbar-color: red blue) { *, *::before, *::after { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; } }
 /* Native parts (scrollbars, form controls) follow the theme. */
-.app[data-theme="Dark"], .app[data-theme="Dracula"], .app[data-theme="Nord"], .app[data-theme="Gruvbox"], .app[data-theme="Catppuccin Mocha"] { color-scheme: dark; }
-.app[data-theme="Light"], .app[data-theme="Catppuccin Latte"] { color-scheme: light; }
+.app[data-theme="Dark"], .app[data-theme="Classic Dark"], .app[data-theme="Dracula"], .app[data-theme="Nord"], .app[data-theme="Gruvbox"], .app[data-theme="Catppuccin Mocha"] { color-scheme: dark; }
+.app[data-theme="Light"], .app[data-theme="Classic Light"], .app[data-theme="Catppuccin Latte"] { color-scheme: light; }
 *::-webkit-scrollbar { width: 7px; height: 7px; }
 *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
 *::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }

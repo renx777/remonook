@@ -259,7 +259,7 @@ function CheckinChip({ t, doc, date, weekStart, disabled, open, onOpen, onSet }:
   const stepBy = t.step || 1,
     minutes = (Number(hours) || 0) * 60 + (Number(mins) || 0);
   return (
-    <div className={"checkin-chip" + (value !== null ? " is-set" : "") + (open ? " is-open" : "") + (t.source === "custom" ? " trk-" + (t.color || "teal") : "")}>
+    <div className={"checkin-chip" + (value !== null ? " is-set" : "") + (open ? " is-open" : "") + (t.source === "custom" ? (t.color ? " trk-" + t.color : " trk-accent") : "")}>
       <button type="button" aria-expanded={open} aria-label={`${t.label}: ${spoken}. Change`} onClick={toggle}>
         <span>{t.label}</span>
         <b>{shown || "add"}</b>

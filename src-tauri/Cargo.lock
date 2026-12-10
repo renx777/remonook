@@ -3404,6 +3404,7 @@ name = "remonook-desktop"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "cc",
  "chacha20poly1305",
  "gethostname 0.5.0",
  "getrandom 0.3.4",
@@ -3423,6 +3424,8 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "url",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]

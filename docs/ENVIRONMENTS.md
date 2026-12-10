@@ -35,6 +35,85 @@ There is no sync server or D1 change, and production is untouched.
     earlier Calendar planning and grid/calendar checks.
 
 This release-record commit changes documentation only.
+### Tier list view on web staging — 9 December 2026
+
+Web staging serves `feature/trait-tier-list` at
+`e775fbc4d6d229ab0de3e9af87d883660b324744`, release marker `2026-11-14.1`.
+
+A valid child `Rank` trait makes Tier list available. It opens by default for
+collections without a saved layout. Occupied tiers appear from S+ through F−,
+and unranked notes remain visible. Each row scrolls independently and reuses
+the collection's covers, search, and filters. Ranked Supertag collections can
+also select Tier list.
+
+[PR #179](https://github.com/renx777/remonook/pull/179) ·
+[CI](https://github.com/renx777/remonook/actions/runs/48278602530) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/48278622721).
+
+### Page typography and workspace accents on web staging — 9 December 2026
+
+Web staging serves `feature/pages-typography-accents` at
+`5184763fa608cc2cccba08b0c3d692f2b7e1026d`, release marker `2026-11-14.1`.
+
+Pages default to 18 px, with a workspace Page font size of 14–28 px. Paragraphs
+and list markers use the same size, and Page zoom still works independently.
+The highlight tool uses a line icon with a small color indicator. Standalone
+numeric references such as `#10` remain searchable text and are excluded from
+tag results. Classic Dark uses neutral controls by default. Appearance offers
+six optional workspace accents that adapt to light and dark themes.
+
+An initial build at `d22b9999fdf83c4a21e371363bec51ea1b292edf` shipped the
+typography and accent changes. The follow-up aligns tag search, note titles,
+and editor highlighting with the sidebar tag rules.
+
+[PR #178](https://github.com/renx777/remonook/pull/178) ·
+[CI](https://github.com/renx777/remonook/actions/runs/48138424205) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/48139934291).
+
+### Page formatting, zoom and Classic themes on web staging — 8 December 2026
+
+Web staging serves `feature/pages-formatting-zoom` at
+`e541a631bfaa029168ab64e5374d8f2e1f47b7a7`, release marker `2026-11-14.1`.
+This combines the Pages and YouTube staging branches with the current main
+line. Appearance includes Classic Light and Classic Dark again.
+
+Pages share the outline's text and highlight palettes and support
+strikethrough, inline code, masking, sketch annotations and formatting reset.
+Page zoom enlarges the writing inside the same column. Outline selection
+formatting opens on request. The Page title no longer displays a focus box.
+
+All 1,000 application tests passed. Hosted desktop and mobile smoke checks
+covered Page formatting and zoom through reload, flashcard source links,
+and the YouTube lesson flow. The broader signed-in staging sync check was
+still running when this release was recorded.
+
+[PR #177](https://github.com/renx777/remonook/pull/177) ·
+[CI](https://github.com/renx777/remonook/actions/runs/48131510216) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/48131571564).
+
+### Pages and passage-linked flashcards on web staging — 7 December 2026
+
+Web staging serves `feature/pages-editor` at
+`f917cde829936b1ed710be6c87b3b6445257baa9`, release marker `2026-11-14.1`.
+An earlier Pages-only build from `0e49ea4d6b48ed30822c5b182da09c017ef90798`
+was used to verify writing, attachments, Markdown import, undo, search, reload
+and scrolling through a 100-paragraph page.
+
+Selecting a passage in Pages now creates an ordinary Study Desk flashcard.
+Open source returns to the quoted text using surrounding context. If the
+quotation has changed or cannot be found, the page opens with an explanation.
+The source link survives full backups and portable imports that include the
+source page.
+
+All 998 application tests passed. Hosted desktop and mobile browser checks
+verified the page and flashcard workflow. The two-device merge regression uses
+isolated CRDT fixtures. The broader signed-in staging check was still running
+when this release was recorded.
+
+[PR #176](https://github.com/renx777/remonook/pull/176) ·
+[CI](https://github.com/renx777/remonook/actions/runs/47816826444) ·
+[Pages-only staging](https://github.com/renx777/remonook/actions/runs/47815635401) ·
+[Pages and flashcards staging](https://github.com/renx777/remonook/actions/runs/47817058970).
 
 ### Gzipped sync pages to devices on staging — 6 December 2026
 
@@ -209,6 +288,25 @@ name.
 
 This release-record commit changes documentation only.
 
+### Kado, Gemini and the YouTube lesson workspace on web staging — 3 December 2026
+
+Web staging serves `feature/kado-gemini-youtube` at
+`d8d99f339b9a177a561b7cbe3ea4a8d0071695ea`, release marker `2026-11-14.1`.
+This release combines the Kado and Gemini integrations with Grid as the
+default for collections without a saved view, a video pane open beside lesson
+notes, playback and capture controls in the Notes bar, and compact playlist
+navigation.
+
+All 954 application tests and GitHub CI passed. The staging build, targeted
+regression checks and backend health check passed. Live desktop and mobile
+browser smoke tests verified the course and lesson flow. The controlled Apple
+embed test verified the HTTPS referrer and playback commands against staging.
+The broader signed-in sync check was still running when this release was recorded.
+
+[PR #161](https://github.com/renx777/remonook/pull/161) ·
+[CI](https://github.com/renx777/remonook/actions/runs/47030097785) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/47031901114).
+
 ### Kado (opt-in) and Gemini (own key) on staging — 2 December 2026
 
 Web staging and the staging sync server run `main` at `24bffba`, confirmed by staging-source.json.
@@ -241,6 +339,86 @@ Web staging and the staging sync server run `main` at `24bffba`, confirmed by st
   Production and native builds are unchanged.
 
 This release-record commit changes documentation only.
+
+### Native lesson screenshots staging builds — 2 December 2026
+
+Android, Windows, macOS and iPad staging builds were triggered from
+`feature/native-lesson-screenshots` at `f48a6f5f6bd3848e25a81e9e23cfbd0d409fef38`.
+The requested versions are Android `0.1.55`, Windows and macOS `0.1.43`,
+and iPad `0.1.11`. The workflows were still building when recorded.
+The existing web staging release supplies the Apple YouTube embed page.
+
+The native lesson camera captures the visible player into notes. The paperclip
+imports existing images. A timestamp can be saved if the WebView returns a blank
+frame. TypeScript and 933 application tests passed. Browser smoke exercised the
+crop, timestamp seek, and blank-frame fallback with a controlled snapshot.
+Capture from an actual video on physical devices remains unverified.
+
+[PR #156](https://github.com/renx777/remonook/pull/156) ·
+[Android](https://github.com/renx777/remonook/actions/runs/46934532006) ·
+[Desktop](https://github.com/renx777/remonook/actions/runs/46934548755) ·
+[iPad](https://github.com/renx777/remonook/actions/runs/46934554122).
+
+### YouTube playlist navigation and native staging — 2 December 2026
+
+Web staging and the Android, Windows, macOS and iPad packages were built from
+`feature/native-youtube-playlist` at `979177545d3f4fd206f61e08d2c9b93e780d0455`.
+The web release marker is `2026-11-14.1`. This includes the latest lesson
+layout, capture and playback changes. Previous and Next open adjacent video
+notes in playlist order. Apple apps load YouTube through the staging site's
+HTTPS embed page so the player receives the referrer required by YouTube.
+
+Native staging published Android `0.1.53`, Windows and universal macOS
+`0.1.41`, and iPad `0.1.9`. All 933 tests and TypeScript checks passed.
+Hosted Chromium checks passed for desktop and mobile playlist navigation and
+verified the HTTPS referrer and playback bridge with a controlled player.
+Playback on physical Apple devices remains unverified. The web staging
+workflow timed out in its broader signed-in sync check after publishing.
+
+[PR #155](https://github.com/renx777/remonook/pull/155) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46931302063) ·
+[Web staging](https://github.com/renx777/remonook/actions/runs/46928741297) ·
+[Android](https://github.com/renx777/remonook/actions/runs/46929166098) ·
+[Desktop](https://github.com/renx777/remonook/actions/runs/46929171654) ·
+[iPad](https://github.com/renx777/remonook/actions/runs/46929178435).
+
+### Lesson capture and controls on web staging — 2 December 2026
+
+Web staging serves `feature/lesson-capture-dock` at
+`f9a2a49b5c607e22ceff98593ecedafefef6e9ee`, release marker `2026-11-14.1`.
+
+Playback and capture controls sit at the bottom of the Notes pane. Chromium
+captures reuse an active share within the lesson. Stopping sharing, hiding the
+player, or leaving the lesson closes the capture stream.
+
+All 932 local tests and TypeScript checks passed. Hosted desktop and mobile
+browser checks passed. Desktop Chromium exercised repeat captures with one
+share, explicit stop, teardown on hide, and the cropped output after a
+controlled pause overlay faded. The signed-in staging check was still running
+when this release was recorded.
+
+[PR #154](https://github.com/renx777/remonook/pull/154) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46924643563) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/46924059719).
+
+### Collection defaults and lesson playback on web staging — 2 December 2026
+
+Web staging serves `feature/lesson-defaults-playback` at
+`d7ca0bb468b6e87571bbd77650927e9f1a516f4d`, release marker `2026-11-14.1`.
+
+Collections without a saved view open in Grid. Video lessons open with the video
+pane visible and provide playback buttons and shortcuts. The workspace label is
+Notes, and Appearance includes Classic Light and Classic Dark.
+
+CI and desktop and mobile staging smoke tests passed. A Chromium tab capture
+verified that the screenshot excluded a controlled player overlay and that the
+app restored the paused timestamp. Live YouTube overlay behavior remains to be
+checked on a real video. The staging workflow's signed-in checks were running
+when this release was recorded.
+
+[PR #153](https://github.com/renx777/remonook/pull/153) ·
+[CI](https://github.com/renx777/remonook/actions/runs/46907737407) ·
+[Staging frontend](https://github.com/renx777/remonook/actions/runs/46907719660).
 
 ### YouTube lesson workspace and alternate covers on web staging — 2 December 2026
 

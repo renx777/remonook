@@ -95,7 +95,7 @@ function Card({node,doc,assets,disabled,onChange,onOpen,onToggle,index,total,fil
     {labels.map(tag=><span key={tag.start}>{tag.raw}</span>)}
    </div>}
   </div>
-  <footer><span className="pin-source" title={notePath(doc.tables.bullets,node.parentId,idx)}><EmojiText text={idx.byId.get(node.parentId)?.text||'My notes'}/></span>{!actions.selecting&&<div className="pin-card-actions">
+  <footer><span className="pin-source" title={notePath(doc.tables.bullets,node.parentId,idx)}><EmojiText text={idx.byId.get(node.parentId)?.text||'Notes'}/></span>{!actions.selecting&&<div className="pin-card-actions">
    <span className="pin-wide-only"><ColourPicker disabled={disabled} value={presentation.color} onChange={color=>change(d=>patchPin(d,node.id,{color}),color?'Colour changed':'Colour removed')}/></span>
    <button type="button" className="pin-wide-only" aria-label={presentation.archived?'Restore card':'Archive card'} title={presentation.archived?'Restore card':'Archive card'} disabled={disabled} onClick={archive}>{presentation.archived?<ArchiveRestore size={17}/>:<Archive size={17}/>}</button>
    <CardMenu label="Card options">

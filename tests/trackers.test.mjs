@@ -92,3 +92,10 @@ test('a tracker reminder is a Calendar reminder: daily or per counting weekday, 
  doc=updateTracker(doc,'water',{...TEMPLATES.find(t=>t.key==='water'),days:[1,3,5]});assert.equal(doc.web.calendarEvents.length,0);assert.equal(trackersData(doc).definitions.water.reminderIds,undefined);
  assert.throws(()=>validateTrackers({...doc.web.trackers,definitions:{water:{...trackersData(doc).definitions.water,remind:'25:00'}}}),/reminder time/);
 });
+
+test('templates follow the workspace accent: no stored colour, and a chosen hue can be cleared back to the accent',()=>{
+ assert.ok(TEMPLATES.every(t=>!('color' in t)),'Templates set no colour');
+ let doc=addTracker(empty(),TEMPLATES.find(t=>t.key==='gym'),'gym',NOW);assert.equal(trackersData(doc).definitions.gym.color,undefined);validateTrackers(doc.web.trackers);
+ doc=updateTracker(doc,'gym',{...TEMPLATES.find(t=>t.key==='gym'),color:'rose'});assert.equal(trackersData(doc).definitions.gym.color,'rose');
+ doc=updateTracker(doc,'gym',{...TEMPLATES.find(t=>t.key==='gym'),color:undefined});assert.equal(trackersData(doc).definitions.gym.color,undefined,'Back to the accent');
+});

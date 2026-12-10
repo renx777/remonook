@@ -19,7 +19,7 @@ export function taskCatalog(doc,today){
   while(at&&!visited.has(at.id)){visited.add(at.id);if(at.id===INBOX_ID)inbox=true;project=at;if(at.id!==node.id)path.unshift(at.text||'Untitled');at=idx.byId.get(at.parentId);}
   const plan=taskPlan(node),deadline=node.dueDate||'',active=plan.taskPlanning==='ACTIVE';
   const inToday=!!(deadline&&deadline<=today)||!!(active&&plan.scheduledDate&&plan.scheduledDate<=today);
-  tasks.push({node,plan,deadline,inbox,inToday,projectId:node.parentId===null?'__unfiled':project.id,project:node.parentId===null?'My notes':project.text||'Untitled',path:path.join(' / ')||'My notes'});
+  tasks.push({node,plan,deadline,inbox,inToday,projectId:node.parentId===null?'__unfiled':project.id,project:node.parentId===null?'Notes':project.text||'Untitled',path:path.join(' / ')||'Notes'});
  }
  const list=view=>tasks.filter(t=>{
   if(view==='completed')return t.node.taskState==='DONE';if(t.node.taskState!=='TODO')return false;

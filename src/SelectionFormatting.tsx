@@ -119,6 +119,7 @@ export function SelectionFormatting({
   dividerColor,
   onDividerStyle,
   onDividerColor,
+  manual = false,
 }: {
   editor: Editor | null;
   disabled: boolean;
@@ -128,10 +129,11 @@ export function SelectionFormatting({
   dividerColor?: string;
   onDividerStyle?: (style: string) => void;
   onDividerColor?: (color: string) => void;
+  manual?: boolean;
 }) {
   useEditorToolbarState(editor);
   return (
-    <FloatingFormatbar editor={editor}>
+    <FloatingFormatbar editor={editor} manual={manual}>
       {onBlock && (
         <select
           className="selection-block-style"
