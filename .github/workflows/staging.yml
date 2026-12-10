@@ -58,6 +58,10 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: e9a5c70b0fbe2e2d493fc21de0bbb40f
           command: deploy --config wrangler.staging.jsonc
+      # The checks below started the moment the deploy returned and sometimes saw only the landing page.
+      # Wait until staging serves this commit and the app starts in a fresh browser (logs any failures).
+      - name: Wait until staging serves this build
+        run: node scripts/wait-for-deploy.mjs https://staging.remonook.com ${{ github.sha }} 240
       # Real browsers as separate devices against the deployed staging app and sync server
       # (scripts/e2e-sync.mjs). Production releases require this to pass for the same code.
       - name: End-to-end sync check
