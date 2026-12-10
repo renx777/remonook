@@ -2,6 +2,32 @@
 
 ## Current state
 
+### Native staging builds: Android 0.1.56, Windows/macOS 0.1.44, iPad 0.1.12 — 10 December 2026
+
+All built from `main` at `6783703` (the production release candidate, docs/RELEASE-CANDIDATE.md), with environment
+`staging`. They include:
+- the Calendar redesign, trackers and theming;
+- Pinboard;
+- Pages, the Tier list and the YouTube lesson work;
+- the theme and Appearance options;
+- everything else merged to `main`.
+
+The previous staging builds were Android 0.1.55, desktop 0.1.43 and iPad 0.1.11 (2 Dec, from `f48a6f5`).
+
+| App | Run | Manifest and download |
+| --- | --- | --- |
+| Android 0.1.56 | [48541526967](https://github.com/renx777/remonook/actions/runs/48541526967) | [android.json](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/android.json) → `RemoNook-staging_0.1.56_android.apk` |
+| Windows and macOS 0.1.44 | [48541530667](https://github.com/renx777/remonook/actions/runs/48541530667) | [latest.json](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/latest.json): `windows-x86_64` (`_x64-setup.exe`), `darwin-aarch64` and `darwin-x86_64` (universal `.app.tar.gz`); no Linux (paused) |
+| iPad 0.1.12 | [48541534554](https://github.com/renx777/remonook/actions/runs/48541534554) | [ipad.json](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/ipad.json) → `RemoNook-staging_0.1.12_ipad.ipa` |
+
+**Checks**
+- All jobs succeeded, including the Windows, macOS and publish jobs.
+- Each manifest reports the new version.
+- Every download URL answered 200.
+
+**Not checked:** installing on physical devices. Installed staging apps offer the update through their usual channel.
+Production native apps were not built.
+
 ### Themes and accents across the app, plus new Appearance options, on staging — 10 December 2026
 
 Web staging runs `main` at `6c14a13`, confirmed by staging-source.json.
