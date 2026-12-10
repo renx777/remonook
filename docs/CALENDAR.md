@@ -1,6 +1,6 @@
 # Calendar: Day · Month · Stats
 
-The Calendar has three views, switched at the top of the page: **Day**, **Month** and **Stats**. **Today** returns to
+The Calendar has four views, switched at the top of the page: **Day**, **Week**, **Month** and **Stats**. **Today** returns to
 today in any view. The design came from the reviewed mockups (★ Recommended canvas, December 2026). Time blocks and
 reminder delivery are described in [CALENDAR-PLANNING.md](CALENDAR-PLANNING.md), and Workdays in
 [WORKDAYS.md](WORKDAYS.md).
@@ -38,6 +38,17 @@ The week start and the last view are remembered on this device for each account 
   - **Coming up** (upcoming reminders and countdowns, **All reminders**, add reminder).
 - **Phones:** the page stacks in one fixed order: bar, date, week strip, check-in, plan, notes. The rail opens with the
   panel button beside the day arrows.
+
+## Week
+
+Seven days from your week start (Calendar settings), side by side, or as a list of days on phones. Each day shows:
+
+- its workday band and any holiday;
+- its reminders and tasks in time order: timed ones first with their time, then all-day reminders and anytime tasks;
+- due-only tasks in the deadline colour.
+
+The arrows step a week, and the title shows the range. Selecting a day's header opens it in Day. Week is a device
+preference like the other views; nothing new is stored.
 
 ## Month
 

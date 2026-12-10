@@ -117,10 +117,10 @@ import {ReminderTabs,ReminderEditor,useReminderClock,type ReminderTarget} from '
 import {CalendarAgenda,MiniMonth} from './CalendarAgenda';
 import {articleSnapshotHashes,bookmarkNote} from './bookmarks.mjs';
 import {CalendarTrackers} from './CalendarTrackers';
-import {CalendarBar,CalendarMonth,ThisMonthCard,setWorkdaysEnabled} from './CalendarModes';
+import {CalendarBar,CalendarMonth,CalendarWeek,ThisMonthCard,setWorkdaysEnabled} from './CalendarModes';
 import {useCalendarPrefs,setCalendarMode,setWeekStart} from './calendar-prefs';
 import {TrackerEditor} from './TrackerEditor';
-import {shiftPeriod} from './tracker-stats.mjs';
+import {shiftPeriod,periodLabel} from './tracker-stats.mjs';
 import {patchMindmapStyle,renameMindmapBullet} from './mindmap-style.mjs';
 import {calendarEvents,eventsOnDate,validEventDate} from './calendar-events.mjs';
 import {enableStudyBranch,saveStudyFolder} from './study-library.mjs';
@@ -2467,6 +2467,11 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             const pickDate=calendarPick,openDay=(date:string)=>{pickDate(date);setCalendarMode('day');};
             const trackersEl=(hideRow:boolean)=><CalendarTrackers hideRow={hideRow} workModeInHeader workspaceOpen={workdaysOpen} workspaceTab={workdaysTab} onWorkspace={open=>{setWorkdaysOpen(open);if(!open)setWorkdaysTab(undefined);}} settingsOpen={trackerSettings} onSettings={setTrackerSettings} weekStart={calendarWeekStart} onNewTracker={()=>{setTrackerSettings(false);setTrackerEditor({});}} onEditTracker={id=>{setTrackerSettings(false);setTrackerEditor({id});}} onDate={pickDate} doc={doc} date={calendarDate} disabled={disabled} onChange={update=>commit(update(docRef.current!))}/>;
             const bar=calendarBar;
+            if(calendarMode==='week')return <section className="cal3-page" aria-label="Calendar week">
+              {bar({title:periodLabel(calendarDate,'week',calendarWeekStart),onPrev:()=>pickDate(shiftPeriod(calendarDate,'week',-1)),onNext:()=>pickDate(shiftPeriod(calendarDate,'week',1)),prevLabel:'Previous week',nextLabel:'Next week'})}
+              <CalendarWeek doc={doc} date={calendarDate} today={calendarToday} weekStart={calendarWeekStart} workdays={!!calendarWorkdays.enabled} onOpenDay={openDay}/>
+              {trackersEl(true)}
+            </section>;
             if(calendarMode==='month')return <section className="cal3-page" aria-label="Calendar month">
               {bar({title:parseLocalDate(calendarDate).toLocaleDateString(undefined,{month:'long',year:'numeric'}),onPrev:()=>pickDate(shiftPeriod(calendarDate,'month',-1)),onNext:()=>pickDate(shiftPeriod(calendarDate,'month',1)),prevLabel:'Previous month',nextLabel:'Next month'})}
               <CalendarMonth key={calendarDate.slice(0,7)} doc={doc} date={calendarDate} today={calendarToday} weekStart={calendarWeekStart} workdays={!!calendarWorkdays.enabled} onOpenDay={openDay}/>

@@ -3,7 +3,7 @@
 import {useEffect,useState} from 'react';
 import {accountLocalKey} from './data';
 
-export type CalendarMode='day'|'month'|'stats';
+export type CalendarMode='day'|'week'|'month'|'stats';
 const WEEK='calendar-week-start',VIEW='calendar-view',EVENT='remo-calendar-prefs';
 // Kept in memory too, so switching still works when storage is blocked (private windows, previews).
 const memory=new Map<string,string>();
@@ -12,7 +12,7 @@ const write=(key:string,value:string)=>{const k=accountLocalKey(key);memory.set(
 /** 1 = Monday (default), 0 = Sunday. */
 export const weekStart=():0|1=>read(WEEK)==='0'?0:1;
 export const setWeekStart=(value:0|1)=>write(WEEK,String(value));
-export const calendarMode=():CalendarMode=>{const v=read(VIEW);return v==='month'||v==='stats'?v:'day';};
+export const calendarMode=():CalendarMode=>{const v=read(VIEW);return v==='week'||v==='month'||v==='stats'?v:'day';};
 export const setCalendarMode=(value:CalendarMode)=>write(VIEW,value);
 export function useCalendarPrefs(){
  const [state,setState]=useState(()=>({weekStart:weekStart(),mode:calendarMode()}));

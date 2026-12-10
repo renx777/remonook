@@ -8,12 +8,12 @@ import {calendarEvents,eventsOnDate} from './calendar-events.mjs';
 import {taskCatalog,taskDateCounts} from './tasks.mjs';
 import {workdaysV2,periodRange,updateWorkdaysV2,leaveBalances} from './workdays-v2.mjs';
 import {dayInfo,splitFor,primaryTarget,statusFor,fmtDays,longDate} from './workdays-stats';
-import {monthCells,weekdayLetters,trackerList,choiceStats,goalProgress} from './tracker-stats.mjs';
+import {monthCells,weekdayLetters,trackerList,choiceStats,goalProgress,periodBounds,datesIn} from './tracker-stats.mjs';
 import {allTrackers,fmtMinutes} from './trackers.mjs';
 import {snapshotIndex} from './outline-snapshot.mjs';
 import './calendar-v3.css';
 
-const MODES:[CalendarMode,string][]=[['day','Day'],['month','Month'],['stats','Stats']];
+const MODES:[CalendarMode,string][]=[['day','Day'],['week','Week'],['month','Month'],['stats','Stats']];
 
 /** View switch, Today, optional period arrows and title, and Calendar settings. */
 export function CalendarBar({mode,onMode,onToday,title,onPrev,onNext,prevLabel='Previous',nextLabel='Next',weekStart,onWeekStart,workdays,onWorkdays,onTrackers,disabled}:{mode:CalendarMode;onMode:(m:CalendarMode)=>void;onToday:()=>void;title?:ReactNode;onPrev?:()=>void;onNext?:()=>void;prevLabel?:string;nextLabel?:string;weekStart:0|1;onWeekStart:(v:0|1)=>void;workdays:boolean;onWorkdays:(on:boolean)=>void;onTrackers:()=>void;disabled:boolean}){
@@ -87,6 +87,28 @@ function DayPanel({doc,date,today,workdays,onOpenDay,onClose}:DayPanelProps){
   {notes.length>0&&<div className="cal3-day-notes"><strong>Notes</strong>{notes.map(n=><p key={n.id}>{n.text.slice(0,140)}</p>)}</div>}
   <button className="cal3-open-day" onClick={()=>onOpenDay(date)}>Open day</button>
  </aside>;
+}
+
+/** Seven days side by side (a list of days on phones): reminders and tasks in time order; a day opens on click. */
+export function CalendarWeek({doc,date,today,weekStart,workdays,onOpenDay}:{doc:Workspace;date:string;today:string;weekStart:0|1;workdays:boolean;onOpenDay:(date:string)=>void}){
+ const {start,end}=periodBounds(date,'week',weekStart),days:string[]=datesIn(start,end);
+ const w=useMemo(()=>workdaysV2(doc,date),[doc.web.workdays]),events=calendarEvents(doc);
+ const all=useMemo(()=>taskCatalog(doc,today).tasks.filter((t:any)=>t.node.taskState==='TODO'),[doc.tables.bullets,today]);
+ return <div className="cal3-week" role="list" aria-label={`Week of ${longDate(start,{day:'numeric',month:'long'})}`}>
+  {days.map(d=>{
+   const info=workdays?dayInfo(w,d,today):null,[a,b]=info?.modes||[],set=!!info?.modes.some(Boolean);
+   const items=[...eventsOnDate(events,d).map((e:any)=>({key:'r'+e.id,time:e.time||'',label:e.title,kind:'reminder'})),
+    ...all.filter((t:any)=>t.deadline===d||t.plan.scheduledDate===d||(d===today&&t.inToday)).map((t:any)=>({key:'t'+t.node.id,time:t.plan.scheduledDate===d&&t.plan.taskStartTime?String(t.plan.taskStartTime):'',label:t.node.text||'Untitled task',kind:t.deadline===d&&t.plan.scheduledDate!==d?'due':'task'}))]
+    .sort((x,y)=>(x.time?0:1)-(y.time?0:1)||x.time.localeCompare(y.time));
+   const head=longDate(d,{weekday:'long',day:'numeric',month:'long'});
+   return <section key={d} role="listitem" className={'cal3-week-day'+(d===today?' today':'')+(info?.holiday?' holiday':'')} aria-label={`${head}${items.length?`, ${items.length} item${items.length===1?'':'s'}`:', nothing planned'}`}>
+    <button className="cal3-week-head" onClick={()=>onOpenDay(d)} aria-label={`Open ${head}`}>
+     <span>{longDate(d,{weekday:'short'})}</span><b>{+d.slice(8)}</b>{set&&<i className={'cal3-band'+(info!.planned?' planned':'')} style={{['--a' as any]:`var(--wd-${a||b})`,['--b' as any]:`var(--wd-${b||a})`}} aria-hidden="true"/>}
+    </button>
+    {info?.holiday&&<p className="cal3-week-holiday">{info.holiday}</p>}
+    {items.length?<ul>{items.slice(0,8).map(it=><li key={it.key} className={'is-'+it.kind}>{it.time&&<time>{it.time}</time>}<span>{it.label}</span></li>)}{items.length>8&&<li className="is-more">+{items.length-8} more</li>}</ul>:<p className="cal3-muted">Nothing planned</p>}
+   </section>;})}
+ </div>;
 }
 
 /** A roomy month: workday band, task and reminder counts and a note mark per day; a day opens beside it. */

@@ -107,3 +107,10 @@ test('comparisons need 10 days in each group, and describe what went together',a
  assert.equal(compareTrackers(d,sleep,gym,today,14),null,'Fewer than 10 days per group: nothing is shown');
  assert.equal(comparisonsFor(d,sleep,list,today).length,2,'Workdays is skipped while it is off');
 });
+
+test('a week crossing a month or year keeps seven days from the chosen week start',async()=>{
+ const {periodBounds,datesIn,shiftPeriod}=await import('../src/tracker-stats.mjs');
+ const mon=periodBounds('2026-12-31','week',1);assert.deepEqual(mon,{start:'2026-12-28',end:'2027-01-03'});assert.equal(datesIn(mon.start,mon.end).length,7);
+ assert.deepEqual(periodBounds('2027-01-01','week',0),{start:'2026-12-27',end:'2027-01-02'});
+ assert.equal(shiftPeriod('2026-12-31','week',1),'2027-01-07');assert.equal(shiftPeriod('2026-12-03','week',-1),'2026-11-26');
+});
