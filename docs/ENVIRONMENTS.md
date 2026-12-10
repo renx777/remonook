@@ -2,6 +2,36 @@
 
 ## Current state
 
+### Themes and accents across the app, plus new Appearance options, on staging — 10 December 2026
+
+Web staging runs `main` at `6c14a13`, confirmed by staging-source.json.
+
+**What changed.** [PR #185](https://github.com/renx777/remonook/pull/185), from a review of every view:
+
+- **Theme handling:**
+  - one dark-mode marker, `.app[data-mode]`;
+  - the accent for text selection, the caret, native controls and focus rings;
+  - every primary button on `--action-bg`;
+  - raised elements on `--panel`;
+  - tag, option, dashboard and danger colours as theme tokens;
+  - page titles on `--title-font`.
+- **New Settings → Appearance options:** custom accent (readable at 4.5:1 in every theme), area colours, density,
+  main-button style, page-title font, and contrast. They are stored as optional appearance keys; no note data
+  changed.
+
+**Checks**
+- **[Run 48521892584](https://github.com/renx777/remonook/actions/runs/48521892584)** (merge push): deployed, then
+  the end-to-end sync check timed out waiting for the signed-out account button.
+  - Loading staging `/#app` showed that button straight away.
+  - The same step had flaked on the Tier list branch's run on 9 December.
+- **[Run 48522832735](https://github.com/renx777/remonook/actions/runs/48522832735)** (re-run): green.
+  - **24/24 sync checks**, with **7,948/7,948 notes kept**;
+  - the new Appearance check on desktop (light) and phone (dark);
+  - Calendar v3 (including theme and accent), trackers and every other staging check.
+
+There is no sync server or D1 change, and production is untouched. This release-record commit changes documentation
+only.
+
 ### Tier list and Pages work merged into main; Calendar follows the theme and accent — 10 December 2026
 
 Web staging runs `main` at `d60d49d`, confirmed by staging-source.json. `main` now holds everything previously split
