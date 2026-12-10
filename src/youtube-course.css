@@ -10,7 +10,7 @@
   color:var(--text); background:var(--bg); border:1px solid var(--line);
   border-radius:7px; min-height:36px; padding:.35rem .7rem; font:inherit; font-size:.85rem;
 }
-.youtube-lesson-actions .youtube-watch,.youtube-course-start { background:var(--text); color:var(--bg) }
+.youtube-lesson-actions .youtube-watch,.youtube-course-start { background:var(--action-bg); color:var(--action-ink) }
 .youtube-lesson-meta,.youtube-lesson-source { font-size:.85rem; color:var(--muted) }
 .youtube-lesson-source summary { cursor:pointer }
 .youtube-lesson .note-media { margin-top:.75rem }
@@ -21,7 +21,7 @@
 .youtube-course-summary progress { width:min(9rem,30vw); height:6px; accent-color:var(--accent) }
 .poster-grid.youtube-video-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,max(15rem,var(--card,220px))),1fr)) }
 .collection-items.youtube-video-list { display:grid; grid-template-columns:minmax(0,1fr); gap:0 }
-.youtube-video-card { min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:8px; overflow:hidden }
+.youtube-video-card { min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden }
 .youtube-video-card.is-compact { display:flex; gap:.7rem; align-items:center; border:none; border-bottom:1px solid var(--line); border-radius:0; padding:.5rem 0 }
 .youtube-card-open { display:flex; flex-direction:column; flex:1; width:100%; min-width:0; padding:0; border:0; background:none; color:var(--text); text-align:left; font:inherit; cursor:pointer }
 .youtube-thumb { display:grid; place-items:center; width:100%; aspect-ratio:16/9; overflow:hidden; background:var(--soft) }
@@ -54,7 +54,7 @@
 .youtube-study-divider:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
 .youtube-notes-dock {
   grid-column:3; grid-row:3; position:relative; min-width:0;
-  padding:.4rem clamp(8px,2cqw,24px); border-top:1px solid var(--line); background:var(--bg);
+  padding:.4rem clamp(8px,2cqw,24px); border-top:1px solid var(--line); background:var(--panel);
 }
 .youtube-playback,.youtube-dock-group { display:flex; align-items:center; justify-content:center; gap:.2rem; min-width:0 }
 .youtube-playback { gap:.38rem; flex-wrap:wrap }

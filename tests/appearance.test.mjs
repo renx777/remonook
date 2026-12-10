@@ -1,0 +1,36 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {contrast,readableAccent,isHex,luminance} from './.build/color-contrast.mjs';
+import {resolveWorkspaceAccent,customAccentAdjusted,workspaceThemes,workspaceAccents,themeMode} from './.build/workspace-themes.mjs';
+
+// Hue of saturated colours only (below 15% saturation the hue is too ill-defined to compare after rounding).
+const hue=hex=>{const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(!d||d/mx<0.15)return null;
+ const h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return (h*60+360)%360;};
+
+test('WCAG contrast and luminance match known values',()=>{
+ assert.equal(Math.round(contrast('#000000','#ffffff')*100)/100,21);assert.equal(contrast('#777777','#777777'),1);
+ assert.ok(Math.abs(luminance('#ffffff')-1)<1e-9);assert.ok(isHex('#a1B2c3'));assert.ok(!isHex('red'));assert.ok(!isHex('#abc'));
+});
+
+test('a custom accent is made readable (4.5:1) against every theme page, keeping its hue',()=>{
+ let seed=7;const rand=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ for(let i=0;i<200;i++){
+  const hex='#'+[0,0,0].map(()=>Math.floor(rand()*256).toString(16).padStart(2,'0')).join('');
+  for(const t of workspaceThemes){
+   const {color,adjusted}=readableAccent(hex,t.bg,t.mode);
+   assert.ok(contrast(color,t.bg)>=4.5,`${hex} on ${t.id} → ${color}`);
+   if(!adjusted)assert.equal(color,hex);
+   const h0=hue(hex),h1=hue(color);if(h0!==null&&h1!==null&&color!=='#000000'&&color!=='#ffffff'){const dh=Math.min(Math.abs(h0-h1),360-Math.abs(h0-h1));assert.ok(dh<2,`hue kept for ${hex} on ${t.id}`);}
+  }
+ }
+});
+
+test('resolveWorkspaceAccent handles presets, theme default and custom colours',()=>{
+ assert.equal(resolveWorkspaceAccent('rose','Classic Dark'),'#e7a1be');assert.equal(resolveWorkspaceAccent('rose','Light'),'#983e66');
+ assert.equal(resolveWorkspaceAccent('theme','Dark'),undefined);assert.equal(resolveWorkspaceAccent('custom','Dark','nope'),undefined);
+ const yellowLight=resolveWorkspaceAccent('custom','Light','#ffd400');assert.notEqual(yellowLight,'#ffd400');assert.ok(contrast(yellowLight,'#faf8f2')>=4.5);
+ assert.equal(customAccentAdjusted('Light','#ffd400'),true);assert.equal(customAccentAdjusted('Dark','#ffd400'),false);
+ assert.equal(resolveWorkspaceAccent('custom','Dark','#ffd400'),'#ffd400');
+ assert.equal(themeMode('Classic Dark'),'dark');assert.equal(themeMode('Nope'),'light');
+ for(const a of workspaceAccents)for(const t of workspaceThemes)assert.ok(contrast(a[t.mode],t.bg)>=3,`preset ${a.id} on ${t.id}`);
+});

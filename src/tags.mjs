@@ -171,7 +171,9 @@ export function tagSettings(key, settings = registry) {
   if (!own.color || !own.icon || !own.effect) { const parts = k.split('/'); for (let i = parts.length - 1; i > 0; i--) { const p = parts.slice(0, i).join('/'), ps = { ...(BUILTIN_TAGS[p] || {}), ...(settings[p] || {}) }; own.color ??= ps.color; own.icon ??= ps.icon; own.effect ??= ps.effect; } }
   return own;
 }
-export const namedTagColor = (key, settings = registry) => TAG_COLORS[tagSettings(key, settings).color] || null;
+/** A tag colour as CSS: the theme token (lighter in dark themes) with the stored palette value as fallback. */
+export const tagColorVar = name => TAG_COLORS[name] ? `var(--tag-${name}, ${TAG_COLORS[name]})` : null;
+export const namedTagColor = (key, settings = registry) => tagColorVar(tagSettings(key, settings).color);
 
 /** How a bullet's tags change its look: row classes, an icon bullet, a checkbox state, a ring colour. */
 export function bulletTagStyle(text, settings = registry) {
@@ -181,7 +183,7 @@ export function bulletTagStyle(text, settings = registry) {
     const s = tagSettings(t.key, settings);
     if (s.icon && !icon) icon = s.icon;
     switch (s.effect) {
-      case 'ring': classes.add('tag-ring'); ring ??= TAG_COLORS[s.color] || TAG_COLORS.red; break;
+      case 'ring': classes.add('tag-ring'); ring ??= tagColorVar(s.color) || tagColorVar('red'); break;
       case 'band': classes.add('tag-band'); classes.add('tag-band-' + (s.color || 'yellow')); break;
       case 'dim': classes.add('tag-dim'); break;
       case 'blur': classes.add('tag-blur'); break;

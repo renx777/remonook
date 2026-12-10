@@ -52,7 +52,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--title-font);
   font-weight: 400;
   font-size: 34px;
   line-height: 1.15;
@@ -291,7 +291,7 @@
 .cal2-agenda-head h2 {
   flex: 1;
   margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--title-font);
   font-weight: 400;
   font-size: 22px;
 }
@@ -306,8 +306,8 @@
   justify-content: center;
   border: 0;
   border-radius: 9px;
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--action-bg);
+  color: var(--action-ink);
   cursor: pointer;
 }
 .cal2-add:disabled {
@@ -512,7 +512,7 @@
     padding-left: 10px;
   }
   .cal2-month-head h2 {
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--title-font);
     font-weight: 400;
     font-size: 24px;
     color: var(--text);

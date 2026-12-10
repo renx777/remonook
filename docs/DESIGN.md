@@ -31,6 +31,52 @@ The mockups and the reasoning are on the design canvas "RemoNook planning UX rev
 - `natural-date.mjs`: `parseQuickTask` reads day, time, ranges, durations, deadlines (`due fri`), repeats (`every week`), priority (`!high`) and keeps `#tags` in the title; `relativeDay` and `deadlineLabel` print human dates.
 - `.rn-chip` (`is-time`, `is-deadline`, `is-high`, `is-reminder`) and `.rn-parse` show parsed parts.
 
+## Theming (themes, accent and Appearance options)
+
+**Tokens.** Each theme in `src/workspace-themes.css` sets:
+
+- `--bg` (page), `--panel` (raised: cards, pop-ups, menus, dialogs), `--sidebar`, `--text` and `--muted`;
+- the four area colours: `--writing`, `--planning`, `--recall` and `--archive`.
+
+Shared tokens in `src/design-tokens.css`:
+
+| Token | Meaning |
+| --- | --- |
+| `--accent` / `--soft` | The chosen accent and its light tint. With "Theme default", each area's colour. |
+| `--action-bg` / `--action-ink` | Primary buttons: the accent by default, the text colour with the Ink button style. |
+| `--focus-ring` | Focus outlines; follows the accent. |
+| `--reminder*`, `--deadline*`, `--done`, `--danger`, `--danger-ink` | Meaning colours, with dark steps. |
+| `--tag-gray` … `--tag-red` | Tag and table option palette. Stored as names, drawn with dark steps. |
+
+**Rules:**
+
+- **Raised surfaces** use `--panel`; the page uses `--bg`. Inputs may use `--bg` for an inset look.
+- **A primary button** uses `--action-bg` with `--action-ink`. Never hard-code the text colour or the accent for one.
+- **Dark-only styles** use `.app[data-mode="dark"]`; `main.tsx` sets it from `workspaceThemes[].mode`. Never list theme
+  names, and never use `prefers-color-scheme` inside `.app`. It stays only in standalone windows (quick capture, study
+  widget, sign-in), which don't have the app theme.
+- **Text selection, the caret, native checkboxes and radios, and focus rings** take the accent automatically.
+- **Page titles** use `--title-font`.
+- **Reading text** (articles, the reader's own Serif option) and reader highlight colours are not themed. They follow
+  the reader's own page theme.
+
+**Settings → Appearance.** New options are `preferences.appearance` keys. Any string is accepted, and older clients
+ignore unknown ones.
+
+| Option | Key | Effect |
+| --- | --- | --- |
+| Theme | `theme` | Nine themes, or follow the device. |
+| Accent | `accent`, `accentCustom` | Six presets, Theme default or **Custom**. A custom colour is stepped darker on light pages and lighter on dark pages until it reaches 4.5:1 (`src/color-contrast.ts`); "Adjusted for readability" says so. |
+| Area colours | `areaColors` (`on`/`off`) | With Theme default, each area keeps its colour, or one colour is used everywhere. |
+| Font, reading size | `font`, `size` | The reading face and size. |
+| Page titles | `headings` (`serif`/`sans`) | Overrides `--title-font`. |
+| Density | `density` (`comfortable`/`compact`) | Tighter outline line height, sidebar, task rows, cards, Calendar and dialogs (`src/appearance-options.css`). |
+| Main buttons | `buttons` (`accent`/`ink`) | Sets `--action-bg`. |
+| Contrast | `contrast` (`standard`/`high`) | Secondary text reaches at least 4.5:1, lines are stronger and focus rings wider. |
+
+**Checks:** `tests/appearance.test.mjs` (contrast maths, 200 random colours across all nine themes) and
+`scripts/e2e-appearance.mjs` (every option, light and dark, persists across a reload).
+
 ## Where it is applied (web)
 
 - **Inbox:** the title and a key legend instead of the eyebrow and tagline. One row per capture, with File / Link / Make task / Schedule / Open on the focused row. <kbd>J</kbd>/<kbd>K</kbd> move; <kbd>F</kbd> <kbd>L</kbd> <kbd>T</kbd> <kbd>S</kbd> <kbd>O</kbd> act. Results go to the Undo toast. On a phone, tapping a capture shows its four actions.

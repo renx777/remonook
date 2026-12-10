@@ -7,7 +7,7 @@
 .cal3-modes button[aria-selected=true]{background:var(--panel);color:var(--accent);font-weight:600;box-shadow:0 1px 2px #0002}
 .cal3-title{margin:0 0 0 8px;font-family:var(--title-font);font-weight:600;font-size:24px;letter-spacing:-.01em}
 .cal3-spacer{flex:1}
-.cal3-today{border:1px solid var(--accent);background:var(--accent);color:var(--bg);border-radius:9px;padding:0 14px;min-height:34px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.cal3-today{border:1px solid var(--action-bg);background:var(--action-bg);color:var(--action-ink);border-radius:9px;padding:0 14px;min-height:34px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .cal3-settings{position:relative}
 .cal3-settings-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:290px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0003;padding:14px;display:flex;flex-direction:column;gap:12px}
 .cal3-settings-panel fieldset{border:0;padding:0;margin:0;display:flex;gap:14px;flex-wrap:wrap}
@@ -70,7 +70,7 @@ button.cal3-summary-row{cursor:pointer}
 .cal3-day-list li span{width:56px;flex-shrink:0;color:var(--muted);font-size:12px}
 .cal3-day-list li.is-reminder{background:var(--reminder-soft)}
 .cal3-day-notes{display:flex;flex-direction:column;gap:4px;font-size:13px}.cal3-day-notes p{margin:0;color:var(--muted)}
-.cal3-open-day{border:1px solid var(--accent);background:var(--accent);color:var(--bg);border-radius:9px;padding:10px;font:inherit;font-weight:600;cursor:pointer}
+.cal3-open-day{border:1px solid var(--action-bg);background:var(--action-bg);color:var(--action-ink);border-radius:9px;padding:10px;font:inherit;font-weight:600;cursor:pointer}
 .cal3-muted{color:var(--muted);font-size:13px;margin:0}
 /* Stats */
 .cal3-stats{display:flex;flex-direction:column;gap:14px;max-width:1240px}
@@ -208,7 +208,7 @@ button.cal3-summary-row{cursor:pointer}
 .trk-colors label i{width:20px;height:20px;border-radius:50%;background:var(--trk)}
 .trk-colors label.selected{border-color:var(--accent)}
 .trk-form-actions{display:flex;gap:8px;justify-content:flex-end}
-.trk-form-actions .trk-primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+.trk-form-actions .trk-primary{background:var(--action-bg);color:var(--action-ink);border-color:var(--action-bg);font-weight:600}
 .tracker-setting-actions{display:flex!important;flex-direction:row!important;gap:6px}
 .tracker-new{margin-top:14px;display:inline-flex;align-items:center;gap:6px}
 /* Check-in inputs */
@@ -218,7 +218,7 @@ button.cal3-summary-row{cursor:pointer}
 .calendar-trackers .checkin-buttons button,.calendar-trackers .checkin-number button,.calendar-trackers .checkin-clear{padding:7px 12px;min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font-size:13px}
 .calendar-trackers .checkin-buttons button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--bg)}
 .checkin-number input{width:64px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:14px}
-.calendar-trackers .checkin-number .checkin-save{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+.calendar-trackers .checkin-number .checkin-save{background:var(--action-bg);color:var(--action-ink);border-color:var(--action-bg);font-weight:600}
 .calendar-trackers .checkin-clear{align-self:flex-start;border:0;color:var(--muted);padding:4px 0;min-height:0}
 .calendar-trackers .checkin-new{text-decoration:none;padding:6px}
 @media(max-width:760px){

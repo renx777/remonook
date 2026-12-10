@@ -1,7 +1,7 @@
 .voice-review{margin:8px auto;max-width:640px;width:calc(100% - 32px);display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:13px}
 .voice-review p{margin:0}
 .voice-review button{border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--text);padding:4px 10px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center}
-.voice-review .voice-done{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;margin-left:auto}
+.voice-review .voice-done{background:var(--action-bg);border-color:var(--action-bg);color:var(--action-ink);font-weight:600;margin-left:auto}
 .voice-level{width:12px;height:12px;border-radius:50%;background:#e0524b;transform:scale(calc(.6 + var(--level)*.8));transition:transform .1s}
 .voice-result{width:100%}
 .voice-result-head{display:flex;align-items:center;gap:8px}.voice-result-head button{margin-left:auto}

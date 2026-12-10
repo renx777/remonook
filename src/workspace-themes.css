@@ -83,9 +83,10 @@
   --hover: color-mix(in srgb, var(--text) 8%, var(--sidebar));
   --soft: color-mix(in srgb, var(--accent) 12%, var(--panel));
 }
-.app:is([data-page="calendar"], [data-page="tasks"]) { --accent: var(--workspace-accent, var(--planning)); }
-.app[data-page="study"] { --accent: var(--workspace-accent, var(--recall)); }
-.app:is([data-page="bookshelf"], [data-page="bookmarks"], [data-page="mindmap"], [data-page="canvas"]) { --accent: var(--workspace-accent, var(--archive)); }
+/* Area colours (Settings → Appearance; on by default): with "Theme default", each area keeps its colour. */
+.app:not([data-area-colors="off"]):is([data-page="calendar"], [data-page="tasks"]) { --accent: var(--workspace-accent, var(--planning)); }
+.app:not([data-area-colors="off"])[data-page="study"] { --accent: var(--workspace-accent, var(--recall)); }
+.app:not([data-area-colors="off"]):is([data-page="bookshelf"], [data-page="bookmarks"], [data-page="mindmap"], [data-page="canvas"]) { --accent: var(--workspace-accent, var(--archive)); }
 
 .app .dashboard {
   --dash-blue: var(--writing);
