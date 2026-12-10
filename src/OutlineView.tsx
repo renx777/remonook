@@ -39,6 +39,8 @@ import {marks as markRanges,encode as encodeMarks} from "./domain.mjs";
 import {useContext} from "react";
 import {SearchContext} from "./SearchBox";
 import {searchMatcher} from "./search.mjs";
+import {queryOf} from "./query-block.mjs";
+import {QueryBlock} from "./QueryBlock";
 import { readerSelection } from "./outline-selection";
 import { bulletColorOf } from "./BulletColors";
 type Props = {
@@ -1121,6 +1123,7 @@ function OutlineCanvas(p:Props){
                       .split(':').reduce((total,unit)=>total*60+Number(unit),0))}>Jump to video time</a>}
                 <ReadingCitation id={n.mirrorSourceId||n.id}/>
                 {!n.collapsed&&<SuperFields id={n.id}/>}
+                {!n.collapsed&&!n.codeLanguage&&queryOf(n.text)!==null&&<QueryBlock id={n.id} query={queryOf(n.text)!} nodes={p.nodes} media={p.media} onOpen={p.onZoom}/>}
                 {!n.collapsed&&<MediaContent onEdit={p.disabled?undefined:()=>p.onEdit(n.id)} nodeId={n.mirrorSourceId||n.id} text={isTraitsBlock(idx.byId.get(n.parentId as unknown as string))&&parseTraitRow(n.text)?'':n.text} media={mediaByNode.get(n.mirrorSourceId||n.id) || []} assets={p.assets} onResize={p.disabled ? undefined : p.onResizeMedia} onOcclude={p.disabled ? undefined : p.onOccludeMedia} onRemove={p.disabled ? undefined : p.onRemoveMedia} />}
                 {n.codeLanguage && (
                   <span className="code-label">{n.codeLanguage}</span>

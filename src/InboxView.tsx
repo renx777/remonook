@@ -8,10 +8,14 @@ import {calendarEvents,localDate} from './calendar-events.mjs';
 import {UndoToast,type Toast} from './UndoToast';
 import {useInfiniteLimit} from './useInfiniteLimit';
 import {relativeDay} from './natural-date.mjs';
+import {VoiceCapture} from './VoiceCapture';
+import {InboxEmail} from './InboxEmail';
+import type {User} from 'firebase/auth';
 import './inbox.css';
 type Action='file'|'link'|'schedule';
-type Props={doc:Workspace;disabled:boolean;onChange:(update:(doc:Workspace)=>Workspace)=>void;onOpen:(id:string)=>void;onCapture:()=>void;onTrash:(id:string)=>void;onUndo:(redo?:boolean)=>void;canUndo:boolean;canRedo:boolean};
-export function InboxView({doc,disabled,onChange,onOpen,onCapture,onTrash,onUndo,canUndo,canRedo}:Props){
+type Props={doc:Workspace;disabled:boolean;onChange:(update:(doc:Workspace)=>Workspace)=>void;onOpen:(id:string)=>void;onCapture:()=>void;onTrash:(id:string)=>void;onUndo:(redo?:boolean)=>void;canUndo:boolean;canRedo:boolean;user?:Pick<User,'getIdToken'>|null};
+export function InboxView({doc,disabled,onChange,onOpen,onCapture,onTrash,onUndo,canUndo,canRedo,user=null}:Props){
+ const [voice,setVoice]=useState(false),[emailPanel,setEmailPanel]=useState(false);
  const [search,setSearch]=useState(''),[limit,setLimit]=useState(30),[panel,setPanel]=useState<{id:string;kind:Action}|null>(null),[query,setQuery]=useState(''),[target,setTarget]=useState<string|null|undefined>(),[date,setDate]=useState(localDate()),[time,setTime]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[toast,setToast]=useState<Toast>(null),[selected,setSelected]=useState<string|null>(null);
  const list=useRef<HTMLOListElement>(null),today=localDate();
  const say=(text:string)=>{setNotice('');setToast({id:Date.now(),text,undo:true});};
@@ -47,7 +51,8 @@ export function InboxView({doc,disabled,onChange,onOpen,onCapture,onTrash,onUndo
   const button=row.querySelector<HTMLButtonElement>(`[data-key="${press}"]`);if(button&&!button.disabled){e.preventDefault();button.click();}
  };
  return <section className="inbox-page" aria-labelledby="inbox-title">
-  <header className="inbox-heading"><div><h1 id="inbox-title">Inbox <span>{items.length}</span></h1>{items.length>0&&<p className="inbox-keys" aria-hidden="true"><kbd>J</kbd><kbd>K</kbd> move · <kbd>F</kbd> file · <kbd>L</kbd> link · <kbd>T</kbd> task · <kbd>S</kbd> schedule · <kbd>Z</kbd> undo</p>}</div><button className="inbox-primary" disabled={disabled} onClick={capture}><Icon name="plus" size={17}/>New capture</button></header>
+  <header className="inbox-heading"><div><h1 id="inbox-title">Inbox <span>{items.length}</span></h1>{items.length>0&&<p className="inbox-keys" aria-hidden="true"><kbd>J</kbd><kbd>K</kbd> move · <kbd>F</kbd> file · <kbd>L</kbd> link · <kbd>T</kbd> task · <kbd>S</kbd> schedule · <kbd>Z</kbd> undo</p>}</div><div className="inbox-heading-actions"><button className="inbox-secondary" aria-expanded={emailPanel} onClick={()=>setEmailPanel(v=>!v)}><Icon name="at" size={17}/>Email in</button><button className="inbox-secondary" disabled={disabled} onClick={()=>setVoice(true)}><Icon name="mic" size={17}/>Speak or paste</button><button className="inbox-primary" disabled={disabled} onClick={capture}><Icon name="plus" size={17}/>New capture</button></div></header>
+  {emailPanel&&<InboxEmail user={user} onClose={()=>setEmailPanel(false)}/>}
   <div className="inbox-tools"><label className="inbox-search"><Icon name="search" size={17}/><input ref={searchInput} aria-label="Search captures" placeholder="Find a capture…" value={search} onChange={e=>setSearch(e.target.value)}/></label><div className="inbox-history"><button className="icon-button" aria-label="Undo Inbox action" title="Undo" disabled={!canUndo||disabled} onClick={()=>history()}><Icon name="undo" size={17}/></button><button className="icon-button" aria-label="Redo Inbox action" title="Redo" disabled={!canRedo||disabled} onClick={()=>history(true)}><Icon name="redo" size={17}/></button></div></div>
   {notice&&<p className="inbox-feedback" role="status">{notice}</p>}
   {error&&!panel&&<p className="inbox-feedback is-error" role="alert">{error}</p>}
@@ -72,6 +77,7 @@ export function InboxView({doc,disabled,onChange,onOpen,onCapture,onTrash,onUndo
     <footer className="inbox-item-footer"><button data-key="open" aria-keyshortcuts="O" title="Open (O)" onClick={()=>onOpen(node.mirrorSourceId||node.id)}><Icon name="notes" size={14}/>{mirror?'Open source':'Open note'}</button><button className="icon-button" aria-label={`Move capture to Trash: ${node.text.slice(0,70)||'Untitled'}`} title="Move to Trash" disabled={disabled} onClick={()=>{try{onTrash(node.id);say(`Moved “${(node.text||'capture').slice(0,48)}” to Trash`);}catch(e){setError(String(e));}}}><Icon name="trash" size={15}/></button></footer>
    </li>;
   })}</ol>}
+  {voice&&<VoiceCapture user={user} disabled={disabled} onChange={onChange} onClose={()=>setVoice(false)} onDone={say}/>}
   <UndoToast toast={toast} onUndo={()=>history()} onClose={()=>setToast(null)}/>
   {matches.length>limit&&<button ref={moreRef as any} className="inbox-more rn-more" aria-label={`Load more captures (${matches.length-limit} remaining)`} onClick={()=>setLimit(n=>n+30)}><span className="collection-more-dots" aria-hidden="true"><i/><i/><i/></span></button>}
  </section>;

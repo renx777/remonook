@@ -38,3 +38,7 @@
  .inbox-page .inbox-actions button{min-height:44px;flex-direction:column;gap:2px;font-size:11.5px;justify-content:center}
  .inbox-page .inbox-item-footer button{min-height:44px;min-width:44px;font-size:0;gap:0}
 }
+
+.inbox-heading-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.inbox-page .inbox-secondary{border-color:var(--line);white-space:nowrap}
+@media(max-width:560px){.inbox-heading{flex-wrap:wrap}.inbox-heading-actions{width:100%;justify-content:stretch}.inbox-heading-actions>button{flex:1}}
+.inbox-email-address{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}.inbox-email-address code{flex:1;min-width:0;overflow-wrap:anywhere;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:12px}.inbox-page .inbox-email footer button,.inbox-page .inbox-email-address button{border-color:var(--line)}

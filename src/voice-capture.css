@@ -1,0 +1,20 @@
+/* Speak or paste (VoiceCapture.tsx). Theme tokens only. */
+.voice-overlay{position:fixed;inset:0;background:#0006;z-index:150}
+.voice-capture{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:560px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text);z-index:151;font:14px/1.5 system-ui;display:flex;flex-direction:column;gap:12px}
+.voice-capture>header{display:flex;justify-content:space-between;align-items:center}.voice-capture h2{font-size:21px;margin:0}
+.voice-capture>header button{border:0;background:transparent;color:inherit;padding:5px;border-radius:8px;cursor:pointer}
+.voice-capture .cal3-muted{color:var(--muted);font-size:13px}
+.voice-capture p{margin:0}
+.voice-capture textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;line-height:1.5;resize:vertical}
+.voice-capture-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+.voice-capture-actions>small{margin-right:auto}
+.voice-capture-actions button{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:8px 14px;font:inherit;font-size:13px;display:inline-flex;gap:6px;align-items:center}
+.voice-capture-actions button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.voice-capture-actions .voice-primary{background:var(--action-bg);color:var(--action-ink);border-color:var(--action-bg);font-weight:600}
+.voice-items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
+.voice-items li>button{border:0;background:transparent;color:var(--muted);padding:6px;cursor:pointer;border-radius:6px}
+.voice-items li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.voice-items li.is-task{border-left:3px solid var(--accent)}.voice-items li.is-event{border-left:3px solid var(--reminder)}.voice-items li.is-note{border-left:3px solid var(--muted)}
+.voice-items select,.voice-items input{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);min-width:0}
+.voice-when{font-size:12px;color:var(--muted);white-space:nowrap}
+@media(max-width:600px){.voice-items li{grid-template-columns:auto minmax(0,1fr) auto}.voice-when{grid-column:2}.voice-items li>button{grid-row:1;grid-column:3}}
