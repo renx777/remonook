@@ -19,14 +19,17 @@
   --block-ink: color-mix(in srgb, var(--accent) 60%, var(--text));
   --ease-out: cubic-bezier(.2, .7, .2, 1);
   --toast-shadow: 0 10px 28px rgba(0, 0, 0, .14);
+  /* Primary actions (Settings → Appearance → Button style switches these to ink). */
+  --action-bg: var(--accent);
+  --action-ink: var(--bg);
+  --focus-ring: var(--accent);
+  /* Tag and option palette: stored as names, drawn from these so dark themes get lighter steps. */
+  --tag-gray: #8a8f98; --tag-brown: #9f6b53; --tag-orange: #d9730d; --tag-yellow: #cb912f; --tag-green: #448361;
+  --tag-blue: #337ea9; --tag-purple: #9065b0; --tag-pink: #c14c8a; --tag-red: #d44c47;
 }
 
-.app[data-theme="Dark"],
-.app[data-theme="Classic Dark"],
-.app[data-theme="Dracula"],
-.app[data-theme="Nord"],
-.app[data-theme="Gruvbox"],
-.app[data-theme="Catppuccin Mocha"] {
+/* Every dark theme: main.tsx sets data-mode from workspaceThemes, so new themes need no list here. */
+.app[data-mode="dark"] {
   --reminder: #b4a2f0;
   --reminder-soft: color-mix(in srgb, #8b74e0 20%, var(--bg));
   --reminder-line: color-mix(in srgb, #8b74e0 48%, var(--bg));
@@ -38,7 +41,15 @@
   --done: #6cc08f;
   --block-ink: color-mix(in srgb, var(--accent) 55%, var(--text));
   --toast-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+  --tag-gray: #a3a8b0; --tag-brown: #c39079; --tag-orange: #ea9447; --tag-yellow: #dcb25c; --tag-green: #6eb48b;
+  --tag-blue: #6aa9d8; --tag-purple: #b697d8; --tag-pink: #de84b3; --tag-red: #e77f7a;
 }
+
+/* The accent reaches the basics: text selection, the caret, native checkboxes/radios/sliders and focus rings. */
+.app { accent-color: var(--accent); }
+.app ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.app :is(input, textarea, [contenteditable="true"], .tiptap) { caret-color: var(--accent); }
+.app :focus-visible { outline-color: var(--focus-ring); }
 
 /* Page titles use the serif display face; everything else stays Inter. */
 .app .inbox-heading h1,
@@ -269,7 +280,8 @@
    Title 17px, message 14px, 36px buttons at 14px, Cancel quiet, destructive filled with one red.
    Applies to the shared Dialog (.dialog-buttons), confirmAction() (.rn-confirm-actions) and the
    feature dialogs that grew their own buttons (Bookmarks, Workspaces, Study Desk library). */
-.app { --danger: #c4473f; --danger-hover: #ad3a33; }
+.app { --danger: #c4473f; --danger-hover: #ad3a33; --danger-ink: #b23c35; }
+.app[data-mode="dark"] { --danger-ink: #f08a83; }
 .app dialog .dialog-head h2, .app .rn-confirm h2 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; margin: 0; line-height: 1.3; }
 .app dialog:has(> .dialog-buttons) > p, .app .rn-confirm p { font-size: 14px; line-height: 1.55; color: var(--text); margin: 0 0 4px; }
 .app :is(.dialog-buttons, .rn-confirm-actions, .bl-dialog-buttons, .workspace-actions, .study-library-dialog footer) { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 22px; }
@@ -278,7 +290,7 @@
   border: 1px solid var(--line); background: transparent; color: var(--text); white-space: nowrap;
 }
 .app :is(.dialog-buttons, .rn-confirm-actions, .bl-dialog-buttons, .workspace-actions, .study-library-dialog footer) button:hover:not(:disabled) { background: var(--hover); }
-.app :is(.dialog-buttons, .rn-confirm-actions, .bl-dialog-buttons, .workspace-actions, .study-library-dialog footer) :is(.primary, .study-primary):not(.danger) { background: var(--text); border-color: var(--text); color: var(--bg); }
+.app :is(.dialog-buttons, .rn-confirm-actions, .bl-dialog-buttons, .workspace-actions, .study-library-dialog footer) :is(.primary, .study-primary):not(.danger) { background: var(--action-bg); border-color: var(--action-bg); color: var(--action-ink); }
 .app :is(.dialog-buttons, .rn-confirm-actions, .bl-dialog-buttons, .workspace-actions, .study-library-dialog footer, .tag-settings-danger) .danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .app :is(.dialog-buttons, .rn-confirm-actions, .bl-dialog-buttons, .workspace-actions, .study-library-dialog footer, .tag-settings-danger) .danger:hover:not(:disabled) { background: var(--danger-hover); border-color: var(--danger-hover); }
 @media (max-width: 600px) {

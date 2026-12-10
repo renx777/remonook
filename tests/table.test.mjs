@@ -44,7 +44,7 @@ test('tag settings: sanitizing, effects, rename/merge/remove keep formatting, ch
  assert.deepEqual(t.sanitizeTagSettings({Study:{color:'blue'},ok:{color:'nope',icon:'💡',pinned:'yes',effect:'band'},bad:5}),{ok:{icon:'💡',effect:'band'}});
  assert.equal(t.tagSettings('study/ml',{study:{color:'green',icon:'📚'}}).color,'green','sub-tags inherit colour and icon');
  const s=t.bulletTagStyle('a #todo #idea',{});assert.equal(s.icon,'💡');assert.equal(s.checkbox.done,false);
- assert.equal(t.bulletTagStyle('x #imp',{}).ring,'#d44c47');assert.equal(t.bulletTagStyle('x #imp',{imp:{effect:'none'}}).ring,null,'user settings override smart tags');
+ assert.equal(t.bulletTagStyle('x #imp',{}).ring,'var(--tag-red, #d44c47)','ring colour is the theme token (lighter in dark themes) with the palette fallback');assert.equal(t.bulletTagStyle('x #imp',{imp:{effect:'none'}}).ring,null,'user settings override smart tags');
  assert.match(t.bulletTagStyle('x #work',{work:{effect:'band',color:'blue'}}).classes,/tag-band-blue/);
  const n={text:'Read #study/ml now #imp',formatting:'0:4:BOLD;19:23:ITALIC'};
  assert.equal(t.renameTagInNodes([n],'#study','learning',d.marks,d.encode).nodes[0].text,'Read #learning/ml now #imp');

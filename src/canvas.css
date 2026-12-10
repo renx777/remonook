@@ -375,7 +375,7 @@
   height: 100%;
   border: 1.5px solid var(--card-tint, var(--line));
   border-radius: 9px;
-  background: var(--bg);
+  background: var(--panel);
   padding: 14px 16px;
   overflow: visible;
   box-shadow: 0 2px 5px #00000009;

@@ -231,13 +231,13 @@
   color: var(--muted);
 }
 .wd2-dialog .wd2-primary {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
+  background: var(--action-bg);
+  color: var(--action-ink);
+  border-color: var(--action-bg);
 }
 .wd2-dialog .wd2-primary:hover:enabled {
   opacity: 0.85;
-  background: var(--text);
+  background: var(--action-bg);
 }
 .wd2-dialog footer {
   display: flex;

@@ -27,7 +27,7 @@ export function TagSettingsForm({nodes,tag,settings,disabled,onSave,onRename,onC
     <fieldset className="tag-settings-group"><legend>Colour</legend>
       <div className="tag-settings-colors">
         <button type="button" aria-label="Automatic colour" aria-pressed={!own.color} className={`tag-swatch is-auto ${!own.color?'is-on':''}`} disabled={disabled} onClick={()=>save({color:null})}/>
-        {Object.entries(TAG_COLORS).map(([c,hex])=><button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={own.color===c} className={`tag-swatch ${own.color===c?'is-on':''}`} style={{background:hex}} disabled={disabled} onClick={()=>save({color:c})}/>)}
+        {Object.entries(TAG_COLORS).map(([c,hex])=><button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={own.color===c} className={`tag-swatch ${own.color===c?'is-on':''}`} style={{background:`var(--tag-${c}, ${hex})`}} disabled={disabled} onClick={()=>save({color:c})}/>)}
       </div>
     </fieldset>
     <fieldset className="tag-settings-group"><legend>Effect on its bullets</legend>

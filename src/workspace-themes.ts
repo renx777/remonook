@@ -1,14 +1,15 @@
+import { isHex, readableAccent } from './color-contrast';
 // IDs are persisted in appearance preferences and shared with older clients.
 export const workspaceThemes = [
-  { id: 'Light', name: 'Daybook', mode: 'light' },
-  { id: 'Catppuccin Latte', name: 'Botanical Press', mode: 'light' },
-  { id: 'Dark', name: 'Night Desk', mode: 'dark' },
-  { id: 'Nord', name: 'Observatory', mode: 'dark' },
-  { id: 'Gruvbox', name: 'Reading Room', mode: 'dark' },
-  { id: 'Dracula', name: 'After Hours', mode: 'dark' },
-  { id: 'Catppuccin Mocha', name: 'Moon Garden', mode: 'dark' },
-  { id: 'Classic Light', name: 'Classic Light', mode: 'light' },
-  { id: 'Classic Dark', name: 'Classic Dark', mode: 'dark' },
+  { id: 'Light', name: 'Daybook', mode: 'light', bg: '#faf8f2' },
+  { id: 'Catppuccin Latte', name: 'Botanical Press', mode: 'light', bg: '#f4f7f0' },
+  { id: 'Dark', name: 'Night Desk', mode: 'dark', bg: '#17191d' },
+  { id: 'Nord', name: 'Observatory', mode: 'dark', bg: '#1d2933' },
+  { id: 'Gruvbox', name: 'Reading Room', mode: 'dark', bg: '#28231f' },
+  { id: 'Dracula', name: 'After Hours', mode: 'dark', bg: '#211e2a' },
+  { id: 'Catppuccin Mocha', name: 'Moon Garden', mode: 'dark', bg: '#24252c' },
+  { id: 'Classic Light', name: 'Classic Light', mode: 'light', bg: '#fffefc' },
+  { id: 'Classic Dark', name: 'Classic Dark', mode: 'dark', bg: '#141414' },
 ] as const;
 
 export function resolveWorkspaceTheme(value: string | null | undefined, systemDark: boolean) {
@@ -24,8 +25,23 @@ export const workspaceAccents = [
   {id: 'teal', name: 'Teal', light: '#246f63', dark: '#83cabb'},
 ] as const;
 
-export function resolveWorkspaceAccent(value: string | null | undefined, theme: string) {
+export const themeMode = (theme: string) => workspaceThemes.find(option => option.id === theme)?.mode ?? 'light';
+
+/**
+ * The accent colour for a theme. 'custom' uses the owner's colour, made readable against that theme's page
+ * (see color-contrast.ts); presets have hand-picked light and dark steps; anything else means "theme default".
+ */
+export function resolveWorkspaceAccent(value: string | null | undefined, theme: string, custom?: string | null) {
+  const mode = themeMode(theme);
+  if (value === 'custom' && isHex(custom)) {
+    const bg = workspaceThemes.find(option => option.id === theme)?.bg ?? (mode === 'dark' ? '#17191d' : '#faf8f2');
+    return readableAccent(custom, bg, mode).color;
+  }
   const choice = workspaceAccents.find(accent => accent.id === value);
-  const mode = workspaceThemes.find(option => option.id === theme)?.mode ?? 'light';
   return choice?.[mode];
+}
+export function customAccentAdjusted(theme: string, custom?: string | null) {
+  if (!isHex(custom)) return false;
+  const mode = themeMode(theme), bg = workspaceThemes.find(option => option.id === theme)?.bg ?? '#faf8f2';
+  return readableAccent(custom, bg, mode).adjusted;
 }

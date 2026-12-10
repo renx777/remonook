@@ -3,7 +3,7 @@
 .movie-btn{display:inline-flex;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel,var(--bg));color:var(--text);font:inherit;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
 .movie-btn:hover:not(:disabled){background:var(--hover)}
 .movie-btn:disabled{opacity:.45;cursor:default}
-.movie-btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+.movie-btn.primary{background:var(--action-bg);color:var(--action-ink);border-color:var(--action-bg)}
 .movie-btn.danger{color:var(--deadline-ink,#9a3412)}
 .movie-wide{width:100%;justify-content:center;height:40px;margin-top:14px}
 .movie-link{border:0;background:none;padding:0 4px;color:var(--accent);font:inherit;font-size:13px;cursor:pointer}

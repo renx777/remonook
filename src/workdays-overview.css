@@ -379,7 +379,7 @@
 .wd2-month-head h3 {
   flex: 1;
   margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--title-font);
   font-weight: 400;
   font-size: 24px;
 }

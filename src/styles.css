@@ -361,15 +361,15 @@ p {
   color: var(--muted);
 }
 .primary {
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--action-bg);
+  color: var(--action-ink);
   border-color: transparent;
   font-size: 12px;
   padding: 11px 14px;
   white-space: nowrap;
 }
 .primary:hover:not(:disabled) {
-  background: var(--accent);
+  background: var(--action-bg);
   filter: brightness(0.95);
 }
 .outline-tools {
@@ -529,28 +529,28 @@ p {
   background: transparent;
 }
 .outline-row.is-multi-selected {
-  background: rgba(38, 139, 184, 0.3) !important;
+  background: color-mix(in srgb, var(--accent) 24%, transparent) !important;
   border-radius: 0;
 }
 .outline-row.is-multi-selected .bullet-inner-dot {
-  fill: #3b82f6;
+  fill: var(--accent);
 }
 .outline-row.is-multi-selected .bullet-outer-circle {
-  fill: rgba(59, 130, 246, 0.18);
+  fill: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .outline-row.is-multi-selected .text-button {
   color: inherit;
 }
-:is([data-theme="Dark"],[data-theme="Classic Dark"]) .outline-row.is-multi-selected {
-  background: rgba(45, 151, 194, 0.5) !important;
+.app[data-mode="dark"] .outline-row.is-multi-selected {
+  background: color-mix(in srgb, var(--accent) 34%, transparent) !important;
 }
-:is([data-theme="Dark"],[data-theme="Classic Dark"]) .outline-row.is-multi-selected .text-button {
+.app[data-mode="dark"] .outline-row.is-multi-selected .text-button {
   color: inherit;
 }
 .selection-marquee {
   position: absolute;
-  border: 1px solid rgba(59, 130, 246, 0.65);
-  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   pointer-events: none;
   z-index: 40;
   border-radius: 4px;
@@ -1055,7 +1055,7 @@ p {
 }
 dialog {
   color: var(--text);
-  background: var(--bg);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 17px;
   padding: 25px;
@@ -1330,7 +1330,7 @@ hr {
     justify-content: space-around;
     border-top: 1px solid var(--line);
     padding: 4px 10px max(5px, env(safe-area-inset-bottom));
-    background: var(--bg);
+    background: var(--panel);
     flex-shrink: 0;
   }
   .mobile-nav button {
@@ -1973,8 +1973,8 @@ hr {
    rules below once scrollbar-width is set, which showed a plain white bar in the macOS app. */
 @supports (scrollbar-color: red blue) { *, *::before, *::after { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; } }
 /* Native parts (scrollbars, form controls) follow the theme. */
-.app[data-theme="Dark"], .app[data-theme="Classic Dark"], .app[data-theme="Dracula"], .app[data-theme="Nord"], .app[data-theme="Gruvbox"], .app[data-theme="Catppuccin Mocha"] { color-scheme: dark; }
-.app[data-theme="Light"], .app[data-theme="Classic Light"], .app[data-theme="Catppuccin Latte"] { color-scheme: light; }
+.app[data-mode="dark"] { color-scheme: dark; }
+.app[data-mode="light"] { color-scheme: light; }
 *::-webkit-scrollbar { width: 7px; height: 7px; }
 *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
 *::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }

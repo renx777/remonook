@@ -1,0 +1,51 @@
+/* Settings → Appearance options beyond theme and accent (docs/DESIGN.md → Theming). main.tsx sets each as a
+   data attribute on .app. Loaded after workspace-themes.css; doubled .app raises specificity over theme blocks. */
+
+/* Button style: main actions in the accent (default) or in ink (text colour). */
+.app.app[data-buttons="ink"] { --action-bg: var(--text); --action-ink: var(--bg); }
+
+/* Headings: the serif display face (default) or the interface sans. */
+.app.app[data-headings="sans"] {
+  --title-font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* High contrast: muted text and lines move toward the text colour; focus rings get wider. */
+.app.app[data-contrast="high"] {
+  --muted: color-mix(in srgb, var(--text) 84%, var(--bg));
+  --line: color-mix(in srgb, var(--text) 34%, var(--bg));
+  --hover: color-mix(in srgb, var(--text) 13%, var(--sidebar));
+}
+.app[data-contrast="high"] :focus-visible { outline-width: 3px; outline-offset: 2px; }
+.app[data-contrast="high"] :is(.pin-card, .dash-widget, .cal3-card, .cal3-cell, .board-card, .canvas-card) { border-color: var(--line); }
+
+/* Compact density: tighter rows, cards and dialogs. Outline row height also follows --outline-line-height. */
+.app[data-density="compact"] .sidebar-nav button { min-height: 30px; padding: 4px 10px; }
+.app[data-density="compact"] .task-row { padding: 12px 0 6px; }
+.app[data-density="compact"] .pin-card { min-height: 104px; }
+.app[data-density="compact"] :is(.cal3-card, .dash-widget) { padding: 12px; gap: 8px; }
+.app[data-density="compact"] .cal3-cards { gap: 10px; }
+.app[data-density="compact"] .cal3-cell { min-height: 84px; padding: 6px; }
+.app[data-density="compact"] .cal3-stats, .app[data-density="compact"] .cal2-page { gap: 10px; }
+.app[data-density="compact"] :is(.tracker-dialog, .rn-confirm) { padding: 18px; }
+.app[data-density="compact"] .settings-dialog :is(.field-label, .tracker-setting) { padding-block: 8px; }
+@media (max-width: 760px) {
+  .app[data-density="compact"] .cal3-cell { min-height: 48px; }
+}
+
+/* Appearance panel groups. */
+.appearance-group { border: 0; padding: 0; margin: 22px 0 0; min-width: 0; }
+.appearance-group > legend { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+.appearance-choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.appearance-choice > span { display: grid; gap: 2px; flex: 1 1 220px; min-width: 0; }
+.appearance-choice small { color: var(--muted); font-size: 12px; }
+.appearance-segment { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--soft); }
+.appearance-segment label { position: relative; white-space: nowrap; padding: 6px 12px; border-radius: 7px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.appearance-segment label:has(input:checked) { background: var(--panel); color: var(--accent); font-weight: 600; box-shadow: 0 1px 2px #0002; }
+.appearance-segment label:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.appearance-segment input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.custom-accent { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 0; }
+.custom-accent input[type="color"] { width: 40px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+.custom-accent input[type="text"] { width: 100px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; text-transform: lowercase; }
+.custom-accent small { color: var(--muted); font-size: 12px; }
+.custom-accent .custom-accent-preview { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; background: var(--action-bg); color: var(--action-ink); font-size: 13px; font-weight: 600; }
+.workspace-accent-picker .accent-hint { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }

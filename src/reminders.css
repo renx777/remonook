@@ -75,7 +75,7 @@
 .reminder-editor .field-label { margin:0; }
 .reminder-editor textarea { font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px; }
 .reminder-editor textarea:focus-visible { outline:2px solid var(--accent);outline-offset:3px; }
-[data-theme="Dark"] .reminder-editor input { color-scheme:dark; }
+.app[data-mode="dark"] .reminder-editor input { color-scheme:dark; }
 
 @media(max-width:760px) { .reminder-controls summary { opacity:1; } }
 .reminder-art-credit { font-size:10px;color:var(--muted);margin:0; }

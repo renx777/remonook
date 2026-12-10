@@ -225,7 +225,8 @@ import "./mobile.css";
 import "./navigation-refinement.css";
 import "./design-tokens.css";
 import "./workspace-themes.css";
-import { WorkspaceAccentPicker, WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
+import "./appearance-options.css";
+import { AppearanceChoice, WorkspaceAccentPicker, WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
 import { resolveWorkspaceAccent, resolveWorkspaceTheme, workspaceThemes } from "./workspace-themes";
 import { MovieConnections, LookupConnections, AiKeyConnections } from "./MovieConnections";
 import { syncListProgress } from "./lookup-progress.mjs";
@@ -1986,9 +1987,9 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const menuCollection = menuNode ? childCollectionView(doc,menuNode.id) : null;
   const theme = resolveWorkspaceTheme(ap.theme, systemDark);
   const style: React.CSSProperties = {
-    "--workspace-accent": resolveWorkspaceAccent(ap.accent, theme),
+    "--workspace-accent": resolveWorkspaceAccent(ap.accent, theme, ap.accentCustom as string|undefined),
     "--reading-size": `${ap.size || 16}px`,
-    "--outline-line-height": `${(ap.size || 16) * 1.5}px`,
+    "--outline-line-height": `${(ap.size || 16) * (ap.density === "compact" ? 1.38 : 1.5)}px`,
     "--reading-font":
       ap.font === "Serif"
         ? "Georgia, serif"
@@ -2093,7 +2094,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       emojiTarget.current = { id, start, end };
       await chooseEmoji(item, true);
     }}>
-    <div className="app" data-theme={theme} data-mode={workspaceThemes.find(option=>option.id===theme)?.mode||"light"} data-page={tab} data-outline={dedicatedOutline} data-editing={!!selected && (tab==='notes'||tab==='calendar'||tab==='pinboard'||dedicatedOutline)} style={style}>
+    <div className="app" data-theme={theme} data-mode={workspaceThemes.find(option=>option.id===theme)?.mode||"light"} data-area-colors={ap.areaColors==="off"?"off":"on"} data-density={ap.density==="compact"?"compact":"comfortable"} data-buttons={ap.buttons==="ink"?"ink":"accent"} data-headings={ap.headings==="sans"?"sans":"serif"} data-contrast={ap.contrast==="high"?"high":"standard"} data-page={tab} data-outline={dedicatedOutline} data-editing={!!selected && (tab==='notes'||tab==='calendar'||tab==='pinboard'||dedicatedOutline)} style={style}>
       {renderSidebar()}
       {mobileSidebar&&<Dialog title="Navigation" className="mobile-sidebar-dialog" onClose={()=>setMobileSidebar(false)}><div onClick={event=>{if((event.target as HTMLElement).closest('.sidebar-nav button,.outline-sidebar>button,.outline-sidebar .sidebar-tag,.outline-sidebar .sidebar-tag-more,.sidebar-footer [aria-label="Settings"],.sidebar-footer [aria-label^="Trash"],.sidebar-help-menu [role="menuitem"]'))setMobileSidebar(false);}}>{renderSidebar(true)}</div></Dialog>}
 
@@ -2850,8 +2851,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           {settingsPanel==="study" && <section aria-label="Study"><div className="settings-section-heading"><h3>Study</h3><p>How Study Desk schedules your flashcards and multiple-choice questions.</p></div><NativeStudyWidgetSettings widget={nativeWidget}/><FsrsPreferences open doc={doc} disabled={disabled} onChange={next=>commit(next,undefined,false)}/></section>}
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
           {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Feel at home.</h3><p>Choose how your workspace looks and reads.</p></div><SystemTagToggle/>
+          <fieldset className="appearance-group"><legend>Colour</legend>
           <WorkspaceThemePicker value={ap.theme} systemDark={systemDark} disabled={disabled} onChange={value => prefs("theme", value)} />
-          <WorkspaceAccentPicker value={ap.accent} theme={theme} disabled={disabled} onChange={value=>prefs("accent", value)} />
+          <WorkspaceAccentPicker value={ap.accent} theme={theme} custom={ap.accentCustom as string|undefined} disabled={disabled} onChange={value=>prefs("accent", value)} onCustom={hex=>prefs("accentCustom", hex)} />
+          <AppearanceChoice name="area-colors" label="Area colours" hint="With Theme default: Notes, Calendar and Tasks, Study and Library each keep their own colour." value={ap.areaColors==="off"?"off":"on"} options={[["on","Per area"],["off","One colour"]]} disabled={disabled} onChange={value=>prefs("areaColors", value)}/>
+          </fieldset>
+          <fieldset className="appearance-group"><legend>Text</legend>
           <div className="settings-tabs">
             <label className="field-label">
               Font
@@ -2866,6 +2871,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               </select>
             </label>
           </div>
+          <AppearanceChoice name="headings" label="Page titles" hint="Serif display face or the interface sans." value={ap.headings==="sans"?"sans":"serif"} options={[["serif","Serif"],["sans","Sans"]]} disabled={disabled} onChange={value=>prefs("headings", value)}/>
           <label className="field-label">
             Reading size · {ap.size || 16}px
             <input
@@ -2877,7 +2883,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               onChange={(e) => prefs("size", Number(e.target.value))}
             />
           </label>
-          
+          </fieldset>
+          <fieldset className="appearance-group"><legend>Layout</legend>
+          <AppearanceChoice name="density" label="Density" hint="Compact fits more rows, cards and calendar days on screen." value={ap.density==="compact"?"compact":"comfortable"} options={[["comfortable","Comfortable"],["compact","Compact"]]} disabled={disabled} onChange={value=>prefs("density", value)}/>
+          <AppearanceChoice name="buttons" label="Main buttons" hint="Filled with your accent, or in ink (the text colour)." value={ap.buttons==="ink"?"ink":"accent"} options={[["accent","Accent"],["ink","Ink"]]} disabled={disabled} onChange={value=>prefs("buttons", value)}/>
+          <AppearanceChoice name="contrast" label="Contrast" hint="High darkens secondary text and lines, and widens focus rings." value={ap.contrast==="high"?"high":"standard"} options={[["standard","Standard"],["high","High"]]} disabled={disabled} onChange={value=>prefs("contrast", value)}/>
+          </fieldset>
           <label className="emoji-setting"><input type="checkbox" checked={ap.animateEmojis !== false} disabled={disabled} onChange={event => prefs('animateEmojis', event.target.checked)} />Animate emojis</label>
           <p className="dialog-muted">Motion follows your device’s reduced-motion preference.</p>
           </section>}

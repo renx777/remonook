@@ -15,24 +15,24 @@
   font-size: 14px;
   text-align: left;
 }
-.nt [data-color="gray"],   .nt[data-border-color="gray"]   { --hue: #8a8f98; }
-.nt [data-color="brown"],  .nt[data-border-color="brown"]  { --hue: #9f6b53; }
-.nt [data-color="orange"], .nt[data-border-color="orange"] { --hue: #d9730d; }
-.nt [data-color="yellow"], .nt[data-border-color="yellow"] { --hue: #cb912f; }
-.nt [data-color="green"],  .nt[data-border-color="green"]  { --hue: #448361; }
-.nt [data-color="blue"],   .nt[data-border-color="blue"]   { --hue: #337ea9; }
-.nt [data-color="purple"], .nt[data-border-color="purple"] { --hue: #9065b0; }
-.nt [data-color="pink"],   .nt[data-border-color="pink"]   { --hue: #c14c8a; }
-.nt [data-color="red"],    .nt[data-border-color="red"]    { --hue: #d44c47; }
-.nt td[data-bg="gray"]   { --bg-hue: #8a8f98; } .nt td[data-fg="gray"]   { --fg-hue: #8a8f98; }
-.nt td[data-bg="brown"]  { --bg-hue: #9f6b53; } .nt td[data-fg="brown"]  { --fg-hue: #9f6b53; }
-.nt td[data-bg="orange"] { --bg-hue: #d9730d; } .nt td[data-fg="orange"] { --fg-hue: #d9730d; }
-.nt td[data-bg="yellow"] { --bg-hue: #cb912f; } .nt td[data-fg="yellow"] { --fg-hue: #cb912f; }
-.nt td[data-bg="green"]  { --bg-hue: #448361; } .nt td[data-fg="green"]  { --fg-hue: #448361; }
-.nt td[data-bg="blue"]   { --bg-hue: #337ea9; } .nt td[data-fg="blue"]   { --fg-hue: #337ea9; }
-.nt td[data-bg="purple"] { --bg-hue: #9065b0; } .nt td[data-fg="purple"] { --fg-hue: #9065b0; }
-.nt td[data-bg="pink"]   { --bg-hue: #c14c8a; } .nt td[data-fg="pink"]   { --fg-hue: #c14c8a; }
-.nt td[data-bg="red"]    { --bg-hue: #d44c47; } .nt td[data-fg="red"]    { --fg-hue: #d44c47; }
+.nt [data-color="gray"],   .nt[data-border-color="gray"]   { --hue: var(--tag-gray); }
+.nt [data-color="brown"],  .nt[data-border-color="brown"]  { --hue: var(--tag-brown); }
+.nt [data-color="orange"], .nt[data-border-color="orange"] { --hue: var(--tag-orange); }
+.nt [data-color="yellow"], .nt[data-border-color="yellow"] { --hue: var(--tag-yellow); }
+.nt [data-color="green"],  .nt[data-border-color="green"]  { --hue: var(--tag-green); }
+.nt [data-color="blue"],   .nt[data-border-color="blue"]   { --hue: var(--tag-blue); }
+.nt [data-color="purple"], .nt[data-border-color="purple"] { --hue: var(--tag-purple); }
+.nt [data-color="pink"],   .nt[data-border-color="pink"]   { --hue: var(--tag-pink); }
+.nt [data-color="red"],    .nt[data-border-color="red"]    { --hue: var(--tag-red); }
+.nt td[data-bg="gray"]   { --bg-hue: var(--tag-gray); } .nt td[data-fg="gray"]   { --fg-hue: var(--tag-gray); }
+.nt td[data-bg="brown"]  { --bg-hue: var(--tag-brown); } .nt td[data-fg="brown"]  { --fg-hue: var(--tag-brown); }
+.nt td[data-bg="orange"] { --bg-hue: var(--tag-orange); } .nt td[data-fg="orange"] { --fg-hue: var(--tag-orange); }
+.nt td[data-bg="yellow"] { --bg-hue: var(--tag-yellow); } .nt td[data-fg="yellow"] { --fg-hue: var(--tag-yellow); }
+.nt td[data-bg="green"]  { --bg-hue: var(--tag-green); } .nt td[data-fg="green"]  { --fg-hue: var(--tag-green); }
+.nt td[data-bg="blue"]   { --bg-hue: var(--tag-blue); } .nt td[data-fg="blue"]   { --fg-hue: var(--tag-blue); }
+.nt td[data-bg="purple"] { --bg-hue: var(--tag-purple); } .nt td[data-fg="purple"] { --fg-hue: var(--tag-purple); }
+.nt td[data-bg="pink"]   { --bg-hue: var(--tag-pink); } .nt td[data-fg="pink"]   { --fg-hue: var(--tag-pink); }
+.nt td[data-bg="red"]    { --bg-hue: var(--tag-red); } .nt td[data-fg="red"]    { --fg-hue: var(--tag-red); }
 .nt[data-border-color] { --nt-line: color-mix(in srgb, var(--hue) 55%, var(--panel)); }
 
 /* Scroll area: padded so the grips outside the grid are not clipped. */

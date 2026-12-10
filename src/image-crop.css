@@ -18,7 +18,7 @@
 .image-crop-handle.is-sw { left: 0; top: 100%; cursor: nesw-resize; } .image-crop-handle.is-w { left: 0; top: 50%; cursor: ew-resize; }
 .image-crop-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; }
 .image-crop-actions button { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
-.image-crop-actions button.primary { background: var(--text); color: var(--panel, var(--bg)); border-color: var(--text); font-weight: 600; }
+.image-crop-actions button.primary { background: var(--action-bg); color: var(--action-ink); border-color: var(--action-bg); font-weight: 600; }
 .image-crop-actions button:disabled { opacity: .55; cursor: default; }
 .image-crop-size { margin-right: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .image-crop-error { flex-basis: 100%; color: var(--danger, #b42318); font-size: 13px; }
