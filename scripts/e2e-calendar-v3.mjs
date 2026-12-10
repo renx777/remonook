@@ -19,7 +19,7 @@ try{for(const mobile of [false,true]){
  await page.getByRole('radiogroup',{name:/work/i}).or(page.locator('.wd2-daily')).first().waitFor();
 
  // Day: a check-in chip from a template, answered in place.
- await page.getByRole('button',{name:'Manage daily trackers',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:/^Mood/}).click();await dialog.getByRole('button',{name:'Done',exact:true}).click();
+ await page.getByRole('button',{name:'Manage daily trackers',exact:true}).click();await page.getByRole('button',{name:'New tracker',exact:true}).click();await page.getByRole('dialog',{name:'New tracker'}).getByRole('button',{name:/^Mood template/}).click();await page.getByRole('button',{name:'Create tracker',exact:true}).click();
  await page.getByRole('button',{name:'Mood: not logged. Change',exact:true}).click();await page.getByRole('group',{name:'Mood'}).getByText('Great',{exact:true}).click();
  await page.getByRole('button',{name:'Mood: Great. Change',exact:true}).waitFor();
 

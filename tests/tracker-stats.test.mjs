@@ -50,3 +50,47 @@ test('tracker list keeps turned-off trackers with history as past trackers',()=>
  assert.deepEqual(active.map(t=>t.id),['mood']);assert.deepEqual(past.map(t=>t.id),['energy']);
  assert.equal(optionShades(3).length,3);assert.notEqual(optionShades(2)[0],optionShades(2)[1]);
 });
+
+// ── Phase 2: custom tracker maths ──
+import {addTracker,setTrackerValue,allTrackers,TEMPLATES} from '../src/trackers.mjs';
+import {series,periodTotal,goalProgress,streak,barsFor,trendPoints,intensity} from '../src/tracker-stats.mjs';
+const NOW='2026-11-01T00:00:00Z';
+const make=(key,values,patch={})=>{let d=addTracker({web:{}},{...TEMPLATES.find(t=>t.key===key),...patch},key,NOW);for(const [date,v] of Object.entries(values))d=setTrackerValue(d,date,key,v);return {doc:d,t:allTrackers(d).find(x=>x.id===key)};};
+
+test('totals count Yes days and sum amounts; gaps never count',()=>{
+ const gym=make('gym',{'2026-12-01':true,'2026-12-02':false,'2026-12-04':true});
+ assert.deepEqual(periodTotal(gym.t,series(gym.doc,gym.t,'2026-12-01','2026-12-07','2026-12-09')),{logged:3,total:2,yes:2,no:1,average:2/3});
+ const water=make('water',{'2026-12-01':6,'2026-12-03':9});const total=periodTotal(water.t,series(water.doc,water.t,'2026-12-01','2026-12-31','2026-12-09'));
+ assert.equal(total.total,15);assert.equal(total.average,7.5);assert.equal(total.logged,2);
+ assert.equal(series(water.doc,water.t,'2026-12-01','2026-12-31','2026-12-09')[20].future,true);
+});
+
+test('goal progress follows the goal period, the week start and the days that count',()=>{
+ const gym=make('gym',{'2026-12-06':true,'2026-12-07':true,'2026-12-08':true});
+ assert.deepEqual([goalProgress(gym.doc,gym.t,'2026-12-09','2026-12-09',1).amount,goalProgress(gym.doc,gym.t,'2026-12-09','2026-12-09',1).met],[2,false],'Monday weeks: Sunday the 6th is last week');
+ assert.deepEqual([goalProgress(gym.doc,gym.t,'2026-12-09','2026-12-09',0).amount,goalProgress(gym.doc,gym.t,'2026-12-09','2026-12-09',0).met],[3,true],'Sunday weeks include the 6th');
+ const water=make('water',{'2026-12-09':3});const g=goalProgress(water.doc,water.t,'2026-12-09','2026-12-09');assert.equal(g.ratio,3/8);assert.equal(g.per,'day');
+ const limit=make('water',{'2026-12-09':3},{goal:{per:'day',comparison:'atMost',value:2}});assert.equal(goalProgress(limit.doc,limit.t,'2026-12-09','2026-12-09').met,false);
+ const weekdays=make('gym',{'2026-12-05':true,'2026-12-07':true},{days:[1,2,3,4,5]});assert.equal(goalProgress(weekdays.doc,weekdays.t,'2026-12-09','2026-12-09',0).amount,1,'Saturday does not count');
+});
+
+test('streaks count goal periods met; the period in progress never breaks a run',()=>{
+ const gym=make('gym',{'2026-11-23':true,'2026-11-25':true,'2026-11-27':true,'2026-11-30':true,'2026-12-02':true,'2026-12-04':true,'2026-12-08':true});
+ assert.deepEqual(streak(gym.doc,gym.t,'2026-12-09',1),{current:2,best:2,per:'week'});
+ const daily=make('medication',{'2026-12-05':true,'2026-12-06':true,'2026-12-07':true,'2026-12-08':true});
+ assert.equal(streak(daily.doc,daily.t,'2026-12-09',1).current,4,'Today not logged yet: the run stands');
+ const broken=make('medication',{'2026-12-01':true,'2026-12-02':true,'2026-12-03':true,'2026-12-05':true,'2026-12-09':true});
+ assert.deepEqual(streak(broken.doc,broken.t,'2026-12-09',1),{current:1,best:3,per:'day'});
+ const weekdays=make('medication',{'2026-12-04':true,'2026-12-07':true,'2026-12-08':true},{days:[1,2,3,4,5]});
+ assert.equal(streak(weekdays.doc,weekdays.t,'2026-12-08',1).current,3,'The weekend is skipped, not a break');
+ assert.deepEqual(streak({web:{}},{id:'x',type:'yesno',source:'custom'},'2026-12-09'),{current:0,best:0,per:'day'});
+});
+
+test('bars follow the period; trends average logged days; intensity follows the goal',()=>{
+ const water=make('water',{'2026-12-01':6,'2026-12-02':8,'2026-12-08':2});
+ assert.equal(barsFor(water.doc,water.t,'2026-12-09','month','2026-12-09').length,31);
+ const weeks=barsFor(water.doc,water.t,'2026-12-09','quarter','2026-12-09',1);assert.ok(weeks.length>=13&&weeks.length<=14);assert.equal(weeks.find(b=>b.start<='2026-12-01'&&b.end>='2026-12-01').total,14);
+ const months=barsFor(water.doc,water.t,'2026-12-09','year','2026-12-09');assert.equal(months.length,12);assert.equal(months[11].total,16);
+ const trend=trendPoints(water.doc,water.t,'2026-12-02','2026-12-08','2026-12-09');assert.equal(trend[0].avg,7);assert.equal(trend.at(-1).avg,(8+2)/2,'The window ending on the 8th starts on the 2nd');
+ assert.equal(intensity(water.t,4,9),0.5,'Against the daily goal of 8');assert.equal(intensity(water.t,null,9),null);assert.equal(intensity(make('gym',{}).t,0,1),0.12);
+});

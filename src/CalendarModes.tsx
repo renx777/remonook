@@ -8,7 +8,8 @@ import {calendarEvents,eventsOnDate} from './calendar-events.mjs';
 import {taskCatalog,taskDateCounts} from './tasks.mjs';
 import {workdaysV2,periodRange,updateWorkdaysV2,leaveBalances} from './workdays-v2.mjs';
 import {dayInfo,splitFor,primaryTarget,statusFor,fmtDays,longDate} from './workdays-stats';
-import {monthCells,weekdayLetters,trackerList,choiceStats} from './tracker-stats.mjs';
+import {monthCells,weekdayLetters,trackerList,choiceStats,goalProgress} from './tracker-stats.mjs';
+import {allTrackers,fmtMinutes} from './trackers.mjs';
 import {snapshotIndex} from './outline-snapshot.mjs';
 import './calendar-v3.css';
 
@@ -40,13 +41,20 @@ export function CalendarBar({mode,onMode,onToday,title,onPrev,onNext,prevLabel='
 export const setWorkdaysEnabled=(on:boolean)=>(d:Workspace)=>updateWorkdaysV2(d,(w:any)=>({...w,enabled:on}));
 
 /** Rail summary: this month's office share, leave left and the most common answer per tracker. Opens Stats. */
-export function ThisMonthCard({doc,date,today,onOpenStats}:{doc:Workspace;date:string;today:string;onOpenStats:()=>void}){
+export function ThisMonthCard({doc,date,today,weekStart=1,onOpenStats}:{doc:Workspace;date:string;today:string;weekStart?:0|1;onOpenStats:()=>void}){
  const w=useMemo(()=>workdaysV2(doc,date),[doc.web.workdays]),month=periodRange(date,'month');
  const split=useMemo(()=>w.enabled?splitFor(w,month.start,month.end,today):null,[w,month.start,today]);
  const rule=w.enabled?primaryTarget(w):null,status=split?statusFor(split,rule,today):null;
  const leave=useMemo(()=>{if(!w.enabled)return null;const t=leaveBalances(w,today).types.find((x:any)=>!x.archived&&x.remaining!==null);return t?{name:t.name,days:t.remaining/2}:null;},[w,today]);
  const trackers=useMemo(()=>trackerList(doc).active.map((d:any)=>choiceStats(doc,d.id,month.start,month.end,today)).filter(Boolean),[doc.web.dailyTrackers,month.start,today]);
- if(!split&&!trackers.length)return null;
+ // Custom trackers: goal progress in the goal period in progress, or the month's choice top answer.
+ const custom=useMemo(()=>allTrackers(doc).filter((t:any)=>t.source==='custom'&&t.enabled).map((t:any)=>{
+  if(t.type==='choice'){const c=choiceStats(doc,t,month.start,month.end,today);return {id:t.id,label:t.label,text:c?.top?c.top.label:'',note:c?.top?` · ${c.top.count} of ${c.logged}`:''};}
+  const g=t.goal?goalProgress(doc,t,today,today,weekStart):null,word=g?({day:'today',week:'this week',month:'this month'} as any)[g.per]:'';
+  const f=(n:number)=>t.type==='duration'?fmtMinutes(Math.round(n)):String(+n.toFixed(1));
+  return {id:t.id,label:t.label,text:g?`${g.amount===null?'–':f(g.amount)}/${f(g.target)}${g.met?' ✓':''}`:'',note:g?' '+word:''};
+ }),[doc.web.trackers,month.start,today,weekStart]);
+ if(!split&&!trackers.length&&!custom.length)return null;
  const name=longDate(month.start,{month:'long'});
  return <section className="cal3-summary" aria-label={`This month, ${name}`}>
   <div className="cal3-summary-head"><h2>{name}</h2><button onClick={onOpenStats}>Stats <Icon name="forward" size={13}/></button></div>
@@ -57,6 +65,7 @@ export function ThisMonthCard({doc,date,today,onOpenStats}:{doc:Workspace;date:s
   {split&&<p className="cal3-summary-note">{fmtDays(split.office)} office · {fmtDays(split.home)} home · {fmtDays(split.leave)} leave{split.pending.length?` · ${split.pending.length} to confirm`:''}</p>}
   {leave&&<div className="cal3-summary-row"><span>{leave.name} left</span><b>{fmtDays(leave.days)} {leave.days===1?'day':'days'}</b></div>}
   {trackers.map((t:any)=><div className="cal3-summary-row" key={t.id}><span>{t.label}</span>{t.top?<span><b>{t.top.label}</b><small> · {t.top.count} of {t.logged}</small></span>:<small>not logged yet</small>}</div>)}
+  {custom.map(t=><div className="cal3-summary-row" key={t.id}><span>{t.label}</span>{t.text?<span><b>{t.text}</b><small>{t.note}</small></span>:<small>not logged yet</small>}</div>)}
  </section>;
 }
 

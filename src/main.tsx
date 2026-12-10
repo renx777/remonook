@@ -119,6 +119,7 @@ import {articleSnapshotHashes,bookmarkNote} from './bookmarks.mjs';
 import {CalendarTrackers} from './CalendarTrackers';
 import {CalendarBar,CalendarMonth,ThisMonthCard,setWorkdaysEnabled} from './CalendarModes';
 import {useCalendarPrefs,setCalendarMode,setWeekStart} from './calendar-prefs';
+import {TrackerEditor} from './TrackerEditor';
 import {shiftPeriod} from './tracker-stats.mjs';
 import {patchMindmapStyle,renameMindmapBullet} from './mindmap-style.mjs';
 import {calendarEvents,eventsOnDate,validEventDate} from './calendar-events.mjs';
@@ -351,6 +352,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     [workdaysOpen,setWorkdaysOpen]=useState(false),
     [workdaysTab,setWorkdaysTab]=useState<string|undefined>(undefined),
     [trackerSettings,setTrackerSettings]=useState(false),
+    [trackerEditor,setTrackerEditor]=useState<{id?:string}|null>(null),
     [remindersVisible,setRemindersVisible]=useState(true),
     [deviceStatus] = useState(()=>createUiSignal("Loading")),
     [error, setError] = useState<string | null>(null),
@@ -2370,7 +2372,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           <>
           {(()=>{
             const pickDate=calendarPick,openDay=(date:string)=>{pickDate(date);setCalendarMode('day');};
-            const trackersEl=(hideRow:boolean)=><CalendarTrackers hideRow={hideRow} workModeInHeader workspaceOpen={workdaysOpen} workspaceTab={workdaysTab} onWorkspace={open=>{setWorkdaysOpen(open);if(!open)setWorkdaysTab(undefined);}} settingsOpen={trackerSettings} onSettings={setTrackerSettings} onDate={pickDate} doc={doc} date={calendarDate} disabled={disabled} onChange={update=>commit(update(docRef.current!))}/>;
+            const trackersEl=(hideRow:boolean)=><CalendarTrackers hideRow={hideRow} workModeInHeader workspaceOpen={workdaysOpen} workspaceTab={workdaysTab} onWorkspace={open=>{setWorkdaysOpen(open);if(!open)setWorkdaysTab(undefined);}} settingsOpen={trackerSettings} onSettings={setTrackerSettings} weekStart={calendarWeekStart} onNewTracker={()=>{setTrackerSettings(false);setTrackerEditor({});}} onEditTracker={id=>{setTrackerSettings(false);setTrackerEditor({id});}} onDate={pickDate} doc={doc} date={calendarDate} disabled={disabled} onChange={update=>commit(update(docRef.current!))}/>;
             const bar=calendarBar;
             if(calendarMode==='month')return <section className="cal3-page" aria-label="Calendar month">
               {bar({title:parseLocalDate(calendarDate).toLocaleDateString(undefined,{month:'long',year:'numeric'}),onPrev:()=>pickDate(shiftPeriod(calendarDate,'month',-1)),onNext:()=>pickDate(shiftPeriod(calendarDate,'month',1)),prevLabel:'Previous month',nextLabel:'Next month'})}
@@ -2379,7 +2381,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             </section>;
             if(calendarMode==='stats')return <section className="cal3-page" aria-label="Calendar stats">
               {bar()}
-              <React.Suspense fallback={<p role="status">Loading stats…</p>}><CalendarStats doc={doc} anchor={calendarDate} today={calendarToday} weekStart={calendarWeekStart} onAnchor={pickDate} onManageWorkdays={()=>{setWorkdaysTab('plan');setWorkdaysOpen(true);}} onManageTrackers={()=>setTrackerSettings(true)} onOpenDay={openDay}/></React.Suspense>
+              <React.Suspense fallback={<p role="status">Loading stats…</p>}><CalendarStats doc={doc} anchor={calendarDate} today={calendarToday} weekStart={calendarWeekStart} onAnchor={pickDate} onManageWorkdays={()=>{setWorkdaysTab('plan');setWorkdaysOpen(true);}} onManageTrackers={()=>setTrackerSettings(true)} onNewTracker={()=>setTrackerEditor({})} onEditTracker={id=>setTrackerEditor({id})} onChange={update=>{if(disabled)throw Error('Saving needs attention.');commit(update(docRef.current!));}} onOpenDay={openDay}/></React.Suspense>
               {trackersEl(true)}
             </section>;
             return null;
@@ -2390,11 +2392,11 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             dayPlan={<CalendarTasks doc={doc} date={calendarDate} disabled={disabled||failed.current} onOpen={id=>navigateTo(id)} onEditReminder={setReminderEditor} onChange={update=>{if(disabled||failed.current)throw Error('Saving needs attention.');const current=docRef.current!,next=update(current);if(next!==current)commit(next);}}/>}
             autoOpen={false}
             workdayMarker={calendarWorkdays.enabled?date=><WorkdayMarker w={calendarWorkdays} date={date}/>:undefined}
-            trackers={<CalendarTrackers workModeInHeader workspaceOpen={workdaysOpen} workspaceTab={workdaysTab} onWorkspace={open=>{setWorkdaysOpen(open);if(!open)setWorkdaysTab(undefined);}} settingsOpen={trackerSettings} onSettings={setTrackerSettings} onDate={date=>{setCalendarDate(date);setEditing(null);}} doc={doc} date={calendarDate} disabled={disabled} onChange={update=>commit(update(docRef.current!))}/>}
+            trackers={<CalendarTrackers workModeInHeader workspaceOpen={workdaysOpen} workspaceTab={workdaysTab} onWorkspace={open=>{setWorkdaysOpen(open);if(!open)setWorkdaysTab(undefined);}} settingsOpen={trackerSettings} onSettings={setTrackerSettings} weekStart={calendarWeekStart} onNewTracker={()=>{setTrackerSettings(false);setTrackerEditor({});}} onEditTracker={id=>{setTrackerSettings(false);setTrackerEditor({id});}} onDate={date=>{setCalendarDate(date);setEditing(null);}} doc={doc} date={calendarDate} disabled={disabled} onChange={update=>commit(update(docRef.current!))}/>}
             headerExtra={calendarWorkdays.enabled?<WorkMode compact doc={doc} date={calendarDate} disabled={disabled} onChange={update=>commit(update(docRef.current!))}/>:null}
             aside={<>
               <MiniMonth doc={doc} date={calendarDate} today={calendarToday} weekStart={calendarWeekStart} workdays={!!calendarWorkdays.enabled} onSelectDate={date=>{setCalendarDate(date);setEditing(null);}}/>
-              <ThisMonthCard doc={doc} date={calendarDate} today={calendarToday} onOpenStats={()=>setCalendarMode('stats')}/>
+              <ThisMonthCard doc={doc} date={calendarDate} today={calendarToday} weekStart={calendarWeekStart} onOpenStats={()=>setCalendarMode('stats')}/>
               <CalendarAgenda comingUp doc={doc} date={calendarDate} disabled={disabled} onChange={next=>commit(next)} onEdit={setReminderEditor} onSelectDate={date=>{setCalendarDate(date);setEditing(null);}}/>
             </>}
             onCreateNote={(date,value,id)=>mutate(ns=>{const prepared=ensureCalendarHierarchy(ns,date);return move([...prepared.nodes,bullet(id,{parentId:prepared.dayId,...value})],id,prepared.dayId,(index(prepared.nodes).children.get(prepared.dayId)||[]).length);})}
@@ -3030,6 +3032,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         }}
       />
       {tablePicker&&<TablePicker onClose={()=>setTablePicker(null)} onPick={grid=>insertTable(tablePicker,grid)}/>}
+      {trackerEditor&&doc&&<TrackerEditor key={trackerEditor.id||'new'} doc={doc} id={trackerEditor.id} disabled={disabled} weekStart={calendarWeekStart} onChange={update=>{if(disabled)throw Error('Saving needs attention.');commit(update(docRef.current!));}} onClose={()=>setTrackerEditor(null)}/>}
       {reminderEditor&&<ReminderEditor key={`${reminderEditor.id||'new'}:${reminderEditor.date}`} doc={doc} target={reminderEditor} disabled={disabled} onChange={next=>commit(next)} onClose={()=>setReminderEditor(null)}/>}
       {diagramTarget&&<VisualToolLoader title="Diagram workspace" onClose={()=>setDiagramTarget(null)}><DiagramEditor source={diagramTarget.source} editing={!!diagramTarget.original} disabled={disabled} onClose={()=>setDiagramTarget(null)} onSave={source=>{if(disabled)throw Error('Saving is unavailable.');const next=saveDiagram(docRef.current!.tables.bullets,diagramTarget,source);commit(withNodes(docRef.current!,next));setDiagramTarget(null);setNotice('Diagram saved to your note.');}}/></VisualToolLoader>}
       {imageTextTarget&&<ImageTextDialog source={imageTextTarget} onClose={()=>setImageTextTarget(null)} onInsert={insertImageText}/>}

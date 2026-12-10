@@ -10,6 +10,7 @@ import { validateReading } from "./reading.mjs";
 import { validateReadingBooks } from "./book-storage.mjs";
 import { validateWorkdays } from "./workdays.mjs";
 import { validateCalendarEvents } from "./calendar-events.mjs";
+import { validateTrackers } from "./trackers.mjs";
 import { validateStudyLibrary } from "./study-library.mjs";
 import { validateOcclusions } from "./occlusion.mjs";
 import {repairWorkdays} from './workdays-repair.mjs';
@@ -82,6 +83,8 @@ export function sharedSnapshot(y, step = () => {}) {
   validateWorkdays(web.workdays);
   step("Calendar reminders");
   validateCalendarEvents(web.calendarEvents);
+  step("Trackers");
+  validateTrackers(web.trackers);
   step("Study library");
   validateStudyLibrary(web);
   step("Image occlusion");

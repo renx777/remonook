@@ -6,11 +6,14 @@ import type {Workspace} from './data';
 import {Icon} from './icons';
 import {workdaysV2,leaveBalances} from './workdays-v2.mjs';
 import {dayInfo,splitFor,primaryTarget,statusFor,fmtDays,longDate} from './workdays-stats';
-import {PERIODS,periodBounds,shiftPeriod,periodLabel,datesIn,trackerList,choiceStats,choiceChange,optionShades} from './tracker-stats.mjs';
+import * as Dialog from '@radix-ui/react-dialog';
+import {PERIODS,periodBounds,shiftPeriod,periodLabel,datesIn,trackerList,choiceStats,goalProgress} from './tracker-stats.mjs';
+import {allTrackers,valueOn,viewsFor,setTrackerView,archiveTracker,fmtGoal,TYPE_NAMES} from './trackers.mjs';
+import {TrackerView,TrackerTotals,VIEW_NAMES,type TrackerViewProps} from './TrackerViews';
 import {accountLocalKey} from './data';
 import './calendar-v3.css';
 
-type Period='week'|'month'|'quarter'|'year';
+type Period=TrackerViewProps['period'];
 const PERIOD_NAMES:Record<Period,string>={week:'Week',month:'Month',quarter:'Quarter',year:'Year'};
 const readPeriod=():Period=>{try{const v=localStorage.getItem(accountLocalKey('calendar-stats-period'));return (PERIODS as string[]).includes(v||'')?v as Period:'month';}catch{return 'month';}};
 
@@ -45,34 +48,45 @@ function WorkdaysCard({doc,start,end,period,today,onManage,onOpenDay}:{doc:Works
  </section>;
 }
 
-function TrackerCard({doc,id,start,end,prevStart,prevEnd,period,today,onOpenDay}:{doc:Workspace;id:string;start:string;end:string;prevStart:string;prevEnd:string;period:Period;today:string;onOpenDay:(d:string)=>void}){
- const now=useMemo(()=>choiceStats(doc,id,start,end,today),[doc.web.dailyTrackers,id,start,end,today]);
- const before=useMemo(()=>choiceStats(doc,id,prevStart,prevEnd,today),[doc.web.dailyTrackers,id,prevStart,prevEnd,today]);
- if(!now)return null;
- const shades=optionShades(now.options.length),change=choiceChange(now,before);
- const rows=rowsFor(start,end,period),byDate=new Map(now.days.map((d:any)=>[d.date,d]));
- return <section className="cal3-card" aria-label={now.label}>
-  <div className="cal3-card-head"><h2>{now.label}</h2>{!now.enabled&&<span className="cal3-muted">turned off</span>}</div>
-  {now.logged>0?<>
-   <div className="cal3-breakdown" role="img" aria-label={now.options.map((o:any)=>`${o.label} ${o.count}`).join(', ')}>{now.options.map((o:any,i:number)=>o.count>0&&<i key={o.id} style={{flex:o.count,background:shades[i]}}/>)}</div>
-   <p className="cal3-counts">{now.options.map((o:any,i:number)=><span key={o.id}><i style={{background:shades[i]}} aria-hidden="true"/><b>{o.count}</b> {o.label}</span>)}{now.open>0&&<span className="cal3-muted">· {now.open} not logged</span>}</p>
-   {change&&change.enough&&<p className="cal3-muted">{change.label}: {change.now}% of logged days (previous {PERIOD_NAMES[period].toLowerCase()} {change.before}%)</p>}
-  </>:<p className="cal3-muted">Nothing logged in this period yet.</p>}
-  <div className="cal3-heat cal3-heat-small" role="group" aria-label={`${now.label} by day`}>
-   {rows.map(r=><div className="cal3-heat-row" key={r.name||'all'}>{r.name&&<span className="cal3-heat-name">{r.name}</span>}<div className="cal3-heat-days">{r.days.map(d=>{const v:any=byDate.get(d);const label=v?.option!=null?now.options[v.option].label:v?.future?'Upcoming':'Not logged';return <button key={d} className={'cal3-heat-day'+(v?.future?' future':'')} style={v?.option!=null?{background:shades[v.option]}:undefined} title={`${longDate(d,{day:'numeric',month:'short'})}: ${label}`} aria-label={`${longDate(d,{weekday:'short',day:'numeric',month:'short'})}: ${label}`} onClick={()=>onOpenDay(d)}/>;})}</div></div>)}
-  </div>
+/** One tracker in its chosen view; the title opens the tracker panel. */
+function TrackerCard({onPick,onView,...p}:TrackerViewProps&{onPick:()=>void;onView:(view:string)=>void}){
+ const t=p.t,views=viewsFor(t);
+ return <section className={'cal3-card trk-'+(t.color||'teal')} aria-label={t.label}>
+  <div className="cal3-card-head"><h2><button className="trk-title" onClick={onPick} aria-label={`Open ${t.label}`}>{t.label}</button></h2>{!t.enabled&&<span className="cal3-muted">{t.source==='custom'?'archived':'turned off'}</span>}{t.goal&&<span className="cal3-muted trk-goal">{fmtGoal(t)}</span>}
+   <select className="trk-view-select" aria-label={`View for ${t.label}`} value={p.view} onChange={e=>onView(e.target.value)}>{views.map((v:string)=><option key={v} value={v}>{VIEW_NAMES[v as keyof typeof VIEW_NAMES]}</option>)}</select></div>
+  <TrackerView {...p}/>
+  <TrackerTotals {...p}/>
  </section>;
 }
 
-export function CalendarStats({doc,anchor,today,weekStart,onAnchor,onManageWorkdays,onManageTrackers,onOpenDay}:{doc:Workspace;anchor:string;today:string;weekStart:0|1;onAnchor:(d:string)=>void;onManageWorkdays:()=>void;onManageTrackers:()=>void;onOpenDay:(d:string)=>void}){
+/** Every view that suits a tracker, with totals, Edit and Archive. */
+function TrackerPanel({p,onClose,onEdit,onArchive}:{p:TrackerViewProps;onClose:()=>void;onEdit?:()=>void;onArchive?:()=>void}){
+ const t=p.t;
+ return <Dialog.Root open onOpenChange={o=>{if(!o)onClose();}}><Dialog.Portal container={document.querySelector('.app')||document.body}><Dialog.Overlay className="tracker-overlay"/>
+  <Dialog.Content className={'tracker-dialog trk-panel trk-'+(t.color||'teal')} aria-describedby={undefined}>
+   <header><Dialog.Title>{t.label}</Dialog.Title><Dialog.Close aria-label={`Close ${t.label}`}><Icon name="close" size={20}/></Dialog.Close></header>
+   <p className="cal3-muted">{TYPE_NAMES[t.type as keyof typeof TYPE_NAMES]}{t.goal?' · '+fmtGoal(t):''} · {periodLabel(p.anchor,p.period,p.weekStart)}</p>
+   <TrackerTotals {...p}/>
+   {viewsFor(t).map((v:string)=><section key={v} className="trk-panel-view" aria-label={VIEW_NAMES[v as keyof typeof VIEW_NAMES]}><h3>{VIEW_NAMES[v as keyof typeof VIEW_NAMES]}</h3><TrackerView {...p} view={v}/></section>)}
+   {(onEdit||onArchive)&&<div className="trk-panel-actions">{onEdit&&<button onClick={onEdit}>Edit tracker</button>}{onArchive&&<button onClick={onArchive}>{t.enabled?'Archive':'Restore'}</button>}</div>}
+  </Dialog.Content></Dialog.Portal></Dialog.Root>;
+}
+
+export function CalendarStats({doc,anchor,today,weekStart,onAnchor,onManageWorkdays,onManageTrackers,onNewTracker,onEditTracker,onChange,onOpenDay}:{doc:Workspace;anchor:string;today:string;weekStart:0|1;onAnchor:(d:string)=>void;onManageWorkdays:()=>void;onManageTrackers:()=>void;onNewTracker:()=>void;onEditTracker:(id:string)=>void;onChange:(update:(d:Workspace)=>Workspace)=>void;onOpenDay:(d:string)=>void}){
  const [period,setPeriodState]=useState<Period>(readPeriod);
  const setPeriod=(p:Period)=>{setPeriodState(p);try{localStorage.setItem(accountLocalKey('calendar-stats-period'),p);}catch{}};
  const {start,end}=periodBounds(anchor,period,weekStart),prev=periodBounds(shiftPeriod(anchor,period,-1),period,weekStart);
- const w=workdaysV2(doc,today),{active,past}=useMemo(()=>trackerList(doc),[doc.web.dailyTrackers]);
+ const w=workdaysV2(doc,today),[picked,setPicked]=useState<string|null>(null),[error,setError]=useState('');
+ const trackers=useMemo(()=>allTrackers(doc),[doc.web.dailyTrackers,doc.web.trackers]);
+ const pastDaily=useMemo(()=>new Set(trackerList(doc).past.map((t:any)=>t.id)),[doc.web.dailyTrackers]);
+ const active=trackers.filter((t:any)=>t.enabled),past=trackers.filter((t:any)=>!t.enabled&&(t.source==='custom'||pastDaily.has(t.id)));
+ const change=(fn:(d:Workspace)=>Workspace)=>{try{onChange(fn);setError('');}catch(e){setError((e as Error).message);}};
+ const props=(t:any):TrackerViewProps=>({doc,t,view:t.view,anchor,start,end,prevStart:prev.start,prevEnd:prev.end,period,today,weekStart,onOpenDay});
+ const pickedT=trackers.find((t:any)=>t.id===picked);
  const split=useMemo(()=>w.enabled?splitFor(w,start,end,today):null,[doc.web.workdays,start,end,today]);
- const logged=useMemo(()=>{const entries=(doc.web.dailyTrackers as any)?.entries||{};return datesIn(start,end<today?end:today).filter(d=>Object.values(entries[d]||{}).some(Boolean)).length;},[doc.web.dailyTrackers,start,end,today]);
+ const logged=useMemo(()=>datesIn(start,end<today?end:today).filter(d=>active.some((t:any)=>valueOn(doc,t,d)!==null)).length,[doc.web.dailyTrackers,doc.web.trackers,start,end,today,active.length]);
  const daysSoFar=start>today?0:datesIn(start,end<today?end:today).length;
- const summary=[active.length?`Logged ${logged} of ${daysSoFar} days`:'',split&&split.share!==null?`${split.share}% office`:'',...active.map((t:any)=>{const s=choiceStats(doc,t.id,start,end,today);return s?.top?`${t.label} mostly ${s.top.label}`:'';})].filter(Boolean).join(' · ');
+ const summary=[active.length?`Logged ${logged} of ${daysSoFar} days`:'',split&&split.share!==null?`${split.share}% office`:'',...active.map((t:any)=>{if(t.type==='choice'){const s=choiceStats(doc,t,start,end,today);return s?.top?`${t.label} mostly ${s.top.label}`:'';}if(!t.goal)return '';const g=goalProgress(doc,t,today,today,weekStart);return g&&g.met?`${t.label} goal met`:'';})].filter(Boolean).join(' · ');
  return <div className="cal3-stats">
   <div className="cal3-stats-head">
    <h2>{periodLabel(anchor,period,weekStart)}</h2>
@@ -83,10 +97,12 @@ export function CalendarStats({doc,anchor,today,weekStart,onAnchor,onManageWorkd
   {summary&&<p className="cal3-stats-summary">{summary}</p>}
   <div className="cal3-cards">
    {w.enabled&&<WorkdaysCard doc={doc} start={start} end={end} period={period} today={today} onManage={onManageWorkdays} onOpenDay={onOpenDay}/>}
-   {active.map((t:any)=><TrackerCard key={t.id} doc={doc} id={t.id} start={start} end={end} prevStart={prev.start} prevEnd={prev.end} period={period} today={today} onOpenDay={onOpenDay}/>)}
-   <button className="cal3-card cal3-card-add" onClick={onManageTrackers}><strong>{active.length||w.enabled?'Daily trackers':'Set up a tracker'}</strong><span>Turn trackers on or off, or add one: mood, exercise, energy or your own.</span></button>
+   {active.map((t:any)=><TrackerCard key={t.id} {...props(t)} onPick={()=>setPicked(t.id)} onView={v=>change(d=>setTrackerView(d,t.id,v))}/>)}
+   <div className="cal3-card cal3-card-add"><strong>{active.length?'Add a tracker':'Track something'}</strong><span>Gym, sleep, reading, water, mood or your own: yes/no, choice, number or time.</span><span className="trk-add-actions"><button className="cal3-card-action" onClick={onNewTracker}>New tracker</button><button className="cal3-settings-link" onClick={onManageTrackers}>Manage trackers</button></span></div>
   </div>
-  {past.length>0&&<details className="cal3-past"><summary>Past trackers · {past.length}</summary><div className="cal3-cards">{past.map((t:any)=><TrackerCard key={t.id} doc={doc} id={t.id} start={start} end={end} prevStart={prev.start} prevEnd={prev.end} period={period} today={today} onOpenDay={onOpenDay}/>)}</div></details>}
+  {error&&<p role="alert">{error}</p>}
+  {past.length>0&&<details className="cal3-past"><summary>Past trackers · {past.length}</summary><div className="cal3-cards">{past.map((t:any)=><TrackerCard key={t.id} {...props(t)} onPick={()=>setPicked(t.id)} onView={v=>change(d=>setTrackerView(d,t.id,v))}/>)}</div></details>}
+  {pickedT&&<TrackerPanel p={props(pickedT)} onClose={()=>setPicked(null)} onEdit={pickedT.source==='custom'?()=>{setPicked(null);onEditTracker(pickedT.id);}:undefined} onArchive={pickedT.source==='custom'?()=>change(d=>archiveTracker(d,pickedT.id,pickedT.enabled)):undefined}/>}
   <p className="cal3-muted cal3-stats-foot">Days you didn't log are shown as gaps, never counted as an answer. Stats are worked out on this device.</p>
  </div>;
 }

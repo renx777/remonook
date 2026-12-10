@@ -1,0 +1,158 @@
+// Custom trackers (Calendar phase 2, docs/CALENDAR.md): Yes/No, Choice, Number and Duration, with optional goals.
+// Stored in the additive key web.trackers so older clients, which validate web.dailyTrackers strictly, are unaffected.
+// Existing daily trackers stay in web.dailyTrackers and are read through allTrackers(); only their Stats view
+// choice is kept here (views). Definitions are archived, never deleted, so synced entries always have a home.
+import {validEventDate} from './calendar-events.mjs';
+import {dailyTrackers} from './daily-trackers.mjs';
+
+export const TRACKER_TYPES=['yesno','choice','number','duration'];
+export const TYPE_NAMES={yesno:'Yes / No',choice:'Choice',number:'Number',duration:'Duration'};
+export const COLORS=['teal','blue','violet','orange','rose','green'];
+export const VIEWS=['heatmap','month','streak','ring','bars','trend','breakdown'];
+export const VIEW_NAMES={heatmap:'Heatmap',month:'Month calendar',streak:'Streak',ring:'Goal ring',bars:'Bars',trend:'Trend',breakdown:'Breakdown'};
+const LIMIT=40,ID=/^[a-zA-Z0-9-]{1,80}$/;
+const plain=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+const empty=()=>({version:1,definitions:{},entries:{},views:{}});
+export const trackersData=doc=>{const t=doc?.web?.trackers;return t?{...empty(),...t}:empty();};
+
+function checkGoal(goal){
+ if(goal===undefined)return;
+ if(!plain(goal)||!['day','week','month'].includes(goal.per)||!['atLeast','atMost'].includes(goal.comparison)||typeof goal.value!=='number'||!Number.isFinite(goal.value)||goal.value<0||goal.value>1e6)throw Error('Set the goal as a number for a day, week or month.');
+}
+export function checkValue(def,value){
+ if(value===null)return;
+ const ok=def.type==='yesno'?typeof value==='boolean'
+  :def.type==='choice'?typeof value==='string'&&Object.hasOwn(def.options||{},value)
+  :def.type==='number'?typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=1e6
+  :Number.isInteger(value)&&value>=0&&value<=1440;
+ if(!ok)throw Error(`Invalid value for ${def.label}.`);
+}
+function checkDefinition(id,d){
+ if(!plain(d)||d.id!==id||!ID.test(id)||!TRACKER_TYPES.includes(d.type))throw Error('Invalid tracker.');
+ if(typeof d.label!=='string'||!d.label.trim()||d.label.length>40)throw Error('Give the tracker a name (up to 40 characters).');
+ if(!Number.isFinite(d.order)||typeof d.createdAt!=='string')throw Error('Invalid tracker.');
+ if(d.type==='choice'){const o=d.options;if(!plain(o)||Object.keys(o).length<2||Object.keys(o).length>8||Object.entries(o).some(([k,l])=>!ID.test(k)||typeof l!=='string'||!l.trim()||l.length>40))throw Error('Give a choice tracker 2–8 options.');
+  if(new Set(Object.values(o).map(l=>l.trim().toLowerCase())).size!==Object.keys(o).length)throw Error('Each option needs a different name.');}
+ else if(d.options!==undefined)throw Error('Only choice trackers have options.');
+ if(d.unit!==undefined&&(typeof d.unit!=='string'||d.unit.length>12))throw Error('Keep the unit to 12 characters.');
+ if(d.step!==undefined&&(typeof d.step!=='number'||!(d.step>0)||d.step>1000))throw Error('Invalid step.');
+ checkGoal(d.goal);
+ if(d.days!==undefined&&(!Array.isArray(d.days)||!d.days.length||d.days.some(n=>!Number.isInteger(n)||n<0||n>6)||new Set(d.days).size!==d.days.length))throw Error('Choose at least one day.');
+ if(d.color!==undefined&&!COLORS.includes(d.color))throw Error('Invalid colour.');
+ if(d.view!==undefined&&!VIEWS.includes(d.view))throw Error('Invalid view.');
+ if(d.archived!==undefined&&typeof d.archived!=='boolean')throw Error('Invalid tracker.');
+}
+/** Throws on a malformed value. Entries for an unknown tracker are ignored (merge safety), wrong values are not. */
+export function validateTrackers(value){
+ if(value===undefined)return;
+ if(!plain(value)||value.version!==1||!plain(value.definitions)||!plain(value.entries)||(value.views!==undefined&&!plain(value.views)))throw Error('Invalid trackers.');
+ const defs=Object.entries(value.definitions);if(defs.length>LIMIT)throw Error(`Use up to ${LIMIT} trackers.`);
+ for(const [id,d] of defs)checkDefinition(id,d);
+ for(const [date,values] of Object.entries(value.entries)){
+  if(!validEventDate(date)||!plain(values))throw Error('Invalid tracker date.');
+  for(const [id,v] of Object.entries(values)){const def=value.definitions[id];if(def)checkValue(def,v);}
+ }
+ for(const [id,view] of Object.entries(value.views||{}))if(!ID.test(id)||!VIEWS.includes(view))throw Error('Invalid tracker view.');
+}
+function write(doc,value){validateTrackers(value);return {...doc,web:{...doc.web,trackers:value}};}
+
+const clean=(draft,type)=>{
+ const out={label:String(draft.label||'').trim()};
+ if(type==='choice'){const names=(Array.isArray(draft.options)?draft.options:Object.values(draft.options||{})).map(s=>String(s).trim()).filter(Boolean);
+  out.options=Object.fromEntries(names.map((n,i)=>['option-'+i,n]));}
+ if(type==='number'){if(draft.unit?.trim())out.unit=draft.unit.trim();if(draft.step)out.step=Number(draft.step);}
+ if(draft.goal&&draft.goal.value!==''&&draft.goal.value!=null)out.goal={per:draft.goal.per||'day',comparison:draft.goal.comparison||'atLeast',value:Number(draft.goal.value)};
+ if(Array.isArray(draft.days)&&draft.days.length&&draft.days.length<7)out.days=[...draft.days].sort((a,b)=>a-b);
+ if(draft.color)out.color=draft.color;
+ if(draft.view)out.view=draft.view;
+ return out;
+};
+export function addTracker(doc,draft,id=crypto.randomUUID(),now=new Date().toISOString()){
+ const value=trackersData(doc),type=draft.type;if(!TRACKER_TYPES.includes(type))throw Error('Choose a tracker type.');
+ const fields=clean(draft,type);
+ const taken=[...Object.values(value.definitions).filter(d=>!d.archived).map(d=>d.label),...Object.values(dailyTrackers(doc).definitions).map(d=>d.label)];
+ if(taken.some(l=>l.toLowerCase()===fields.label.toLowerCase()))throw Error('A tracker with this name already exists.');
+ if(Object.hasOwn(value.definitions,id))throw Error('Tracker already exists.');
+ const order=Math.max(0,...Object.values(value.definitions).map(d=>d.order+1));
+ return write(doc,{...value,definitions:{...value.definitions,[id]:{id,type,order,createdAt:now,...fields}}});
+}
+/** Changes everything but the type. Choice options keep their keys by position, so past answers keep their label slot. */
+export function updateTracker(doc,id,draft){
+ const value=trackersData(doc),prior=value.definitions[id];if(!prior)throw Error('Tracker not found.');
+ if(draft.type&&draft.type!==prior.type)throw Error("A tracker's type can't change. Create a new tracker instead.");
+ const fields=clean({...draft},prior.type);
+ if(prior.type==='choice'){const used=new Set(Object.values(value.entries).map(e=>e[id]).filter(Boolean));const missing=[...used].filter(k=>!Object.hasOwn(fields.options,k));
+  if(missing.length)throw Error('Options with answers can be renamed but not removed.');}
+ const others=Object.values(value.definitions).filter(d=>d.id!==id&&!d.archived).map(d=>d.label);
+ if([...others,...Object.values(dailyTrackers(doc).definitions).map(d=>d.label)].some(l=>l.toLowerCase()===fields.label.toLowerCase()))throw Error('A tracker with this name already exists.');
+ const next={id,type:prior.type,order:prior.order,createdAt:prior.createdAt,...fields};if(prior.archived)next.archived=true;
+ return write(doc,{...value,definitions:{...value.definitions,[id]:next}});
+}
+export function archiveTracker(doc,id,archived=true){
+ const value=trackersData(doc),prior=value.definitions[id];if(!prior)throw Error('Tracker not found.');
+ const next={...prior};if(archived)next.archived=true;else delete next.archived;
+ return write(doc,{...value,definitions:{...value.definitions,[id]:next}});
+}
+export function setTrackerValue(doc,date,id,v){
+ if(!validEventDate(date))throw Error('Invalid date.');
+ const value=trackersData(doc),def=value.definitions[id];if(!def||def.archived)throw Error('Restore this tracker first.');checkValue(def,v);
+ return write(doc,{...value,entries:{...value.entries,[date]:{...value.entries[date],[id]:v}}});
+}
+/** Stats view for any tracker: custom ones keep it on their definition, daily trackers in views. */
+export function setTrackerView(doc,id,view){
+ if(!VIEWS.includes(view))throw Error('Invalid view.');
+ const value=trackersData(doc),def=value.definitions[id];
+ if(def){if(!viewsFor(def).includes(view))throw Error('Invalid view for this tracker.');return write(doc,{...value,definitions:{...value.definitions,[id]:{...def,view}}});}
+ if(!dailyTrackers(doc).definitions[id])throw Error('Tracker not found.');
+ if(!viewsFor({type:'choice'}).includes(view))throw Error('Invalid view for this tracker.');
+ return write(doc,{...value,views:{...value.views,[id]:view}});
+}
+
+export const TEMPLATES=[
+ {key:'gym',label:'Gym',type:'yesno',goal:{per:'week',comparison:'atLeast',value:3},color:'orange',hint:'3× a week'},
+ {key:'sleep',label:'Sleep',type:'duration',goal:{per:'day',comparison:'atLeast',value:420},color:'violet',hint:'7h a night'},
+ {key:'reading',label:'Reading',type:'duration',goal:{per:'day',comparison:'atLeast',value:20},color:'teal',hint:'20 min a day'},
+ {key:'water',label:'Water',type:'number',unit:'glasses',step:1,goal:{per:'day',comparison:'atLeast',value:8},color:'blue',hint:'8 glasses a day'},
+ {key:'meditation',label:'Meditation',type:'duration',goal:{per:'day',comparison:'atLeast',value:10},color:'green',hint:'10 min a day'},
+ {key:'medication',label:'Medication',type:'yesno',goal:{per:'day',comparison:'atLeast',value:1},color:'rose',hint:'Every day'},
+ {key:'mood',label:'Mood',type:'choice',options:['Great','Okay','Low'],color:'teal',hint:'Great · Okay · Low'},
+];
+
+/** Views that suit a tracker, default first. */
+export function viewsFor(t){
+ if(t.type==='choice')return ['breakdown','heatmap','month'];
+ if(t.type==='yesno')return ['heatmap','month','streak',...(t.goal?['ring']:[]),'bars'];
+ return ['bars','trend','heatmap',...(t.goal?['ring','streak']:[])];
+}
+export const defaultView=t=>viewsFor(t)[0];
+export const viewOf=t=>t.view&&viewsFor(t).includes(t.view)?t.view:defaultView(t);
+
+/** One list for the UI: daily trackers (Choice, in web.dailyTrackers) and custom trackers. */
+export function allTrackers(doc){
+ const value=trackersData(doc),daily=dailyTrackers(doc);
+ const fromDaily=Object.values(daily.definitions).map((d,i)=>({id:d.id,source:'daily',type:'choice',label:d.label,options:d.options,enabled:d.enabled,order:-1000+i,view:value.views[d.id]}));
+ const custom=Object.values(value.definitions).map(d=>({...d,source:'custom',enabled:!d.archived}));
+ return [...fromDaily,...custom].sort((a,b)=>a.order-b.order).map(t=>({...t,view:viewOf(t)}));
+}
+/** The value logged for a tracker on a date, or null. */
+export function valueOn(doc,t,date){
+ const v=t.source==='daily'?dailyTrackers(doc).entries[date]?.[t.id]:trackersData(doc).entries[date]?.[t.id];
+ if(v===undefined||v===null)return null;
+ if(t.type==='choice'&&!Object.hasOwn(t.options||{},v))return null;
+ return v;
+}
+export const fmtMinutes=m=>{const h=Math.floor(m/60),r=m%60;return h?(r?`${h}h ${r}m`:`${h}h`):`${r}m`;};
+/** Short text for a logged value ("✓", "6 glasses", "7h 20m", "Great"). */
+export function fmtValue(t,v){
+ if(v===null||v===undefined)return '';
+ if(t.type==='yesno')return v?'Yes':'No';
+ if(t.type==='choice')return t.options?.[v]||'';
+ if(t.type==='duration')return fmtMinutes(v);
+ return `${+v.toFixed(2)}${t.unit?' '+t.unit:''}`;
+}
+/** Goal amount in words ("3 a week", "7h a day", "8 glasses a day"). */
+export function fmtGoal(t){
+ if(!t.goal)return '';const g=t.goal,per={day:'a day',week:'a week',month:'a month'}[g.per],cmp=g.comparison==='atMost'?'at most ':'';
+ const amount=t.type==='duration'?fmtMinutes(g.value):t.type==='yesno'?(g.per==='day'?'':`${g.value}×`):`${g.value}${t.unit?' '+t.unit:''}`;
+ return (t.type==='yesno'&&g.per==='day')?'Every day':`${cmp}${amount} ${per}`;
+}

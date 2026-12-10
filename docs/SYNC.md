@@ -356,6 +356,15 @@ history. Browser delivery preferences/receipts are device/account-local and neve
 acknowledge cloud operations. Health calendarPlanning: 1 identifies this server.
 
 
+## Custom trackers
+
+`web.trackers` (version 1) holds custom tracker definitions, date-keyed entries, and Stats view choices for existing
+daily trackers. It is additive, and `web.dailyTrackers` is never written by it. Entries are ordinary root CRDT leaves
+(`entries[date][id]`), so different days and trackers merge independently. Definitions are archived, never deleted,
+and entries for an unknown id are ignored rather than rejected. Validation runs on the client (`validateTrackers`);
+the server's root checks don't inspect it, so no server change is needed. See CALENDAR.md.
+
+
 ## Calendar delivery and daily compatibility
 
 Daily Calendar reminders retain `repeat: none` and add `daily: true`. New forms

@@ -105,6 +105,11 @@ jobs:
           CALENDAR_URL: https://staging.remonook.com
         run: node scripts/e2e-calendar-v3.mjs
 
+      - name: Verify custom trackers on deployed staging
+        env:
+          CALENDAR_URL: https://staging.remonook.com
+        run: node scripts/e2e-trackers.mjs
+
       - name: Verify Smart Collections on deployed staging
         env:
           SMART_COLLECTIONS_URL: https://staging.remonook.com
