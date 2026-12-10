@@ -47,7 +47,6 @@
 }
 
 .tier-row[data-grade=""] .tier-label h3 { font-size: 12px; }
-.tier-label small { color: var(--muted); font-size: 11px; }
 .tier-scroll-controls { display: flex; gap: 2px; }
 
 .tier-scroll-controls button {
@@ -113,3 +112,15 @@
 @media (pointer: coarse) {
   .tier-scroll-controls { display: none; }
 }
+
+.tier-entry{position:relative}
+.tier-entry[data-dragging="true"]{opacity:.35}
+.tier-entry-actions{position:absolute;inset-block-start:4px;inset-inline-end:4px;display:flex;align-items:center;gap:2px}
+.tier-grip{display:grid;place-items:center;min-width:32px;min-height:32px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--muted);cursor:grab;touch-action:none}
+.tier-grip:is(:hover,:focus-visible){color:var(--text)}
+.tier-grip:active{cursor:grabbing}
+.tier-entry-actions select{min-height:32px;background:var(--panel);color:var(--text)}
+.tier-row[data-over="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tier-row[data-over="true"] .tier-track{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.tier-drag-preview{max-width:220px;padding:10px 14px;border:1px solid var(--accent);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:var(--toast-shadow);overflow-wrap:anywhere}
+@media(pointer:coarse){.tier-grip,.tier-entry-actions select{min-width:44px;min-height:44px}}
