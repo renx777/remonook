@@ -39,9 +39,18 @@ try{for(const mobile of [false,true]){
  await dayPanel.getByRole('button',{name:'Open day',exact:true}).click();assert.equal(await tab('Day').getAttribute('aria-selected'),'true','Open day shows the Day view');
  await page.getByRole('button',{name:'Today',exact:true}).click();await plan.getByRole('button',{name:'Edit Pay rent',exact:true}).waitFor();
 
+ // Week: seven days from the week start, today's reminder in today's column, arrows step a week, a day opens Day.
+ await tab('Week').click();const week=page.getByRole('list',{name:/^Week of /});await week.waitFor();
+ const days=week.locator('.cal3-week-day');assert.equal(await days.count(),7,'Seven days');assert.match(await days.first().getAttribute('aria-label'),/^Monday/,'Week starts on Monday');
+ assert.match(await week.locator('.cal3-week-day.today').innerText(),/Pay rent/,"Today's reminder in today's column");
+ const weekTitle=page.locator('.cal3-title'),thisWeek=await weekTitle.innerText();await page.getByRole('button',{name:'Next week',exact:true}).click();assert.notEqual(await weekTitle.innerText(),thisWeek,'Next week moves the range');
+ await page.getByRole('button',{name:'Previous week',exact:true}).click();assert.equal(await weekTitle.innerText(),thisWeek);
+ await noOverflow('week');await shot('week');
+ await week.locator('.cal3-week-day.today .cal3-week-head').click();assert.equal(await tab('Day').getAttribute('aria-selected'),'true','A day opens Day');
  // Week start applies everywhere.
  await page.getByRole('button',{name:'Calendar settings',exact:true}).click();await panel.getByLabel('Sunday').check();await panel.getByRole('button',{name:'Done',exact:true}).click();
  await tab('Month').click();assert.match(await grid.getByRole('gridcell').first().getAttribute('aria-label'),/^Sunday/,'Month grid follows the week start');
+ await tab('Week').click();assert.match(await page.getByRole('list',{name:/^Week of /}).locator('.cal3-week-day').first().getAttribute('aria-label'),/^Sunday/,'Week follows the week start');
 
  // Stats: the summary, the Workdays card first and Mood's card; Manage opens the Workdays dialog at Plan.
  await tab('Stats').click();const stats=page.locator('.cal3-stats');await stats.waitFor();
@@ -67,5 +76,5 @@ try{for(const mobile of [false,true]){
  assert.equal((await page.locator('.cal3-card[aria-label="Mood"]').evaluate(el=>getComputedStyle(el).getPropertyValue('--trk'))).trim(),'#e7a1be','Trackers without a colour follow the accent');
  assert.equal(await page.getByRole('tab',{name:'Stats',exact:true}).evaluate(el=>getComputedStyle(el).color),rose,'The selected view uses the accent');
  await shot('stats-classic-dark-rose');await tab('Month').click();await page.locator('.cal3-cell.today').waitFor();await shot('month-classic-dark-rose');await tab('Day').click();await shot('day-classic-dark-rose');
- assert.deepEqual(errors,[]);console.log(`Calendar v3 ${mobile?'phone dark':'desktop light'}: views, Today, settings, week start, check-in chip, reminder listed once, Month day panel, Stats cards, Workdays dialog and theme/accent styling passed`);await context.close();
+ assert.deepEqual(errors,[]);console.log(`Calendar v3 ${mobile?'phone dark':'desktop light'}: views, Today, settings, week start, check-in chip, reminder listed once, Week view, Month day panel, Stats cards, Workdays dialog and theme/accent styling passed`);await context.close();
 }}finally{await browser.close();}
