@@ -94,3 +94,16 @@ test('bars follow the period; trends average logged days; intensity follows the 
  const trend=trendPoints(water.doc,water.t,'2026-12-02','2026-12-08','2026-12-09');assert.equal(trend[0].avg,7);assert.equal(trend.at(-1).avg,(8+2)/2,'The window ending on the 8th starts on the 2nd');
  assert.equal(intensity(water.t,4,9),0.5,'Against the daily goal of 8');assert.equal(intensity(water.t,null,9),null);assert.equal(intensity(make('gym',{}).t,0,1),0.12);
 });
+
+test('comparisons need 10 days in each group, and describe what went together',async()=>{
+ const {compareTrackers,comparisonsFor}=await import('../src/tracker-stats.mjs');const {addDaysIso}=await import('../src/tracker-stats.mjs');
+ let d={web:{}};d=addTracker(d,TEMPLATES.find(t=>t.key==='gym'),'gym',NOW);d=addTracker(d,TEMPLATES.find(t=>t.key==='sleep'),'sleep',NOW);d=addTracker(d,TEMPLATES.find(t=>t.key==='mood'),'mood',NOW);
+ const today='2026-12-10';
+ for(let i=0;i<24;i++){const date=addDaysIso(today,-i),gym=i%2===0;d=setTrackerValue(d,date,'gym',gym);d=setTrackerValue(d,date,'sleep',gym?480:360);d=setTrackerValue(d,date,'mood',gym?'option-0':'option-1');}
+ const list=allTrackers(d),[gym,sleep,mood]=['gym','sleep','mood'].map(id=>list.find(t=>t.id===id));
+ const c=compareTrackers(d,sleep,gym,today);assert.deepEqual(c.counts,[12,12]);assert.deepEqual(c.values,[480,360]);assert.equal(c.kind,'average');assert.match(c.labels[0],/days with Gym/);
+ const m=compareTrackers(d,mood,gym,today);assert.equal(m.kind,'answer');assert.equal(m.values[0],1);assert.equal(m.values[1],0);
+ const g=compareTrackers(d,gym,sleep,today);assert.equal(g.kind,'share');assert.match(g.labels[0],/8h or more/);assert.deepEqual(g.values,[1,0]);
+ assert.equal(compareTrackers(d,sleep,gym,today,14),null,'Fewer than 10 days per group: nothing is shown');
+ assert.equal(comparisonsFor(d,sleep,list,today).length,2,'Workdays is skipped while it is off');
+});

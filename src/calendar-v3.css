@@ -167,7 +167,7 @@ button.cal3-summary-row{cursor:pointer}
 .trk-ring{display:flex;align-items:center;gap:14px}.trk-ring p{margin:0}.trk-ring-value{font-size:15px}.trk-ring-value b{font-size:22px;font-family:var(--title-font)}
 /* Bars and trend (SVG) */
 .trk-bars,.trk-trend{margin:0;display:flex;flex-direction:column;gap:4px}
-.trk-bars svg,.trk-trend svg{width:100%;height:auto;max-height:200px;overflow:visible}
+.trk-bars svg,.trk-trend svg{width:100%;max-width:460px;height:auto;overflow:visible}
 .trk-bars path{transition:opacity .15s}.trk-bars g:hover path{opacity:.8}
 .trk-bar-hit{fill:transparent}
 .trk-axis{font-size:9px;fill:var(--muted)}
@@ -221,11 +221,28 @@ button.cal3-summary-row{cursor:pointer}
 .calendar-trackers .checkin-clear{align-self:flex-start;border:0;color:var(--muted);padding:4px 0;min-height:0}
 .calendar-trackers .checkin-new{text-decoration:none;padding:6px}
 @media(max-width:760px){
- .checkin-options{left:auto;right:auto;max-width:calc(100vw - 36px)}
  .tracker-dialog.trk-panel,.tracker-dialog.trk-editor{width:calc(100vw - 24px)}
  .cal3-card .trk-goal{display:none}
  .cal3-card-head .trk-view-select{max-width:150px;padding:2px 4px}
 }
-.tracker-dialog .cal3-heat-day,.tracker-dialog .trk-month-day{padding:0;border:0;border-radius:3px;display:block}
+.tracker-dialog .cal3-heat-day,.tracker-dialog .trk-month-day{padding:0;border:0;border-radius:3px;display:block;background:var(--soft)}
 .tracker-dialog .trk-month-day{border-radius:6px;display:grid;place-items:center}
 .tracker-dialog .cal3-heat-day.future{box-shadow:inset 0 0 0 1px var(--line)}
+/* Phase 3: comparisons and reminders */
+.trk-compare{border-top:1px solid var(--line);padding-top:12px}
+.trk-compare summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted)}
+.trk-compare ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.trk-compare li p{margin:0 0 6px;font-size:14px;line-height:1.45}
+.trk-compare-bars{display:flex;flex-direction:column;gap:3px}
+.trk-compare-bars span{display:block;height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
+.trk-compare-bars i{display:block;height:100%;border-radius:3px}
+.trk-compare-note{margin-top:10px!important;font-size:12px}
+.trk-remind input[type=time]{width:130px!important}
+.trk-remind button{align-self:flex-end;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;padding:8px 0}
+.trk-remind-note{margin-top:-6px}
+@media(max-width:760px){
+ /* Check-in inputs open under the whole row, so they never run off the screen edge. */
+ .checkin-row{position:relative}
+ .checkin-chip{position:static}
+ .checkin-options{left:0;right:0;max-width:none}
+}

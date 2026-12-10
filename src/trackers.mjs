@@ -2,7 +2,7 @@
 // Stored in the additive key web.trackers so older clients, which validate web.dailyTrackers strictly, are unaffected.
 // Existing daily trackers stay in web.dailyTrackers and are read through allTrackers(); only their Stats view
 // choice is kept here (views). Definitions are archived, never deleted, so synced entries always have a home.
-import {validEventDate} from './calendar-events.mjs';
+import {validEventDate,saveCalendarEvent,removeCalendarEvent,calendarEvents,localDate,eventOnDate,occurrenceComplete,completeCalendarEvent} from './calendar-events.mjs';
 import {dailyTrackers} from './daily-trackers.mjs';
 
 export const TRACKER_TYPES=['yesno','choice','number','duration'];
@@ -41,6 +41,8 @@ function checkDefinition(id,d){
  if(d.color!==undefined&&!COLORS.includes(d.color))throw Error('Invalid colour.');
  if(d.view!==undefined&&!VIEWS.includes(d.view))throw Error('Invalid view.');
  if(d.archived!==undefined&&typeof d.archived!=='boolean')throw Error('Invalid tracker.');
+ if(d.remind!==undefined&&(typeof d.remind!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.remind)))throw Error('Choose a reminder time.');
+ if(d.reminderIds!==undefined&&(!Array.isArray(d.reminderIds)||d.reminderIds.length>7||d.reminderIds.some(x=>typeof x!=='string'||!x||x.length>200)))throw Error('Invalid tracker reminders.');
 }
 /** Throws on a malformed value. Entries for an unknown tracker are ignored (merge safety), wrong values are not. */
 export function validateTrackers(value){
@@ -65,8 +67,28 @@ const clean=(draft,type)=>{
  if(Array.isArray(draft.days)&&draft.days.length&&draft.days.length<7)out.days=[...draft.days].sort((a,b)=>a-b);
  if(draft.color)out.color=draft.color;
  if(draft.view)out.view=draft.view;
+ if(draft.remind)out.remind=draft.remind;
  return out;
 };
+/**
+ * Keeps a tracker's check-in reminders in Calendar reminders (web.calendarEvents): one daily reminder, or one weekly
+ * reminder per counting weekday. Archived trackers and trackers without a time have none. Reminder ids are kept on the
+ * definition so edits replace them and never leave strays.
+ */
+export function syncTrackerReminders(doc,id,today=localDate(),uuid=()=>crypto.randomUUID()){
+ const value=trackersData(doc),def=value.definitions[id];if(!def)return doc;
+ let next=doc;for(const rid of def.reminderIds||[])if(calendarEvents(next).some(e=>e.id===rid))next=removeCalendarEvent(next,rid);
+ const ids=[];
+ if(def.remind&&!def.archived){
+  const base={title:`Log ${def.label}`,kind:'other',time:def.remind,leadDays:0,notes:`Check in for ${def.label} in Calendar.`};
+  const days=def.days&&def.days.length<7?def.days:null;
+  if(!days){const rid=uuid();next=saveCalendarEvent(next,{...base,date:today,repeat:'daily'},()=>rid);ids.push(rid);}
+  else for(const day of days){let date=today;for(let i=0;i<7&&new Date(date+'T12:00:00Z').getUTCDay()!==day;i++){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);date=d.toISOString().slice(0,10);}
+   const rid=uuid();next=saveCalendarEvent(next,{...base,date,repeat:'weekly'},()=>rid);ids.push(rid);}
+ }
+ const t=trackersData(next),cur={...t.definitions[id]};if(ids.length)cur.reminderIds=ids;else delete cur.reminderIds;
+ return write(next,{...t,definitions:{...t.definitions,[id]:cur}});
+}
 export function addTracker(doc,draft,id=crypto.randomUUID(),now=new Date().toISOString()){
  const value=trackersData(doc),type=draft.type;if(!TRACKER_TYPES.includes(type))throw Error('Choose a tracker type.');
  const fields=clean(draft,type);
@@ -74,7 +96,8 @@ export function addTracker(doc,draft,id=crypto.randomUUID(),now=new Date().toISO
  if(taken.some(l=>l.toLowerCase()===fields.label.toLowerCase()))throw Error('A tracker with this name already exists.');
  if(Object.hasOwn(value.definitions,id))throw Error('Tracker already exists.');
  const order=Math.max(0,...Object.values(value.definitions).map(d=>d.order+1));
- return write(doc,{...value,definitions:{...value.definitions,[id]:{id,type,order,createdAt:now,...fields}}});
+ const next=write(doc,{...value,definitions:{...value.definitions,[id]:{id,type,order,createdAt:now,...fields}}});
+ return fields.remind?syncTrackerReminders(next,id):next;
 }
 /** Changes everything but the type. Choice options keep their keys by position, so past answers keep their label slot. */
 export function updateTracker(doc,id,draft){
@@ -85,18 +108,23 @@ export function updateTracker(doc,id,draft){
   if(missing.length)throw Error('Options with answers can be renamed but not removed.');}
  const others=Object.values(value.definitions).filter(d=>d.id!==id&&!d.archived).map(d=>d.label);
  if([...others,...Object.values(dailyTrackers(doc).definitions).map(d=>d.label)].some(l=>l.toLowerCase()===fields.label.toLowerCase()))throw Error('A tracker with this name already exists.');
- const next={id,type:prior.type,order:prior.order,createdAt:prior.createdAt,...fields};if(prior.archived)next.archived=true;
- return write(doc,{...value,definitions:{...value.definitions,[id]:next}});
+ const next={id,type:prior.type,order:prior.order,createdAt:prior.createdAt,...fields};if(prior.archived)next.archived=true;if(prior.reminderIds)next.reminderIds=prior.reminderIds;
+ const out=write(doc,{...value,definitions:{...value.definitions,[id]:next}});
+ return prior.remind||next.remind||prior.reminderIds?syncTrackerReminders(out,id):out;
 }
 export function archiveTracker(doc,id,archived=true){
  const value=trackersData(doc),prior=value.definitions[id];if(!prior)throw Error('Tracker not found.');
  const next={...prior};if(archived)next.archived=true;else delete next.archived;
- return write(doc,{...value,definitions:{...value.definitions,[id]:next}});
+ const out=write(doc,{...value,definitions:{...value.definitions,[id]:next}});
+ return prior.remind||prior.reminderIds?syncTrackerReminders(out,id):out;
 }
 export function setTrackerValue(doc,date,id,v){
  if(!validEventDate(date))throw Error('Invalid date.');
  const value=trackersData(doc),def=value.definitions[id];if(!def||def.archived)throw Error('Restore this tracker first.');checkValue(def,v);
- return write(doc,{...value,entries:{...value.entries,[date]:{...value.entries[date],[id]:v}}});
+ let next=write(doc,{...value,entries:{...value.entries,[date]:{...value.entries[date],[id]:v}}});
+ // Logging a check-in ticks off that day's reminder, so it stops showing as due.
+ if(v!==null)for(const rid of def.reminderIds||[]){const e=calendarEvents(next).find(x=>x.id===rid);if(e&&eventOnDate(e,date)&&!occurrenceComplete(e,date))next=completeCalendarEvent(next,rid,date);}
+ return next;
 }
 /** Stats view for any tracker: custom ones keep it on their definition, daily trackers in views. */
 export function setTrackerView(doc,id,view){

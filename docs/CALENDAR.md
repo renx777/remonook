@@ -6,7 +6,8 @@ reminder delivery are described in [CALENDAR-PLANNING.md](CALENDAR-PLANNING.md),
 [WORKDAYS.md](WORKDAYS.md).
 
 Phase 1 (views) changes no data. Phase 2 adds custom trackers in one new additive key, `web.trackers` (see
-[Trackers](#trackers)).
+[Trackers](#trackers)). Phase 3 adds comparisons and a reminder per tracker (see
+[Comparisons and reminders](#comparisons-and-reminders-phase-3)).
 
 ## Calendar settings
 
@@ -129,7 +130,7 @@ The chip shows the value, with the daily goal when there is one ("Water 3/8", "S
 
 ```
 {version:1,
- definitions:{[id]:{id,label,type,order,createdAt,options?,unit?,step?,goal?:{per,comparison,value},days?,color?,view?,archived?}},
+ definitions:{[id]:{id,label,type,order,createdAt,options?,unit?,step?,goal?:{per,comparison,value},days?,color?,view?,archived?,remind?:'HH:MM',reminderIds?}},
  entries:{[YYYY-MM-DD]:{[id]: true|false | optionKey | number | minutes | null}},
  views:{[dailyTrackerId]: view}}
 ```
@@ -152,6 +153,34 @@ server change was needed: the server's root checks don't inspect tracker keys.
 
 **Backups and export:** full web backups keep `web.trackers`. Legacy Android export is blocked with "Trackers require a
 full web backup".
+
+## Comparisons and reminders (phase 3)
+
+**Compare with other trackers** is a folded section at the bottom of a tracker's panel, closed until you open it.
+
+- **How days are grouped:** this tracker is compared on days grouped by each other tracker:
+  - Yes/No trackers split days into Yes and No;
+  - Choice trackers split their most common answer from the rest;
+  - Number and Duration trackers split at their median;
+  - Workdays splits full office days from full home days (records only, never plans).
+- **What is compared:** the Yes share, the average amount, or the share of this tracker's most common answer.
+- **When it appears:** a comparison shows only when each group has at least **10 days** with this tracker logged in
+  the last **90 days**. Comparisons are listed largest difference first.
+- **Wording:** every line is an observation ("Sleep: 8h 9m on days with Gym vs 6h 19m on days without Gym · 11 and
+  11 days"). The note under them says they show what went together, not what caused what.
+- **Code:** `compareTrackers` and `comparisonsFor` in `src/tracker-stats.mjs`. It all runs on the device.
+
+**Remind me** (in the tracker editor) sets a check-in time. It becomes an ordinary Calendar reminder called
+"Log {tracker}":
+
+- daily, or one weekly reminder per counting weekday;
+- it shows in the Day plan, Coming up and background reminders like any other.
+- Logging a check-in ticks off that day's reminder.
+- Editing the tracker replaces its reminders. Archiving removes them but keeps the time, so **Restore** brings them
+  back. Clearing the time removes them.
+- The reminder ids are kept on the definition (`remind`, `reminderIds`), so no stray reminders are left behind.
+
+**Phones:** a check-in input opens under the whole check-in row, so it never runs off the screen edge.
 
 ## Code
 
@@ -177,12 +206,21 @@ full web backup".
   - Gym, Water and Sleep from templates;
   - Yes/No, stepper and duration check-ins;
   - goal progress in the rail;
+  - a Gym reminder in the Day plan, ticked off by a check-in;
+  - phone check-in inputs staying on screen;
   - Stats views, saved across a reload;
-  - the tracker panel, and archiving to Past trackers.
+  - the tracker panel and its Compare section, and archiving to Past trackers.
 - Older Calendar e2e scripts still run.
 
-## Next phases
+## Platforms
 
-- **Native apps:** Android and desktop don't read `web.trackers` yet. Adding it there (with the same validation) is
-  a Phase 3 follow-up.
-- **Phase 3:** optional tracker comparisons, a reminder per tracker, and native follow-up notes.
+- **Android and desktop:** both are Tauri shells around this same web app (see [ANDROID.md](ANDROID.md) and
+  [DESKTOP.md](DESKTOP.md)), so each gets the Calendar views, trackers, reminders and comparisons with its next app
+  build. No native code is needed.
+- **Older installed builds:** they ignore `web.trackers` and keep showing the old Calendar until they update.
+- **Legacy Android export:** blocked while trackers exist ("Trackers require a full web backup"), as for daily
+  trackers.
+
+## Follow-ups
+
+- Remove `CalendarView`'s old layout without the rail (no screen uses it any more) and the styles only it used.

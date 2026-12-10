@@ -9,7 +9,7 @@ import {dayInfo,splitFor,primaryTarget,statusFor,fmtDays,longDate} from './workd
 import * as Dialog from '@radix-ui/react-dialog';
 import {PERIODS,periodBounds,shiftPeriod,periodLabel,datesIn,trackerList,choiceStats,goalProgress} from './tracker-stats.mjs';
 import {allTrackers,valueOn,viewsFor,setTrackerView,archiveTracker,fmtGoal,TYPE_NAMES} from './trackers.mjs';
-import {TrackerView,TrackerTotals,VIEW_NAMES,type TrackerViewProps} from './TrackerViews';
+import {TrackerView,TrackerTotals,TrackerCompare,VIEW_NAMES,type TrackerViewProps} from './TrackerViews';
 import {accountLocalKey} from './data';
 import './calendar-v3.css';
 
@@ -60,7 +60,7 @@ function TrackerCard({onPick,onView,...p}:TrackerViewProps&{onPick:()=>void;onVi
 }
 
 /** Every view that suits a tracker, with totals, Edit and Archive. */
-function TrackerPanel({p,onClose,onEdit,onArchive}:{p:TrackerViewProps;onClose:()=>void;onEdit?:()=>void;onArchive?:()=>void}){
+function TrackerPanel({p,trackers,onClose,onEdit,onArchive}:{p:TrackerViewProps;trackers:any[];onClose:()=>void;onEdit?:()=>void;onArchive?:()=>void}){
  const t=p.t;
  return <Dialog.Root open onOpenChange={o=>{if(!o)onClose();}}><Dialog.Portal container={document.querySelector('.app')||document.body}><Dialog.Overlay className="tracker-overlay"/>
   <Dialog.Content className={'tracker-dialog trk-panel trk-'+(t.color||'teal')} aria-describedby={undefined}>
@@ -68,6 +68,7 @@ function TrackerPanel({p,onClose,onEdit,onArchive}:{p:TrackerViewProps;onClose:(
    <p className="cal3-muted">{TYPE_NAMES[t.type as keyof typeof TYPE_NAMES]}{t.goal?' · '+fmtGoal(t):''} · {periodLabel(p.anchor,p.period,p.weekStart)}</p>
    <TrackerTotals {...p}/>
    {viewsFor(t).map((v:string)=><section key={v} className="trk-panel-view" aria-label={VIEW_NAMES[v as keyof typeof VIEW_NAMES]}><h3>{VIEW_NAMES[v as keyof typeof VIEW_NAMES]}</h3><TrackerView {...p} view={v}/></section>)}
+   <TrackerCompare doc={p.doc} t={t} trackers={trackers} today={p.today}/>
    {(onEdit||onArchive)&&<div className="trk-panel-actions">{onEdit&&<button onClick={onEdit}>Edit tracker</button>}{onArchive&&<button onClick={onArchive}>{t.enabled?'Archive':'Restore'}</button>}</div>}
   </Dialog.Content></Dialog.Portal></Dialog.Root>;
 }
@@ -102,7 +103,7 @@ export function CalendarStats({doc,anchor,today,weekStart,onAnchor,onManageWorkd
   </div>
   {error&&<p role="alert">{error}</p>}
   {past.length>0&&<details className="cal3-past"><summary>Past trackers · {past.length}</summary><div className="cal3-cards">{past.map((t:any)=><TrackerCard key={t.id} {...props(t)} onPick={()=>setPicked(t.id)} onView={v=>change(d=>setTrackerView(d,t.id,v))}/>)}</div></details>}
-  {pickedT&&<TrackerPanel p={props(pickedT)} onClose={()=>setPicked(null)} onEdit={pickedT.source==='custom'?()=>{setPicked(null);onEditTracker(pickedT.id);}:undefined} onArchive={pickedT.source==='custom'?()=>change(d=>archiveTracker(d,pickedT.id,pickedT.enabled)):undefined}/>}
+  {pickedT&&<TrackerPanel p={props(pickedT)} trackers={trackers} onClose={()=>setPicked(null)} onEdit={pickedT.source==='custom'?()=>{setPicked(null);onEditTracker(pickedT.id);}:undefined} onArchive={pickedT.source==='custom'?()=>change(d=>archiveTracker(d,pickedT.id,pickedT.enabled)):undefined}/>}
   <p className="cal3-muted cal3-stats-foot">Days you didn't log are shown as gaps, never counted as an answer. Stats are worked out on this device.</p>
  </div>;
 }

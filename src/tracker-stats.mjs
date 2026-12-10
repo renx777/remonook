@@ -135,3 +135,49 @@ export function intensity(t,amount,max){
  const ref=t.goal&&t.goal.per==='day'&&t.goal.comparison==='atLeast'?t.goal.value:max;
  return ref?Math.max(0.15,Math.min(1,amount/ref)):1;
 }
+
+// ── Phase 3: comparisons. Observations only: how one tracker looked on days grouped by another (or by Workdays).
+// Shown only when every group has at least COMPARE_MIN days where both were logged. Never worded as a cause. ──
+import {workdaysV2} from './workdays-v2.mjs';
+export const COMPARE_DAYS=90,COMPARE_MIN=10;
+/** Splits dates into two named groups by another tracker's value (or Workdays office/home records). */
+function grouping(doc,b,dates,today){
+ if(b.kind==='workdays'){
+  const w=workdaysV2(doc,today);if(!w.enabled)return null;
+  const mode=d=>{const a=w.entries?.[d]?.actual;if(!a)return null;const m=[a.am?.mode,a.pm?.mode];return m[0]&&m[0]===m[1]?m[0]:null;};
+  return {name:'Workdays',labels:['office days','home days'],of:d=>({WFO:0,WFH:1})[mode(d)]??null};
+ }
+ const vals=new Map(dates.map(d=>[d,valueOn(doc,b,d)]).filter(([,v])=>v!==null));if(!vals.size)return null;
+ if(b.type==='yesno')return {name:b.label,labels:[`days with ${b.label}`,`days without ${b.label}`],of:d=>vals.has(d)?(vals.get(d)?0:1):null};
+ if(b.type==='choice'){const counts={};for(const v of vals.values())counts[v]=(counts[v]||0)+1;const order=Object.keys(b.options),top=Object.entries(counts).sort((x,y)=>y[1]-x[1]||order.indexOf(x[0])-order.indexOf(y[0]))[0][0];
+  return {name:b.label,labels:[`${b.label} “${b.options[top]}” days`,`other ${b.label} days`],of:d=>vals.has(d)?(vals.get(d)===top?0:1):null};}
+ const sorted=[...vals.values()].map(v=>amountOf(b,v)).sort((x,y)=>x-y),median=sorted[Math.floor(sorted.length/2)];
+ const fmt=b.type==='duration'?(m=>{const h=Math.floor(m/60),r=m%60;return h?(r?`${h}h ${r}m`:`${h}h`):`${r}m`;}):(n=>`${+n.toFixed(1)}${b.unit?' '+b.unit:''}`);
+ return {name:b.label,labels:[`days with ${b.label} ${fmt(median)} or more`,`days with less ${b.label}`],of:d=>vals.has(d)?(amountOf(b,vals.get(d))>=median?0:1):null};
+}
+/** A tracker's figure for a set of days: Yes share, average amount, or the share of its most common answer. */
+function measure(t,values,topOption){
+ if(!values.length)return null;
+ if(t.type==='yesno')return values.filter(Boolean).length/values.length;
+ if(t.type==='choice')return values.filter(v=>v===topOption).length/values.length;
+ return values.reduce((s,v)=>s+amountOf(t,v),0)/values.length;
+}
+/**
+ * How tracker `a` looked on each group of days set by `b` over the last COMPARE_DAYS days.
+ * Returns null unless both groups have COMPARE_MIN or more days with `a` logged.
+ */
+export function compareTrackers(doc,a,b,today,days=COMPARE_DAYS){
+ const dates=datesIn(addDaysIso(today,-(days-1)),today),g=grouping(doc,b,dates,today);if(!g)return null;
+ const aVals=new Map(dates.map(d=>[d,valueOn(doc,a,d)]).filter(([,v])=>v!==null));
+ let topOption=null;if(a.type==='choice'){const c={},order=Object.keys(a.options);for(const v of aVals.values())c[v]=(c[v]||0)+1;topOption=Object.entries(c).sort((x,y)=>y[1]-x[1]||order.indexOf(x[0])-order.indexOf(y[0]))[0]?.[0]??null;}
+ const groups=[[],[]];for(const [d,v] of aVals){const i=g.of(d);if(i===0||i===1)groups[i].push(v);}
+ if(groups.some(x=>x.length<COMPARE_MIN))return null;
+ const values=groups.map(x=>measure(a,x,topOption));
+ return {a:a.id,b:b.id||'workdays',by:g.name,labels:g.labels,counts:groups.map(x=>x.length),values,
+  kind:a.type==='yesno'?'share':a.type==='choice'?'answer':'average',answer:topOption?a.options[topOption]:null,gap:Math.abs(values[0]-values[1])/(a.type==='yesno'||a.type==='choice'?1:Math.max(values[0],values[1])||1)};
+}
+/** Every comparison for `a` that has enough data, largest relative gap first. */
+export function comparisonsFor(doc,a,trackers,today,days=COMPARE_DAYS){
+ const others=[...trackers.filter(t=>t.id!==a.id&&t.enabled),{kind:'workdays',id:'workdays',label:'Workdays'}];
+ return others.map(b=>compareTrackers(doc,a,b,today,days)).filter(Boolean).sort((x,y)=>y.gap-x.gap);
+}

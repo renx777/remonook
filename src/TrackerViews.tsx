@@ -1,10 +1,10 @@
 // Views for one tracker in Calendar Stats (docs/CALENDAR.md): heatmap, month calendar, streak, goal ring,
 // bars, trend and breakdown. Each tracker is drawn in its own hue (one-hue ramp, light → strong), so identity
 // never rests on colour alone: the card names the tracker. Every cell, bar and point has an accessible label.
-import {useMemo} from 'react';
+import {useMemo,useState} from 'react';
 import type {Workspace} from './data';
 import {longDate} from './workdays-stats';
-import {datesIn,series,periodTotal,goalProgress,streak,barsFor,trendPoints,intensity,monthCells,weekdayLetters,choiceStats,choiceChange} from './tracker-stats.mjs';
+import {datesIn,series,periodTotal,goalProgress,streak,barsFor,trendPoints,intensity,monthCells,weekdayLetters,choiceStats,choiceChange,comparisonsFor,COMPARE_DAYS,COMPARE_MIN} from './tracker-stats.mjs';
 import {fmtValue,fmtMinutes,fmtGoal,VIEW_NAMES} from './trackers.mjs';
 
 export type Period='week'|'month'|'quarter'|'year';
@@ -66,8 +66,8 @@ function Bars({doc,t,anchor,period,today,weekStart}:TrackerViewProps){
  const daily=period==='week'||period==='month',goalLine=t.goal&&((daily&&t.goal.per==='day')||(period==='quarter'&&t.goal.per==='week')||(period==='year'&&t.goal.per==='month'))?t.goal.value:null;
  const max=Math.max(goalLine||0,...bars.map((b:any)=>b.total),t.type==='yesno'&&daily?1:0)||1,W=320,H=110,gap=2,bw=(W-gap*(bars.length-1))/bars.length;
  return <figure className="trk-bars"><svg viewBox={`0 0 ${W} ${H+16}`} role="group" aria-label={`${t.label} per ${daily?'day':period==='quarter'?'week':'month'}`}>
-  {goalLine!==null&&<line x1="0" x2={W} y1={H-H*goalLine/max} y2={H-H*goalLine/max} className="trk-goal-line"/>}
-  {bars.map((b:any,i:number)=>{const h=b.total?Math.max(3,H*b.total/max):0,x=i*(bw+gap),label=`${b.start===b.end?shortDate(b.start):`${longDate(b.start,{day:'numeric',month:'short'})} – ${longDate(b.end,{day:'numeric',month:'short'})}`}: ${b.future?'upcoming':b.logged?amountText(t,b.total):'not logged'}`;
+  {goalLine!==null&&<line x1="0" x2={W} y1={H-(H-6)*goalLine/max} y2={H-(H-6)*goalLine/max} className="trk-goal-line"/>}
+  {bars.map((b:any,i:number)=>{const h=b.total?Math.max(3,(H-6)*b.total/max):0,x=i*(bw+gap),label=`${b.start===b.end?shortDate(b.start):`${longDate(b.start,{day:'numeric',month:'short'})} – ${longDate(b.end,{day:'numeric',month:'short'})}`}: ${b.future?'upcoming':b.logged?amountText(t,b.total):'not logged'}`;
    return <g key={b.start}><rect className="trk-bar-hit" x={x} y="0" width={bw+gap} height={H}><title>{label}</title></rect>{h>0&&<path d={`M${x},${H}V${H-h+Math.min(4,bw/2,h)}q0,-${Math.min(4,h)} ${Math.min(4,bw/2)},-${Math.min(4,h)}H${x+bw-Math.min(4,bw/2)}q${Math.min(4,bw/2)},0 ${Math.min(4,bw/2)},${Math.min(4,h)}V${H}Z`} fill="var(--trk)" role="img" aria-label={label}><title>{label}</title></path>}
     {(bars.length<=12||i%Math.ceil(bars.length/8)===0)&&<text x={x+bw/2} y={H+12} className="trk-axis" textAnchor="middle">{b.label}</text>}</g>;})}
  </svg>{goalLine!==null&&<figcaption className="cal3-muted">Line: goal {t.type==='duration'?fmtMinutes(goalLine):goalLine}{t.unit&&t.type==='number'?' '+t.unit:''}</figcaption>}</figure>;
@@ -117,5 +117,20 @@ export function TrackerView(p:TrackerViewProps){
   case 'breakdown':return <><Breakdown {...p}/><Heatmap {...p}/></>;
   default:return <Heatmap {...p}/>;
  }
+}
+/** Observations: how this tracker looked on days grouped by another tracker or by Workdays. Collapsed by default. */
+export function TrackerCompare({doc,t,trackers,today}:{doc:Workspace;t:any;trackers:any[];today:string}){
+ const [open,setOpen]=useState(false);
+ const rows=useMemo(()=>open?comparisonsFor(doc,t,trackers,today):[],[open,doc,t,trackers,today]);
+ const fmt=(c:any,v:number)=>c.kind==='average'?amountText(t,v):`${Math.round(v*100)}%`;
+ const lead=(c:any)=>c.kind==='share'?`${t.label}: Yes on`:c.kind==='answer'?`${t.label}: “${c.answer}” on`:`${t.label}: ${t.type==='duration'?'':'about '}`;
+ return <details className="trk-compare" onToggle={e=>setOpen((e.target as HTMLDetailsElement).open)}>
+  <summary>Compare with other trackers</summary>
+  {open&&(rows.length?<ul>{rows.map((c:any)=>{const max=c.kind==='average'?Math.max(...c.values)||1:1;
+   return <li key={c.b}><p>{c.kind==='average'?<>{lead(c)}<b>{fmt(c,c.values[0])}</b> on {c.labels[0]} vs <b>{fmt(c,c.values[1])}</b> on {c.labels[1]}</>:<>{lead(c)} <b>{fmt(c,c.values[0])}</b> of {c.labels[0]} vs <b>{fmt(c,c.values[1])}</b> of {c.labels[1]}</>}<small className="cal3-muted"> · {c.counts[0]} and {c.counts[1]} days</small></p>
+    <div className="trk-compare-bars" aria-hidden="true">{c.values.map((v:number,i:number)=><span key={i}><i style={{width:`${Math.max(2,v/max*100)}%`,background:i?tint(0.45):'var(--trk)'}}/></span>)}</div></li>;})}</ul>
+   :<p className="cal3-muted">Not enough days yet. A comparison appears when each group has at least {COMPARE_MIN} days logged in the last {COMPARE_DAYS}.</p>)}
+  {open&&rows.length>0&&<p className="cal3-muted trk-compare-note">Observations from the last {COMPARE_DAYS} days, each group with at least {COMPARE_MIN} logged days. They show what went together, not what caused what.</p>}
+ </details>;
 }
 export {VIEW_NAMES};

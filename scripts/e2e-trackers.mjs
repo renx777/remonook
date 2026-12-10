@@ -32,6 +32,16 @@ try{for(const mobile of [false,true]){
  await page.getByRole('button',{name:'Sleep: not logged. Change',exact:true}).click();const sleep=page.getByRole('group',{name:'Sleep'});
  await sleep.getByLabel('Sleep hours',{exact:true}).fill('7');await sleep.getByRole('button',{name:'Add 30m',exact:true}).click();await sleep.getByRole('button',{name:'Save',exact:true}).click();
  await page.getByRole('button',{name:'Sleep: 7h 30m of 7h. Change',exact:true}).waitFor();
+ // A reminder for Gym becomes a Calendar reminder in the Day plan; a check-in ticks it off.
+ await page.getByRole('button',{name:'Manage daily trackers',exact:true}).click();await page.getByRole('button',{name:'Edit Gym',exact:true}).click();
+ await page.getByLabel('Reminder time',{exact:true}).fill('19:00');await page.getByRole('button',{name:'Save',exact:true}).click();
+ const plan=page.getByRole('region',{name:'Tasks for this day'});await plan.getByRole('group',{name:'Day plan view'}).getByRole('button',{name:'List',exact:true}).click();await plan.getByRole('button',{name:'Edit Log Gym',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Gym: Yes. Change',exact:true}).click();await page.getByRole('group',{name:'Gym'}).getByRole('button',{name:'No',exact:true}).click();
+ await plan.locator('li.cal-reminder.is-complete').filter({hasText:'Log Gym'}).waitFor();
+ await page.getByRole('button',{name:'Gym: No. Change',exact:true}).click();await page.getByRole('group',{name:'Gym'}).getByRole('button',{name:'Yes',exact:true}).click();
+ await page.getByRole('button',{name:'Gym: Yes. Change',exact:true}).waitFor();
+ // Phone: an open check-in stays on screen.
+ await page.getByRole('button',{name:/^Sleep:/}).click();await noOverflow('check-in open');const box=await page.getByRole('group',{name:'Sleep'}).boundingBox();assert.ok(box.x>=0&&box.x+box.width<=(mobile?390:1440),'Check-in input inside the screen');await page.getByRole('button',{name:/^Sleep:/}).click();
  await noOverflow('day');await shot('day');
 
  // Rail: goal progress.
@@ -53,8 +63,9 @@ try{for(const mobile of [false,true]){
  // Tracker panel: every view, then archive moves it to Past trackers.
  await card('Water').getByRole('button',{name:'Open Water',exact:true}).click();const panel=page.getByRole('dialog',{name:'Water'});await panel.waitFor();
  for(const v of ['Bars','Trend','Heatmap','Goal ring','Streak'])await panel.getByRole('region',{name:v,exact:true}).waitFor();
+ await panel.getByText('Compare with other trackers',{exact:true}).click();await panel.getByText(/Not enough days yet/).waitFor();
  await shot('panel');await panel.getByRole('button',{name:'Archive',exact:true}).click();await panel.getByRole('button',{name:'Restore',exact:true}).waitFor();await page.getByRole('button',{name:'Close Water',exact:true}).click();
  await stats.locator('.cal3-past summary').click();await stats.locator('.cal3-past').getByRole('region',{name:'Water',exact:true}).waitFor();
  await tab('Day').click();assert.equal(await page.getByRole('button',{name:/^Water:/}).count(),0,'Archived trackers leave the check-in row');
- assert.deepEqual(errors,[]);console.log(`Trackers ${mobile?'phone dark':'desktop light'}: templates, yes/no, number stepper, duration, goal progress, Stats views, reload, panel and archive passed`);await context.close();
+ assert.deepEqual(errors,[]);console.log(`Trackers ${mobile?'phone dark':'desktop light'}: templates, yes/no, number stepper, duration, goal progress, Stats views, reload, panel, compare, reminders and archive passed`);await context.close();
 }}finally{await browser.close();}

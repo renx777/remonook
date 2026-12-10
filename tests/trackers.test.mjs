@@ -74,3 +74,21 @@ test('tracker entries merge per day across devices, survive backups and block le
  const restored=await parseArchive(await archive(a,new Map()));assert.deepEqual(restored.doc.web.trackers,a.web.trackers);
  assert.ok(androidBlockers(a).some(s=>s.startsWith('Trackers')));
 });
+
+test('a tracker reminder is a Calendar reminder: daily or per counting weekday, replaced on edit, removed on archive, ticked off by a check-in',async()=>{
+ const {syncTrackerReminders}=await import('../src/trackers.mjs');const {occurrenceComplete,eventOnDate}=await import('../src/calendar-events.mjs');
+ let n=0;const ids=()=>'r'+(++n);
+ let doc=addTracker(empty(),{...TEMPLATES.find(t=>t.key==='water')},'water',NOW);
+ doc=syncTrackerReminders(updateTracker(doc,'water',{...TEMPLATES.find(t=>t.key==='water'),remind:'09:00'}),'water','2026-12-10',ids);
+ let events=doc.web.calendarEvents;assert.equal(events.length,1);assert.equal(events[0].title,'Log Water');assert.equal(events[0].daily,true);assert.equal(events[0].time,'09:00');
+ assert.deepEqual(trackersData(doc).definitions.water.reminderIds,[events[0].id]);
+ doc=updateTracker(doc,'water',{...TEMPLATES.find(t=>t.key==='water'),remind:'08:15',days:[1,3,5]});
+ events=doc.web.calendarEvents;assert.equal(events.length,3,'One weekly reminder per counting day; the old one is gone');assert.ok(events.every(e=>e.repeat==='weekly'&&e.time==='08:15'));
+ assert.deepEqual(events.map(e=>new Date(e.date+'T12:00:00Z').getUTCDay()).sort(),[1,3,5]);
+ const monday=events.find(e=>new Date(e.date+'T12:00:00Z').getUTCDay()===1).date;
+ doc=setTrackerValue(doc,monday,'water',4);const mon=doc.web.calendarEvents.find(e=>eventOnDate(e,monday));assert.equal(occurrenceComplete(mon,monday),true,'Logging ticks off the day’s reminder');
+ doc=archiveTracker(doc,'water');assert.equal(doc.web.calendarEvents.length,0);assert.equal(trackersData(doc).definitions.water.remind,'08:15','The time is kept for a restore');
+ doc=archiveTracker(doc,'water',false);assert.equal(doc.web.calendarEvents.length,3);
+ doc=updateTracker(doc,'water',{...TEMPLATES.find(t=>t.key==='water'),days:[1,3,5]});assert.equal(doc.web.calendarEvents.length,0);assert.equal(trackersData(doc).definitions.water.reminderIds,undefined);
+ assert.throws(()=>validateTrackers({...doc.web.trackers,definitions:{water:{...trackersData(doc).definitions.water,remind:'25:00'}}}),/reminder time/);
+});
