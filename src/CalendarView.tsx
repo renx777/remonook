@@ -177,6 +177,10 @@ type CalendarViewProps = {
   dayPlan?: React.ReactNode;
   /** Controls shown beside the date heading, such as the work mode switch. */
   headerExtra?: React.ReactNode;
+  /** Calendar view switch (Day · Month · Stats) above the day header. */
+  topBar?: React.ReactNode;
+  /** 0 = Sunday, 1 = Monday: the first day of the phone week strip. */
+  weekStartsOn?: 0 | 1;
   workdays?: React.ReactNode;
   workdayMarker?:(date:string)=>React.ReactNode;
   trackers?: React.ReactNode;
@@ -399,7 +403,7 @@ export function CalendarView(props: CalendarViewProps) {
   const longHeading = parseLocalDate(selectedDate).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", ...(selectedDate.slice(0, 4) === getLocalDateString().slice(0, 4) ? {} : { year: "numeric" }) });
   const shortHeading = parseLocalDate(selectedDate).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   // A week strip for phones: the week that holds the selected day, Sunday first.
-  const weekStart = addDays(selectedDate, -parseLocalDate(selectedDate).getDay());
+  const weekStart = addDays(selectedDate, -((parseLocalDate(selectedDate).getDay() - (props.weekStartsOn ?? 0) + 7) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const notesSection = (
       <div className="calendar-notes-section">
@@ -447,6 +451,7 @@ export function CalendarView(props: CalendarViewProps) {
   return (
     <Popover.Root open={popoverOpen} onOpenChange={setPopoverOpen}><div className={`calendar-view ${props.aside?'cal2':props.autoOpen===false?'has-workdays':''}${props.aside&&!asideExpanded?' cal2-aside-hidden':''}`}>
       {props.aside?<><div ref={pageScroll} className="cal2-page">
+      {props.topBar}
       <div className="calendar-header-row cal2-header">
         <div className="calendar-title-wrap">
           <span className="calendar-prefix">{relativePrefix.replace(/,\s*$/,'')}</span>

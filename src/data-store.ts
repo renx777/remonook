@@ -26,6 +26,7 @@ import {validateCalendarEvents} from './calendar-events.mjs';
 import {validateCanvases} from './json-canvas.mjs';
 import {validateDashboard} from './dashboard.mjs';
 import {validateDailyTrackers} from './daily-trackers.mjs';
+import {validateTrackers} from './trackers.mjs';
 import {validateWorkdays} from './workdays.mjs';
 import JSZip from "jszip";
 import { inspectZip } from "./zip-safety";
@@ -155,6 +156,7 @@ export function androidBlockers(doc: Workspace) {
   if(doc.tables.bullets.some(node=>node.mirrorSourceId))reasons.push("Mirrors require a full web backup");
   if(doc.web.calendarEvents?.length)reasons.push('Calendar reminders require a full web backup');
   if(doc.web.dailyTrackers)reasons.push("Daily trackers require a full web backup");
+  if(doc.web.trackers)reasons.push("Trackers require a full web backup");
   if(doc.web.mindmapStyles)reasons.push("Mindmap styles require a full web backup");
   if(doc.web.workdays)reasons.push('Workdays require a full web backup');
   if(doc.web.readingHighlights)reasons.push('Book highlight sources require a full web backup');
@@ -234,7 +236,7 @@ export async function load(name?: string): Promise<Workspace | null> {
       m.tableNames.map((n: string) => [n, []]),
     );
     for (const r of all) tables[r.table].push(r.value);
-    validateWorkdays(m.web?.workdays);validateDailyTrackers(m.web?.dailyTrackers);
+    validateWorkdays(m.web?.workdays);validateDailyTrackers(m.web?.dailyTrackers);validateTrackers(m.web?.trackers);
     validateCanvases(m.web?.canvases);validateDashboard(m.web?.dashboard);validateReadingBooks(m.web?.readingBooks);validateReading(m.web||{});validateBookmarks(m.web||{});
     return { ...m, tables };
   } finally {
@@ -264,7 +266,7 @@ export async function save(
   account=storageName,
 ): Promise<Workspace> {
   validateFsrs(after);
-  validateWorkdays(after.web.workdays);validateDailyTrackers(after.web.dailyTrackers);
+  validateWorkdays(after.web.workdays);validateDailyTrackers(after.web.dailyTrackers);validateTrackers(after.web.trackers);
   validateCanvases(after.web.canvases);validateDashboard(after.web.dashboard);validateReadingBooks(after.web.readingBooks);validateReading(after.web);validateBookmarks(after.web);
   const db = await openDb(account);
   try {
@@ -718,7 +720,7 @@ export async function parseArchive(
   validateStudyLibrary(doc.web);
   validateCalendarEvents(doc.web.calendarEvents);
   validateCanvases(doc.web.canvases);validateDashboard(doc.web.dashboard);validateReadingBooks(doc.web.readingBooks);validateReading(doc.web);validateBookmarks(doc.web);
-  validateWorkdays(doc.web.workdays);validateDailyTrackers(doc.web.dailyTrackers);
+  validateWorkdays(doc.web.workdays);validateDailyTrackers(doc.web.dailyTrackers);validateTrackers(doc.web.trackers);
   for(const item of doc.tables.media)if(item.displayWidth!=null&&(!Number.isFinite(item.displayWidth)||item.displayWidth<15||item.displayWidth>100))throw Error("Invalid image display width");
   const warnings = androidBlockers(doc);
   if(doc.web.bookBackupMissing?.length)warnings.push("Some local book originals were unavailable when this backup was made. Reading notes and metadata are included; reimport the originals to read them.");

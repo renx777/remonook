@@ -1,12 +1,12 @@
 # Workdays in Calendar
 
-Workdays is an optional, personal work planner. Enable it in Calendar → Daily trackers → Edit/Set up. Disabling it preserves records. This preview is local/staging only; production stays unchanged.
+Workdays is an optional, personal work planner. Enable it in Calendar settings (beside Today) or in Daily trackers. Disabling it preserves records. This preview is local/staging only; production stays unchanged.
 
 ## Daily use and workspace
 
 The Calendar day heading carries a Home · Office · Leave switch. Past/today selections record actuals; future selections create plans (the switch dot is hollow for a plan). Leave supports custom types, full days and morning/afternoon leave, with Home/Office for the other half. The month grid shows a short line under each date: solid for recorded, outlined for planned, split for half days. Notes remain ordinary inline bullets, independent of Workdays.
 
-The Calendar agenda column has a Workdays line: this month's office share against the office percentage target, a stacked Office/Home/Leave bar and the counts. Select it to open **Workdays** with Overview, Plan and Leave.
+The Calendar rail's **This month** card shows this month's office share against the office percentage target, a stacked Office/Home/Leave bar and the counts. Select it to open **Calendar → Stats**, where the Workdays card is first; its **Plan, leave and holidays** button opens **Workdays** at Plan (Overview, Leave and Holidays are still there). See [CALENDAR.md](CALENDAR.md).
 
 Overview on desktop is a year at a glance: one row per month, one square per day (filled = recorded, outlined = planned, grey = weekend or holiday, dashed = not planned yet). Each row ends with its split and office share, then quarter summaries, targets (periods met this year), leave left and a to-do list (plans to confirm, missing records, unplanned days in the next two weeks). **Show as table** gives the same numbers as text. On phones Overview is a month calendar with the monthly split, the selected day's switch, quarter and year so far, leave left and plans to confirm.
 
