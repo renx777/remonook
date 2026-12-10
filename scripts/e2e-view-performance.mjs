@@ -46,7 +46,7 @@ try{
   const title=page.getByRole('textbox',{name:'Zoomed node title',exact:true});await title.waitFor();const text=await title.inputValue();
   await go('Calendar');await page.locator('.calendar-day-title').waitFor();await go('Notes');await title.waitFor();assert.equal(await title.inputValue(),text);
   // Explicit breadcrumb navigation returns to the root on desktop and phone.
-  await page.locator('.breadcrumbs').getByRole('button',{name:'My notes',exact:true}).click();await title.waitFor({state:'hidden'});
+  await page.locator('.breadcrumbs').getByRole('button',{name:'Notes',exact:true}).click();await title.waitFor({state:'hidden'});
   await page.evaluate(fixture);await page.evaluate(async()=>{const {data,bullet}=fixture;let d=await data.load();d=data.withNodes(d,[...d.tables.bullets,bullet('shelf',{position:-1,text:'Test shelf #views',collapsed:true}),...Array.from({length:300},(_,i)=>bullet('shelf-'+i,{parentId:'shelf',position:i,text:'Film '+i}))]);d={...d,web:{...d.web,bulletViews:{...d.web.bulletViews,shelf:'grid'}}};await data.save(await data.load(),d,'collection fixture');});
   await page.reload();await page.locator('[data-node-id="shelf"] [aria-label="Zoom into bullet"]').click();await page.locator('.bullet-collection').waitFor();
   const search=page.getByRole('searchbox',{name:'Search this collection'});

@@ -338,7 +338,7 @@ test("DOM integration: blank persistence, keyboard split, nesting, undo and Tras
   // --- Multi-bullet Click & Drag Selection and Backspace Deletion ---
   // Switch back to root Notes view
   const myNotesNavBtn = [...document.querySelectorAll(".breadcrumbs button")].find(
-    (b) => b.textContent.includes("My notes"),
+    (b) => b.textContent.includes("Notes"),
   );
   assert.ok(myNotesNavBtn);
   await click(myNotesNavBtn);

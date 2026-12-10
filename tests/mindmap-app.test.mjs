@@ -66,7 +66,7 @@ test('mindmap converts branches, renders a read-only tree, navigates back to not
     await click(navButton('Mindmap'));await wait(()=>document.querySelector('.mindmap-library'));assert.equal(document.querySelectorAll('.mindmap-library-grid>button').length,1,'all maps are listed regardless of note scope');
     await click(navButton('Notes'));await wait(()=>document.querySelector('.zoomed-title')?.value==='Other');
     assert.equal(document.querySelector('.zoomed-title').value,'Other','Returning from Mindmaps preserves the actual Notes branch');
-    await click(textButton('.breadcrumbs button','My notes'));await wait(()=>document.querySelector('[data-node-id="other"] .row-end [aria-label="Bullet actions"]'));
+    await click(textButton('.breadcrumbs button','Notes'));await wait(()=>document.querySelector('[data-node-id="other"] .row-end [aria-label="Bullet actions"]'));
     await click('[data-node-id="other"] .row-end [aria-label="Bullet actions"]');await wait(()=>document.querySelector('.bullet-actions-menu'));await click(textButton('.bullet-actions-menu button','Mindmap'));await click(navButton('Mindmap'));await wait(()=>document.querySelector('.mindmap-library'));await click([...document.querySelectorAll('.mindmap-library-grid button')].find(b=>b.querySelector('strong').textContent==='Other'));await wait(()=>document.querySelector('.mindmap-view'));
     assert.equal(document.querySelectorAll('.mind-node').length, 1);
     assert.equal(document.querySelector('.mindmap-root-label span').textContent, 'Other');

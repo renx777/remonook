@@ -78,14 +78,14 @@
 }
 
 .app[data-theme], .theme-sample {
-  --accent: var(--writing);
+  --accent: var(--workspace-accent, var(--writing));
   --line: color-mix(in srgb, var(--text) 16%, var(--bg));
   --hover: color-mix(in srgb, var(--text) 8%, var(--sidebar));
   --soft: color-mix(in srgb, var(--accent) 12%, var(--panel));
 }
-.app:is([data-page="calendar"], [data-page="tasks"]) { --accent: var(--planning); }
-.app[data-page="study"] { --accent: var(--recall); }
-.app:is([data-page="bookshelf"], [data-page="bookmarks"], [data-page="mindmap"], [data-page="canvas"]) { --accent: var(--archive); }
+.app:is([data-page="calendar"], [data-page="tasks"]) { --accent: var(--workspace-accent, var(--planning)); }
+.app[data-page="study"] { --accent: var(--workspace-accent, var(--recall)); }
+.app:is([data-page="bookshelf"], [data-page="bookmarks"], [data-page="mindmap"], [data-page="canvas"]) { --accent: var(--workspace-accent, var(--archive)); }
 
 .app .dashboard {
   --dash-blue: var(--writing);
@@ -130,3 +130,59 @@
 .app[data-theme="Catppuccin Latte"], .app[data-theme="Catppuccin Mocha"] { --card-radius: 16px; }
 .app .flashcard, .app .dash-widget { border-radius: var(--card-radius, 10px); }
 .app .cal2 .calendar-date-pill h1 { font-family: var(--title-font); }
+
+:is(.app, .theme-sample)[data-theme="Classic Light"] {
+  --bg: #fffefc;
+  --panel: #fffefc;
+  --sidebar: #f6f4f0;
+  --text: #2b2926;
+  --muted: #6b6862;
+  --writing: #2b6a8a;
+  --soft: color-mix(in srgb, var(--workspace-accent, #33739c) 13%, var(--panel));
+  --hover: #efece7;
+  --line: #ebe8e2;
+  --planning: #2b6a8a;
+  --recall: #2b6a8a;
+  --archive: #2b6a8a;
+}
+
+:is(.app, .theme-sample)[data-theme="Classic Dark"] {
+  --bg: #141414;
+  --panel: #1a1a1a;
+  --sidebar: #2b2b2b;
+  --text: #dcdbdb;
+  --muted: #999999;
+  --writing: #d2d2d2;
+  --hover: #363636;
+  --line: #303030;
+  --planning: #d2d2d2;
+  --recall: #d2d2d2;
+  --archive: #d2d2d2;
+}
+
+.app:is([data-theme="Classic Light"],[data-theme="Classic Dark"]) .study-desk:not(.has-study-background) { background: var(--bg); }
+
+.workspace-accent-picker { border: 0; padding: 0; margin: 14px 0 20px; min-width: 0; }
+.workspace-accent-picker legend { font-weight: 600; color: var(--text); margin-bottom: 8px; }
+.accent-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.accent-choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.accent-choice:has(input:checked) { border-color: var(--accent); color: var(--text); background: var(--soft); }
+.accent-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.accent-choice:has(input:disabled) { opacity: .55; cursor: default; }
+.accent-choice > input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+.accent-swatch { width: 12px; height: 12px; border-radius: 50%; background: var(--writing); }
+
+@media (pointer: coarse) {
+  .accent-choice { min-height: 44px; }
+}

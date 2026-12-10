@@ -163,3 +163,13 @@
 .pin-colour:not([data-bullet-color]){--bullet-color:var(--bg);background:var(--bg)!important}
 .pin-toast{left:12px;right:12px;margin:0 auto;width:fit-content;transform:none}
 .pin-select-bar{left:12px;right:12px;margin:0 auto;width:fit-content;transform:none}
+
+.app[data-theme="Classic Dark"] .pinboard :is(.pin-search, .pin-tool-button, .pin-tag-filter summary) {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.app[data-theme="Classic Dark"] .pinboard :is(.pin-tool-button.is-active, .pin-tool-button[aria-expanded=true], .pin-tag-filter.is-active summary) {
+  background: var(--soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
