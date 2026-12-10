@@ -2,6 +2,33 @@
 
 ## Current state
 
+### Speak or paste, live query blocks, local graph, Email to Inbox on staging — 10 December 2026
+
+Web staging runs `main` at `61d3290`, from [PR #194](https://github.com/renx777/remonook/pull/194):
+
+- **Speak or paste** in Inbox: a ramble is sorted into tasks, reminders and notes, reviewed, then added as one undo.
+- **Live `#query` blocks.**
+- **Local graph** in Connections.
+- **Email to Inbox:** private per-account addresses, with the Worker `email()` handler.
+
+**Staging sync server:** redeployed from `61d3290` ([CI run 48639269413](https://github.com/renx777/remonook/actions/runs/48639269413),
+owner-approved for staging only).
+
+- The bindings, variables and secrets were verified unchanged.
+- `/inbox-email` is live and requires sign-in.
+- Email to Inbox stays off (`/health` shows `inboxEmail: false`) until the owner sets `INBOX_EMAIL_DOMAIN` and Email
+  Routing, following docs/INBOX.md. There was no D1 change; addresses are R2 objects under `inbox-email/`.
+
+**[Staging run 48639195500](https://github.com/renx777/remonook/actions/runs/48639195500) is green on its re-run:**
+
+- **24/24 sync checks**, with **7,951/7,951 notes kept**.
+- The new PKM capture check and every other check passed.
+- The first attempt failed two live-delivery checks ("not received in 20 s"). That attempt started about two minutes
+  after the staging sync-server redeploy restarted its live-sync objects. Only the failed job was re-run, unchanged,
+  and it passed.
+
+Production is untouched. This release-record commit changes documentation only.
+
 ### Calendar Week view on staging — 10 December 2026
 
 Web staging runs `main` at `12dae17`. [PR #191](https://github.com/renx777/remonook/pull/191) adds Calendar's
