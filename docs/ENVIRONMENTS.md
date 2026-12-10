@@ -2,6 +2,40 @@
 
 ## Current state
 
+### Calendar Day · Month · Stats and custom trackers on staging — 10 December 2026
+
+Web staging runs `main` at `cca6df2`, confirmed by staging-source.json. This replaced Codex's
+`feature/trait-tier-list` preview on staging, with the owner's go-ahead.
+
+**What changed.** [PR #180](https://github.com/renx777/remonook/pull/180), Calendar redesign phases 1–3
+(docs/CALENDAR.md):
+- **Phase 1:**
+  - Day, Month and Stats views;
+  - one plan list for the day, with reminders included;
+  - check-in chips;
+  - Workdays as the first Stats card instead of a pop-up window.
+- **Phase 2:**
+  - custom Yes/No, Choice, Number and Duration trackers with goals and templates;
+  - a view per tracker;
+  - data in one new additive key, `web.trackers`.
+- **Phase 3:**
+  - comparisons between trackers (at least 10 days per group, worded as observations);
+  - a reminder per tracker, made as ordinary Calendar reminders.
+
+There is no sync server or D1 change, and production is untouched.
+
+**Checks**
+- **First run** ([48470661613](https://github.com/renx777/remonook/actions/runs/48470661613)): deployed, then one
+  phone step of `e2e-view-performance.mjs` timed out waiting for a grid collection.
+  - The same script passed against the same staging build when run from a session.
+  - It is treated as a timing flake, not a Calendar regression.
+- **Full re-run** ([48472536420](https://github.com/renx777/remonook/actions/runs/48472536420)): green.
+  - **24/24 sync checks**, with **7,948/7,948 notes kept**.
+  - The new `e2e-calendar-v3.mjs` and `e2e-trackers.mjs` passed on desktop (light) and phone (dark), along with the
+    earlier Calendar planning and grid/calendar checks.
+
+This release-record commit changes documentation only.
+
 ### Gzipped sync pages to devices on staging — 6 December 2026
 
 The staging sync server and web staging run `main` at `201ed6b`.
