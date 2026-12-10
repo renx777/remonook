@@ -52,5 +52,20 @@ try{for(const mobile of [false,true]){
  await stats.getByRole('button',{name:'Plan, leave and holidays',exact:true}).click();await page.locator('.wd2-workspace').waitFor();await page.getByRole('button',{name:'Close Workdays',exact:true}).click();
  await page.reload();await page.locator('.app').waitFor();await openCalendar();await page.locator('.cal3-stats').waitFor();assert.equal(await tab('Stats').getAttribute('aria-selected'),'true','The last view is remembered on this device');
  await tab('Day').click();
- assert.deepEqual(errors,[]);console.log(`Calendar v3 ${mobile?'phone dark':'desktop light'}: views, Today, settings, week start, check-in chip, reminder listed once, Month day panel, Stats cards and Workdays dialog passed`);await context.close();
+
+ // Theme and accent: Classic Dark with the Rose accent restyles Calendar and Stats.
+ if(mobile){await page.getByRole('button',{name:'Open navigation',exact:true}).click();await page.locator('.mobile-sidebar-dialog').getByRole('button',{name:'Settings',exact:true}).click();}
+ else await page.locator('.sidebar-footer').getByRole('button',{name:'Settings',exact:true}).click();
+ const settingsDialog=page.getByRole('dialog',{name:'Settings'});await settingsDialog.getByRole('button',{name:'Appearance',exact:true}).click();
+ await settingsDialog.locator('input[value="Classic Dark"]').check();await settingsDialog.getByText('Rose',{exact:true}).click();await page.keyboard.press('Escape');
+ await page.locator('.app[data-theme="Classic Dark"][data-mode="dark"]').waitFor();
+ const rgb=hex=>`rgb(${[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(', ')})`,rose=rgb('#e7a1be');
+ assert.equal(await page.locator('.cal3-today').evaluate(el=>getComputedStyle(el).backgroundColor),rose,'Today uses the accent');
+ await tab('Stats').click();const firstCard=page.locator('.cal3-card').first();await firstCard.waitFor();
+ const panelColour=await page.locator('.app').evaluate(app=>{const probe=document.createElement('div');probe.style.background='var(--panel)';app.appendChild(probe);const c=getComputedStyle(probe).backgroundColor;probe.remove();return c;});
+ assert.equal(await firstCard.evaluate(el=>getComputedStyle(el).backgroundColor),panelColour,'Cards sit on the theme surface');
+ assert.equal((await page.locator('.cal3-card[aria-label="Mood"]').evaluate(el=>getComputedStyle(el).getPropertyValue('--trk'))).trim(),'#e7a1be','Trackers without a colour follow the accent');
+ assert.equal(await page.getByRole('tab',{name:'Stats',exact:true}).evaluate(el=>getComputedStyle(el).color),rose,'The selected view uses the accent');
+ await shot('stats-classic-dark-rose');await tab('Month').click();await page.locator('.cal3-cell.today').waitFor();await shot('month-classic-dark-rose');await tab('Day').click();await shot('day-classic-dark-rose');
+ assert.deepEqual(errors,[]);console.log(`Calendar v3 ${mobile?'phone dark':'desktop light'}: views, Today, settings, week start, check-in chip, reminder listed once, Month day panel, Stats cards, Workdays dialog and theme/accent styling passed`);await context.close();
 }}finally{await browser.close();}

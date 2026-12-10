@@ -26,8 +26,9 @@ function rowsFor(start:string,end:string,period:Period){
 function dayLook(t:any,d:any,max:number,options?:any[]){
  if(d.future)return {label:'Upcoming',style:undefined,cls:' future'};
  if(d.value===null)return {label:d.counts?'Not logged':'Not counted',style:undefined,cls:d.counts?'':' off'};
- if(t.type==='choice'){const i=options!.findIndex(o=>o.id===d.value);return {label:options![i]?.label||'',style:{background:optionTint(i,options!.length)},cls:''};}
- return {label:fmtValue(t,d.value),style:{background:tint(intensity(t,d.amount,max)!)},cls:''};
+ // Strong fills (60%+ of the hue) get surface-coloured text; lighter ones keep the text colour, in every theme.
+ if(t.type==='choice'){const i=options!.findIndex(o=>o.id===d.value),n=options!.length,k=n<=1?1:1-0.65*i/(n-1);return {label:options![i]?.label||'',style:{background:tint(k)},cls:k>=0.6?' is-strong':''};}
+ const k=intensity(t,d.amount,max)!;return {label:fmtValue(t,d.value),style:{background:tint(k)},cls:k>=0.6?' is-strong':''};
 }
 
 function Heatmap({doc,t,start,end,period,today,onOpenDay}:TrackerViewProps){

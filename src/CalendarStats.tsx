@@ -51,7 +51,7 @@ function WorkdaysCard({doc,start,end,period,today,onManage,onOpenDay}:{doc:Works
 /** One tracker in its chosen view; the title opens the tracker panel. */
 function TrackerCard({onPick,onView,...p}:TrackerViewProps&{onPick:()=>void;onView:(view:string)=>void}){
  const t=p.t,views=viewsFor(t);
- return <section className={'cal3-card trk-'+(t.color||'teal')} aria-label={t.label}>
+ return <section className={'cal3-card '+(t.color?'trk-'+t.color:'trk-accent')} aria-label={t.label}>
   <div className="cal3-card-head"><h2><button className="trk-title" onClick={onPick} aria-label={`Open ${t.label}`}>{t.label}</button></h2>{!t.enabled&&<span className="cal3-muted">{t.source==='custom'?'archived':'turned off'}</span>}{t.goal&&<span className="cal3-muted trk-goal">{fmtGoal(t)}</span>}
    <select className="trk-view-select" aria-label={`View for ${t.label}`} value={p.view} onChange={e=>onView(e.target.value)}>{views.map((v:string)=><option key={v} value={v}>{VIEW_NAMES[v as keyof typeof VIEW_NAMES]}</option>)}</select></div>
   <TrackerView {...p}/>
@@ -63,7 +63,7 @@ function TrackerCard({onPick,onView,...p}:TrackerViewProps&{onPick:()=>void;onVi
 function TrackerPanel({p,trackers,onClose,onEdit,onArchive}:{p:TrackerViewProps;trackers:any[];onClose:()=>void;onEdit?:()=>void;onArchive?:()=>void}){
  const t=p.t;
  return <Dialog.Root open onOpenChange={o=>{if(!o)onClose();}}><Dialog.Portal container={document.querySelector('.app')||document.body}><Dialog.Overlay className="tracker-overlay"/>
-  <Dialog.Content className={'tracker-dialog trk-panel trk-'+(t.color||'teal')} aria-describedby={undefined}>
+  <Dialog.Content className={'tracker-dialog trk-panel '+(t.color?'trk-'+t.color:'trk-accent')} aria-describedby={undefined}>
    <header><Dialog.Title>{t.label}</Dialog.Title><Dialog.Close aria-label={`Close ${t.label}`}><Icon name="close" size={20}/></Dialog.Close></header>
    <p className="cal3-muted">{TYPE_NAMES[t.type as keyof typeof TYPE_NAMES]}{t.goal?' · '+fmtGoal(t):''} · {periodLabel(p.anchor,p.period,p.weekStart)}</p>
    <TrackerTotals {...p}/>

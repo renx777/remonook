@@ -9,7 +9,7 @@ import {weekdayLetters} from './tracker-stats.mjs';
 
 type Draft={label:string;type:string;options:string;unit:string;step:string;per:string;comparison:string;goal:string;days:number[];color:string;view:string;remind:string};
 const ALL=[0,1,2,3,4,5,6];
-const fromDef=(d:any):Draft=>({label:d.label||'',type:d.type||'yesno',options:Array.isArray(d.options)?d.options.join(', '):Object.values(d.options||{}).join(', '),unit:d.unit||'',step:d.step?String(d.step):'',per:d.goal?.per||'',comparison:d.goal?.comparison||'atLeast',goal:d.goal?String(d.goal.value):'',days:d.days||ALL,color:d.color||'teal',view:d.view||'',remind:d.remind||''});
+const fromDef=(d:any):Draft=>({label:d.label||'',type:d.type||'yesno',options:Array.isArray(d.options)?d.options.join(', '):Object.values(d.options||{}).join(', '),unit:d.unit||'',step:d.step?String(d.step):'',per:d.goal?.per||'',comparison:d.goal?.comparison||'atLeast',goal:d.goal?String(d.goal.value):'',days:d.days||ALL,color:d.color||'',view:d.view||'',remind:d.remind||''});
 
 export function TrackerEditor({doc,id,disabled,weekStart,onChange,onClose}:{doc:Workspace;id?:string|null;disabled:boolean;weekStart:0|1;onChange:(update:(d:Workspace)=>Workspace)=>void;onClose:()=>void}){
  const existing=id?trackersData(doc).definitions[id]:null;
@@ -20,7 +20,7 @@ export function TrackerEditor({doc,id,disabled,weekStart,onChange,onClose}:{doc:
  const save=()=>{
   try{
    const payload={label:draft.label,type:draft.type,options:draft.options.split(','),unit:draft.unit,step:draft.step?Number(draft.step):undefined,
-    goal:draft.per&&draft.goal!==''?{per:draft.per,comparison:draft.comparison,value:Number(draft.goal)}:undefined,days:draft.days,color:draft.color,view:views.includes(draft.view)?draft.view:undefined,remind:draft.remind||undefined};
+    goal:draft.per&&draft.goal!==''?{per:draft.per,comparison:draft.comparison,value:Number(draft.goal)}:undefined,days:draft.days,color:draft.color||undefined,view:views.includes(draft.view)?draft.view:undefined,remind:draft.remind||undefined};
    if(draft.per&&(draft.goal===''||!(Number(draft.goal)>=0)))throw Error('Enter the goal as a number.');
    onChange(d=>existing?updateTracker(d,existing.id,payload):addTracker(d,payload));onClose();
   }catch(e){setError((e as Error).message);}
@@ -32,7 +32,7 @@ export function TrackerEditor({doc,id,disabled,weekStart,onChange,onClose}:{doc:
    {step===1?<>
     <p id="trk-editor-help" className="cal3-muted">Start from a template, or make your own.</p>
     <div className="trk-templates">
-     {TEMPLATES.map(t=><button key={t.key} className={'trk-template trk-'+t.color} disabled={used.has(t.label.toLowerCase())} aria-label={`${t.label} template: ${TYPE_NAMES[t.type as keyof typeof TYPE_NAMES]}, ${t.hint}`} onClick={()=>{setDraft(fromDef(t));setStep(2);}}><i aria-hidden="true"/><strong>{t.label}</strong><small>{t.hint}</small></button>)}
+     {TEMPLATES.map(t=><button key={t.key} className={'trk-template '+((t as any).color?'trk-'+(t as any).color:'trk-accent')} disabled={used.has(t.label.toLowerCase())} aria-label={`${t.label} template: ${TYPE_NAMES[t.type as keyof typeof TYPE_NAMES]}, ${t.hint}`} onClick={()=>{setDraft(fromDef(t));setStep(2);}}><i aria-hidden="true"/><strong>{t.label}</strong><small>{t.hint}</small></button>)}
      <button className="trk-template trk-scratch" onClick={()=>{setDraft(fromDef({type:'yesno'}));setStep(2);}}><strong>Start from scratch</strong><small>Yes/no, choice, number or time</small></button>
     </div>
    </>:<form className="trk-form" onSubmit={e=>{e.preventDefault();save();}}>
@@ -50,7 +50,7 @@ export function TrackerEditor({doc,id,disabled,weekStart,onChange,onClose}:{doc:
      {draft.per&&draft.goal!==''&&<small className="cal3-muted">Goal: {fmtGoal({type:draft.type,unit:draft.unit,goal:{per:draft.per,comparison:draft.comparison,value:Number(draft.goal)}})}</small>}
     </fieldset>}
     <fieldset className="trk-days"><legend>Days that count</legend>{weekdayLetters(weekStart).map((l:string,i:number)=>{const day=(weekStart+i)%7,on=draft.days.includes(day);return <label key={day} className={on?'selected':''}><input type="checkbox" aria-label={new Date(Date.UTC(2026,10,1+day)).toLocaleDateString(undefined,{weekday:'long',timeZone:'UTC'})} checked={on} onChange={()=>set({days:on?draft.days.filter(d=>d!==day):[...draft.days,day]})}/>{l}</label>;})}</fieldset>
-    <fieldset className="trk-colors"><legend>Colour</legend>{COLORS.map(c=><label key={c} className={'trk-'+c+(draft.color===c?' selected':'')}><input type="radio" name="trk-color" aria-label={c} checked={draft.color===c} onChange={()=>set({color:c})}/><i aria-hidden="true"/></label>)}</fieldset>
+    <fieldset className="trk-colors"><legend>Colour</legend>{['',...COLORS].map(c=><label key={c||'accent'} title={c?c:'Accent (follows your theme)'} className={(c?'trk-'+c:'trk-accent')+(draft.color===c?' selected':'')}><input type="radio" name="trk-color" aria-label={c?c:"Accent (follows your theme)"} checked={draft.color===c} onChange={()=>set({color:c})}/><i aria-hidden="true"/></label>)}</fieldset>
     <div className="trk-row trk-remind"><label>Remind me<input aria-label="Reminder time" type="time" value={draft.remind} onChange={e=>set({remind:e.target.value})}/></label>{draft.remind&&<button type="button" onClick={()=>set({remind:''})}>No reminder</button>}</div>
     <small className="cal3-muted trk-remind-note">{draft.remind?`A Calendar reminder “Log ${draft.label||'tracker'}” at ${draft.remind} on ${draft.days.length===7?'every day':'the days that count'}. Logging ticks it off.`:'Optional. Adds a Calendar reminder on the days that count.'}</small>
     <label>Stats view<select aria-label="Stats view" value={views.includes(draft.view)?draft.view:views[0]} onChange={e=>set({view:e.target.value})}>{views.map((v:string)=><option key={v} value={v}>{VIEW_NAMES[v as keyof typeof VIEW_NAMES]}</option>)}</select></label>

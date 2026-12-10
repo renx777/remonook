@@ -137,13 +137,13 @@ export function setTrackerView(doc,id,view){
 }
 
 export const TEMPLATES=[
- {key:'gym',label:'Gym',type:'yesno',goal:{per:'week',comparison:'atLeast',value:3},color:'orange',hint:'3× a week'},
- {key:'sleep',label:'Sleep',type:'duration',goal:{per:'day',comparison:'atLeast',value:420},color:'violet',hint:'7h a night'},
- {key:'reading',label:'Reading',type:'duration',goal:{per:'day',comparison:'atLeast',value:20},color:'teal',hint:'20 min a day'},
- {key:'water',label:'Water',type:'number',unit:'glasses',step:1,goal:{per:'day',comparison:'atLeast',value:8},color:'blue',hint:'8 glasses a day'},
- {key:'meditation',label:'Meditation',type:'duration',goal:{per:'day',comparison:'atLeast',value:10},color:'green',hint:'10 min a day'},
- {key:'medication',label:'Medication',type:'yesno',goal:{per:'day',comparison:'atLeast',value:1},color:'rose',hint:'Every day'},
- {key:'mood',label:'Mood',type:'choice',options:['Great','Okay','Low'],color:'teal',hint:'Great · Okay · Low'},
+ {key:'gym',label:'Gym',type:'yesno',goal:{per:'week',comparison:'atLeast',value:3},hint:'3× a week'},
+ {key:'sleep',label:'Sleep',type:'duration',goal:{per:'day',comparison:'atLeast',value:420},hint:'7h a night'},
+ {key:'reading',label:'Reading',type:'duration',goal:{per:'day',comparison:'atLeast',value:20},hint:'20 min a day'},
+ {key:'water',label:'Water',type:'number',unit:'glasses',step:1,goal:{per:'day',comparison:'atLeast',value:8},hint:'8 glasses a day'},
+ {key:'meditation',label:'Meditation',type:'duration',goal:{per:'day',comparison:'atLeast',value:10},hint:'10 min a day'},
+ {key:'medication',label:'Medication',type:'yesno',goal:{per:'day',comparison:'atLeast',value:1},hint:'Every day'},
+ {key:'mood',label:'Mood',type:'choice',options:['Great','Okay','Low'],hint:'Great · Okay · Low'},
 ];
 
 /** Views that suit a tracker, default first. */

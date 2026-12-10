@@ -182,6 +182,26 @@ full web backup".
 
 **Phones:** a check-in input opens under the whole check-in row, so it never runs off the screen edge.
 
+## Theme and accent
+
+Calendar and Stats follow the workspace theme and accent (**Settings → Appearance**):
+
+- **Surfaces:** cards, Month cells, panels and pop-ups use the theme's `--panel`.
+- **Accent:** Today, Open day, Save and Create, and the pressed Yes/No are filled with `--accent`. The selected view and
+  period, today's day (Month, mini month, week strip, heatmaps, Workdays calendar) and selected editor pills use it
+  too.
+- **Meaning colours** come from the design tokens: reminders (`--reminder`), goals met (`--done`), and below target or
+  not recorded (`--deadline`). The Workdays Office, Home and Leave colours keep their meaning in every theme.
+- **Trackers:** a tracker with no colour follows the accent, and that is the default. Templates set none, and the
+  editor's first swatch is "Accent (follows your theme)". The six fixed hues are optional. Heatmaps, bars, trend,
+  ring and choice shades all derive from the tracker's hue.
+- **Dark steps:** the app sets `data-mode="dark"` on `.app` for every dark theme, Classic Dark included. Tracker hues
+  and the Workdays palette switch on it.
+- **Filled days:** Month-calendar days at 60% strength or more use surface-coloured text; lighter ones keep the text
+  colour.
+- **Check:** `scripts/e2e-calendar-v3.mjs` switches to Classic Dark with Rose, then checks the Today colour, the card
+  surface, the default tracker hue and the selected-view colour.
+
 ## Code
 
 | Piece | File |
