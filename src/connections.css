@@ -21,3 +21,18 @@
 .outline-row.is-mirror .bullet-outer-circle { stroke:var(--accent);stroke-width:1.2; }
 .backlinks-panel[open]{max-height:300px}.connection-aliases{line-height:1.5}.connection-alias-match{display:block;font-size:11px;font-style:normal;color:var(--muted)}.unlinked-mention{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}.unlinked-mention>button:first-child{flex:1;min-width:0}.unlinked-mention>button:last-child{width:auto;min-width:48px;min-height:48px;flex-shrink:0;color:var(--accent)}
 .backlinks-panel .unlinked-mention mark,.backlinks-panel mark{background:#fde68a;color:#1f1e1c;border-radius:3px;padding:0 2px}
+/* Local graph (LocalGraph.tsx) */
+.local-graph{position:relative;margin:8px 0 14px;height:240px;border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden}
+.local-graph svg{position:absolute;inset:0;width:100%;height:100%}
+.local-graph line{stroke:var(--line);stroke-width:1.5}.local-graph line.is-far{stroke-dasharray:3 3;opacity:.8}
+.backlinks-panel .local-graph-node{position:absolute;transform:translate(-50%,-50%);width:auto;max-width:30%;display:inline-flex;flex-direction:row;align-items:center;gap:5px;padding:3px 9px;min-height:0;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);font-size:11px;line-height:1.3;cursor:pointer;white-space:nowrap;text-align:center}
+.backlinks-panel .local-graph-node:hover{background:var(--panel)}
+.backlinks-panel .local-graph-node span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.local-graph-node::before{content:'';flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.local-graph-node.is-tag{color:var(--muted)}.local-graph-node.is-tag::before{background:var(--muted);border-radius:2px}
+.local-graph-node.depth-2{opacity:.8}
+.local-graph-node.is-center{border-color:var(--accent);font-weight:600;font-size:12px;cursor:default;opacity:1}
+.local-graph-node:hover:not(:disabled){border-color:var(--accent)}
+.local-graph-node:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.local-graph-empty{color:var(--muted);font-size:12px}
+@media(max-width:560px){.local-graph{height:260px}.local-graph-node{max-width:38%}}

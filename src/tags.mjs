@@ -71,6 +71,7 @@ export function tagSuggestions(idx, query, limit = 8) {
 /** Tags that make RemoNook do something. Shown in suggestions with a "System" badge, inserted in this form. */
 export const SYSTEM_TAGS = [
   ['#views', 'Show the children as a collection: grid, list or table'],
+  ['#query', 'Show live results of a search under this bullet, for example #query is:todo'],
   ['#traits', 'Add a Traits block (Name: value) under this bullet'],
   ['#review', 'Turn this bullet into a flashcard'],
   ['#today', "Set this bullet's date to today"],

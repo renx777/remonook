@@ -96,6 +96,11 @@ jobs:
           INBOX_URL: https://staging.remonook.com
         run: node scripts/e2e-inbox.mjs
 
+      - name: Verify Speak or paste, query blocks and local graph on deployed staging
+        env:
+          PKM_URL: https://staging.remonook.com
+        run: node scripts/e2e-pkm-capture.mjs
+
       - name: Verify Tasks on deployed staging
         env:
           TASKS_URL: https://staging.remonook.com

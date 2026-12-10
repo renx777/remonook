@@ -13,6 +13,7 @@ import {syncV2,loadStored} from './sync-v2.mjs';
 import {syncV3,SyncSpace,reserveV3Attachment,finishV3Attachment,isV3Account} from './sync-v3.mjs';
 export {SyncSpace};
 import {mcpEndpoint,mcpManage} from './mcp.mjs';
+import {inboxEmailRoute,receiveEmail,domainOf} from './inbox-email.mjs';
 import {igdbConfigured,igdbRoute} from './igdb.mjs';
 import {youtubeRoute} from './youtube.mjs';
 import {kadoAvailable} from './kado.mjs';
@@ -49,7 +50,7 @@ export function validatePayload(value) {
 export async function route(request, env, authenticate=(token)=>verifyUser(token,env.FIREBASE_PROJECT_ID),ctx) {
   const url=new URL(request.url);
   if(request.method==='OPTIONS')return new Response(null,{status:204});
-  if(url.pathname==='/health'&&request.method==='GET')return json({ok:true,attachments:!!env.FILES,attachmentRecovery:1,syncProtocol:env.SYNC_SPACE?3:2,workdaysSchema:2,taskPlanning:1,calendarPlanning:1,taskRecurrence:1,calendarDaily:1,backgroundReminders:1,authProviders:['google.com','password'],bookStorage:1,bookReader:1,aiAssist:1,aiImage:1,aiEnabled:aiEnabled(env),bookmarkReader:1,mcp:1,mcpOAuth:1,bookmarkCapture:!!env.ARTICLE_CAPTURE&&!!env.ARTICLE_RATE_LIMITER,igdb:igdbConfigured(env),googleTasksConfigured:googleTasksConfigured(env),youtube:!!env.YOUTUBE_API_KEY,kado:kadoAvailable(env)});
+  if(url.pathname==='/health'&&request.method==='GET')return json({ok:true,attachments:!!env.FILES,attachmentRecovery:1,syncProtocol:env.SYNC_SPACE?3:2,workdaysSchema:2,taskPlanning:1,calendarPlanning:1,taskRecurrence:1,calendarDaily:1,backgroundReminders:1,authProviders:['google.com','password'],bookStorage:1,bookReader:1,aiAssist:1,aiImage:1,aiEnabled:aiEnabled(env),bookmarkReader:1,mcp:1,mcpOAuth:1,bookmarkCapture:!!env.ARTICLE_CAPTURE&&!!env.ARTICLE_RATE_LIMITER,igdb:igdbConfigured(env),googleTasksConfigured:googleTasksConfigured(env),youtube:!!env.YOUTUBE_API_KEY,kado:kadoAvailable(env),inboxEmail:!!domainOf(env)&&!!env.FILES});
   // Desktop app updates (public: the app checks before anyone signs in). Files are uploaded by
   // the Desktop app workflow to R2 under desktop/<channel>/; builds are signed, and the app only
   // installs updates whose signature matches the key built into it.
@@ -75,6 +76,7 @@ export async function route(request, env, authenticate=(token)=>verifyUser(token
   if(url.pathname.startsWith('/youtube/'))return youtubeRoute(request,env,uid);
   if(url.pathname.startsWith('/bookmarks/'))return bookmarksRoute(request,env,uid,{readLimited});
   if(url.pathname.startsWith('/mcp/'))return mcpManage(request,env,uid,{readLimited});
+  if(url.pathname==='/inbox-email')return inboxEmailRoute(request,env,uid);
   if(url.pathname.startsWith('/oauth/requests/')){const r=await oauthConsent(request,env,uid,{readLimited});if(r)return r;}
   if(url.pathname==='/sync/v2')return syncV2(request,env,uid,{readLimited,validatePayload,NOTE_LIMIT});
   if(url.pathname==='/assets/reconcile')return syncV3(request,env,uid,{readLimited});
@@ -123,6 +125,8 @@ export async function route(request, env, authenticate=(token)=>verifyUser(token
   fail('Not found.',404);
 }
 export default {
+  // Email to Inbox (cloud/inbox-email.mjs). Failures refuse the message so the sender learns it was not saved.
+  async email(message,env){try{const r=await receiveEmail(message,env,{validatePayload,NOTE_LIMIT});console.log(JSON.stringify({event:'inbox_email',status:r.status}));}catch(error){console.error(JSON.stringify({event:'inbox_email_error',message:String(error)}));message.setReject('RemoNook could not save this message to Inbox. Try again later.');}},
   async scheduled(controller,env){await cleanupGoogleTasks(env);await cleanupBooks(env);await cleanupArticles(env);await cleanupOAuth(env).catch(()=>{});if(env.AI)await env.DB.prepare('DELETE FROM ai_requests WHERE created_at<?').bind(Date.now()-7*86400000).run();},
   async fetch(request,env,ctx){
     const project=env.FIREBASE_PROJECT_ID,allowed=(env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean);

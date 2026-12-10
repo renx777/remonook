@@ -2391,7 +2391,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             const current=docRef.current!,next=update(current);if(next!==current)commit(next);
           }}/></React.Suspense>
         ) : tab === "inbox" ? (
-          <React.Suspense fallback={<section className="secondary-page" role="status">Opening Inbox…</section>}><InboxView key={storageAccountKey()} doc={doc} disabled={disabled||failed.current} canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0} onUndo={redo=>{undo(redo);setEditing(null);}} onOpen={id=>navigateTo(id)} onCapture={()=>{
+          <React.Suspense fallback={<section className="secondary-page" role="status">Opening Inbox…</section>}><InboxView key={storageAccountKey()} user={cloudUser} doc={doc} disabled={disabled||failed.current} canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0} onUndo={redo=>{undo(redo);setEditing(null);}} onOpen={id=>navigateTo(id)} onCapture={()=>{
             if(disabled||failed.current)throw Error('Resolve the saving error before adding a capture.');
             const result=startInboxCapture(docRef.current!);commit(result.doc);setTab('notes');setScope(INBOX_ID);setSearch('');focus(result.id,0);
           }} onChange={update=>{
