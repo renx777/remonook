@@ -2,6 +2,18 @@
 
 ## Current state
 
+### Calendar Week view on staging — 10 December 2026
+
+Web staging runs `main` at `12dae17`. [PR #191](https://github.com/renx777/remonook/pull/191) adds Calendar's
+**Week** view (Day · Week · Month · Stats), the client-only gap from the competitive review. Nothing new is stored.
+
+[Staging run 48559653411](https://github.com/renx777/remonook/actions/runs/48559653411) is green:
+- the readiness gate found the build live on its first attempt;
+- **24/24 sync checks**, with **7,948/7,948 notes kept**;
+- the Calendar v3 check (including Week) and every other check passed.
+
+There is no server change, and production is untouched. This release-record commit changes documentation only.
+
 ### Native staging builds: Android 0.1.56, Windows/macOS 0.1.44, iPad 0.1.12 — 10 December 2026
 
 All built from `main` at `6783703` (the production release candidate, docs/RELEASE-CANDIDATE.md), with environment
