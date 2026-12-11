@@ -3230,3 +3230,11 @@ Free-tier build and usage quotas apply across the account. Staging does not mult
 - https://firebase.google.com/docs/projects/dev-workflows/overview-environments
 - https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/
 - https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments
+
+### 2026-12-11 — Dashboard Phase 1
+
+Web staging served branch `feature/dashboard-phase-one`, commit
+`2c74e8838f90f8211a15a09c9bd011fe219b68b6`, release `2026-11-14.1`
+from [run 48874458822](https://github.com/renx777/remonook/actions/runs/48874458822).
+Verified the source marker, default widget sizing at five viewport widths
+(320–1440 px), mobile order, tab creation and adding Quotes in a guest session.
