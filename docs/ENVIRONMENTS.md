@@ -3238,3 +3238,13 @@ Web staging served branch `feature/dashboard-phase-one`, commit
 from [run 48874458822](https://github.com/renx777/remonook/actions/runs/48874458822).
 Verified the source marker, default widget sizing at five viewport widths
 (320–1440 px), mobile order, tab creation and adding Quotes in a guest session.
+
+### 2026-12-11 — Dashboard Phase 2
+
+Web staging served branch `feature/dashboard-phase-two`, commit
+`071292d99186eeb162b8bdc71103b525b082ab86`, release `2026-11-14.1`
+from [run 48877764157](https://github.com/renx777/remonook/actions/runs/48877764157).
+Guest Chromium verified the source marker, layout at 320, 390, 1024 and
+1440 px, reminder and task ordering, rescheduling, the Workdays overview,
+two-way check-ins, Speak or paste dialog and captured media in the Inbox
+outline. The focused note title does not show its own attachment preview.
