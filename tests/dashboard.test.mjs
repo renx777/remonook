@@ -86,11 +86,18 @@ test('concurrent widget settings, different habit days and removals converge thr
 
 test('phone reordering stays independent, handles stale targets and preserves desktop layouts and settings',()=>{
  let doc=workspace();doc=saveDashboardLayout(doc,'lg',widgetLayout(visibleWidgets(dashboard(doc)),'lg'));
- const before=structuredClone(dashboard(doc)),from='default-clock',target='default-focus';
+ const before=structuredClone(dashboard(doc)),from='default-capture',target='default-agenda';
  doc=reorderMobileWidget(doc,from,target);
  const after=dashboard(doc);assert.equal(mobileWidgets(after)[0].id,target);assert.equal(mobileWidgets(after)[1].id,from);
  for(const [id,w] of Object.entries(before.widgets)){assert.deepEqual(after.widgets[id].layouts,w.layouts);assert.equal(after.widgets[id].order,w.order);}
  assert.deepEqual(dashboard(reorderMobileWidget(doc,from,'deleted-widget')),after);
- assert.equal(after.widgets[from].settings.timezone,before.widgets[from].settings.timezone);
+ assert.equal(after.widgets['default-clock'].settings.timezone,before.widgets['default-clock'].settings.timezone);
  const invalid=structuredClone(after);invalid.widgets[from].settings.mobileOrder=NaN;assert.throws(()=>validateDashboard(invalid),/phone widget order/);
+});
+
+test('phone prioritizes capture and agenda without changing desktop order',()=>{
+ const data=defaultDashboard();
+ assert.deepEqual(mobileWidgets(data).map(w=>w.kind),['capture','agenda','focus','habits','clock']);
+ assert.equal(visibleWidgets(data)[0].kind,'clock');
+ assert.equal(data.widgets['default-clock'].settings.seconds,false);
 });

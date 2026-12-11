@@ -44,6 +44,9 @@ test('dashboard widgets customize, save habits, survive timer suspension, captur
  try{
   await act(async()=>{app=await import('./.build/app.mjs');});await wait(()=>document.querySelector('.outline-scroll'));await openDashboard();
   assert.equal(document.querySelectorAll('.dash-widget').length,5);
+  assert.equal(document.querySelector('[role="tab"][aria-selected="true"]').textContent,'Today');
+  assert.ok(document.querySelector('[aria-label="Add dashboard tab"]'));
+  assert.equal(document.querySelector('.dash-clock-date'),null,'local date is already in the heading');
   await click([...document.querySelectorAll('.dash-agenda-tabs button')].find(b=>b.textContent.startsWith('Reminders')));
   assert.equal(document.querySelectorAll('.dash-reminder-row').length,3);
   assert.match(document.querySelector('.dash-agenda-tabs').textContent,/Reminders6/,'counts include reminders outside the compact preview');
@@ -85,7 +88,9 @@ test('dashboard widgets customize, save habits, survive timer suspension, captur
   await input('[aria-label="Quick capture note"]','A draft for later');
   await click([...document.querySelectorAll('.sidebar nav button')].find(button=>button.textContent.trim().startsWith('Notes')));await openDashboard();
   assert.equal(document.querySelector('[aria-label="Quick capture note"]').value,'A draft for later');
-  await click(textButton('.dash-page-actions button','Add widget'));await click('[aria-label="Add Study snapshot widget"]');
+  await click(textButton('.dash-page-actions button','Add widget'));
+  assert.equal(document.querySelectorAll('.dash-library-card .dash-preview[aria-hidden="true"]').length,9);
+  await click('[aria-label="Add Study snapshot widget"]');
   assert.equal(document.querySelectorAll('.dash-widget').length,6);assert.equal(document.querySelector('.dash-study-numbers strong').textContent,'1');
   await click('[aria-label="Options for World clock"]');await click(textButton('.dash-widget-menu button','Move later'));
   state=await stored();assert.equal(state.web.dashboard.widgets['default-clock'].order,1);

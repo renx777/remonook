@@ -87,3 +87,25 @@ RemoNook sign-in. The connected account label, list selector, task checkboxes,
 completed section, and task-entry form are kept compact. Settings → Connections
 manages account replacement and disconnect. Setup, credentials, security and
 staging acceptance are documented in [GOOGLE-TASKS.md](GOOGLE-TASKS.md).
+
+## Phase 1 — Dashboard presentation and usability
+
+1. Keep the heading lightweight. Count only open, non-mirrored note tasks due
+   on the local date. Hide the summary at zero. Retain the independent clock
+   widget for users with custom layouts. Local clocks omit the repeated date,
+   explicit time zones retain it, and new clocks default to minute precision.
+2. Surface tabs and Add tab in normal mode. Keep renaming, reordering and
+   removal in Edit. Preserve the existing eight-tab limit, tab keyboard
+   navigation, separate scroll positions and undo.
+3. Use theme surfaces, readable headings and secondary text. Place timer
+   actions alongside the countdown, stacking them in very narrow cards.
+   Preserve scrolling when saved cards are too small for their content.
+4. Prioritize Quick capture, Today, Focus timer, Habits and Clock on narrow
+   screens without writing defaults into the workspace. Explicit mobile order
+   wins. Desktop positions and saved widget settings are unchanged.
+5. Show miniature examples of all nine widgets in Add widget. Samples are
+   decorative and static, so opening the library does not request Google data,
+   open books or start extra clocks.
+6. Verify phone, tablet and desktop widths, add a tab and widget, check timer
+   visibility and run the dashboard model and app suites. Existing agenda
+   filters, capture destination, tracker storage and sync remain unchanged.

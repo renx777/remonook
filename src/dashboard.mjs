@@ -2,21 +2,21 @@ import {localDate,validEventDate} from './calendar-events.mjs';
 
 export const WIDGET_LIMIT=16;
 export const widgetCatalog=[
- {kind:'clock',title:'Clock',icon:'clock',description:'A little perspective on your day. Digital, analog, or split.',w:4,h:4},
- {kind:'focus',title:'Focus timer',icon:'timer',description:'Make space for deep work with focus sessions and restorative breaks.',w:4,h:5},
- {kind:'agenda',title:'Today',icon:'calendar',description:'Your note tasks and upcoming reminders, together at a glance.',w:4,h:7},
- {kind:'habits',title:'Habits',icon:'sprout',description:'Small steps, repeated. Track your habits through the week.',w:8,h:7},
- {kind:'capture',title:'Quick capture',icon:'pencil',description:'Catch a thought before it goes. Send it straight to your notes.',w:4,h:5},
- {kind:'googleTasks',title:'Google Tasks',icon:'check',description:'Your Google task lists, with room to plan and finish.',w:4,h:5},
- {kind:'reading',title:'Daily reading',icon:'notes',description:'A page or passage each day. Keep your place and your best ideas.',w:8,h:5},
- {kind:'quotes',title:'Quotes',icon:'quote',description:'Words worth keeping. Explore the classics and your own #quote notes.',w:8,h:6},
- {kind:'study',title:'Study snapshot',icon:'study',description:'See what is ready to review and keep your learning moving.',w:4,h:5},
+ {kind:'clock',title:'Clock',icon:'clock',description:'Local time or another time zone.',w:4,h:4},
+ {kind:'focus',title:'Focus timer',icon:'timer',description:'Timed sessions and breaks.',w:4,h:5},
+ {kind:'agenda',title:'Today',icon:'calendar',description:'Note tasks and upcoming reminders.',w:4,h:7},
+ {kind:'habits',title:'Habits',icon:'sprout',description:'Daily checks and weekly streaks.',w:8,h:7},
+ {kind:'capture',title:'Quick capture',icon:'pencil',description:'Save a new note from here.',w:4,h:5},
+ {kind:'googleTasks',title:'Google Tasks',icon:'check',description:'Work through a Google task list.',w:4,h:5},
+ {kind:'reading',title:'Daily reading',icon:'notes',description:'Resume a book or daily passage.',w:8,h:5},
+ {kind:'quotes',title:'Quotes',icon:'quote',description:'Library excerpts or your #quote notes.',w:8,h:6},
+ {kind:'study',title:'Study snapshot',icon:'study',description:'Due cards, MCQs and review history.',w:4,h:5},
 ];
 export const dashboardCols={lg:12,md:8,sm:4};
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
-const defaultSettings=kind=>kind==='clock'?{style:'digital',timezone:'local',hour12:false,seconds:true}:kind==='focus'?{focus:25,short:5,long:15}:kind==='quotes'?{source:'all'}:kind==='googleTasks'?{listId:''}:kind==='reading'?{bookHash:''}:{};
+const defaultSettings=kind=>kind==='clock'?{style:'digital',timezone:'local',hour12:false,seconds:false}:kind==='focus'?{focus:25,short:5,long:15}:kind==='quotes'?{source:'all'}:kind==='googleTasks'?{listId:''}:kind==='reading'?{bookHash:''}:{};
 export function defaultDashboard(){
  const widgets={};
  for(const [order,kind] of ['clock','focus','agenda','habits','capture'].entries()){
@@ -28,7 +28,15 @@ export function defaultDashboard(){
 export function dashboard(doc){return doc.web.dashboard||defaultDashboard();}
 export function visibleWidgets(value,tabId){return Object.values(value.widgets).filter(w=>!w.removed&&!value.tabs?.[w.tabId||'today']?.removed&&(tabId===undefined||(w.tabId||'today')===tabId)).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));}
 // Phone order is independent of desktop positions and evaluated against the latest document.
-export function mobileWidgets(value,tabId){return visibleWidgets(value,tabId).sort((a,b)=>(a.settings.mobileOrder??a.order)-(b.settings.mobileOrder??b.order)||a.id.localeCompare(b.id));}
+const phoneDefaults=['default-capture','default-agenda','default-focus','default-habits','default-clock'];
+export function mobileWidgets(value,tabId){
+ const widgets=visibleWidgets(value,tabId);
+ // Keep explicit ordering authoritative, even after adding another widget.
+ if(widgets.some(w=>w.settings.mobileOrder!==undefined))
+  return widgets.sort((a,b)=>(a.settings.mobileOrder??a.order)-(b.settings.mobileOrder??b.order));
+ const priority=w=>phoneDefaults.includes(w.id)?phoneDefaults.indexOf(w.id):phoneDefaults.length;
+ return widgets.sort((a,b)=>priority(a)-priority(b));
+}
 export function reorderMobileWidget(doc,id,target,tabId){return changeDashboard(doc,value=>{
  const ids=mobileWidgets(value,tabId).map(w=>w.id),from=ids.indexOf(id),to=ids.indexOf(target);if(from<0||to<0||from===to)return value;
  ids.splice(from,1);ids.splice(to,0,id);
