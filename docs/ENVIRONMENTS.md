@@ -3248,3 +3248,15 @@ Guest Chromium verified the source marker, layout at 320, 390, 1024 and
 1440 px, reminder and task ordering, rescheduling, the Workdays overview,
 two-way check-ins, Speak or paste dialog and captured media in the Inbox
 outline. The focused note title does not show its own attachment preview.
+
+### 2026-12-11 — Dashboard Phase 3
+
+Web staging served branch `feature/dashboard-phase-three`, commit
+`1d9776ad5dc672ccc9ceb2da51c2a3269e9e0bb3`, release `2026-11-14.1`
+from [run 48881795781](https://github.com/renx777/remonook/actions/runs/48881795781).
+Verified the source marker and all seven Phase 3 widgets on a guest
+Learning tab in Chromium. The tab survived reload, Continue reopened a
+captured note and clearing recent history preserved the pin. Widget bodies
+fit at 320, 390, 1024 and 1440 px in this fixture. The local suite passed
+119 focused tests. A simulated YouTube player resumed at 1:25 and cleared
+its checkpoint on completion. Production and native releases are unchanged.
