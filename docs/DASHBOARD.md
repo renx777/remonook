@@ -109,3 +109,50 @@ staging acceptance are documented in [GOOGLE-TASKS.md](GOOGLE-TASKS.md).
 6. Verify phone, tablet and desktop widths, add a tab and widget, check timer
    visibility and run the dashboard model and app suites. Existing agenda
    filters, capture destination, tracker storage and sync remain unchanged.
+
+## Phase 2 — Daily planning
+
+### Plan and storage decisions
+
+1. **Today** opens on Plan. Use the Tasks catalog to resolve mirrors, ignore
+   progress checkboxes, group overdue work, and show scheduled tasks alongside
+   incomplete Calendar occurrences in local time. Include a current-time line,
+   untimed items, and a collapsible preview of tomorrow. The Tasks tab retains
+   the backlog and a clock action to schedule for today. Preserve an existing
+   block length or use 30 minutes. The Reminders tab retains Calendar's upcoming
+   list. Google Tasks remains a separate optional widget.
+2. **Quick capture** defaults to Inbox. A note or task can go to Notes or a
+   chosen parent via Inbox's existing filing operation. Task text supports the
+   Tasks parser, including dates, times, priority and tags. Reminder mode uses
+   an explicit local date and optional time. Ctrl/Cmd+Enter submits. Speak
+   opens the existing Speak or paste review flow. Dictation needs sign-in.
+   Text drafts are device-local. Selected files and routing choices are
+   temporary. Media uploads use the existing note attachment pipeline after
+   saving the text. If an upload fails, the text remains saved.
+3. **Focus** lets users choose an open task before starting. The running timer
+   retains the task ID through pause and resume. Completed cycles record that
+   ID and duration, without completing the task. The selector shows today's
+   minutes for the chosen task. Existing automatic breaks and session IDs stay
+   intact. A missing task does not invalidate past sessions.
+4. **Habits and trackers** use shared controls in both directions. Calendar Day
+   can toggle Dashboard habits, including earlier dates. Dashboard uses the
+   Calendar tracker editor and check-in controls for today's choice, number,
+   duration and yes/no entries. Existing habits and tracker histories keep
+   their own IDs and storage. Same-named records are never auto-merged.
+5. **Workdays** is opt-in via Add widget. Enable tracking if needed, then open
+   the yearly heatmap from the monthly split. The figures use Calendar's
+   scheduled days, half days, leave rules and future plans. Planned days and
+   pending confirmations are labelled separately. Store the snapshot as an
+   agenda variant so older clients can render a standard agenda.
+
+### Verification
+
+- Capture a task for 14:00 and a reminder for 12:30. Verify ordering, move
+  the task to 15:30 from Tasks and compare with Calendar. Check that completing
+  an occurrence does not erase the series.
+- Link a focus session to a task and check the recorded cycle after expiry.
+  Check draft restoration, deleted destinations and attachment limits.
+- Check a habit in Dashboard and verify it in Calendar Day. Log a Calendar
+  tracker in Dashboard, then confirm the same value in Calendar.
+- Add Workdays, open the overview heatmap and check responsive layouts on
+  phone, tablet and desktop. No automatic layout migration is required.

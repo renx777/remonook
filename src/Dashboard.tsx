@@ -12,19 +12,22 @@ import {Icon} from './icons';
 import {LibraryDialog} from './StudyFolders';
 import type {Node as NoteNode,Workspace} from './data';
 import {accountLocalKey} from './data';
-import {localDate,calendarEvents,upcomingEvents,reminderWhen} from './calendar-events.mjs';
+import {Capture,DailyPlan,SharedTrackers,WorkdaysSnapshot} from './DashboardDay';
+import {dashboardDay} from './dashboard-day.mjs';
+import type {User} from 'firebase/auth';
+import {localDate} from './calendar-events.mjs';
 import {createStudyContext,dueCards} from './study.mjs';
 import {ALL_MCQS} from './mcq.mjs';
 import {dashboard as readDashboard,dashboardTabs,saveDashboardTab,moveDashboardTab,visibleWidgets,mobileWidgets as phoneWidgets,reorderMobileWidget,widgetCatalog,WIDGET_LIMIT,dashboardCols,widgetLayout,packWidgets,changeDashboard,updateWidget,addWidget,saveDashboardLayout,shiftDay,habitStreak,toggleHabit,addHabit,timerDuration,timerRemaining,finishTimer} from './dashboard.mjs';
 import './dashboard.css';
 
 type Box={x:number;y:number;w:number;h:number};
-type Timer={mode:string;running:boolean;endsAt:number;remaining:number;duration:number;cycle:string};
+type Timer={mode:string;running:boolean;endsAt:number;remaining:number;duration:number;cycle:string;taskId?:string};
 type Widget={tabId?:string;id:string;kind:string;title:string;order:number;removed:boolean;settings:Record<string,any>;layouts?:Record<string,Box>;timer?:Timer};
 type Habit={id:string;title:string;order:number;archived:boolean};
-type DashboardData={version:number;widgets:Record<string,Widget>;habits:Record<string,Habit>;checks:Record<string,boolean>;focusSessions:Record<string,{id:string;endedAt:number;minutes:number}>};
+type DashboardData={version:number;widgets:Record<string,Widget>;habits:Record<string,Habit>;checks:Record<string,boolean>;focusSessions:Record<string,{id:string;endedAt:number;minutes:number;taskId?:string}>};
 type Change=(update:(doc:Workspace)=>Workspace)=>void;
-type Props={doc:Workspace;disabled:boolean;onChange:Change;onCapture:(text:string)=>string;onNote:(id:string)=>void;onStudy:()=>void;onCalendar:(date:string)=>void;onTask:(id:string)=>void;onRead?:(hash:string)=>void;onLibrary?:()=>void};
+type Props={doc:Workspace;disabled:boolean;onChange:Change;user:Pick<User,'getIdToken'>|null;weekStart:0|1;onAttach:(id:string,files:File[])=>void;onNote:(id:string)=>void;onStudy:()=>void;onCalendar:(date:string)=>void;onTask:(id:string)=>void;onRead?:(hash:string)=>void;onLibrary?:()=>void};
 const catalog=(kind:string)=>widgetCatalog.find(item=>item.kind===kind)!;
 const clockStyles=[['digital','Digital'],['analog','Analog'],['split','Split']];
 const pad=(n:number)=>String(n).padStart(2,'0');
@@ -63,25 +66,34 @@ function ClockWidget({widget}:{widget:Widget}){
  </div>;
 }
 
-function FocusWidget({widget,disabled,sessions,onUpdate,onFinish}:{widget:Widget;disabled:boolean;sessions:DashboardData['focusSessions'];onUpdate:(timer:Timer)=>void;onFinish:()=>void}){
+function FocusWidget({widget,disabled,sessions,onUpdate,onFinish,tasks,onSelect}:{tasks:ReturnType<typeof dashboardDay>['rows'];onSelect:(id:string)=>void;widget:Widget;disabled:boolean;sessions:DashboardData['focusSessions'];onUpdate:(timer:Timer)=>void;onFinish:()=>void}){
  const now=useNow(widget.timer?.running?1000:60000);
  const mode=widget.timer?.mode||'focus',remaining=timerRemaining(widget,now),running=!!widget.timer?.running,duration=widget.timer?.duration||timerDuration(widget,mode),complete=remaining===0;
  const finish=useRef(onFinish);finish.current=onFinish;
  useEffect(()=>{if(!disabled&&running&&remaining===0)finish.current();},[running,remaining,disabled]);
  const changeMode=(next:string)=>{const duration=timerDuration(widget,next);onUpdate({mode:next,running:false,endsAt:0,remaining:duration,duration,cycle:crypto.randomUUID()});};
+ const locked=running||remaining<duration&&!complete;
+ const taskId=(locked?widget.timer?.taskId:widget.settings.taskId)||'';
+ const choices=useMemo(()=>tasks.map(t=><option value={t.id} key={t.id}>{t.title}</option>),[tasks]);
+ const linked=useMemo(()=>tasks.find(t=>t.id===taskId),[tasks,taskId]);
  const toggle=()=>{
   if(running){onUpdate({...widget.timer!,running:false,remaining,endsAt:0});return;}
   const seconds=remaining||timerDuration(widget,mode);
-  onUpdate({mode,running:true,endsAt:now+seconds*1000,remaining:seconds,duration:widget.timer?.duration||seconds,cycle:complete||!widget.timer?crypto.randomUUID():widget.timer.cycle});
+  onUpdate({...(mode==='focus'&&taskId&&(locked||linked)?{taskId}:{}),mode,running:true,endsAt:Date.now()+seconds*1000,remaining:seconds,duration:widget.timer?.duration||seconds,cycle:complete||!widget.timer?crypto.randomUUID():widget.timer.cycle});
  };
- const today=localDate(new Date(now)),count=useMemo(()=>Object.values(sessions).filter(session=>localDate(new Date(session.endedAt))===today).length,[sessions,today]);
+ const today=localDate(new Date(now)),todaySessions=useMemo(()=>Object.values(sessions).filter(session=>localDate(new Date(session.endedAt))===today),[sessions,today]),count=todaySessions.length;
  return <div className="dash-focus">
   <div className="dash-segments" aria-label="Focus timer mode">{[['focus','Focus'],['short','Short break'],['long','Long break']].map(([id,label])=><button key={id} aria-pressed={mode===id} disabled={disabled} onClick={()=>changeMode(id)}>{label}</button>)}</div>
   <div className={`dash-timer-ring ${running?'is-running':''}`} style={{'--timer-progress':`${Math.min(100,(1-remaining/duration)*100)}%`} as CSSProperties}>
    <span className="dash-timer-value" role="timer" aria-label={`${mode==='focus'?'Focus':'Break'} time remaining`}>{formatTime(remaining)}</span>
   </div>
   <div className="dash-timer-controls"><button className="dash-primary" disabled={disabled} onClick={toggle}><Icon name={running?'pause':'play'} size={15}/>{running?'Pause':complete?'Start again':'Start'}</button><button className="dash-quiet dash-timer-reset" disabled={disabled} aria-label="Reset focus timer" onClick={()=>changeMode(mode)}><Icon name="refresh" size={16}/></button></div>
-  <p className="dash-focus-foot" aria-live="polite">{complete?'Session complete. Choose a break or start again.':`${count} focus ${count===1?'session':'sessions'} today`}</p>
+  {mode==='focus'&&<select aria-label="Focus task" className="dash-focus-task" disabled={disabled||locked} value={taskId} onChange={e=>onSelect(e.target.value)}>
+   <option value="">No linked task</option>
+   {taskId&&!linked&&<option value={taskId}>Task completed or removed</option>}
+   {choices}
+  </select>}
+  <p className="dash-focus-foot"  aria-live="polite">{complete?'Session complete. Choose a break or start again.':`${count} focus ${count===1?'session':'sessions'} today`}{linked&&' · '+todaySessions.filter(s=>s.taskId===taskId).reduce((m,s)=>m+s.minutes,0)+' min on task'}</p>
  </div>;
 }
 
@@ -107,27 +119,6 @@ function HabitsWidget({value,today,disabled,onChange,expanded=false,mobile=false
   <form className="dash-habit-add" onSubmit={event=>{event.preventDefault();if(!name.trim()||disabled)return;onChange(doc=>addHabit(doc,name));setName('');}}><Icon name="plus" size={15}/><input aria-label="New habit" maxLength={80} disabled={disabled||habits.length>=32} placeholder="Add a small habit…" value={name} onChange={e=>setName(e.target.value)}/><button className="dash-text-button" disabled={disabled||!name.trim()||habits.length>=32}>Add</button></form>
   {Object.values(value.habits).some(h=>h.archived)&&<details className="dash-archived-habits"><summary>Archived habits ({Object.values(value.habits).filter(h=>h.archived).length})</summary>{Object.values(value.habits).filter(h=>h.archived).map(h=><div key={h.id}><span>{h.title}</span><button className="dash-text-button" disabled={disabled||habits.length>=32} onClick={()=>onChange(doc=>changeDashboard(doc,(d:DashboardData)=>({...d,habits:{...d.habits,[h.id]:{...d.habits[h.id],archived:false}}})))}>Restore</button></div>)}</details>}
   {editing&&<LibraryDialog title="Edit habit" onClose={()=>setEditing(null)}><form className="dash-settings-form" onSubmit={event=>{event.preventDefault();if(disabled||!rename.trim())return;onChange(doc=>changeDashboard(doc,(d:DashboardData)=>({...d,habits:{...d.habits,[editing]:{...d.habits[editing],title:rename.trim()}}})));setEditing(null);}}><label>Habit name<input autoFocus maxLength={80} value={rename} onChange={e=>setRename(e.target.value)}/></label><footer><button type="button" className="dash-archive-action" disabled={disabled} onClick={()=>{archive(editing);setEditing(null);}}>Archive habit</button><button type="button" onClick={()=>setEditing(null)}>Cancel</button><button className="dash-primary" disabled={disabled||!rename.trim()}>Save habit</button></footer></form></LibraryDialog>}
- </div>;
-}
-
-function CaptureWidget({widget,disabled,onCapture,onNote}:{widget:Widget;disabled:boolean;onCapture:Props['onCapture'];onNote:Props['onNote']}){
- const key=accountLocalKey('dashboard-draft-'+widget.id),[text,setText]=useState(()=>{try{return window.localStorage.getItem(key)||'';}catch{return '';}}),[last,setLast]=useState('');
- useEffect(()=>{const timer=setTimeout(()=>{try{if(text)window.localStorage.setItem(key,text);else window.localStorage.removeItem(key);}catch{}},200);return()=>clearTimeout(timer);},[text,key]);
- const draft=useRef(text);draft.current=text;
- useEffect(()=>()=>{try{if(draft.current)window.localStorage.setItem(key,draft.current);else window.localStorage.removeItem(key);}catch{}},[key]);
- return <form className="dash-capture" onSubmit={event=>{event.preventDefault();if(disabled||!text.trim())return;const id=onCapture(text.trim());setLast(id);setText('');try{window.localStorage.removeItem(key);}catch{}}}>
-  <textarea data-capture-id={widget.id} aria-label="Quick capture note" disabled={disabled} maxLength={6000} placeholder="Write a note…" value={text} onChange={e=>{setText(e.target.value);setLast('');}}/>
-  <div className="dash-capture-footer"><span aria-live="polite">{last?<button type="button" className="dash-text-button" onClick={()=>onNote(last)}><Icon name="check" size={13}/>Added to Notes <Icon name="forward" size={12}/></button>:'Saves to Notes'}</span><button className="dash-capture-submit" aria-label="Add capture to notes" title="Add to notes" disabled={disabled||!text.trim()}><Icon name="forward" size={17}/></button></div>
- </form>;
-}
-
-function AgendaWidget({doc,today,disabled,onNote,onTask,onCalendar}:{doc:Workspace;today:string;disabled:boolean;onNote:Props['onNote'];onTask:Props['onTask'];onCalendar:Props['onCalendar']}){
- const [section,setSection]=useState('tasks'),[expanded,setExpanded]=useState(false);
- const tasks=doc.tables.bullets.filter(node=>node.taskState==='TODO'&&!node.mirrorSourceId).sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999')||a.position-b.position);
- const events=upcomingEvents(calendarEvents(doc),today);
- return <div className="dash-agenda"><div className="dash-agenda-tabs">{[['tasks','Tasks',tasks.length],['reminders','Reminders',events.length]].map(([id,label,count])=><button key={id} className={section===id?'is-active':''} aria-pressed={section===id} onClick={()=>{setSection(String(id));setExpanded(false);}}>{label}<span>{count}</span></button>)}</div>
-  <div className="dash-agenda-items">{section==='tasks'?tasks.length?tasks.slice(0,expanded?tasks.length:3).map(task=><div className="dash-agenda-row" key={task.id}><button className="dash-task-check" aria-label={`Complete dashboard task ${task.text}`} disabled={disabled} onClick={()=>onTask(task.id)}><Icon name="check" size={12}/></button><button className="dash-agenda-link" onClick={()=>onNote(task.id)}><strong>{task.text||'Untitled task'}</strong>{task.dueDate&&<small className={task.dueDate<today?'is-overdue':''}>{task.dueDate<today?'Overdue · ':''}{task.dueDate===today?'Today':new Date(task.dueDate+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'})}</small>}</button></div>):<div className="dash-widget-empty"><Icon name="sunrise" size={29}/><strong>No open tasks</strong><p>Tasks from your notes will appear here.</p></div>:events.length?events.slice(0,expanded?events.length:3).map(event=><button className="dash-reminder-row" key={event.key} onClick={()=>onCalendar(event.occurrenceDate)}><span className="dash-reminder-date">{new Date(event.occurrenceDate+'T12:00:00').toLocaleDateString(undefined,{month:'short'})}<strong>{Number(event.occurrenceDate.slice(-2))}</strong></span><span><strong>{event.title}</strong><small>{reminderWhen(event)}</small></span><Icon name="forward" size={13}/></button>):<div className="dash-widget-empty"><Icon name="calendar" size={27}/><strong>No upcoming reminders</strong><p>Schedule one in Calendar.</p></div>}</div>
-  {((section==='tasks'&&tasks.length>3)||(section==='reminders'&&events.length>3))&&<button className="dash-expand" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?'Show less':'Show more'}</button>}<button className="dash-widget-footer-link" onClick={()=>section==='tasks'?onNote(''):onCalendar(today)}>{section==='tasks'?'Open notes':'Open calendar'}<Icon name="forward" size={13}/></button>
  </div>;
 }
 
@@ -162,15 +153,18 @@ function WidgetPreview({kind}:{kind:Widget['kind']}){
    case 'reading': return <><i/><span className="dash-sample-lines"/></>;
    case 'capture': return <><span className="dash-sample-lines"/><Icon name="forward" size={16}/></>;
    case 'googleTasks': return <><Icon name="check" size={16}/><span className="dash-sample-lines"/></>;
+   case 'workdays': return <><Icon name="calendar" size={17}/> Office · Home</>;
    case 'agenda': return <><small>10:30</small><span className="dash-sample-lines"/></>;
   }
  };
  return <span className="dash-preview" aria-hidden="true">{preview()}</span>;
 }
 
-export function Dashboard({doc,disabled,onChange,onCapture,onNote,onStudy,onCalendar,onTask,onRead=()=>{},onLibrary=()=>{}}:Props){
+export function Dashboard({doc,disabled,onChange,user,onAttach,weekStart,onNote,onStudy,onCalendar,onTask,onRead=()=>{},onLibrary=()=>{}}:Props){
  const value=readDashboard(doc) as DashboardData,tabs=dashboardTabs(value),[selectedTab,setSelectedTab]=useState(()=>{try{return localStorage.getItem(accountLocalKey('dashboard-tab'))||'today';}catch{return 'today';}}),activeTab=tabs.some(t=>t.id===selectedTab)?selectedTab:tabs[0]?.id||'today',widgets=visibleWidgets(value,activeTab) as Widget[],now=useNow(),today=localDate(new Date(now));
- const dueToday=useMemo(()=>doc.tables.bullets.filter(n=>n.taskState==='TODO'&&!n.mirrorSourceId&&n.dueDate===today).length,[doc.tables.bullets,today]);
+ const day=useMemo(()=>dashboardDay(doc,today),[doc,today]);
+ const dueToday=day.due;
+ const core={doc,today,disabled,onCalendar,onChange};
  const pageScroll=useRememberedScroll('dashboard:'+activeTab);
  const [tabEditor,setTabEditor]=useState<string|null>(null),[tabTitle,setTabTitle]=useState(''),[removedTab,setRemovedTab]=useState<string|null>(null);
  const selectTab=(id:string)=>{setSelectedTab(id);setEditing(false);setMenu(null);try{localStorage.setItem(accountLocalKey('dashboard-tab'),id);}catch{}};
@@ -210,10 +204,10 @@ export function Dashboard({doc,disabled,onChange,onCapture,onNote,onStudy,onCale
       </div></header>
       <div className="dash-widget-body">
        {widget.kind==='clock'&&<ClockWidget widget={widget}/>}
-       {widget.kind==='focus'&&<FocusWidget widget={widget} disabled={disabled} sessions={value.focusSessions} onUpdate={timer=>change(doc=>updateWidget(doc,widget.id,{timer}))} onFinish={()=>change(doc=>endTimer(doc,widget.id))}/>}
-       {widget.kind==='habits'&&<HabitsWidget widgetId={widget.id} mobile={mobile} expanded={!mobile||!!widget.settings.mobileExpanded} value={value} today={today} disabled={disabled} onChange={change}/>}
-       {widget.kind==='capture'&&<CaptureWidget widget={widget} disabled={disabled} onCapture={onCapture} onNote={onNote}/>}
-       {widget.kind==='agenda'&&<AgendaWidget doc={doc} today={today} disabled={disabled} onNote={onNote} onTask={onTask} onCalendar={onCalendar}/>}
+       {widget.kind==='focus'&&<FocusWidget tasks={day.rows} onSelect={taskId=>change(d=>updateWidget(d,widget.id,{settings:{...readDashboard(d).widgets[widget.id].settings,taskId}}))} widget={widget} disabled={disabled} sessions={value.focusSessions} onUpdate={timer=>change(doc=>updateWidget(doc,widget.id,{timer}))} onFinish={()=>change(doc=>endTimer(doc,widget.id))}/>}
+       {widget.kind==='habits'&&<><SharedTrackers {...core} weekStart={weekStart}/><HabitsWidget widgetId={widget.id} mobile={mobile} expanded={!mobile||!!widget.settings.mobileExpanded} value={value} today={today} disabled={disabled} onChange={change}/></>}
+       {widget.kind==='capture'&&<Capture {...core} id={widget.id} user={user} onAttach={onAttach} onNote={onNote}/>}
+       {widget.kind==='agenda'&& (widget.settings.workdays?<WorkdaysSnapshot {...core}/>:<DailyPlan {...core} now={now} day={day} onNote={onNote} onTask={onTask}/>)}
        {widget.kind==='googleTasks'&&<GoogleTasksWidget disabled={disabled} listId={widget.settings.listId||''} onList={listId=>change(doc=>{const current=readDashboard(doc).widgets[widget.id];return updateWidget(doc,widget.id,{settings:{...current.settings,listId}});})}/>}
        {widget.kind==='reading'&&<ReadingWidget doc={doc} hash={widget.settings.bookHash||''} today={today} disabled={disabled} onRead={onRead} onLibrary={onLibrary} onSelect={bookHash=>change(doc=>{const w=readDashboard(doc).widgets[widget.id];return updateWidget(doc,widget.id,{settings:{...w.settings,bookHash}});})}/>}
        {widget.kind==='quotes'&&<QuotesWidget nodes={doc.tables.bullets as NoteNode[]} source={widget.settings.source} onNote={onNote}/>}

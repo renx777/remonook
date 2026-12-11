@@ -67,12 +67,13 @@ test('dashboard widgets customize, save habits, survive timer suspension, captur
   await act(async()=>document.querySelector('.dash-settings-form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
   assert.ok(document.querySelector('.dash-clock-split'));
   let state=await stored();assert.equal(state.web.dashboard.widgets['default-clock'].title,'World clock');
+  await choose('[aria-label="Focus task"]','task');
   await click(textButton('.dash-timer-controls button','Start'));
   state=await stored();const deadline=state.web.dashboard.widgets['default-focus'].timer.endsAt;
   await act(async()=>{Date.now=()=>deadline+1000;window.dispatchEvent(new window.Event('focus'));});
   // The finished session is recorded and the break starts on its own, with the break screen up.
   await wait(()=>document.querySelector('.break-overlay .break-time'));
-  state=await stored();assert.equal(Object.keys(state.web.dashboard.focusSessions).length,1);
+  state=await stored();assert.equal(Object.keys(state.web.dashboard.focusSessions).length,1);assert.equal(Object.values(state.web.dashboard.focusSessions)[0].taskId,'task');
   assert.equal(state.web.dashboard.widgets['default-focus'].timer.mode,'short');assert.match(document.querySelector('.break-overlay').textContent,/Today so far.*1Focus sessions/);
   // When the break is over the screen goes and the timer is ready for the next session.
   const breakEnds=state.web.dashboard.widgets['default-focus'].timer.endsAt;
@@ -89,7 +90,7 @@ test('dashboard widgets customize, save habits, survive timer suspension, captur
   await click([...document.querySelectorAll('.sidebar nav button')].find(button=>button.textContent.trim().startsWith('Notes')));await openDashboard();
   assert.equal(document.querySelector('[aria-label="Quick capture note"]').value,'A draft for later');
   await click(textButton('.dash-page-actions button','Add widget'));
-  assert.equal(document.querySelectorAll('.dash-library-card .dash-preview[aria-hidden="true"]').length,9);
+  assert.equal(document.querySelectorAll('.dash-library-card .dash-preview[aria-hidden="true"]').length,10);
   await click('[aria-label="Add Study snapshot widget"]');
   assert.equal(document.querySelectorAll('.dash-widget').length,6);assert.equal(document.querySelector('.dash-study-numbers strong').textContent,'1');
   await click('[aria-label="Options for World clock"]');await click(textButton('.dash-widget-menu button','Move later'));

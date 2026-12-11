@@ -466,3 +466,62 @@
  .dashboard .dash-widget-header { padding-inline:12px 6px }
  .dashboard .dashboard-tabs-bar>.dash-quiet { padding-inline:4px }
 }
+
+/* Daily planning */
+.dashboard .dash-agenda-tabs { gap:12px; flex-wrap:wrap }
+.dashboard .dash-agenda-tabs button { min-height:32px; gap:4px }
+.dash-agenda-items summary,.dash-agenda-items>small,.dash-agenda-items>p { display:block; font-size:13px; color:var(--muted); margin:10px 0 }
+.dash-agenda-items summary { display:list-item; cursor:pointer; color:var(--deadline-ink) }
+.dashboard .dash-agenda-link strong { overflow-wrap:anywhere }
+.dashboard .dash-task-check:hover { color:var(--accent) }
+.dash-now { display:flex; align-items:center; gap:8px; font-size:12px; margin-block:6px; color:var(--accent) }
+.dash-now::after { content:""; flex:1; height:1px; background:currentColor; opacity:.5 }
+.dashboard .dash-capture { gap:5px; height:auto }
+.dashboard .dash-capture textarea { flex:none; min-height:56px; height:64px; line-height:1.4; padding:7px 10px }
+.dash-capture-modes,.dash-when { display:flex; gap:3px; flex-wrap:wrap }
+.dashboard .dash-capture-modes button,.dashboard .dash-capture-footer button:not(.dash-capture-submit),.dash-attach,.dashboard .dash-dest button {
+ border:0; background:none; font-size:13px; color:var(--muted); padding:5px; border-radius:6px; min-height:30px; text-align:left
+}
+.dashboard .dash-capture-modes button { text-transform:capitalize }
+.dashboard .dash-capture-modes button:last-child { margin-left:auto }
+.dashboard .dash-capture-modes button[aria-pressed=true],.dashboard .dash-capture button:hover,.dash-attach:hover,.dash-attach:focus-within { background:var(--soft); color:var(--text) }
+.dashboard .dash-capture-footer { padding:0 }
+.dashboard .dash-capture-footer button:first-child { max-width:52%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.dash-attach { display:inline-flex; align-items:center; position:relative; overflow:hidden; cursor:pointer }
+.dash-attach input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer }
+.dash-capture small,.dash-workdays small { color:var(--muted); font-size:12px }
+.dash-dest { display:grid; max-height:145px; overflow:auto; overflow-wrap:anywhere }
+.dashboard .dash-when input,.dashboard .dash-dest input,.dashboard .dash-focus-task {
+ min-width:0; max-width:100%; font:inherit; font-size:13px; background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:5px; color:var(--text)
+}
+.dashboard .dash-when input { flex:1 }
+.dashboard .dash-focus-task { grid-column:1/-1; order:3; width:100%; padding:4px }
+.dashboard .dash-widget-habits .dash-habits { height:auto }
+.dashboard .calendar-checkins { padding:0; margin:0 0 6px }
+.dashboard .checkin-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.dashboard .checkin-chip.is-open { flex-basis:100% }
+.dashboard .checkin-chip .checkin-options { position:static; width:auto; max-width:100%; box-sizing:border-box }
+.dashboard .checkin-chip>button { overflow-wrap:anywhere }
+.dash-workdays { display:grid; gap:10px; font-size:14px }
+.dash-work-counts { display:flex; justify-content:space-between; gap:5px; flex-wrap:wrap }
+.dash-work-counts span { display:grid; color:var(--muted); text-transform:capitalize; font-size:13px }
+.dash-work-counts b { color:var(--text); font-size:21px; font-weight:550 }
+@media(max-width:650px) {
+ .dashboard .dash-capture-modes button,.dashboard .dash-capture-footer button:not(.dash-capture-submit),.dash-attach { min-height:40px }
+}
+.dashboard .dash-habit-add { margin-top:2px; padding-top:2px }
+.dashboard .dash-habit-row { padding-block:5px }
+.dashboard .dash-habit-summary { padding-bottom:3px }
+.dashboard .dash-habit-table-head { padding-bottom:4px }
+.dashboard .dash-agenda-items details:not(:first-child) summary { color:var(--muted) }
+.dashboard .dash-time,.dashboard .dash-when button { padding:6px; color:var(--accent); background:none; border:none; font-size:13px }
+.dashboard .dash-when { align-items:center }
+.react-grid-item .dash-widget-focus .dash-widget-body { container-type:size }
+@container (max-height:140px) {
+ .dashboard .dash-focus { gap:3px }
+ .dashboard .dash-focus>.dash-segments { padding:0; border:none }
+ .dashboard .dash-focus .dash-segments button { min-height:26px; padding:2px }
+ .dashboard .dash-focus-task { padding:2px }
+ .dashboard .dash-focus .dash-timer-value { font-size:23px }
+ .dashboard .dash-timer-ring::after { margin-top:1px }
+}

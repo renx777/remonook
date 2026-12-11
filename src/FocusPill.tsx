@@ -44,7 +44,8 @@ export function FocusPill({ doc, disabled, onChange, onOpen }: { doc: Workspace;
     </button>
     {open && <div className="focus-pill-pop" role="dialog" aria-label="Focus timer">
       <div className="focus-pill-kind">{mode === 'focus' ? 'Focus' : mode === 'short' ? 'Short break' : 'Long break'}{running ? '' : ' · paused'}</div>
-      <div className="focus-pill-big" role="timer">{fmt(remaining)}</div>
+      {timer.taskId&&<div className="focus-pill-kind" style={{overflowWrap:'anywhere'}}>{doc.tables.bullets.find(n=>n.id===timer.taskId)?.text||'Linked task unavailable'}</div>}
+      <div className="focus-pill-big"  role="timer">{fmt(remaining)}</div>
       <div className="focus-pill-bar" role="img" aria-label={`${Math.round(done * 100)} percent done`}><span style={{ width: `${done * 100}%` }} /></div>
       <div className="focus-pill-actions">
         <button className="primary" disabled={disabled} onClick={pause}><Icon name={running ? 'pause' : 'play'} size={14} />{running ? 'Pause' : 'Resume'}</button>

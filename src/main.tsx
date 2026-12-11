@@ -2440,10 +2440,9 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             </>;}}
           /></React.Suspense>
         ) : tab === "dashboard" ? (
-          <Dashboard doc={doc} disabled={disabled} onRead={openReader} onLibrary={()=>{setTab('bookshelf');setEditing(null);}} onChange={update=>commit(update(docRef.current!),undefined,false)} onCapture={text=>{
-            if(disabled||failed.current)throw Error('Resolve the saving error before adding a note.');
-            const result=startInboxCapture(docRef.current!,crypto.randomUUID(),text);commit(result.doc);return result.id;
-          }} onNote={id=>navigateTo(id||null)} onStudy={()=>{setTab('study');setEditing(null);}} onCalendar={date=>{setTab('calendar');setCalendarDate(date);setEditing(null);}} onTask={id=>mutate(ns=>ns.map(node=>node.id===id?{...node,taskState:'DONE'}:node))}/>
+          <Dashboard doc={doc} user={cloudUser} weekStart={calendarWeekStart} disabled={disabled||failed.current} onRead={openReader} onLibrary={()=>{setTab('bookshelf');setEditing(null);}}
+            onChange={update=>{if(failed.current)throw Error('Saving needs attention.');const current=docRef.current!,next=update(current);commit(next,undefined,next.tables!==current.tables||next.web.calendarEvents!==current.web.calendarEvents);}}
+            onAttach={attachImages} onNote={id=>navigateTo(id||null)} onStudy={()=>{setTab('study');setEditing(null);}} onCalendar={date=>{setCalendarMode('day');setTab('calendar');setCalendarDate(date);setEditing(null);}} onTask={id=>mutate(ns=>ns.map(node=>node.id===id?{...node,taskState:'DONE'}:node))}/>
         ) : tab === "bookmarks" ? (
           <React.Suspense fallback={<p role="status">Loading bookmarks…</p>}><Bookmarks onSaveSocialNote={async(bookmarkId,text,id)=>{
             const owner=storageAccountKey();if(failed.current)throw Error('Saving needs attention. Your draft is kept.');
