@@ -1,7 +1,15 @@
 import {localDate,validEventDate} from './calendar-events.mjs';
 
 export const WIDGET_LIMIT=16;
+export const knowledgeWidgets=[
+ {kind:'continue',title:'Continue',icon:'play',description:'Recent work on this device.',w:4,h:7},
+ {kind:'pins',title:'Pinboard',icon:'pin',description:'Pinned notes and live checklists.',w:4,h:7},
+ {kind:'shortcuts',title:'Quick access',icon:'star',description:'Starred notes, pages and saved searches.',w:4,h:7},
+ {kind:'rediscover',title:'Rediscover',icon:'refresh',description:'Older notes and reading highlights.',w:4,h:7},
+ {kind:'anniversary',title:'On this day',icon:'calendar',description:'Memories from this date in earlier years.',w:4,h:7},
+];
 export const widgetCatalog=[
+ ...knowledgeWidgets,
  {kind:'clock',title:'Clock',icon:'clock',description:'Local time or another time zone.',w:4,h:4},
  {kind:'focus',title:'Focus timer',icon:'timer',description:'Timed sessions and breaks.',w:4,h:5},
  {kind:'agenda',title:'Today',icon:'calendar',description:'Note tasks and upcoming reminders.',w:4,h:7},
@@ -11,7 +19,7 @@ export const widgetCatalog=[
  {kind:'workdays',title:'Workdays',icon:'calendar',description:'Monthly attendance, plans and heatmap.',w:4,h:7},
  {kind:'reading',title:'Daily reading',icon:'notes',description:'Resume a book or daily passage.',w:8,h:5},
  {kind:'quotes',title:'Quotes',icon:'quote',description:'Library excerpts or your #quote notes.',w:8,h:6},
- {kind:'study',title:'Study snapshot',icon:'study',description:'Due cards, MCQs and review history.',w:4,h:5},
+ {kind:'study',title:'Study snapshot',icon:'study',description:'Due cards, MCQs and review history.',w:4,h:6},
 ];
 export const dashboardCols={lg:12,md:8,sm:4};
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -58,8 +66,8 @@ export function addWidget(doc,kind,uuid=()=>crypto.randomUUID(),tabId='today'){
   if(visibleWidgets(value,tabId).length>=WIDGET_LIMIT)throw Error('Your dashboard can hold up to 16 widgets per tab.');
   const id=uuid(),order=Math.max(-1,...Object.values(value.widgets).map(w=>w.order))+1;
   // An agenda variant keeps saved layouts readable on older clients.
-  const workdays=kind==='workdays';
-  return {...value,widgets:{...value.widgets,[id]:{id,kind:workdays?'agenda':kind,title:item.title,order,removed:false,tabId,settings:workdays?{workdays:true}:defaultSettings(kind)}}};
+  const workdays=kind==='workdays',knowledge=knowledgeWidgets.some(w=>w.kind===kind);
+  return {...value,widgets:{...value.widgets,[id]:{id,kind:workdays||knowledge?'agenda':kind,title:item.title,order,removed:false,tabId,settings:knowledge?{knowledge:kind}:workdays?{workdays:true}:defaultSettings(kind)}}};
  });
 }
 export function widgetLayout(widgets,bp){
@@ -145,6 +153,7 @@ export function validateDashboard(value){
   if(w.kind==='focus'&&(!integer(w.settings.focus,1,120)||!integer(w.settings.short,1,60)||!integer(w.settings.long,1,60)))throw Error('Invalid focus timer settings.');
   if(w.kind==='focus'&&w.settings.breakSkip!==undefined&&typeof w.settings.breakSkip!=='boolean')throw Error('Invalid focus timer settings.');
   for(const [bp,l]of Object.entries(w.layouts||{}))if(!dashboardCols[bp]||!plain(l)||!integer(l.x,0,dashboardCols[bp]-1)||!integer(l.y,0,10000)||!integer(l.w,3,dashboardCols[bp])||!integer(l.h,3,10)||l.x+l.w>dashboardCols[bp])throw Error('Invalid widget layout.');
+  if(w.settings.knowledge!==undefined&&(w.kind!=='agenda'||!knowledgeWidgets.some(item=>item.kind===w.settings.knowledge)))throw Error('Invalid dashboard shortcut.');
   if(w.settings.workdays!==undefined&&typeof w.settings.workdays!=='boolean')throw Error('Invalid Workdays widget.');
   for(const id of [w.settings.taskId,w.timer?.taskId])if(id!==undefined&&(typeof id!=='string'||id.length>1024))throw Error('Invalid focus task.');
   const t=w.timer;if(t&&(!plain(t)||!['focus','short','long'].includes(t.mode)||typeof t.running!=='boolean'||!Number.isFinite(t.endsAt)||t.endsAt<0||!Number.isFinite(t.remaining)||t.remaining<0||t.remaining>7200||!Number.isFinite(t.duration)||t.duration<=0||t.duration>7200||!safeId(t.cycle)))throw Error('Invalid focus timer.');

@@ -1,3 +1,4 @@
+import {remember} from './dashboard-history';
 import {appleYoutubeFrame} from './apple-youtube';
 // Canvas: boards of cards (text, notes, images, links and videos, files, groups) joined by
 // connections, stored as JSON Canvas. Cards are edited where they sit, Obsidian-style: double-click
@@ -2316,6 +2317,7 @@ export default function CanvasStudio(p: Props) {
     board = active ? p.doc.web.canvases?.[active] : null,
     title = board ? canvasTitle(p.doc, board) : "",
     [draft, setDraft] = useState<string | null>(null);
+  useEffect(()=>{if(board&&!board.removed)remember('canvas',active)},[active]);
   useEffect(() => setDraft(null), [active]);
   useEffect(() => {
     if (p.open && p.doc.web.canvases?.[p.open.id] && !p.doc.web.canvases[p.open.id].removed)

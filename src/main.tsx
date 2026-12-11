@@ -1,3 +1,4 @@
+import {remember} from './dashboard-history';
 import {isPinned,setPinned,createPinnedNote,reconcilePinEdit,togglePinCheck} from './pinboard.mjs';
 import {ViewMemoryContext,useViewMemoryStore} from './ViewMemory';
 import {useWorkspaceOverlays, WorkspaceOverlaySurface} from './WorkspaceOverlays';
@@ -1902,6 +1903,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   }, [editing, dialog, menu, doc, views.panes, views.activePane, tab]);
   readerOpenHandler.current=(hash,unit,id)=>{void (async()=>{try{await flush();if(failed.current)throw Error('Save your changes before opening a book.');readerOrigin.current=document.activeElement as HTMLElement|null;setEditing(null);setDialog(null);setReaderTarget({hash,unit,id});}catch(e){showError(e);}})();};
   // Board bullets (under "Canvases") open their canvas from Notes.
+  useEffect(()=>{if(tab==='notes'&&scope)remember('note',scope)},[tab,scope]);
+  useEffect(()=>{if(readerTarget)remember('book',readerTarget.hash)},[readerTarget]);
   const [canvasOpen,setCanvasOpen]=React.useState<{id:string;n:number}|null>(null);
   const canvasRoots=React.useMemo(()=>new Map(Object.values(doc?.web.canvases||{}).filter((b:any)=>!b.removed).map((b:any)=>[b.rootId,b.id])),[doc?.web.canvases]);
   const readingSourceMap=React.useMemo(()=>doc?{...readingSources(doc),...Object.fromEntries(Object.entries(doc.web.bookmarkSources||{}).map(([id,s]:[string,any])=>[id,{kind:"web",bookmarkId:s.bookmarkId,highlightId:s.highlightId||"",url:s.url,snapshotHash:s.snapshotHash,label:s.title||"Web article"}])),
@@ -2440,7 +2443,21 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             </>;}}
           /></React.Suspense>
         ) : tab === "dashboard" ? (
-          <Dashboard doc={doc} user={cloudUser} weekStart={calendarWeekStart} disabled={disabled||failed.current} onRead={openReader} onLibrary={()=>{setTab('bookshelf');setEditing(null);}}
+          <Dashboard canvas={canvasEnabled} open={(kind,id)=>{
+             setEditing(null);
+             switch(kind){
+              case 'note': navigateTo(id);break;
+              case 'search': navigateTo(null);setSearch(id);break;
+              case 'book': openReader(id);break;
+              case 'bookmark': setBookmarkTarget({id});setTab('bookmarks');break;
+              case 'canvas': if(canvasEnabled){setCanvasOpen({id,n:Date.now()});setTab('canvas')}break;
+              case 'mindmap': setViewOutlines(v=>({...v,mindmap:false}));setMindmapTarget(id);setTab('mindmap');break;
+              case 'pinboard': setTab('pinboard');break;
+              default:
+               if(kind!=='study'&&!disabled)(window as any).remoWidgetStudy={resume:kind==='resume',deck:kind==='mcqs'?'__all_mcqs__':'__all_flashcards__',spaced:true};
+               setTab('study');
+             }
+          }} doc={doc} user={cloudUser} weekStart={calendarWeekStart} disabled={disabled||failed.current} onRead={openReader} onLibrary={()=>{setTab('bookshelf');setEditing(null);}}
             onChange={update=>{if(failed.current)throw Error('Saving needs attention.');const current=docRef.current!,next=update(current);commit(next,undefined,next.tables!==current.tables||next.web.calendarEvents!==current.web.calendarEvents);}}
             onAttach={attachImages} onNote={id=>navigateTo(id||null)} onStudy={()=>{setTab('study');setEditing(null);}} onCalendar={date=>{setCalendarMode('day');setTab('calendar');setCalendarDate(date);setEditing(null);}} onTask={id=>mutate(ns=>ns.map(node=>node.id===id?{...node,taskState:'DONE'}:node))}/>
         ) : tab === "bookmarks" ? (

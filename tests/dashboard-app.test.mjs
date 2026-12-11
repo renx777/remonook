@@ -37,7 +37,10 @@ test('dashboard widgets customize, save habits, survive timer suspension, captur
  const RealDate=globalThis.Date,started=RealDate.now(),base=new RealDate();base.setHours(10,0,0,0);
  globalThis.Date=class extends RealDate{constructor(...a){super(...(a.length?a:[globalThis.Date.now()]));}};
  globalThis.Date.now=()=>base.getTime()+(RealDate.now()-started);
- let doc=withNodes(empty(),[bullet('task',{text:'Prepare for the workshop',taskState:'TODO'}),bullet('question',{text:'A question',kind:'QUESTION',position:1}),bullet('answer',{text:'An answer',parentId:'question'})]);
+ let doc=withNodes(empty(),[bullet('task',{text:'Prepare for the workshop',taskState:'TODO'}),bullet('question',{text:'A question',kind:'QUESTION',position:1}),bullet('answer',{text:'An answer',parentId:'question'}),
+  bullet('packing',{text:'Packing #pin',position:2}),bullet('passport',{text:'Passport #todo',parentId:'packing'})]);
+ doc.web.starredNodes=['packing','missing'];
+ doc.web.starredSearches=['#project'];
  for(let i=0;i<5;i++)doc=saveCalendarEvent(doc,{title:'Additional reminder '+i,kind:'target',date:localDate(),repeat:'none',leadDays:7,time:'',notes:''});
  doc=saveCalendarEvent(doc,{title:'Workshop',kind:'appointment',date:localDate(),repeat:'none',leadDays:7,time:'',notes:''});
  await save(null,doc,'dashboard fixture');let app;const realNow=Date.now;
@@ -90,7 +93,7 @@ test('dashboard widgets customize, save habits, survive timer suspension, captur
   await click([...document.querySelectorAll('.sidebar nav button')].find(button=>button.textContent.trim().startsWith('Notes')));await openDashboard();
   assert.equal(document.querySelector('[aria-label="Quick capture note"]').value,'A draft for later');
   await click(textButton('.dash-page-actions button','Add widget'));
-  assert.equal(document.querySelectorAll('.dash-library-card .dash-preview[aria-hidden="true"]').length,10);
+  assert.equal(document.querySelectorAll('.dash-library-card .dash-preview[aria-hidden="true"]').length,15);
   await click('[aria-label="Add Study snapshot widget"]');
   assert.equal(document.querySelectorAll('.dash-widget').length,6);assert.equal(document.querySelector('.dash-study-numbers strong').textContent,'1');
   await click('[aria-label="Options for World clock"]');await click(textButton('.dash-widget-menu button','Move later'));
@@ -124,5 +127,16 @@ test('dashboard widgets customize, save habits, survive timer suspension, captur
   assert.equal((await stored()).web.dashboard.habits['habit-read'].archived,true);
   await click('[aria-label="Options for World clock"]');assert.equal(document.querySelector('.dash-size-buttons button'),null,'content-sized clock has no ineffective phone size presets');await click(textButton('.dash-widget-menu button','Move later'));
   assert.ok(Object.values((await stored()).web.dashboard.widgets).some(w=>w.settings.mobileOrder!==undefined));
+  for(const name of ['Pinboard','Quick access']){
+   await click(textButton('.dash-page-actions button','Add widget'));
+   await click('[aria-label="Add '+name+' widget"]');
+  }
+  assert.equal(document.querySelector('.dk-title').textContent,'Packing');
+  await click('.dk-pin input');
+  assert.equal((await stored()).tables.bullets.find(n=>n.id==='passport').text,'Passport #done');
+  assert.deepEqual([...document.querySelectorAll('.dk-links strong')].map(el=>el.textContent),['Packing','#project']);
+  await click(textButton('.dk-actions button','Review cards'));
+  await wait(()=>document.querySelector('.flashcard'));
+  assert.equal((await stored()).tables.study_sessions[0].mode,'SPACED');
  }finally{globalThis.setInterval=realInterval;Date.now=realNow;globalThis.Date=RealDate;if(app)await act(async()=>app.appRoot.unmount());dom.window.close();}
 });

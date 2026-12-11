@@ -156,3 +156,54 @@ staging acceptance are documented in [GOOGLE-TASKS.md](GOOGLE-TASKS.md).
   tracker in Dashboard, then confirm the same value in Calendar.
 - Add Workdays, open the overview heatmap and check responsive layouts on
   phone, tablet and desktop. No automatic layout migration is required.
+
+## Phase 3 — Returning to your work
+
+### Implementation plan
+
+1. **Preserve the current dashboard.** Keep the five default widgets and
+   existing tab positions. Offer five additions in Add widget. Store their
+   type in the agenda settings so clients that predate these options can
+   still load the layout and show a regular agenda. Reuse existing widget
+   resizing, removal, undo and phone ordering.
+2. **Continue.** Record the last 24 distinct destinations per account in
+   local storage. Resolve titles from the active workspace at display time
+   and skip missing destinations. Link back to notes, Pages, lessons,
+   books, bookmarks, canvases, mindmaps and an unfinished study session.
+   Show five destinations initially. Clear recent history clears this list
+   on the device. It leaves reader positions and lesson checkpoints intact.
+   Sample lesson playback every five seconds and when leaving. Offer a
+   manual resume button after the player is ready. Drop completed positions.
+3. **Quick access and Pinboard.** Read existing stars and saved searches.
+   Follow Pinboard order, skip archived cards and preview four children per
+   pin. Use the Pinboard checklist operation on the source bullet so changes
+   are visible from Notes too. Open the source for longer checklists.
+4. **Study snapshot.** Prioritize resuming the saved queue. Otherwise offer
+   spaced review for due flashcards and MCQs separately. Count review days
+   in local time and allow an active streak through yesterday. Estimate the
+   minutes for due cards using the mean of at least ten spaced reviews
+   between half a second and five minutes each.
+5. **Daily reading.** Prefer the selected book, then the most recently
+   opened available book and finally the first book. Show its cover,
+   checkpoint, completion progress, units completed today and a highlight
+   where available. Opening the reader leaves completion unchanged.
+6. **Rediscover and On this day.** Rotate through notes of at least 24
+   characters last edited at least 30 days ago and saved book highlights.
+   Include undated highlights in Rediscover only. For anniversaries use a
+   journal date or original creation date on the same month and day in a
+   prior year. Skip mirrors, trait subtrees, page bodies, code and open
+   task records. Another cycles through matches without editing the notes.
+
+### Verification
+
+- Add a Learning tab, add all seven widgets and reload. Verify the original
+  tab layout and check the new tab at desktop, tablet and phone widths.
+- Open a pinned note, return through Continue and toggle a checklist item.
+  Confirm the original bullet updates. Try a saved search and a removed star.
+- Start a due review, leave midway and resume the same queue. Check streaks
+  across New Year and verify estimates disappear with insufficient timings.
+- Reopen a lesson after playing past five seconds. Check that finishing
+  clears the checkpoint. Open a book and compare last location with read
+  progress after scrolling without marking a page complete.
+- Check a prior-year entry, a recently edited older note and an undated
+  highlight in both resurfacing widgets. Open each result at its source.

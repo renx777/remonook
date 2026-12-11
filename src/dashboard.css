@@ -525,3 +525,41 @@
  .dashboard .dash-focus .dash-timer-value { font-size:23px }
  .dashboard .dash-timer-ring::after { margin-top:1px }
 }
+
+/* Learning and reference widgets */
+.dk-empty,.dk-book small,.dk-study>small,.dk-discover small,.dk-links small {
+ color:var(--muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere;
+}
+.dk-empty {margin:8px 0;max-width:36ch}
+.dashboard :is(.dk-links>button:not(.dash-widget-footer-link),.dk-title,.dk-child,.dk-excerpt) {
+ display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;
+ padding:7px 4px;gap:8px;border:0;background:transparent;color:inherit;white-space:normal;overflow-wrap:anywhere;
+}
+.dashboard :is(.dk-links>button,.dk-title,.dk-child,.dk-excerpt):hover {background:var(--hover)}
+.dk-links button span {min-width:0}
+.dk-links strong,.dk-links small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-links small {font-size:10px}
+.dk-links strong {font-size:13px;font-weight:500}
+.dk-links svg {flex:none;color:var(--muted)}
+.dk-pin {padding:6px 10px 10px;border-radius:10px;margin-bottom:9px;border:1px solid var(--line)}
+.dk-pin[data-bullet-color] {background:color-mix(in srgb,var(--bullet-color,var(--accent)) 12%,transparent)}
+.dashboard .dk-title {font-weight:600;font-size:14px}
+.dashboard .dk-child,.dk-pin label {font-size:12px;padding:4px;display:flex;align-items:center;gap:7px;overflow-wrap:anywhere}
+.dk-pin input {accent-color:var(--accent);margin:0;flex:none}
+.dk-pin input:checked+span {text-decoration:line-through;color:var(--muted)}
+.dk-discover {display:flex;flex-direction:column;height:100%;gap:12px}
+.dashboard .dk-excerpt,.dk-book q {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;font:18px/1.5 Georgia,serif;padding:0;flex:none}
+.dk-discover>div {display:flex;justify-content:space-between;margin-top:auto}
+.dashboard .dk-discover .dash-widget-footer-link {width:auto;gap:6px;border:0;font-size:12px}
+.dk-book {display:grid;grid-template-columns:min(30%,78px) minmax(0,1fr);gap:16px;align-items:start}
+.dk-book .book-cover {padding:10px}
+.dk-book .book-cover-title {font-size:12px;-webkit-line-clamp:4}
+.dk-book :is(.book-cover-format,.book-cover-imprint,.book-cover-rule) {display:none}
+.dk-book select {width:100%;min-width:0;font-size:14px;padding:4px 0;background:transparent;border:none;text-overflow:ellipsis}
+.dk-book progress {display:block;width:100%;height:5px;margin:8px 0;accent-color:var(--accent)}
+.dk-book q {font-size:14px;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.dk-study {gap:5px}
+.dk-study .dash-study-week {margin:0;min-height:48px}
+.dk-actions {display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.dashboard .dk-actions button {font-size:12px;padding:6px 8px}
+.dashboard .dk-actions button:last-child {background:transparent;color:var(--muted);border:0}

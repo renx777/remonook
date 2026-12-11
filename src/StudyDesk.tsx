@@ -1,3 +1,4 @@
+import {remember} from './dashboard-history';
 import {StudyGoalsLauncher} from './ReviewPlanning';
 import { EmojiText } from './AnimatedEmoji';
 import {DeckRetention} from './FsrsPreferences';
@@ -137,6 +138,7 @@ export function StudyDesk({ doc, assets, disabled, onChange, onLibraryChange, on
     selector: ".flashcard-answer", kind: "reveal", active: screen === "session" && !!session?.revealed && !currentMcq && !editingCard,
   });
   useEffect(()=>{setCardMenuOpen(false);setScheduleInfo(false);touchStart.current=null;setRevealedBullets(bulletRevealMode === 'all' ? 9999 : 1);setEditingCard(false);setEditingNodeId(null);setInlineCaret(null);setInlineEditor(null);inlineEditorRef.current=null;},[currentId,screen,session?.cursor,session?.tag]);
+  useEffect(()=>{if(screen==='session')remember('study','current')},[screen]);
   const showLibrary = () => { exitImmersive(); setScreen("library"); };
   const resizeCard = (value: number) => {
     const next = Math.max(70, Math.min(150, value)); setCardZoom(next);
@@ -155,8 +157,9 @@ export function StudyDesk({ doc, assets, disabled, onChange, onLibraryChange, on
       const target=(window as any).remoWidgetStudy;
       if(!target||disabled)return;
       delete (window as any).remoWidgetStudy;
+      if(target.resume){if(session&&session.cursor<queue.length)setScreen('session');return;}
       const scope=target.deck==='__all_flashcards__'?null:target.deck;
-      const next=newStudySession(doc,scope,mode,Date.now(),Math.random,null);
+      const next=newStudySession(doc,scope,target.spaced?'SPACED':mode,Date.now(),Math.random,null);
       const ids=JSON.parse(next.queueJson);
       if(target.card&&ids.includes(target.card)){
         next.queueJson=JSON.stringify([target.card,...ids.filter((id:string)=>id!==target.card)]);

@@ -1,3 +1,4 @@
+import {remember} from './dashboard-history';
 import {locateLibraryQuote} from './library-discovery.mjs';
 import {socialPost,sharedWebLink} from "./social-posts.mjs";
 import {SocialBookmarkReader} from "./SocialBookmarkReader";
@@ -46,6 +47,7 @@ export function Bookmarks({onSaveSocialNote,doc,user,assets,disabled,onChange,on
  const article=useRef<HTMLDivElement>(null),latest=useRef({doc,assets,user});latest.current={doc,assets,user};
  const bookmarks=useMemo(()=>bookmarksIn(doc) as any[],[doc.web.bookmarks]),[folder,setFolder]=useState<Folder>(null),[moveTarget,setMoveTarget]=useState<any>(null),tree=useLibraryTree(doc,'bookmark'),shown=useMemo(()=>{const keys=new Set(tree.visible.map((i:any)=>i.key));return bookmarks.filter((b:any)=>keys.has(b.id)&&inFolder(tree,b.id,folder));},[bookmarks,tree,folder]),book=(Object.values(doc.web.bookmarks||{}) as any[]).find(b=>b.id===active),root=book&&doc.web.bookmarkNoteRoots?.[book.id];
  const readingHash=sourceHash||book?.snapshotHash;
+ useEffect(()=>{if(book&&!book.deleted)remember('bookmark',book.id)},[book?.id]);
  const progress=useMemo(()=>Object.fromEntries(bookmarks.map((b:any)=>[b.id,readProgress(progressAccount,b.id)])),[bookmarks,progressAccount,active]);
  const noteCounts=useMemo(()=>{const live=new Set(doc.tables.bullets.map(n=>n.id)),counts:Record<string,number>={};for(const [id,source]of Object.entries(doc.web.bookmarkSources||{}) as [string,any][])if(live.has(id))counts[source.bookmarkId]=(counts[source.bookmarkId]||0)+1;return counts;},[doc.web.bookmarkSources,doc.tables.bullets]);
  const articleNotes=useMemo(()=>{if(!root)return [];const children=new Map<string,Node[]>();for(const n of doc.tables.bullets){const rows=children.get(n.parentId)||[];rows.push(n as Node);children.set(n.parentId,rows);}const result:Node[]=[],seen=new Set<string>([root]),visit=(id:string)=>{for(const n of (children.get(id)||[]).sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)))if(!seen.has(n.id)){seen.add(n.id);result.push(n);visit(n.id);}};visit(root);return result;},[doc.tables.bullets,root]);

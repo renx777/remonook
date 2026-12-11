@@ -1,3 +1,4 @@
+import {remember} from './dashboard-history';
 import {withoutTraits} from './traits-block.mjs';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ReactFlow,Background,BackgroundVariant,Controls,MiniMap,Handle,Position,useNodesState,useReactFlow,type Node as FlowNode,type Edge} from '@xyflow/react';
@@ -77,6 +78,7 @@ export function MindmapView({nodes,scope,onOpen,onConvert,onNotes,onToggleCollap
  const root=activeMap?nodes.find(n=>n.id===activeMap&&n.mindmap)||null:null;
  const [editingId,setEditingId]=useState<string|null>(null);
  const [confirmId,setConfirmId]=useState<string|null>(null);
+ useEffect(()=>{if(root)remember('mindmap',root.id)},[root?.id]);
  const [selectedId,setSelectedId]=useState<string|null>(null);
  const rf=useRef<{fitView:(options:object)=>void}|null>(null);
  const mapIndex=useMemo(()=>index(withoutTraits(nodes)),[nodes]);// Traits stay in the outline

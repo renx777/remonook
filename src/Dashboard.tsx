@@ -1,3 +1,6 @@
+import {KnowledgeWidget,type OpenDestination} from './DashboardKnowledge';
+import {reviewStats,pendingReview} from './dashboard-knowledge.mjs';
+import {bookScope} from './local-books';
 import {useRememberedScroll} from './ViewMemory';
 import {endTimer} from './focus-break.mjs';
 import {ReadingWidget} from './ReadingWidget';
@@ -27,7 +30,7 @@ type Widget={tabId?:string;id:string;kind:string;title:string;order:number;remov
 type Habit={id:string;title:string;order:number;archived:boolean};
 type DashboardData={version:number;widgets:Record<string,Widget>;habits:Record<string,Habit>;checks:Record<string,boolean>;focusSessions:Record<string,{id:string;endedAt:number;minutes:number;taskId?:string}>};
 type Change=(update:(doc:Workspace)=>Workspace)=>void;
-type Props={doc:Workspace;disabled:boolean;onChange:Change;user:Pick<User,'getIdToken'>|null;weekStart:0|1;onAttach:(id:string,files:File[])=>void;onNote:(id:string)=>void;onStudy:()=>void;onCalendar:(date:string)=>void;onTask:(id:string)=>void;onRead?:(hash:string)=>void;onLibrary?:()=>void};
+type Props={doc:Workspace;disabled:boolean;onChange:Change;open:OpenDestination;canvas:boolean;user:Pick<User,'getIdToken'|'uid'>|null;weekStart:0|1;onAttach:(id:string,files:File[])=>void;onNote:(id:string)=>void;onStudy:()=>void;onCalendar:(date:string)=>void;onTask:(id:string)=>void;onRead?:(hash:string)=>void;onLibrary?:()=>void};
 const catalog=(kind:string)=>widgetCatalog.find(item=>item.kind===kind)!;
 const clockStyles=[['digital','Digital'],['analog','Analog'],['split','Split']];
 const pad=(n:number)=>String(n).padStart(2,'0');
@@ -122,11 +125,26 @@ function HabitsWidget({value,today,disabled,onChange,expanded=false,mobile=false
  </div>;
 }
 
-function StudyWidget({doc,now,onStudy,expanded=false}:{doc:Workspace;now:number;onStudy:()=>void;expanded?:boolean}){
- const today=localDate(new Date(now)),context=useMemo(()=>createStudyContext(doc,now),[doc,today]);
- const flashcards=dueCards(doc,null,now,context).length,mcqs=dueCards(doc,ALL_MCQS,now,context).length;
- const week=Array.from({length:7},(_,i)=>shiftDay(today,i-6)),counts=week.map(day=>doc.tables.review_logs.filter(log=>localDate(new Date(log.reviewedAtEpochMillis))===day).length),max=Math.max(1,...counts);
- return <div className="dash-study"><div className="dash-study-intro"><Icon name="study" size={24}/><span>Ready for review</span></div><div className="dash-study-numbers"><div><strong>{flashcards}</strong><span>flashcards due</span></div><div><strong>{mcqs}</strong><span>MCQs due</span></div></div>{!flashcards&&!mcqs&&<p className="dash-study-clear">Nothing due right now. Nice work.</p>}{expanded&&<div className="dash-study-week" aria-label="Reviews over the last seven days">{week.map((day,i)=><div key={day} title={`${day}: ${counts[i]} reviews`}><span style={{height:Math.max(3,counts[i]/max*40)}}/><small>{new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'narrow'})}</small></div>)}</div>}<button className="dash-widget-footer-link" onClick={onStudy}>Open Study Desk<Icon name="forward" size={13}/></button></div>;
+function StudyWidget({doc,now,onStudy,open,disabled,expanded=false}:{doc:Workspace;now:number;onStudy:()=>void;open:OpenDestination;disabled:boolean;expanded?:boolean}){
+ const today=localDate(new Date(now));
+ const {flashcards,mcqs,session}=useMemo(()=>{
+  const context=createStudyContext(doc,now);
+  return {flashcards:dueCards(doc,null,now,context).length,mcqs:dueCards(doc,ALL_MCQS,now,context).length,session:pendingReview(doc)};
+ },[doc,now]);
+ const {week,counts,minutes,streak}=useMemo(()=>reviewStats(doc.tables.review_logs,today,flashcards+mcqs),[doc.tables.review_logs,today,flashcards,mcqs]);
+ const max=Math.max(1,...counts);
+ return <div className="dash-study dk-study">
+  <div className="dash-study-numbers"><div><strong>{flashcards}</strong><span>flashcards due</span></div><div><strong>{mcqs}</strong><span>MCQs due</span></div></div>
+  <small>{counts[6]} reviewed today{streak>0?' · '+streak+' day streak':''}{minutes?' · ~'+minutes+' min left':''}</small>
+  {expanded&&<div className="dash-study-week" aria-label="Reviews over the last seven days">{week.map((day,i)=><div key={day} title={day+': '+counts[i]+' reviews'}><span style={{height:Math.max(3,counts[i]/max*28)}}/><small>{new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'narrow'})}</small></div>)}</div>}
+  <div className="dk-actions">
+   {session?<button disabled={disabled} onClick={()=>open('resume','')}>Resume review</button>:<>
+    {!!flashcards&&<button disabled={disabled} onClick={()=>open('cards','')}>Review cards</button>}
+    {!!mcqs&&<button disabled={disabled} onClick={()=>open('mcqs','')}>Review MCQs</button>}
+   </>}
+   <button onClick={onStudy}>Study Desk →</button>
+  </div>
+ </div>;
 }
 
 function WidgetSettings({widget,disabled,onSave,onClose}:{widget:Widget;disabled:boolean;onSave:(title:string|null,settings:Widget['settings'])=>void;onClose:()=>void}){
@@ -145,6 +163,8 @@ function WidgetSettings({widget,disabled,onSave,onClose}:{widget:Widget;disabled
 function WidgetPreview({kind}:{kind:Widget['kind']}){
  const preview=()=>{
   switch(kind){
+   case 'continue': case 'shortcuts': case 'pins': case 'rediscover': case 'anniversary':
+    return <><Icon name={catalog(kind).icon} size={18}/><span className="dash-sample-lines"/></>;
    case 'clock': return <b>09:41</b>;
    case 'focus': return <><Icon name="play" size={16}/><b>25:00</b></>;
    case 'habits': return Array.from({length:7},(_,i)=><i key={i} className={[0,1,3,4].includes(i)?'checked':''}/>);
@@ -160,7 +180,7 @@ function WidgetPreview({kind}:{kind:Widget['kind']}){
  return <span className="dash-preview" aria-hidden="true">{preview()}</span>;
 }
 
-export function Dashboard({doc,disabled,onChange,user,onAttach,weekStart,onNote,onStudy,onCalendar,onTask,onRead=()=>{},onLibrary=()=>{}}:Props){
+export function Dashboard({doc,disabled,open,canvas,onChange,user,onAttach,weekStart,onNote,onStudy,onCalendar,onTask,onRead=()=>{},onLibrary=()=>{}}:Props){
  const value=readDashboard(doc) as DashboardData,tabs=dashboardTabs(value),[selectedTab,setSelectedTab]=useState(()=>{try{return localStorage.getItem(accountLocalKey('dashboard-tab'))||'today';}catch{return 'today';}}),activeTab=tabs.some(t=>t.id===selectedTab)?selectedTab:tabs[0]?.id||'today',widgets=visibleWidgets(value,activeTab) as Widget[],now=useNow(),today=localDate(new Date(now));
  const day=useMemo(()=>dashboardDay(doc,today),[doc,today]);
  const dueToday=day.due;
@@ -199,7 +219,7 @@ export function Dashboard({doc,disabled,onChange,user,onAttach,weekStart,onNote,
    {!widgets.length?<div className="dash-empty-board"><span><Icon name="dashboard" size={32}/></span><h2>Empty tab</h2><p>Choose what to show here.</p><button className="dash-primary" disabled={disabled} onClick={()=>setLibrary(true)}><Icon name="plus" size={16}/>Choose your first widget</button></div>:width>0&&(mounted||typeof ResizeObserver==='undefined')&&<DashboardBoard mobile={mobile} editing={editing&&!disabled} items={mobileWidgets.map(w=>w.id)} labels={Object.fromEntries(widgets.map(w=>[w.id,w.title]))} onReorder={(id,target)=>{change(doc=>reorderMobileWidget(doc,id,target,activeTab));setAnnouncement('Widget moved.');}} width={Math.max(width,1)} layout={layout} gridConfig={{cols:dashboardCols[bp],rowHeight:32,margin:[12,12],containerPadding:[0,0]}} dragConfig={{enabled:editing&&!disabled,handle:'.dash-widget-drag',bounded:true,threshold:6}} resizeConfig={{enabled:editing&&!disabled,handles:['se']}} onDragStop={(next:Layout)=>saveLayout(next)} onResizeStop={(next:Layout)=>saveLayout(next)}>
     {displayWidgets.map(widget=><div key={widget.id} className={`dash-grid-item ${mobile&&widget.settings.mobileExpanded?'is-expanded':''}`} data-widget-id={widget.id} data-widget-kind={widget.kind}>
      <article className={`dash-widget dash-widget-${widget.kind}`} aria-label={`${widget.title} widget`}>
-      <header className="dash-widget-header"><div>{editing&&<DashboardDragHandle title={widget.title} disabled={disabled}/>}<Icon name={catalog(widget.kind).icon} size={16}/><h2>{widget.title}</h2></div><div className="dash-widget-options"><ActionMenu open={menu===widget.id} onOpenChange={open=>setMenu(open?widget.id:null)} trigger={<button className="dash-widget-more" aria-label={`Options for ${widget.title}`}><Icon name="more" size={18}/></button>}>
+      <header className="dash-widget-header"><div>{editing&&<DashboardDragHandle title={widget.title} disabled={disabled}/>}<Icon name={catalog(widget.settings.knowledge||widget.kind).icon} size={16}/><h2>{widget.title}</h2></div><div className="dash-widget-options"><ActionMenu open={menu===widget.id} onOpenChange={open=>setMenu(open?widget.id:null)} trigger={<button className="dash-widget-more" aria-label={`Options for ${widget.title}`}><Icon name="more" size={18}/></button>}>
        <div className="dash-widget-menu" role="menu" aria-label={`${widget.title} options`}><ActionMenuItem role="menuitem" disabled={disabled} onClick={()=>{setSettingsId(widget.id);setMenu(null);}}><Icon name="sliders" size={14}/>Customize</ActionMenuItem><div className="dash-menu-divider"/><ActionMenuItem role="menuitem" disabled={disabled||(mobile?mobileWidgets[0]?.id===widget.id:layout.length<2)} onClick={()=>rearrange(widget,-1)}><Icon name="up" size={14}/>Move earlier</ActionMenuItem><ActionMenuItem role="menuitem" disabled={disabled||(mobile?mobileWidgets.at(-1)?.id===widget.id:layout.length<2)} onClick={()=>rearrange(widget,1)}><Icon name="down" size={14}/>Move later</ActionMenuItem>{(!mobile||['habits','study'].includes(widget.kind))&&<span className="dash-menu-label">Widget size</span>}<div className="dash-size-buttons">{(mobile?(['habits','study'].includes(widget.kind)?['small','large']:[]):['small','medium','large']).map(size=><ActionMenuItem key={size} role="menuitem" disabled={disabled} onClick={()=>resize(widget,size)}>{mobile?(size==='small'?'Compact':'Expanded'):size}</ActionMenuItem>)}</div><div className="dash-menu-divider"/><ActionMenuItem className="dash-remove-widget" role="menuitem" disabled={disabled} onClick={()=>{change(doc=>updateWidget(doc,widget.id,{removed:true}));setRemoved(widget.id);setMenu(null);}}><Icon name="trash" size={14}/>Remove widget</ActionMenuItem></div></ActionMenu>
       </div></header>
       <div className="dash-widget-body">
@@ -207,11 +227,11 @@ export function Dashboard({doc,disabled,onChange,user,onAttach,weekStart,onNote,
        {widget.kind==='focus'&&<FocusWidget tasks={day.rows} onSelect={taskId=>change(d=>updateWidget(d,widget.id,{settings:{...readDashboard(d).widgets[widget.id].settings,taskId}}))} widget={widget} disabled={disabled} sessions={value.focusSessions} onUpdate={timer=>change(doc=>updateWidget(doc,widget.id,{timer}))} onFinish={()=>change(doc=>endTimer(doc,widget.id))}/>}
        {widget.kind==='habits'&&<><SharedTrackers {...core} weekStart={weekStart}/><HabitsWidget widgetId={widget.id} mobile={mobile} expanded={!mobile||!!widget.settings.mobileExpanded} value={value} today={today} disabled={disabled} onChange={change}/></>}
        {widget.kind==='capture'&&<Capture {...core} id={widget.id} user={user} onAttach={onAttach} onNote={onNote}/>}
-       {widget.kind==='agenda'&& (widget.settings.workdays?<WorkdaysSnapshot {...core}/>:<DailyPlan {...core} now={now} day={day} onNote={onNote} onTask={onTask}/>)}
+       {widget.kind==='agenda'&& (widget.settings.knowledge?<KnowledgeWidget kind={widget.settings.knowledge} doc={doc} today={today} disabled={disabled} canvas={canvas} open={open} change={change}/>:widget.settings.workdays?<WorkdaysSnapshot {...core}/>:<DailyPlan {...core} now={now} day={day} onNote={onNote} onTask={onTask}/>)}
        {widget.kind==='googleTasks'&&<GoogleTasksWidget disabled={disabled} listId={widget.settings.listId||''} onList={listId=>change(doc=>{const current=readDashboard(doc).widgets[widget.id];return updateWidget(doc,widget.id,{settings:{...current.settings,listId}});})}/>}
-       {widget.kind==='reading'&&<ReadingWidget doc={doc} hash={widget.settings.bookHash||''} today={today} disabled={disabled} onRead={onRead} onLibrary={onLibrary} onSelect={bookHash=>change(doc=>{const w=readDashboard(doc).widgets[widget.id];return updateWidget(doc,widget.id,{settings:{...w.settings,bookHash}});})}/>}
+       {widget.kind==='reading'&&<ReadingWidget uid={bookScope(user?.uid)} doc={doc} hash={widget.settings.bookHash||''} today={today} disabled={disabled} onRead={onRead} onLibrary={onLibrary} onSelect={bookHash=>change(doc=>{const w=readDashboard(doc).widgets[widget.id];return updateWidget(doc,widget.id,{settings:{...w.settings,bookHash}});})}/>}
        {widget.kind==='quotes'&&<QuotesWidget nodes={doc.tables.bullets as NoteNode[]} source={widget.settings.source} onNote={onNote}/>}
-       {widget.kind==='study'&&<StudyWidget expanded={!mobile||!!widget.settings.mobileExpanded} doc={doc} now={now} onStudy={onStudy}/>}
+       {widget.kind==='study'&&<StudyWidget open={open} disabled={disabled} expanded={!mobile||!!widget.settings.mobileExpanded} doc={doc} now={now} onStudy={onStudy}/>}
       </div>
      </article>
     </div>)}
