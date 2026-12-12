@@ -19,6 +19,11 @@ Pages Phase 3, roster assignment `2026-12-12-pages-advanced` for opus/pages (har
   - A move concurrent with an edit on another device keeps both changes.
   - Flashcard sources still resolve after moves and layout changes.
 - **Touch:** on phones the handle follows the caret's block, and the bars wrap with no sideways scroll.
+- **Follow-up pass (same day):**
+  - Tables can now set column alignment; GFM stores it, and it was already preserved.
+  - Images get an alt text editor.
+  - Fixed an upstream serializer bug: alt text containing an unbalanced `]` turned the image into plain text plus a
+    link on the next load.
 
 ## Decision
 - **Callouts** use GitHub alert syntax, through a custom Markdown tokenizer and node.
@@ -38,6 +43,12 @@ Pages Phase 3, roster assignment `2026-12-12-pages-advanced` for opus/pages (har
   - So an undo back to the last rendered text, for example right after a block move or a fast edit, left the editor
     showing the newer text.
 - **Toolbar:** alignment, indent and move live in one compact Block menu, so the toolbar keeps its rows.
+- **Column alignment** is one transaction that sets the cell `align` attribute on every cell in the column, so it's
+  one undo step. The table serializer writes it as GFM markers.
+- **Image alt text:**
+  - Edited inline from the image bar, trimmed and capped at 300 characters.
+  - Plain images escape `[`/`]` in alt text and `"` in titles, so they reparse exactly.
+  - Older pages' plain images write the same output as before.
 - **Selection bubble:** the text selection bubble no longer appears for a selected image.
 - **Compatibility and rollback:**
   - No schema or sync protocol change. Bodies stay Markdown strings in the body bullet.
@@ -45,7 +56,9 @@ Pages Phase 3, roster assignment `2026-12-12-pages-advanced` for opus/pages (har
   - To roll back, revert the branch. Stored callouts and wrappers stay readable Markdown.
 
 ## Verification
-- **Unit:** `node --test tests/pages.test.mjs` passes 11 of 11.
+- **Unit:** `node --test tests/pages.test.mjs` passes 12 of 12. The follow-up pass added:
+  - column alignment markers and one-step undo;
+  - alt text with brackets, backslashes and quoted titles reparsing as the same image.
   - Round-trip of every block, with an idempotent second save.
   - Older-page output identical to the previous extension set.
   - Commands: alignment, the indent cap, callout type and removal, image layout refusing unknown widths, block moves
@@ -56,19 +69,22 @@ Pages Phase 3, roster assignment `2026-12-12-pages-advanced` for opus/pages (har
 - **Browser:** `scripts/e2e-pages.mjs`, desktop 1280 and phone 390 touch, with flashcards, formatting and long-page
   options on.
   - Alignment and indent by button and Tab.
-  - Moves by button, shortcut and handle keys, plus a mouse drag on desktop.
+  - Moves by button, shortcut and handle keys, a mouse drag on desktop, and a real touch drag on the phone (Chromium
+    touch events).
+  - Column alignment that survives reload, and alt text editing.
   - One undo per move.
   - Callout from `/` and a type change; the table bar; image width and placement.
   - Reload persistence and no sideways scroll.
 - **Regressions:** `e2e-pages-reliability` and `e2e-pages-writing` pass at 1280, 390 and 320. `npx tsc --noEmit`,
-  `npm test` and `npm run build` pass.
+  `npm test` (1073/1073) and `npm run build` pass.
 - **Not tested:** physical iPad/Android touch drag, screen readers, signed-in sync between two real devices.
 
 ## Follow-up
 - **Integration:** review the out-of-roster paths (`src/page-blocks.ts`, `src/PageBlockTools.tsx`, `package.json`)
   and the editor sync fix, then merge with the next coordinated staging build.
 - **Device checks:** drag on iPad and Android, plus a VoiceOver/TalkBack pass on the handle and bars.
-- **Later:** table column alignment, merged cells (not storable in GFM), and an image caption field.
+- **Later:** merged cells, which GFM can't store, and a visible caption under images (today the alt text is the
+  caption).
 
 ## Dashboard
 Pending. The RemoNook connector in this session returns only counts, not bullet text or IDs, so the Agent desk

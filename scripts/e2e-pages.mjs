@@ -189,6 +189,20 @@ try {
       await handle.focus();await handle.press('ArrowDown');
       assert.deepEqual(await order(),['Beta','Alpha','Gamma'],'The handle moves its block with the arrow keys');
       await page.getByRole('status').filter({hasText:'Block moved down'}).waitFor();
+      if (mobile) {
+        // A real touch drag (Chromium touch events): the handle sits beside the block holding the caret.
+        await para('Gamma').click();
+        const touch=await page.context().newCDPSession(page);
+        const from=await handle.boundingBox(),to=await para('Beta').boundingBox();
+        const point=(x,y)=>[{x:Math.round(x),y:Math.round(y),id:1}];
+        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:point(from.x+from.width/2,from.y+from.height/2)});
+        for(let i=1;i<=8;i++)await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:point(from.x+from.width/2,from.y+from.height/2+(to.y+2-from.y-from.height/2)*i/8)});
+        await page.locator('.page-drop-indicator').waitFor();
+        await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await touch.detach();
+        await body.locator(':scope > p').first().filter({hasText:/^Gamma$/}).waitFor();
+        assert.deepEqual(await order(),['Gamma','Beta','Alpha'],'A touch drag on the handle drops the block above the target');
+      }
       if (!mobile) {
         await para('Gamma').hover();
         const from=await handle.boundingBox(),to=await para('Beta').boundingBox();
@@ -218,6 +232,9 @@ try {
       assert.equal(await body.locator('table tr').count(),4);assert.equal(await body.locator('table tr').first().locator('th,td').count(),4);
       await tableBar.getByRole('button',{name:'Delete column'}).click();
       assert.equal(await body.locator('table tr').first().locator('th,td').count(),3);
+      await tableBar.getByRole('button',{name:'Align column center'}).click();
+      assert.equal(await body.locator('table :is(th,td)[style*="text-align: center"]').count(),4,'Every cell in the column is centered');
+      assert.equal(await tableBar.getByRole('button',{name:'Align column center'}).getAttribute('aria-pressed'),'true');
       // Image layout from an imported Markdown image (served locally so the test needs no network).
       const {deflateSync}=await import('node:zlib');
       const png=(()=>{const w=160,h=90,raw=Buffer.alloc((w*3+1)*h,0x88);for(let y=0;y<h;y++)raw[y*(w*3+1)]=0;
@@ -237,6 +254,13 @@ try {
       await imageBar.getByRole('button',{name:'Image width M'}).click();
       await imageBar.getByRole('button',{name:'Image center'}).click();
       assert.equal(await img.getAttribute('width'),'50%');assert.equal(await img.getAttribute('data-align'),'center');
+      await imageBar.getByRole('button',{name:'Edit alt text'}).click();
+      await page.getByRole('textbox',{name:'Image alt text'}).fill('Flow diagram [draft]');
+      await page.getByRole('textbox',{name:'Image alt text'}).press('Enter');
+      await body.locator('img[alt="Flow diagram [draft]"]').waitFor();
+      await imageBar.waitFor();
+      assert.equal(await imageBar.getByRole('button',{name:'Edit alt text'}).getAttribute('aria-pressed'),'false','The alt form closes after saving');
+      assert.equal(await page.getByRole('textbox',{name:'Image alt text'}).count(),0);
       assert.ok(await page.getByRole('region',{name:'Page',exact:true}).evaluate(el=>el.scrollWidth<=el.clientWidth+1),'No sideways scrolling');
       if (process.env.PAGES_SCREENSHOTS) await page.screenshot({path:`${process.env.PAGES_SCREENSHOTS}-${mobile?'phone':'desktop'}.png`,fullPage:false});
       // Everything survives a reload from the stored Markdown.
@@ -246,8 +270,9 @@ try {
       await body.locator('.page-callout[data-callout="tip"]').waitFor({state:'attached'}).catch(()=>{});
       assert.equal(await para('Beta').getAttribute('data-align'),'center');
       assert.equal(await para('Beta').getAttribute('data-indent'),'1');
-      assert.equal(await body.locator('img[alt="Diagram"]').getAttribute('width'),'50%');
+      assert.equal(await body.locator('img[alt="Flow diagram [draft]"]').getAttribute('width'),'50%');
       assert.equal(await body.locator('table tr').count(),4);
+      assert.equal(await body.locator('table :is(th,td)[style*="text-align: center"]').count(),4,'Column alignment survives reload');
     }
     assert.deepEqual(errors,[]);
     console.log(mobile ? 'Mobile Pages passed' : 'Desktop Pages passed');

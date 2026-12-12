@@ -256,3 +256,39 @@ test('Flashcard passages in callouts and table cells survive moves and layout ch
   }
   e.destroy();
 });
+
+test('Table column alignment and image alt text are stored as plain Markdown', async()=>{
+  const {editor,roundTrip,manager}=await phase3;
+  const md='| Item | Price | Note |\n| :--- | ---: | :---: |\n| Tea  | 3    | hot  |';
+  assert.equal(roundTrip(roundTrip(md)),roundTrip(md),'Alignment markers are stable');
+  assert.match(roundTrip(md),/\| :-+ \| -+: \| :-+: \|/,'Left, right and center markers survive');
+  const e=editor('| A | B |\n| --- | --- |\n| 1 | 2 |');
+  let at=0;e.state.doc.descendants((n,p)=>{if(!at&&n.isText&&n.text==='2')at=p;});
+  e.commands.setTextSelection(at);
+  const before=e.state.doc;let steps=0;e.on('transaction',({transaction})=>{if(transaction.docChanged)steps++;});
+  assert.ok(e.commands.setColumnAlign('center'));
+  assert.equal(steps,1,'Aligning a column is one change, so one undo');
+  assert.match(e.getMarkdown(),/\| -+ \| :-+: \|/,'The whole second column is centered, header included');
+  assert.ok(e.commands.setColumnAlign(null));
+  assert.ok(e.state.doc.eq(before),'Clearing alignment restores the original table');
+  e.commands.setTextSelection(1);
+  e.destroy();
+  const outside=editor('Just text');outside.commands.setTextSelection(2);
+  assert.equal(outside.commands.setColumnAlign('right'),false,'Outside a table the command does nothing');outside.destroy();
+
+  const img=editor('![Old](https://example.com/c.png)');
+  img.commands.setNodeSelection(0);
+  assert.ok(img.commands.setImageAlt('  A "quoted" [bracketed]\n   chart  '));
+  assert.equal(img.getMarkdown().trim(),'![A "quoted" \\[bracketed\\] chart](https://example.com/c.png)');
+  for(const alt of ['a ] b','[unbalanced','x [y] z','back\\slash ]']){
+    const md=manager.serialize({type:'doc',content:[{type:'image',attrs:{src:'https://example.com/i.png',alt,title:'Say "hi"'}}]});
+    const back=manager.parse(md).content[0];
+    assert.equal(back.type,'image','An image with "'+alt+'" in its alt text stays an image');
+    assert.equal(back.attrs.alt,alt);assert.equal(back.attrs.title,'Say "hi"');
+  }
+  assert.equal(roundTrip(img.getMarkdown().trim()),img.getMarkdown().trim(),'Edited alt text survives save and reload');
+  img.commands.setImageLayout({width:'25%'});
+  assert.equal(img.getMarkdown().trim(),'<img src="https://example.com/c.png" alt="A &quot;quoted&quot; [bracketed] chart" width="25%">');
+  assert.equal(roundTrip(img.getMarkdown().trim()),img.getMarkdown().trim());
+  img.destroy();
+});

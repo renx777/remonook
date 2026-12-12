@@ -5,7 +5,7 @@ import {useEffect, useRef, useState} from 'react';
 import type {Editor} from '@tiptap/core';
 import {NodeSelection} from '@tiptap/pm/state';
 import {GripVertical, Rows3, Columns3, PanelTop, Trash, TextAlignStart, TextAlignCenter, TextAlignEnd, ArrowUp, ArrowDown, ArrowLeft, ArrowRight} from 'lucide-react';
-import {CALLOUT_TYPES, calloutLabel, IMAGE_WIDTHS, moveTopBlock, type CalloutType} from './page-blocks';
+import {CALLOUT_TYPES, calloutLabel, IMAGE_WIDTHS, MAX_ALT, moveTopBlock, type CalloutType} from './page-blocks';
 
 const button = (label: string, icon: React.ReactNode, run: () => void, {pressed, disabled, text}: {pressed?: boolean; disabled?: boolean; text?: string} = {}) =>
   <button type="button" key={label} aria-label={label} title={label} aria-pressed={pressed} disabled={disabled}
@@ -17,9 +17,19 @@ export function PageContextBar({editor, disabled}: {editor: Editor; disabled: bo
   const chain = () => editor.chain().focus();
   const {selection} = editor.state;
   const image = selection instanceof NodeSelection && selection.node.type.name === 'image' ? selection.node : null;
+  const [alt, setAlt] = useState<string | null>(null);
+  const imageAt = image ? selection.from : -1;
+  useEffect(() => setAlt(null), [imageAt]);
   if (image) {
     const width = image.attrs.width as string | null, place = image.attrs.align as string | null;
-    return <div className="page-context-bar" role="toolbar" aria-label="Image layout">
+    const saveAlt = (event: React.FormEvent) => {
+      event.preventDefault();
+      // Keep the image selected so the bar stays with it.
+      editor.chain().setNodeSelection(imageAt).setImageAlt(alt || '').run();
+      setAlt(null);
+      editor.view.focus();
+    };
+    return <><div className="page-context-bar" role="toolbar" aria-label="Image layout">
       <span className="page-context-label">Image</span>
       {IMAGE_WIDTHS.map(w => button(`Image width ${WIDTH_LABELS[w]}`, null, () => chain().setImageLayout({width: w}).run(), {pressed: width === w, disabled, text: WIDTH_LABELS[w]}))}
       {button('Original image size', null, () => chain().setImageLayout({width: null}).run(), {pressed: !width, disabled, text: 'Auto'})}
@@ -27,7 +37,16 @@ export function PageContextBar({editor, disabled}: {editor: Editor; disabled: bo
       {button('Image left', <TextAlignStart size={16}/>, () => chain().setImageLayout({align: 'left'}).run(), {pressed: place === 'left', disabled})}
       {button('Image center', <TextAlignCenter size={16}/>, () => chain().setImageLayout({align: place === 'center' ? null : 'center'}).run(), {pressed: place === 'center', disabled})}
       {button('Image right', <TextAlignEnd size={16}/>, () => chain().setImageLayout({align: 'right'}).run(), {pressed: place === 'right', disabled})}
-    </div>;
+      <span className="page-toolbar-separator" aria-hidden="true"/>
+      {button('Edit alt text', null, () => setAlt(String(image.attrs.alt || '')), {disabled, text: image.attrs.alt ? 'Alt text' : 'Add alt text', pressed: alt !== null})}
+    </div>
+    {alt !== null && <form className="page-link-form page-alt-form" onSubmit={saveAlt}
+      onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setAlt(null); editor.view.focus(); } }}>
+      <input aria-label="Image alt text" placeholder="Describe the image for screen readers and as its caption" maxLength={MAX_ALT}
+        value={alt} autoFocus onChange={event => setAlt(event.target.value)}/>
+      <button type="submit" disabled={disabled}>Save</button>
+      <button type="button" onClick={() => { setAlt(null); editor.view.focus(); }}>Cancel</button>
+    </form>}</>;
   }
   if (editor.isActive('table')) {
     return <div className="page-context-bar" role="toolbar" aria-label="Table">
@@ -40,6 +59,15 @@ export function PageContextBar({editor, disabled}: {editor: Editor; disabled: bo
       {button('Add column right', <><ArrowRight size={13}/><Columns3 size={15}/></>, () => chain().addColumnAfter().run(), {disabled})}
       {button('Delete column', <><Trash size={13}/><Columns3 size={15}/></>, () => chain().deleteColumn().run(), {disabled})}
       <span className="page-toolbar-separator" aria-hidden="true"/>
+      {(() => {
+        const current = (editor.isActive('tableHeader') ? editor.getAttributes('tableHeader') : editor.getAttributes('tableCell')).align || null;
+        return <>
+          {button('Align column left', <TextAlignStart size={16}/>, () => chain().setColumnAlign(current === 'left' ? null : 'left').run(), {pressed: current === 'left', disabled})}
+          {button('Align column center', <TextAlignCenter size={16}/>, () => chain().setColumnAlign(current === 'center' ? null : 'center').run(), {pressed: current === 'center', disabled})}
+          {button('Align column right', <TextAlignEnd size={16}/>, () => chain().setColumnAlign(current === 'right' ? null : 'right').run(), {pressed: current === 'right', disabled})}
+          <span className="page-toolbar-separator" aria-hidden="true"/>
+        </>;
+      })()}
       {button('Header row', <PanelTop size={16}/>, () => chain().toggleHeaderRow().run(), {pressed: editor.isActive('tableHeader'), disabled})}
       {button('Delete table', <Trash size={16}/>, () => chain().deleteTable().run(), {disabled})}
     </div>;

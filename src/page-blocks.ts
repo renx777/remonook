@@ -5,6 +5,7 @@
 // - sized images use <img width>.
 import {Extension, Node, mergeAttributes, type Editor, type JSONContent} from '@tiptap/core';
 import {TextSelection} from '@tiptap/pm/state';
+import {isInTable, selectedRect} from '@tiptap/pm/tables';
 import StarterKit from '@tiptap/starter-kit';
 import Paragraph from '@tiptap/extension-paragraph';
 import Heading from '@tiptap/extension-heading';
@@ -21,6 +22,8 @@ const calloutType = (value: unknown): CalloutType =>
   CALLOUT_TYPES.includes(String(value).toLowerCase() as CalloutType) ? String(value).toLowerCase() as CalloutType : 'note';
 
 export type TextAlign = 'center' | 'right';
+export type ColumnAlign = 'left' | 'center' | 'right';
+export const MAX_ALT = 300;
 export const MAX_INDENT = 3;
 const align = (value: unknown): TextAlign | null => value === 'center' || value === 'right' ? value : null;
 const indent = (value: unknown) => Math.max(0, Math.min(MAX_INDENT, Math.trunc(Number(value) || 0)));
@@ -39,6 +42,8 @@ declare module '@tiptap/core' {
       moveBlock: (direction: -1 | 1) => ReturnType;
       moveBlockTo: (index: number, target: number) => ReturnType;
       setImageLayout: (layout: {width?: string | null; align?: string | null}) => ReturnType;
+      setImageAlt: (alt: string) => ReturnType;
+      setColumnAlign: (value: ColumnAlign | null) => ReturnType;
     };
   }
 }
@@ -210,6 +215,31 @@ export const BlockMove = Extension.create({
   },
 });
 
+// ── Table column alignment (GFM :--- / :---: / ---:) ───────────────────────────────────────────────────────────
+export const ColumnAlign = Extension.create({
+  name: 'pageColumnAlign',
+  addCommands() {
+    return {
+      setColumnAlign: value => ({state, tr, dispatch}) => {
+        if (!isInTable(state)) return false;
+        const align = value === 'left' || value === 'center' || value === 'right' ? value : null;
+        const rect = selectedRect(state), seen = new Set<number>();
+        for (let column = rect.left; column < rect.right; column++) {
+          for (let row = 0; row < rect.map.height; row++) {
+            const offset = rect.map.map[row * rect.map.width + column];
+            if (seen.has(offset)) continue;
+            seen.add(offset);
+            const cell = rect.table.nodeAt(offset);
+            if (cell && cell.attrs.align !== align) tr.setNodeMarkup(rect.tableStart + offset, undefined, {...cell.attrs, align});
+          }
+        }
+        if (dispatch) dispatch(tr);
+        return true;
+      },
+    };
+  },
+});
+
 // ── Images ────────────────────────────────────────────────────────────────────────────────────────────────────
 export const PageImage = Image.extend({
   addAttributes() {
@@ -227,7 +257,12 @@ export const PageImage = Image.extend({
   },
   renderMarkdown(node, helpers, ctx) {
     const width = imageWidth(node.attrs?.width), place = imageAlign(node.attrs?.align);
-    if (!width && !place) return this.parent!(node, helpers, ctx);
+    if (!width && !place) {
+      // Escape brackets so alt text such as "a ] b" cannot end the image syntax early and lose the image.
+      const alt = String(node.attrs?.alt || '').replace(/\\+$/, '').replace(/[[\]]/g, m => '\\' + m);
+      const title = String(node.attrs?.title || '').replace(/"/g, '\\"');
+      return `![${alt}](${String(node.attrs?.src || '')}${title ? ` "${title}"` : ''})`;
+    }
     const {src = '', alt = '', title = ''} = node.attrs || {};
     return `<img src="${attr(String(src || ''))}" alt="${attr(String(alt || ''))}"${title ? ` title="${attr(String(title))}"` : ''}`
       + `${width ? ` width="${width}"` : ''}${place ? ` data-align="${place}"` : ''}>`;
@@ -235,6 +270,7 @@ export const PageImage = Image.extend({
   addCommands() {
     return {
       ...this.parent?.(),
+      setImageAlt: alt => ({commands}) => commands.updateAttributes('image', {alt: String(alt).replace(/\s+/g, ' ').trim().slice(0, MAX_ALT) || null}),
       setImageLayout: layout => ({commands}) => commands.updateAttributes('image', {
         ...('width' in layout ? {width: imageWidth(layout.width)} : {}),
         ...('align' in layout ? {align: imageAlign(layout.align)} : {}),
@@ -256,6 +292,7 @@ export function pageContentExtensions() {
     Callout,
     PageLayout,
     BlockMove,
+    ColumnAlign,
     ...pageFormatMarks,
   ];
 }
