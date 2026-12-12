@@ -3260,3 +3260,15 @@ captured note and clearing recent history preserved the pin. Widget bodies
 fit at 320, 390, 1024 and 1440 px in this fixture. The local suite passed
 119 focused tests. A simulated YouTube player resumed at 1:25 and cleared
 its checkpoint on completion. Production and native releases are unchanged.
+
+### 2026-12-12 — Dashboard Phase 4
+
+Web staging served branch `feature/dashboard-phase-four`, application commit
+`12afa472a8a8f9379d3929b2c5977beee0ea902f`, release `2026-11-14.1`
+from [run 48917299900](https://github.com/renx777/remonook/actions/runs/48917299900).
+Verified the source marker and tested Weekly review in guest Chromium.
+One habit check-in produced one counted event. Week navigation, widget search,
+moving Quick access to Today, reload, local metric selection and opening
+Calendar from a chart column passed. The chart fit at 320, 390, 1024 and
+1440 px. The local suite passed 122 focused tests. Production and native
+releases are unchanged.
