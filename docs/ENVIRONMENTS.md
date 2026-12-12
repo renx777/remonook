@@ -3272,3 +3272,15 @@ moving Quick access to Today, reload, local metric selection and opening
 Calendar from a chart column passed. The chart fit at 320, 390, 1024 and
 1440 px. The local suite passed 122 focused tests. Production and native
 releases are unchanged.
+
+### 2026-12-12 — Quick actions Phase 1
+
+Web staging served branch `feature/command-consistency`, application commit
+`473c544da0d6e08a33e0c635746c8c82628c1a1b`, release `2026-11-14.1`
+from [run 48922064486](https://github.com/renx777/remonook/actions/runs/48922064486).
+Verified the source marker and tested both menus in guest Chromium.
+Task aliases, keyboard focus, pin state, media links, child pages and
+preserving an unavailable photo query passed. Checked typo matching at
+390 px and opened template, color, reminder and emoji dialogs on desktop.
+The local build and 32 focused tests passed. Production and native releases
+are unchanged.
