@@ -3294,3 +3294,14 @@ Verified the marker and both menus in guest Chromium. Checked 47 grouped
 commands, keyboard wraparound, search, dialogs, the 320 px layout and
 a single match above the caret. The build and 15 targeted test files
 passed locally. Production and native releases are unchanged.
+
+### 2026-12-12 — Settings Phase 3
+
+Web staging served branch `feature/settings-navigation`, application commit
+`bc4f93c7fe3fb3e914f706188ed71ef0e9611e94`, release `2026-11-14.1`
+from [run 48932178364](https://github.com/renx777/remonook/actions/runs/48932178364).
+Verified the marker and guest Settings in Chromium at 1280, 390 and 320 px.
+Checked keyboard search, jumping to appearance and provider settings,
+recovery disclosure, return focus, panel widths, the desktop profile
+shortcut and phone account links. The build and 12 targeted test files
+passed locally. Production and native releases are unchanged.
