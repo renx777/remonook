@@ -2,6 +2,27 @@
 
 ## Current state
 
+### Consolidated web staging · 12 December 2026
+
+[PR 208](https://github.com/renx777/remonook/pull/208) merged PR 193 and PRs 196–207 into
+`main` at `9af9ea740c2cd2de575da9255402c0cf1147940e`. The staging marker
+served that SHA and release `2026-11-14.1`. This is the same file tree as
+the tested integration head `9dae40d76ff33ca110c3b121ef98e4a5730e65a8`.
+All 13 original heads are ancestors of the merge.
+
+- [Main CI](https://github.com/renx777/remonook/actions/runs/48966899243)
+  and [staging workflow](https://github.com/renx777/remonook/actions/runs/48966899211).
+- The local build and 1,061 tests passed. Seven Chromium guest suites passed
+  on staging for calendar planning, tier lists, Pages, Pages reliability,
+  Pages writing, Settings and Help. This included clicking quarter-hour slots
+  to add tasks and events, dragging a tier entry on desktop, choosing a
+  destination on emulated mobile, and checking both after reload.
+- Previous staging frontend was feature/pages-writing at adbcf62. No
+  production release, backend deployment, migration or native build.
+  Physical device coverage remains separate.
+
+## Earlier deployments
+
 ### Speak or paste, live query blocks, local graph, Email to Inbox on staging — 10 December 2026
 
 Web staging ran `main` at `61d3290`, from [PR #194](https://github.com/renx777/remonook/pull/194):

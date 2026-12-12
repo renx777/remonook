@@ -5,7 +5,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 ## 2026-12-12 · Consolidated web baseline
 
 - [2026-12-12-web-consolidation](changes/2026-12-12-web-consolidation.md) combines PR 193 and PRs 196–207 on integration/web-consolidation. All 13 source heads are ancestors of df92e6b. Use the combined baseline instead of dispatching one of the older feature branches.
-- Check the live marker and main ancestry before resuming. Once merged, base new work on the updated origin/main. The dated snapshots below describe earlier states.
+- [PR 208](https://github.com/renx777/remonook/pull/208) merged all 13 heads. Verified main 9af9ea7 on [web staging](DEPLOYMENTS.md). Base future work on freshly fetched origin/main. The dated snapshots below describe earlier states.
 - Check signed-in Pages behavior and real devices separately. Production, native builds and backend changes remain out of scope.
 
 ## 2026-12-12 · Agent harness

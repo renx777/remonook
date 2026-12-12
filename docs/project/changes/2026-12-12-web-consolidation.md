@@ -10,10 +10,10 @@ Deploying individual branches had replaced prior web work. A user should be able
 Preserve the three source histories. Fast-forward to 1c9ea05, merge 7469764 and 888735f. The only textual conflict was in the deployment ledger. Both dated entries are retained. Use a Git merge commit so the original PR heads stay reachable. No data migration, sync Worker change, native build or production release. If staging needs recovery, verify ownership and redeploy the previous tested frontend adbcf62.
 
 ## Verification
-Checked all 13 exact PR heads are ancestors of df92e6b. The web build passed. Added guest browser checks for quarter-hour task and event creation and rank changes. Both passed after reload on desktop and emulated mobile. The drag test waits for empty grades to appear before locating the target. Check CI and the staging marker for actual rollout.
+Checked all 13 exact PR heads are ancestors of df92e6b. The web build passed. Added guest browser checks for quarter-hour task and event creation and rank changes. Both passed after reload on desktop and emulated mobile. The drag test waits for empty grades to appear before locating the target. Main CI passed. Verified main 9af9ea7 and all seven guest suites on staging. [Release record](../../ENVIRONMENTS.md).
 
 ## Follow-up
-Verify the resulting main SHA on web staging, retain run evidence, and confirm the original PRs were reconciled. Physical device tests and release approval remain separate.
+GitHub marked all original PRs merged. Start new branches from updated main. Physical device tests and release approval remain separate.
 
 ## Dashboard
-Verified in RemoNook Development under Change log with the same dated ID. Agent desk records branch, scope and test plan.
+Verified in RemoNook Development under Change log with the same dated ID. Updated the tracker, two tasks and the release history. Agent desk records branch, scope and test plan.
