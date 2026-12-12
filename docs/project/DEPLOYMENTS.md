@@ -4,6 +4,7 @@ Record each deployment once in [ENVIRONMENTS.md](../ENVIRONMENTS.md). Link the s
 
 | Observation | Evidence |
 | --- | --- |
+| Agent harness on main · 12 Dec 2026 | [Marker verification](../ENVIRONMENTS.md#agent-harness-adoption--12-december-2026) · [Staging run](https://github.com/renx777/remonook/actions/runs/48969947762) |
 | Consolidated main verified 12 Dec 2026 | [Release record](../ENVIRONMENTS.md) · [PR 208](https://github.com/renx777/remonook/pull/208) · [Web staging](https://staging.remonook.com/) |
 | Earlier web staging checked 12 Dec 2026 | feature/pages-writing at adbcf623250a4a9c4fa94aff212ca9b06bbe85b5, release 2026-11-14.1. [Run](https://github.com/renx777/remonook/actions/runs/48946354820) · [branch ledger](https://github.com/renx777/remonook/blob/1c9ea05/docs/ENVIRONMENTS.md) · [marker](https://staging.remonook.com/staging-source.json) |
 | Native staging recorded 10 Dec | Android 0.1.56, Windows/macOS 0.1.44 and iPad 0.1.12. [Record](https://github.com/renx777/remonook/commit/9b2e812) |

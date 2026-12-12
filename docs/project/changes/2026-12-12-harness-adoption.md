@@ -10,6 +10,9 @@ One session must discover its assignment, avoid a competing claim, share progres
 The roster defines planned responsibilities. Private RN2 events reference the actual test-account bullet IDs and share the existing state transition rules. A private snapshot stays local. Optional live mode reads GitHub metadata. No automatic publishing, model launch, deployment authorization, schema change or native changes. Existing human-readable notes and public GitHub messages remain usable if the desk helper is removed.
 
 ## Verification
+
+[PR 210](https://github.com/renx777/remonook/pull/210) passed CI and merged. [Staging marker and workflow evidence](../../ENVIRONMENTS.md#agent-harness-adoption--12-december-2026). After the coordinator released Phase 2, a fresh desk snapshot checked against live GitHub showed two assigned workers, no active owner and no conflict warnings.
+
 Read main and staging at 9af9ea7. Read back the three assignments, one integration claim and checkpoint. Two simulated roles exercised the real test-account transport in isolation. A competing claim was rejected. A receiver read a checkpoint, verified PR 209 at 9d524f7, acknowledged and accepted a handoff by bullet ID, then released. Separate processes confirmed ownership transitions. All 15 focused checks passed. Live roster assessment showed no conflicts.
 
 ## Follow-up
