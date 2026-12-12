@@ -1,12 +1,12 @@
-import { useEffect, createContext, useContext, useId, useRef, useState, type MutableRefObject } from 'react';
+import { Fragment, useEffect, createContext, useContext, useId, useRef, useState, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
 import {Icon} from './icons';
 
-import {blockCommands,commandScore,rankCommands} from './commands.mjs';
+import {browseCommands,blockCommands,commandScore,rankCommands} from './commands.mjs';
 export const CommandAccess=createContext({signedIn:false,meeting:false,pages:false,aiReady:false});
 export function SlashMenu({ editor, enabled, keyHandler, onChoose, pinned }: { pinned:boolean; editor: Editor; enabled: boolean; keyHandler: MutableRefObject<((event: KeyboardEvent) => boolean) | null>; onChoose: (id: string) => void }) {
-  const [query, setQuery] = useState<{ from: number; to: number; text: string } | null>(null), [active, setActive] = useState(0), [position, setPosition] = useState({ left: 8, top: 8, maxHeight: 360 });
+  const [query, setQuery] = useState<{ from: number; to: number; text: string } | null>(null), [active, setActive] = useState(0), [position, setPosition] = useState({ left: 8, top: 8, maxHeight: 360, transform: 'none' });
   const dismissed = useRef(''), popup = useRef<HTMLDivElement>(null), listId = useId();
   const access=useContext(CommandAccess);
   const reason=(id:string)=>{
@@ -16,11 +16,14 @@ export function SlashMenu({ editor, enabled, keyHandler, onChoose, pinned }: { p
     if(id.startsWith('ai-')&&!['ai-image','ai-answer-children'].includes(id)&&!access.aiReady)return 'AI unavailable';
     return '';
   };
-  const items=query?rankCommands(blockCommands.map(item=>({
+  const browsing=!query?.text.trim();
+  const source=browsing?browseCommands:blockCommands.map(item=>({...item,group:''}));
+  const candidates=query?source.map(item=>({
     ...item,label:item.id==='pin'&&pinned?'Unpin from Pinboard':item.label,
     score:commandScore(query.text,item.label,item.id),reason:reason(item.id),
     hint:!access.signedIn&&item.id.startsWith('ai-')?'Sign in to generate':''
-  }))).sort((a,b)=>b.score-a.score||Number(!!a.reason)-Number(!!b.reason)):[];
+  })):[];
+  const items=browsing?candidates:rankCommands(candidates).sort((a,b)=>b.score-a.score||Number(!!a.reason)-Number(!!b.reason));
   const selected=items[active]&&!items[active].reason?active:-1;
   useEffect(()=>{
     if(!query)return;
@@ -40,15 +43,28 @@ export function SlashMenu({ editor, enabled, keyHandler, onChoose, pinned }: { p
       const commandText=match[1];
       setQuery(previous => { if (previous?.text !== commandText.slice(1)) setActive(0); return { from: from-commandText.length, to: from, text: commandText.slice(1) }; });
       try {
-        const caret = editor.view.coordsAtPos(from), width = Math.min(260, window.innerWidth - 16), below = window.innerHeight - caret.bottom - 12, above = caret.top - 12;
-        const height = Math.min(560, Math.max(80, Math.max(below, above)));
-        setPosition({ left: Math.max(8, Math.min(caret.left, window.innerWidth - width - 8)), top: below >= height ? caret.bottom + 6 : Math.max(8, caret.top - height - 6), maxHeight: height });
+        const caret = editor.view.coordsAtPos(from);
+        const viewport = window.visualViewport;
+        const top = viewport?.offsetTop ?? 0, left = viewport?.offsetLeft ?? 0;
+        const width = viewport?.width ?? window.innerWidth;
+        const below = top + (viewport?.height ?? window.innerHeight) - caret.bottom - 14;
+        const above = caret.top - top - 14;
+        const height = Math.min(476, Math.max(64, below, above));
+        setPosition({
+          left: Math.max(left+8, Math.min(caret.left, left+width-344-8)),
+          top: below >= height ? caret.bottom+6 : Math.max(top+8+height, caret.top-6),
+          transform: below >= height ? 'none' : 'translateY(-100%)',
+          maxHeight: height
+        });
       } catch { /* Detached editor. */ }
     };
     const blur = () => setQuery(null);
     editor.on('transaction', update); editor.on('focus', update); editor.on('blur', blur);
+    const viewport=window.visualViewport;
+    viewport?.addEventListener('resize', update);
+    viewport?.addEventListener('scroll', update);
     window.addEventListener('resize', update); window.addEventListener('scroll', update, true); update();
-    return () => { editor.off('transaction', update); editor.off('focus', update); editor.off('blur', blur); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
+    return () => { viewport?.removeEventListener('resize',update); viewport?.removeEventListener('scroll',update); editor.off('transaction', update); editor.off('focus', update); editor.off('blur', blur); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
   }, [editor, enabled]);
   const choose = (id: string) => {
     if (!query || reason(id)) return;
@@ -73,12 +89,19 @@ export function SlashMenu({ editor, enabled, keyHandler, onChoose, pinned }: { p
     }
     return false;
   };
-  useEffect(() => { popup.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }); }, [selected,query?.text]);
+  useEffect(() => { const list=popup.current?.querySelector('.slash-results');
+    if(list && selected===0)list.scrollTop=0;
+    else list?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }); }, [selected,query?.text]);
   useEffect(() => () => { keyHandler.current = null; }, [keyHandler]);
   if (!query) return null;
   return createPortal(<div className="slash-menu action-slash-menu" ref={popup} style={position} onPointerDown={e => e.stopPropagation()} onMouseDown={e => { e.preventDefault(); e.stopPropagation(); }}>
-    <div className="slash-heading">ACTIONS</div>
-    <div id={listId} role="listbox" aria-label="Bullet commands">{items.map((item, i) => <button type="button" role="option" id={listId+'-'+i} tabIndex={-1} disabled={!!item.reason} aria-selected={selected === i} key={item.id} onMouseMove={() => !item.reason&&setActive(i)} onClick={() => choose(item.id)}><span className="slash-action-icon" aria-hidden="true">{['H1','H2','H3','¶'].includes(item.icon)?item.icon:<Icon name={item.icon} size={16}/>}</span><span title={item.detail}>{item.label}{(item.reason||item.hint)&&<small>{item.reason||item.hint}</small>}</span><kbd>{item.keys.replace('Ctrl', /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl')}</kbd></button>)}</div>
+    <div className="slash-results" id={listId} role="listbox" aria-label="Bullet commands">{items.map((item, i) => <Fragment key={item.id}>
+      {browsing && item.group!==items[i-1]?.group && <div role="presentation" className="slash-heading">{item.group}</div>}
+      <button type="button" role="option" id={listId+'-'+i} tabIndex={-1} disabled={!!item.reason} aria-selected={selected === i} onMouseMove={() => !item.reason&&setActive(i)} onClick={() => choose(item.id)}><span className="slash-action-icon" aria-hidden="true">{['H1','H2','H3','¶'].includes(item.icon)?item.icon:<Icon name={item.icon} size={16}/>}</span><span title={item.detail}>{item.label}{(item.reason||item.hint)&&<small>{item.reason||item.hint}</small>}</span><kbd>{item.keys.replace('Ctrl', /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl')}</kbd></button>
+    </Fragment>)}</div>
+    {position.maxHeight>=220 && selected>=0 && <div className="slash-context">
+      <span>{items[selected].detail}</span><kbd aria-hidden="true">↵</kbd>
+    </div>}
     {!items.length && <p>No commands found. Press Escape to keep your text.</p>}
   </div>, editor.view.dom.closest('.app') || document.body);
 }

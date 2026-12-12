@@ -24,3 +24,11 @@ test('shared routes preserve existing action namespaces and shortcut keys',()=>{
  for(const id of ['page','media','pin','emoji','image','reminder','ai-outline','divider'])assert.equal(commandRoute(id),'action:'+id);
  assert.equal(commandKeys('paragraph'),'Ctrl Alt 0');
 });
+
+test('slash browsing groups every action once and leads with everyday tools',async()=>{
+ const {browseCommands}=await import('../src/commands.mjs');
+ assert.deepEqual(browseCommands.map(c=>c.id).sort(),blockCommands.map(c=>c.id).sort());
+ assert.deepEqual(browseCommands.slice(0,4).map(c=>c.id),['task','date','image','page']);
+ const groups=browseCommands.map(c=>c.group);
+ assert.equal(groups.filter((g,i)=>g!==groups[i-1]).length,new Set(groups).size);
+});

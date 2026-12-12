@@ -50,6 +50,24 @@ export const blockCommands = [
 ];
 
 const registry=new Map(blockCommands.map(item=>[item.id,item]));
+// Browsing order is independent of search relevance.
+const sections = [
+  ['Quick actions', 'task date image page pin reminder'],
+  ['Format & type', 'paragraph h1 h2 h3 bulleted numbered quote code divider plain color'],
+  ['Insert', 'table emoji media template gallery music drawing diagram'],
+  ['Connections', 'link mirror backlinks'],
+  ['Organize branch', 'complete pane mindmap countdown'],
+  ['Study', 'question mcq'],
+  ['Capture', 'photo dictate meeting'],
+  ['AI', 'ai-list ai-outline ai-diagram ai-mindmap ai-answer ai-answer-children ai-image ai-summarize ai-flashcards ai-mcqs'],
+];
+export const browseCommands = sections.flatMap(([group, ids]) =>
+  ids.split(' ').map(id => {
+    const command = registry.get(id);
+    if (!command) throw new Error('Unknown slash command ' + id);
+    return {...command, group};
+  }));
+
 const normalize=text=>text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 export const commandKeys=id=>registry.get(id)?.keys||'';
 export function commandRoute(id){

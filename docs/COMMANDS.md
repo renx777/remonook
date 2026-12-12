@@ -38,3 +38,21 @@ Use Arrow Down in three-dot search and verify the first available
 action receives focus. Try Enter directly on a task result. Check the
 shortcut reference for checkbox and Ctrl + Alt + 0. Test in an isolated
 guest workspace before testing authenticated integrations.
+
+## Phase 2 · Browsing and layout
+
+1. Open the three-dot menu on a regular bullet. Done, Pin, Star and Pane
+   share one row. Formatting, insertion, connections, branch organization
+   and study follow. Additional actions and the color swatches remain below.
+   Preserve visibility rules for code, dividers and account-specific tools.
+2. Keep search across the full menu. Open a category, scroll, and use
+   All actions to return. Escape clears search before closing a category.
+3. Type a bare slash. Show everyday tools first, then formatting, insertion,
+   connections, organization, study, capture and AI. Each command appears
+   once. Typing a query switches to relevance order across all groups.
+4. Keep the selected description visible when space permits. Check keyboard
+   wraparound, scrolling, the mobile keyboard viewport and a single match
+   above a caret near the bottom of the window.
+
+Run the command registry, editor, overlay and mobile action tests, then
+repeat the guest checks on staging. Settings and Help remain separate.
