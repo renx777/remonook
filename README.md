@@ -54,3 +54,5 @@ User notes, exports, credentials and service-account keys do not belong in this 
 ## Project history
 
 Start with [the handover](docs/project/HANDOVER.md) and [project index](docs/project/PROJECT.md) for current work, decisions, feature milestones, verification and the change logging procedure.
+
+For shared agent work, start with the [coordination harness](harness/START.md).

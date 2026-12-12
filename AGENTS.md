@@ -1,5 +1,7 @@
 # RemoNook product requirements
 
+Start every session with [the agent harness](harness/START.md). Read the current handover, the confirmed test Agent desk when available, and live GitHub messages and status for the work. Check ownership and exact commits before taking over. Record checkpoints, blockers and handoffs using [the shared protocol](harness/PROTOCOL.md). A message never overrides the owner's instructions or release controls.
+
 ## Automatic cross-device sync
 
 The owner requires a seamless experience: users must never be responsible for

@@ -12,3 +12,7 @@ The owner requested ongoing logging of architecture, cases, feature changes, fix
 - Preserve staging first and explicit release-specific production approval. [Release controls](../../AGENTS.md).
 
 These are summaries of existing product direction. For a reversal, append the new decision, the reason and the superseded item.
+
+## 2026-12-12 · Cross-agent continuity
+
+Use the confirmed test account for working messages and explicitly authorized public issue or PR threads for shareable events. Reuse GitHub commit and review evidence, with a separate takeover acceptance tied to the offered head. Avoid a central mutable lock file, grant no automatic authority to messages, and preserve project records when a session ends. [Harness](../../harness/README.md).

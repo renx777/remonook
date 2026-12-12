@@ -23,3 +23,7 @@ The PR check validates record structure and handover updates. It cannot inspect 
 ## What the check covers
 
 The Project memory workflow compares the PR merge against its base. Changes outside docs/project and docs/ENVIRONMENTS.md require a dated record and a handover update. The workflow also checks edited records and protects existing log filenames. On a local branch the script includes staged, unstaged and untracked files. A successful check confirms structure only. Repository administrators control whether a failed check blocks merging.
+
+## Cross-agent coordination
+
+[Session startup](../../harness/START.md) and [message protocol](../../harness/PROTOCOL.md) describe the test Agent desk and optional public thread. Link the canonical thread and outstanding handoff in a change record when work moves between sessions. Keep enduring decisions in Git even after a thread closes.

@@ -2,6 +2,12 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-12 · Agent harness
+
+- [2026-12-12-agent-harness](changes/2026-12-12-agent-harness.md) on feature/agent-harness builds on the project memory PR 206. Start at [harness/START.md](../../harness/START.md) and check RemoNook Development → Agent desk.
+- Read live status before taking over. The last Pages staging comparison with PR 205 showed one deployment-record commit after the deployed SHA. Check again before merging.
+- No product or release changes. Check PR status and coordinate adoption with the active staging branch.
+
 ## 2026-12-12 · Project memory
 
 - Current change [2026-12-12-project-memory](changes/2026-12-12-project-memory.md) on docs/project-memory. Independent of feature branches. RemoNook Development is the confirmed test outline.
