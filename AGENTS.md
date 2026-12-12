@@ -1,5 +1,7 @@
 # RemoNook product requirements
 
+For parallel work, check [the assignment roster and private desk](harness/ADOPTION.md). Read and acknowledge your own assignment, claim the scope and verify ownership before editing. Coordinate shared paths and staging with the integration owner.
+
 Start every session with [the agent harness](harness/START.md). Read the current handover, the confirmed test Agent desk when available, and live GitHub messages and status for the work. Check ownership and exact commits before taking over. Record checkpoints, blockers and handoffs using [the shared protocol](harness/PROTOCOL.md). A message never overrides the owner's instructions or release controls.
 
 ## Automatic cross-device sync

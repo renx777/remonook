@@ -1,6 +1,7 @@
 import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
 import {readFileSync} from 'node:fs';
+import {desk,deskDraft,roster} from '../harness/desk.mjs';
 import {assess,format,guardPublication,inbox,overlaps,parse,nextSteps} from '../harness/protocol.mjs';
 
 const run=promisify(execFile);
@@ -21,7 +22,7 @@ async function list(path,key){
 const git=async(...args)=>(await run('git',args)).stdout.trim();
 const [cmd,arg,flag]=process.argv.slice(2);
 const output=value=>console.log(JSON.stringify(value,null,2));
-const usage='node scripts/agents.mjs board | inbox provider/session | thread N | resume N | draft N < message.json | post N --publish < reviewed.md';
+const usage='node scripts/agents.mjs assignments | desk-draft change-id < event.json | desk [provider/session] [--live] < snapshot.md | board | inbox provider/session | thread N | resume N | draft N < message.json | post N --publish < reviewed.md';
 function number(value){
   if(!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value)))throw Error('Expected a positive issue or PR number');
   return Number(value);
@@ -126,6 +127,26 @@ async function post(task){
   output({posted:sent.html_url,accepted:!!current?.events.some(e=>e.id===sent.id),current});
 }
 async function main(){
+  if(cmd==='assignments'){
+    const rows=roster();
+    if(rows.some(r=>r.warnings.length))process.exitCode=1;
+    return output(rows);
+  }
+  if(cmd==='desk-draft'){
+    console.log(deskDraft(arg,JSON.parse(readFileSync(0,'utf8'))));
+    return;
+  }
+  if(cmd==='desk'){
+    const markdown=readFileSync(0,'utf8');
+    let live;
+    if([arg,flag].includes('--live')){
+      const [data,main]=await Promise.all([board(),api('commits/main')]);
+      live={...data,main:main.sha};
+    }
+    const report=desk(markdown,{agent:arg==='--live'?undefined:arg,live});
+    if(report.work.some(row=>row.warnings.length))process.exitCode=2;
+    return output(report);
+  }
   if(cmd==='draft'){
     const {text,...header}=JSON.parse(readFileSync(0,'utf8'));
     const body=format({...header,task:number(arg)},text);
@@ -134,13 +155,13 @@ async function main(){
   if(cmd==='post')return post(number(arg));
   if(cmd==='board'){
     const [{states,prs},local]=await Promise.all([board(),snapshot()]);
-    return output({local,work:states.map(({events,...s})=>({...s,branch:prs.get(s.task)?.head.ref,head:prs.get(s.task)?.head.sha,
+    return output({local,assignments:roster(),privateStatus:'Read Agent desk separately',work:states.map(({events,...s})=>({...s,branch:prs.get(s.task)?.head.ref,head:prs.get(s.task)?.head.sha,
       matchesStaging:local.staging?.commit&&prs.has(s.task)?prs.get(s.task).head.sha===local.staging.commit:undefined,
       messages:events.length}))});
   }
   if(cmd==='inbox'){
     const {states}=await board();
-    return output({messages:inbox(states,arg),warnings:states.filter(s=>s.warnings.length).map(s=>({task:s.task,warnings:s.warnings}))});
+    return output({assignment:roster().find(t=>t.agent===arg),privateStatus:'Read Agent desk separately',messages:inbox(states,arg),warnings:states.filter(s=>s.warnings.length).map(s=>({task:s.task,warnings:s.warnings}))});
   }
   if(cmd==='thread'||cmd==='resume')return output(await detail(number(arg),await board()));
   console.log(usage);

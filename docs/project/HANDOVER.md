@@ -2,6 +2,12 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-12 · Harness Phase 2
+
+- [Change record](changes/2026-12-12-harness-adoption.md) · [Worker startup](../../harness/ADOPTION.md). The test Agent desk is canonical for this wave. Read current statuses before acting.
+- After adoption on main, trigger opus/pages and sol/performance in parallel, on separate branches. The two assignments were delivered. Actual worker acknowledgement and first claims were pending at preparation.
+- asta/integration coordinates shared files, review and staging. Phase 3 follows both real acknowledgements and claims. No automatic release or agent launch.
+
 ## 2026-12-12 · Consolidated web baseline
 
 - [2026-12-12-web-consolidation](changes/2026-12-12-web-consolidation.md) combines PR 193 and PRs 196–207 on integration/web-consolidation. All 13 source heads are ancestors of df92e6b. Use the combined baseline instead of dispatching one of the older feature branches.

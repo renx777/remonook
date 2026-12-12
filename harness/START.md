@@ -1,5 +1,7 @@
 # Start or resume RemoNook work
 
+For concurrent work, check [the active assignments and desk procedure](ADOPTION.md) before claiming scope. Run `node scripts/agents.mjs assignments`. Verify live status in the test account. Never infer acceptance from the roster.
+
 Use this checklist across coding agents, web assistants and fresh sessions. The harness shares deliberately recorded messages. It cannot retrieve another assistant's private chat, start a model or grant permission. A task ID is a GitHub issue or PR number. A change ID identifies the durable record in Git.
 
 ## First five minutes

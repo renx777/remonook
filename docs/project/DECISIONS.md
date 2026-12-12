@@ -16,3 +16,7 @@ These are summaries of existing product direction. For a reversal, append the ne
 ## 2026-12-12 · Cross-agent continuity
 
 Use the confirmed test account for working messages and explicitly authorized public issue or PR threads for shareable events. Reuse GitHub commit and review evidence, with a separate takeover acceptance tied to the offered head. Avoid a central mutable lock file, grant no automatic authority to messages, and preserve project records when a session ends. [Harness](../../harness/README.md).
+
+## 2026-12-12 · Assignment and ownership
+
+Keep a versioned scope roster and a private, append-only event thread per change. Planned assignment, acknowledgement, claim and takeover are distinct. Use one transition implementation for both transports. Live checks read GitHub separately to avoid publishing private coordination. A rehearsal proves the workflow, never actual acceptance.
