@@ -1,4 +1,5 @@
 export const guideCatalog=[
+ {id:'actions',title:'Explore bullet actions',detail:'Find commands, pin notes and browse tools.',terms:'slash / quick menu search',icon:'notes'},
  {id:'reading',title:'Read & annotate',detail:'Find your books, highlight ideas and keep notes beside the page.',icon:'study'},
  {id:'study',title:'Turn notes into study cards',detail:'Build a question and answer, then choose how to review.',icon:'learn'},
  {id:'visual',title:'Think visually',detail:'Find diagrams, editable drawings and image occlusion.',icon:'diagram'},
@@ -21,6 +22,11 @@ export function guideSteps(id,{reader=false,pdf=false,hasNotes=true,signedIn=fal
   {title:'Read, highlight, remember',description:'Inside a book, select text to highlight it and write in book notes. PDFs also offer search, an outline and screenshots saved to notes. Use the help button inside the reader for a closer look.',target:'.bookshelf',prepare:'bookshelf'},
  ];
  if(!hasNotes)return [{title:'Start with a note',description:'Add a bullet and write an idea first. Then replay this guide to explore its actions. Nothing is created by the walkthrough.',target:'[data-tour="add-bullet"]',prepare:'notes'}];
+ if(id==='actions')return [
+  {title:'Search for an action',description:'Search by name or try a word like checkbox. While editing a note, type / to find commands at the cursor.',target:'.bullet-action-search',prepare:'bullet-menu'},
+  {title:'Keep a note close',description:'Pin keeps a branch on Pinboard. Star adds a sidebar shortcut. Pane opens a second view.',target:'.bullet-shortcuts',prepare:'bullet-menu'},
+  {title:'Browse the categories',description:'Use Format & type for tasks and headings, Insert for media, and Connections for links and mirrors. Close the guide to try it yourself.',target:'.bullet-category-list',prepare:'bullet-menu'},
+ ];
  if(id==='visual')return [
   {title:'Every note has actions',description:'Use the bullet actions button beside a note to find its tools. We will open the menu, without editing your note.',target:'[data-tour-active-bullet]',prepare:'bullet'},
   {title:'Open the insert tools',description:'Insert brings together images, tables, equations, diagrams and drawings.',target:'[data-tour="insert-category"]',prepare:'bullet-menu'},

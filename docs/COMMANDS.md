@@ -75,3 +75,25 @@ Run `node scripts/e2e-settings-layout.mjs` against a local guest build
 on port 5193 or set `SETTINGS_URL` to the guest app URL. The check uses
 isolated contexts at 1280, 390 and 320 px. Set `CHROMIUM_PATH` for a
 system Chromium install. The Help redesign is separate.
+
+## Phase 4 · Help
+
+Open **Show me how** from the top bar, the sidebar Help menu or command
+search. Filter walkthroughs and quick answers or search across both.
+Help matches a local catalogue of titles, keywords and instructions.
+It never queries notes or sends searches to a provider. Results for the
+current workspace area come first when relevance is equal.
+
+- Expand an answer without navigating. Use a settings link to open the
+  matching panel. The reader keeps its own walkthrough and omits links
+  that would open workspace dialogs behind the book.
+- From search, Arrow Down focuses the first match and Escape clears a
+  query. Keyboard shortcuts and feature guides stay accessible below.
+- Start Explore bullet actions to see search, the compact action row
+  and categories. Use Next or the arrow keys and finish or skip at any
+  step. Only tour progress is recorded locally for the current account.
+
+Run `node scripts/e2e-help.mjs` with a local guest app on port 5194 or set
+`HELP_URL` to the staging guest URL. The test covers desktop keyboard
+and phone touch navigation at 1280, 390 and 320 px. Use `CHROMIUM_PATH`
+for a system Chromium install.
