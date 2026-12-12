@@ -50,3 +50,7 @@ Tests cover outline hierarchy, paste/import, formatting, scheduling, study sessi
 Existing feature and Android compatibility documentation lives in `docs/`. Some historical W1 documents describe earlier milestones and should not be read as the current deployment contract.
 
 User notes, exports, credentials and service-account keys do not belong in this repository. Firebase **web** configuration is public client configuration, unlike admin credentials. This repository has no open-source license grant; third-party attribution is retained under `LICENSES/` and `THIRD-PARTY-NOTICES.md` where supplied.
+
+## Project history
+
+Start with [the handover](docs/project/HANDOVER.md) and [project index](docs/project/PROJECT.md) for current work, decisions, feature milestones, verification and the change logging procedure.

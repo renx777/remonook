@@ -50,3 +50,10 @@ Several AI tools (Claude Code, Codex and others) work on this repository. These 
 - **Merging:** a PR to `main` needs passing CI and a review by a different tool or person than the author where possible. Before a production release, confirm that everything on staging has been merged, so `main`, staging and production match.
 - **Credentials:** never write tokens, keys or passwords into code, docs, commits or prompts. Deployment secrets live only in GitHub secrets or in the owner's agent-environment secret store (for example a Claude Code environment network secret), never in files.
 - **Commits and PRs:** follow the attribution and PR-template instructions in your tool's own configuration. Do not include model names in commit messages or PR text.
+
+## Project memory for every change
+
+- Before work, read [the handover](docs/project/HANDOVER.md), [logging procedure](docs/project/PROJECT.md) and relevant feature, decision and release records. Check overlapping PRs and the live staging marker. Do not assume the latest merged commit is deployed.
+- Log every architecture or schema change, user case, feature, update, fix, regression, configuration change and significant discussion or deferral. Use a dated [change record](docs/project/TEMPLATE.md) in docs/project/changes and link it from HANDOVER.md. Document the reason, cases, expected behavior, checks actually run, remaining risk and next step. Update affected feature, roadmap, decision, backlog, issue and deployment records in the same work.
+- Mirror a short summary with the same ID in the confirmed test account under RemoNook Development. Read existing versions first and verify the result. Do not copy private conversations, credentials or account data. If unavailable or uncertain, mark Pending with the reason and retry step in Git and tell the owner. Reconcile pending writes before creating duplicates.
+- Run `node scripts/check-project-log.mjs origin/main` from the repository root before handoff. Pure project-index and deployment-ledger maintenance can update existing records without a new entry. The check validates structure. Review the accuracy and scope yourself.
