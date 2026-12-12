@@ -21,7 +21,7 @@ Each picker contains 24 named presets, six recently used colors, and a reset act
 ## Behavior checks
 
 - A focused caret, an empty bullet, normal typing, and whitespace-only selections do not open the menu.
-- Selecting text opens it; collapsing the selection hides it.
+- Selecting text (dragging, double-clicking a word or Shift+arrows) opens it; collapsing the selection hides it. There is no separate format button in the top bar. Phones use the edit dock above the keyboard instead.
 - Formatting preserves the selected range and updates active states.
 - Clicking outside or pressing Escape dismisses it.
 - Alt+F10 transfers keyboard focus to the menu for a selected range; arrows navigate controls.
