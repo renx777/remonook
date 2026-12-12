@@ -1,0 +1,7 @@
+# Calendar
+
+[Day, Month and Stats](../../CALENDAR.md), [planning](../../CALENDAR-PLANNING.md) and [Workdays](../../WORKDAYS.md) have separate concerns. Preserve a single task identity across the plan and timeline. Workdays includes the year heat map. The request for a simpler layout was design input.
+
+[Week view](https://github.com/renx777/remonook/pull/191) is in main. [Visual scheduling and tier moves](https://github.com/renx777/remonook/pull/193) remained open at audit. Verify its actual diff and interaction with Week before adoption.
+
+Test day boundaries, a timed task, all-day reminders, overlapping slots and a DST transition. Check that the heat map, planned days and leave totals agree. See scripts/e2e-calendar-v3.mjs and scripts/e2e-calendar-planning.mjs.
