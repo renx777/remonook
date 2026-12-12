@@ -1,0 +1,250 @@
+{
+  "source": "56206836dfb52d1533eb5b462242bde69a904005",
+  "chromium": "156.0.8078.79",
+  "cpuThrottle": 4,
+  "desktopViewport": [
+    1440,
+    1000
+  ],
+  "phoneViewport": [
+    390,
+    844
+  ],
+  "desktop": [
+    {
+      "readiness": "planner and all five default widgets",
+      "startupMs": 2928.6999999955297,
+      "timings": [
+        {
+          "view": "calendar",
+          "ms": 1005.7000000029802
+        },
+        {
+          "view": "dashboard",
+          "ms": 556.1999999955297
+        },
+        {
+          "view": "notes",
+          "ms": 611.1000000014901
+        },
+        {
+          "view": "calendar",
+          "ms": 501.8999999985099
+        },
+        {
+          "view": "dashboard",
+          "ms": 239.79999999701977
+        },
+        {
+          "view": "notes",
+          "ms": 336
+        }
+      ]
+    },
+    {
+      "readiness": "planner and all five default widgets",
+      "startupMs": 2866.0999999940395,
+      "timings": [
+        {
+          "view": "calendar",
+          "ms": 1107.2999999970198
+        },
+        {
+          "view": "dashboard",
+          "ms": 877.2000000029802
+        },
+        {
+          "view": "notes",
+          "ms": 681.6000000014901
+        },
+        {
+          "view": "calendar",
+          "ms": 541.6000000014901
+        },
+        {
+          "view": "dashboard",
+          "ms": 255.60000000149012
+        },
+        {
+          "view": "notes",
+          "ms": 721.4000000059605
+        }
+      ]
+    },
+    {
+      "readiness": "planner and all five default widgets",
+      "startupMs": 2530,
+      "timings": [
+        {
+          "view": "calendar",
+          "ms": 867.6999999955297
+        },
+        {
+          "view": "dashboard",
+          "ms": 479.59999999403954
+        },
+        {
+          "view": "notes",
+          "ms": 442
+        },
+        {
+          "view": "calendar",
+          "ms": 329.30000000447035
+        },
+        {
+          "view": "dashboard",
+          "ms": 193.79999999701977
+        },
+        {
+          "view": "notes",
+          "ms": 377.3999999985099
+        }
+      ]
+    }
+  ],
+  "phone": [
+    {
+      "readiness": "planner and all five default widgets",
+      "startupMs": 2249.60000000149,
+      "timings": [
+        {
+          "view": "calendar",
+          "ms": 698.7999999970198
+        },
+        {
+          "view": "dashboard",
+          "ms": 756.1000000014901
+        },
+        {
+          "view": "notes",
+          "ms": 475.8999999985099
+        },
+        {
+          "view": "calendar",
+          "ms": 308.5
+        },
+        {
+          "view": "dashboard",
+          "ms": 233
+        },
+        {
+          "view": "notes",
+          "ms": 318.80000000447035
+        }
+      ]
+    },
+    {
+      "readiness": "planner and all five default widgets",
+      "startupMs": 2220.8000000044703,
+      "timings": [
+        {
+          "view": "calendar",
+          "ms": 718.3999999985099
+        },
+        {
+          "view": "dashboard",
+          "ms": 666.1999999955297
+        },
+        {
+          "view": "notes",
+          "ms": 523.6999999955297
+        },
+        {
+          "view": "calendar",
+          "ms": 316.1000000014901
+        },
+        {
+          "view": "dashboard",
+          "ms": 254.10000000149012
+        },
+        {
+          "view": "notes",
+          "ms": 416.8999999985099
+        }
+      ]
+    },
+    {
+      "readiness": "planner and all five default widgets",
+      "startupMs": 2223.39999999851,
+      "timings": [
+        {
+          "view": "calendar",
+          "ms": 1007.2999999970198
+        },
+        {
+          "view": "dashboard",
+          "ms": 607.7999999970198
+        },
+        {
+          "view": "notes",
+          "ms": 453
+        },
+        {
+          "view": "calendar",
+          "ms": 433.8999999985099
+        },
+        {
+          "view": "dashboard",
+          "ms": 296.20000000298023
+        },
+        {
+          "view": "notes",
+          "ms": 469
+        }
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "settingsMs": [
+        351.8999999985099,
+        270.1000000014901,
+        232,
+        265.1000000014901,
+        282.3999999985099,
+        437.8999999985099,
+        261.6000000014901
+      ],
+      "popupMs": {
+        "Commands & notes": 341.79999999701977,
+        "Outline options": 203.80000000447035
+      },
+      "scrollMedianMs": 38,
+      "scrollP95Ms": 125.20000000298023
+    },
+    {
+      "settingsMs": [
+        407.8999999985099,
+        296.8999999985099,
+        306.8999999985099,
+        276.5,
+        225.69999999552965,
+        387.59999999403954,
+        254.5
+      ],
+      "popupMs": {
+        "Commands & notes": 417.70000000298023,
+        "Outline options": 203
+      },
+      "scrollMedianMs": 42.69999999552965,
+      "scrollP95Ms": 123.60000000149012
+    },
+    {
+      "settingsMs": [
+        417.79999999701977,
+        233.10000000149012,
+        246.79999999701977,
+        487.20000000298023,
+        297.80000000447035,
+        403.8999999985099,
+        337.1000000014901
+      ],
+      "popupMs": {
+        "Commands & notes": 427.5,
+        "Outline options": 209.79999999701977
+      },
+      "scrollMedianMs": 44.899999998509884,
+      "scrollP95Ms": 126.59999999403954
+    }
+  ]
+}

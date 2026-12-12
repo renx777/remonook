@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-12 · Performance Phase 1
+
+- [Benchmark baseline](changes/2026-12-12-performance-baseline.md) on `feature/performance-baseline` records the first pass, measurement definitions and follow-up coverage. Check the live claim before continuing.
+
 ## 2026-12-12 · Harness Phase 2
 
 - [Change record](changes/2026-12-12-harness-adoption.md) · [Worker startup](../../harness/ADOPTION.md). The test Agent desk is canonical for this wave. Read current statuses before acting.

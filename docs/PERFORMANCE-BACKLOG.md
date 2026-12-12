@@ -8,7 +8,7 @@ items 1 and 2 on 1 December; the remaining items stay parked.
 3. Broader mobile loading/focus/layout-shift and keyboard transition checks.
 4. Real Android validation of typing, long bullets, scrolling, startup and view switches.
 5. Heavy-content performance: image-rich notes, large collections, PDFs and previews.
-6. Calibrate repeatable performance budgets for the existing regression harnesses.
+6. Calibrate repeatable performance budgets for the existing regression harnesses. See the [baseline plan and pilot](performance/baseline-2026-12-12.md).
 7. Release consolidation/review and coordinated native staging builds. Production
    remains parked and requires separate authorization.
 
