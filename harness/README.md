@@ -1,5 +1,7 @@
 # Agent coordination
 
+[Phase 2 adoption and worker startup](ADOPTION.md) · [Assignment roster](assignments.json)
+
 [Start or resume](START.md) · [Message protocol](PROTOCOL.md) · [Durable memory](../docs/project/PROJECT.md)
 
 The shared desk holds explicitly recorded working messages. GitHub provides independent review and commit evidence. A new session can reconstruct the current state without the original chat.

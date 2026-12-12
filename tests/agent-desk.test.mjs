@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {desk,deskDraft,roster} from '../harness/desk.mjs';
+import {parse,format} from '../harness/protocol.mjs';
+
+const plan=roster();
+const [integration,pages,perf]=plan;
+const now=Date.parse('2026-12-12T12:00:00Z');
+const head='e'.repeat(40);
+const live={prs:new Map([[23,{head:{sha:head}}]]),main:head,states:[]};
+const line=(text,id)=>text+' <!-- id='+id+' v=one -->';
+const root=line('# Session messages','root');
+const thread=t=>line('- '+t.change+' · '+t.agent,t.agent.split('/')[0]);
+const event=(id,kind,from,to,extra={})=>line('  - RN2 '+JSON.stringify({
+  at:'2026-12-12T11:00:00Z',text:kind,kind,from,to,...extra
+}),id);
+const assign=t=>event('offer','ASSIGN',integration.agent,t.agent);
+const claim=t=>event('claim','CLAIM',t.agent,'team',{base:head,next:'Implement'});
+const report=(lines,options={})=>desk([root,thread(pages),assign(pages),...lines].join('\n'),{plan:[pages],now,live,...options});
+
+test('three independent assignments cover the intended roles without path conflicts',()=>{
+  assert.deepEqual(plan.map(t=>t.agent),['asta/integration','opus/pages','sol/performance']);
+  assert.ok(plan.every(t=>!t.warnings.length));
+  assert.throws(()=>roster([pages,pages]));
+  assert.ok(roster([pages,{...perf,paths:['src']}]).every(r=>r.warnings.length));
+});
+test('only the intended recipient can acknowledge and claim, with bullet IDs for replies',()=>{
+  const initial=report([],{agent:pages.agent});
+  assert.equal(initial.inbox[0].id,'offer');
+  assert.equal(initial.work[0].status,'assigned');
+  assert.equal(initial.work[0].owner,undefined);
+  const ack=event('yes','ACK',pages.agent,integration.agent,{reply:'offer'});
+  const accepted=report([ack],{agent:pages.agent});
+  assert.equal(accepted.work[0].status,'acknowledged');
+  assert.deepEqual(accepted.inbox,[]);
+  const active=report([ack,claim(pages),claim(perf)]).work[0];
+  assert.equal(active.owner,pages.agent);
+  assert.deepEqual(active.paths,pages.paths);
+  assert.equal(active.warnings.length,1);
+});
+test('private checkpoint, handoff and exact takeover maintain continuity',()=>{
+  const lines=[claim(pages),event('progress','CHECKPOINT',pages.agent,integration.agent,{next:'Verify'}),
+    event('transfer','HANDOFF',pages.agent,integration.agent,{pr:23,head,tests:'passed',risk:'mobile',next:'Review'})];
+  const offered=report(lines).work[0];
+  assert.equal(offered.status,'awaiting takeover');
+  assert.equal(offered.owner,pages.agent);
+  assert.ok(report(lines,{live:undefined}).work[0].warnings.length);
+  const accept=event('take','TAKEOVER',integration.agent,pages.agent,{pr:23,head,reply:'transfer'});
+  assert.equal(report([...lines,accept]).work[0].owner,integration.agent);
+  assert.equal(report([...lines,accept,event('finish','RELEASE',integration.agent,'team')]).work[0].status,'released');
+});
+test('live scope and stale base warnings, truncated data and malformed events',()=>{
+  const other={task:77,owner:perf.agent,paths:['src'],warnings:[]};
+  const result=report([claim(pages),line('  - RN2 {','bad')],{live:{...live,main:'f'.repeat(40),states:[other]}});
+  assert.equal(result.work[0].warnings.length,3);
+  assert.throws(()=>report(['next_offset: 200']));
+  assert.throws(()=>report([thread(pages)]));
+  assert.throws(()=>report(['  - RN2 {}']));
+  assert.throws(()=>format({task:1,kind:'ASSIGN',from:integration.agent,to:pages.agent},'Private only'));
+  assert.throws(()=>parse('REMONOOK/1 {}',2));
+});
+
+test('draft stays offline, round-trips and rejects unintended ownership and secrets',()=>{
+  const payload={kind:'CLAIM',from:pages.agent,to:'team',text:'Isolated branch',base:head,next:'Review'};
+  const draft=deskDraft(pages.change,payload,new Date(now));
+  assert.equal(report([line('  '+draft,'claimed')]).work[0].owner,pages.agent);
+  assert.throws(()=>deskDraft(perf.change,payload));
+  assert.throws(()=>deskDraft(pages.change,{...payload,text:'password=example'}));
+  assert.throws(()=>deskDraft(pages.change,{...payload,text:'First\nSecond'}));
+  assert.ok(report([line('  '+deskDraft(pages.change,{...payload,paths:['src']}),'wide')]).attention.length);
+});

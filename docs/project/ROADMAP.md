@@ -12,3 +12,7 @@ The [web consolidation](changes/2026-12-12-web-consolidation.md) includes PR 193
 | [Capture and search](../QUERY-BLOCKS.md) | Speak or paste, live queries, local graph and Email to Inbox | PRs 194–195 in main. Check service configuration before rollout. |
 
 Use the [backlog](BACKLOG.md) to distinguish verification work from proposals. A phase number has meaning only inside its workstream.
+
+## Parallel development
+
+[Harness Phase 2](../../harness/ADOPTION.md) prepares Pages Phase 3 and performance baselines. The two workers can start together after adoption on main. Integration coordinates shared paths and verifies both owners before harness automation begins.

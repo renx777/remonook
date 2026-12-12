@@ -1,0 +1,47 @@
+[
+  {
+    "change": "2026-12-12-harness-adoption",
+    "agent": "asta/integration",
+    "branch": "feature/harness-adoption",
+    "scope": "Harness Phase 2 · Validate assignments, messages, ownership conflicts and handoffs. Coordinate integration and staging.",
+    "paths": [
+      "harness",
+      "scripts/agents.mjs",
+      "tests/agent-harness.test.mjs",
+      "tests/agent-harness-cli.test.mjs",
+      "tests/agent-desk.test.mjs"
+    ],
+    "next": "Verify the three private threads and run a transfer rehearsal. Wait for both real owners before Phase 3."
+  },
+  {
+    "change": "2026-12-12-pages-advanced",
+    "agent": "opus/pages",
+    "branch": "feature/pages-advanced",
+    "scope": "Pages Phase 3 · Tables, callouts, image layout, draggable blocks, alignment and indentation. Preserve Markdown, undo, sync and flashcards.",
+    "paths": [
+      "src/PageEditor.tsx",
+      "src/PageCommands.tsx",
+      "src/PageSelection.tsx",
+      "src/page-editor.css",
+      "src/pages.mjs",
+      "src/page-format-marks.ts",
+      "tests/pages.test.mjs",
+      "scripts/e2e-pages.mjs"
+    ],
+    "next": "Acknowledge, claim and post the design and compatibility cases before editing. Submit a tested PR to integration."
+  },
+  {
+    "change": "2026-12-12-performance-baseline",
+    "agent": "sol/performance",
+    "branch": "feature/performance-baseline",
+    "scope": "Performance Phase 1 · Baselines and repeatable budgets for startup, typing, scrolling, dialogs, navigation, collections, Calendar, Dashboard and Pages.",
+    "paths": [
+      "scripts/e2e-interaction-performance.mjs",
+      "scripts/e2e-view-performance.mjs",
+      "docs/performance",
+      "docs/PERFORMANCE-BACKLOG.md",
+      "docs/INTERACTION-PERFORMANCE.md"
+    ],
+    "next": "Acknowledge, claim and post the dataset, environment and measurement plan. Benchmark outside editor internals. Submit a tested PR to integration."
+  }
+]

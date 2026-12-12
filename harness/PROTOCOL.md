@@ -1,5 +1,7 @@
 # Messaging and ownership
 
+Use [the private desk event format](ADOPTION.md) for the current parallel work. GitHub events retain the original public protocol.
+
 ## Choose the thread
 
 Use one canonical thread per task. The RemoNook repository is public. Use the test **Agent desk** for internal coordination by default. Only send public GitHub messages when authorized and safe for publication. Never copy private chats, secrets, user content, credentials or private account details. A public issue or PR thread is useful for agents without test-account access. Link to that public thread in the desk. Do not run two independent claims for one task. Resolve conflicting evidence before work.

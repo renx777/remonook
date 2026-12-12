@@ -15,12 +15,15 @@ export function parse(body,task){
   const cut=body.indexOf('\n');
   requireField(cut>0&&body.length<=6000,'Expected a header and concise summary');
   const e=JSON.parse(body.slice(prefix.length,cut));
-  const text=body.slice(cut+1).trim();
+  return validateEvent(e,body.slice(cut+1).trim(),task);
+}
+
+export function validateEvent(e,text,task,desk=false){
   requireField(e&&typeof e==='object'&&Object.keys(e).every(k=>fields.includes(k)),'Unknown field');
-  requireField(positive(e.task)&&e.task===task,'Wrong task thread');
-  requireField(kinds.includes(e.kind)&&identity(e.from)&&(identity(e.to)||e.to==='team'),'Invalid kind or address');
-  requireField(text&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text),'Missing or invalid summary');
-  if(e.reply!==undefined||['ACK','TAKEOVER'].includes(e.kind))requireField(positive(e.reply),'Expected a reply comment ID');
+  requireField((desk||positive(e.task))&&e.task===task,'Wrong task thread');
+  requireField((kinds.includes(e.kind)||(desk&&e.kind==='ASSIGN'))&&identity(e.from)&&(identity(e.to)||e.to==='team'),'Invalid kind or address');
+  requireField(typeof text==='string'&&text.trim()&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text),'Missing or invalid summary');
+  if(e.reply!==undefined||['ACK','TAKEOVER'].includes(e.kind))requireField(desk?typeof e.reply==='string'&&/^[a-zA-Z0-9_-]+$/.test(e.reply):positive(e.reply),'Expected a reply ID');
   if(e.pr!==undefined||e.head!==undefined||['HANDOFF','TAKEOVER','REVIEW'].includes(e.kind))
     requireField(positive(e.pr)&&sha(e.head),'Supply PR number and full reviewed head SHA');
   if(e.base!==undefined||e.kind==='CLAIM')requireField(sha(e.base),'Supply full base SHA');
@@ -47,6 +50,38 @@ export function guardPublication(body){
     throw Error('Possible private data. Review and redact before sharing.');
 }
 
+export function applyEvent(state,e,prior){
+  if(e.reply)requireField(prior,'Unknown reply target');
+  if(e.kind==='ASSIGN'){
+    requireField(!state.assignment&&e.to===state.agent&&e.from==='asta/integration','Invalid assignment');
+    state.assignment=e;
+    state.status='assigned';
+  }else if(e.kind==='CLAIM'){
+    if(state.agent)requireField(state.assignment&&e.from===state.agent,'Claim must match assignment');
+    requireField(!state.owner,'Competing claim by '+e.from);
+    state.owner=e.from;state.paths=e.paths;state.base=e.base;state.status='active';
+    state.handoff=null;
+  }else if(e.kind==='TAKEOVER'){
+    requireField(prior===state.handoff&&prior?.to===e.from&&prior.pr===e.pr&&prior.head===e.head,'Handoff missing, superseded or addressed elsewhere');
+    (prior.acks??=[]).push(e.from);
+    state.owner=e.from;state.status='active';state.handoff=null;
+  }else if(e.kind==='ACK'){
+    requireField(prior.to===e.from||prior.to==='team','Acknowledgement by wrong recipient');
+    (prior.acks??=[]).push(e.from);
+    if(prior===state.assignment&&state.status==='assigned')state.status='acknowledged';
+  }else if(['CHECKPOINT','BLOCKED','HANDOFF','RELEASE'].includes(e.kind)){
+    requireField(state.owner===e.from,'Wrong owner for '+e.kind);
+    state.handoff=e.kind==='HANDOFF'?e:null;
+    if(e.kind==='RELEASE'){state.owner=null;state.paths=[];state.status='released';}
+    else state.status={CHECKPOINT:'active',BLOCKED:'blocked',HANDOFF:'awaiting takeover'}[e.kind];
+  }
+  if(!['ACK','REVIEW','QUESTION'].includes(e.kind)){
+    state.latest=e;
+    if(e.pr||e.kind==='CLAIM')state.snapshot=e.pr?{pr:e.pr,head:e.head}:null;
+  }
+  if(e.kind==='REVIEW')state.review=e;
+}
+
 export function assess(item,comments,prs,now=Date.now()){
   const state={task:item.number,title:item.title,url:item.html_url,status:'unclaimed',events:[],warnings:[],paths:[]};
   const byId=new Map();
@@ -57,30 +92,8 @@ export function assess(item,comments,prs,now=Date.now()){
       requireField(['OWNER','MEMBER','COLLABORATOR'].includes(c.author_association),'Unverified contributor');
       requireField(c.updated_at===c.created_at,'Edited event, recheck thread');
       const prior=byId.get(e.reply);
-      if(e.reply)requireField(prior,'Unknown reply target');
       if(item.pull_request&&e.pr)requireField(e.pr===item.number,'PR does not match thread');
-      if(e.kind==='CLAIM'){
-        requireField(!state.owner,'Competing claim by '+e.from);
-        state.owner=e.from;state.paths=e.paths;state.base=e.base;state.status='active';
-        state.handoff=null;
-      }else if(e.kind==='TAKEOVER'){
-        requireField(prior===state.handoff&&prior?.to===e.from&&prior.pr===e.pr&&prior.head===e.head,'Handoff missing, superseded or addressed elsewhere');
-        (prior.acks??=[]).push(e.from);
-        state.owner=e.from;state.status='active';state.handoff=null;
-      }else if(e.kind==='ACK'){
-        requireField(prior.to===e.from||prior.to==='team','Acknowledgement by wrong recipient');
-        (prior.acks??=[]).push(e.from);
-      }else if(['CHECKPOINT','BLOCKED','HANDOFF','RELEASE'].includes(e.kind)){
-        requireField(state.owner===e.from,'Wrong owner for '+e.kind);
-        state.handoff=e.kind==='HANDOFF'?e:null;
-        if(e.kind==='RELEASE'){state.owner=null;state.paths=[];state.status='released';}
-        else state.status={CHECKPOINT:'active',BLOCKED:'blocked',HANDOFF:'awaiting takeover'}[e.kind];
-      }
-      if(!['ACK','REVIEW','QUESTION'].includes(e.kind)){
-        state.latest=e;
-        if(e.pr||e.kind==='CLAIM')state.snapshot=e.pr?{pr:e.pr,head:e.head}:null;
-      }
-      if(e.kind==='REVIEW')state.review=e;
+      applyEvent(state,e,prior);
       byId.set(c.id,e);state.events.push(e);
     }catch(err){state.warnings.push('Comment '+c.id+' · '+(err instanceof SyntaxError?'Invalid JSON':err.message));}
   }
@@ -106,7 +119,7 @@ export function overlaps(states){
 export function inbox(states,agent){
   requireField(identity(agent),'Use provider/session');
   return states.flatMap(s=>s.events).filter(e=>(e.to===agent||e.to==='team')&&e.from!==agent&&!e.acks?.includes(agent)&&e.kind!=='ACK')
-    .sort((a,b)=>b.id-a.id);
+    .sort((a,b)=>typeof a.id==='string'?Date.parse(b.at)-Date.parse(a.at):b.id-a.id);
 }
 
 export function nextSteps(state,local,pull){
