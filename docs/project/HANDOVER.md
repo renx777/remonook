@@ -12,6 +12,14 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 - **Agent desk:** ACK, CLAIM and HANDOFF are pending because the connector here can't read the desk.
 - Nothing is deployed. Device touch and screen reader checks are still open.
 
+## 2026-12-12 · Selection format bar restored
+
+- [2026-12-12-selection-formatbar](changes/2026-12-12-selection-formatbar.md) on fix/selection-formatbar.
+  - Selecting or double-clicking text opens the formatting bubble again in Notes, Pinboard and outline views.
+  - The top-bar **B** button that replaced it (from e541a63) is removed.
+  - Phones keep the edit dock.
+- It touches the shared src/main.tsx at the owner's request; integration owns the merge. Nothing is deployed.
+
 ## 2026-12-12 · Harness Phase 2
 
 - [Change record](changes/2026-12-12-harness-adoption.md) · [Worker startup](../../harness/ADOPTION.md). The test Agent desk is canonical for this wave. Read current statuses before acting.
