@@ -3284,3 +3284,13 @@ preserving an unavailable photo query passed. Checked typo matching at
 390 px and opened template, color, reminder and emoji dialogs on desktop.
 The local build and 32 focused tests passed. Production and native releases
 are unchanged.
+
+### 2026-12-12 — Quick actions Phase 2
+
+Web staging served branch `feature/quick-action-layout`, application commit
+`301be91198531ce8a52b464060b75286b2a00528`, release `2026-11-14.1`
+from [run 48924461449](https://github.com/renx777/remonook/actions/runs/48924461449).
+Verified the marker and both menus in guest Chromium. Checked 47 grouped
+commands, keyboard wraparound, search, dialogs, the 320 px layout and
+a single match above the caret. The build and 15 targeted test files
+passed locally. Production and native releases are unchanged.
