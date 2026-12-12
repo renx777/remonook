@@ -154,6 +154,101 @@ try {
       assert.ok(await page.getByRole('region',{name:'Page',exact:true}).evaluate(el=>el.scrollTop>0&&el.scrollWidth<=el.clientWidth+1));
       await page.getByRole('toolbar',{name:'Page formatting'}).waitFor();
     }
+
+    // Phase 3 · advanced blocks (docs/PAGES.md): callouts, alignment, indentation, block moves, tables and images.
+    {
+      await page.locator('.breadcrumbs').getByRole('button',{name:/^(My )?Notes$/}).click();
+      await page.getByRole('button',{name:'New page',exact:true}).click();
+      await title.fill('Advanced page');await title.press('Enter');
+      for (const [i,word] of ['Alpha','Beta','Gamma'].entries()) {if(i)await body.press('Enter');await body.pressSequentially(word);}
+      const para=word=>body.locator('p').filter({hasText:new RegExp('^'+word+'$')});
+      const tool=async name=>{const menu=page.getByRole('group',{name:'Block layout'});if(!await menu.isVisible())await page.getByLabel('Block layout',{exact:true}).first().click();return menu.getByRole('button',{name,exact:true});};
+      // Alignment and indentation.
+      await para('Beta').click();
+      await (await tool('Align center')).click();
+      await (await tool('Increase indent')).click();
+      await body.press('Tab');
+      assert.equal(await para('Beta').getAttribute('data-align'),'center');
+      assert.equal(await para('Beta').getAttribute('data-indent'),'2','Button and Tab both indent');
+      await body.press('Shift+Tab');assert.equal(await para('Beta').getAttribute('data-indent'),'1');
+      // Moving blocks: toolbar button, keyboard shortcut and the handle.
+      const order=async()=>(await body.locator(':scope > p').allTextContents()).filter(t=>/^(Alpha|Beta|Gamma)$/.test(t));
+      await para('Gamma').click();await (await tool('Move block up')).click();
+      assert.deepEqual(await order(),['Alpha','Gamma','Beta']);
+      await body.press('Alt+Shift+ArrowDown');
+      assert.deepEqual(await order(),['Alpha','Beta','Gamma'],'Alt+Shift+Down moves the block back');
+      await page.waitForTimeout(800);                              // let the next move be its own undo step
+      await body.press('Alt+Shift+ArrowUp');
+      assert.deepEqual(await order(),['Alpha','Gamma','Beta']);
+      await page.getByRole('button',{name:'Undo page edit',exact:true}).click();
+      await body.locator(':scope > p').nth(2).filter({hasText:/^Gamma$/}).waitFor();
+      assert.deepEqual(await order(),['Alpha','Beta','Gamma'],'One undo reverses one block move');
+      await para('Gamma').click();
+      await para('Alpha').click();
+      const handle=page.getByRole('button',{name:/^Move block\. Drag/});
+      await handle.focus();await handle.press('ArrowDown');
+      assert.deepEqual(await order(),['Beta','Alpha','Gamma'],'The handle moves its block with the arrow keys');
+      await page.getByRole('status').filter({hasText:'Block moved down'}).waitFor();
+      if (!mobile) {
+        await para('Gamma').hover();
+        const from=await handle.boundingBox(),to=await para('Beta').boundingBox();
+        await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();
+        await page.mouse.move(from.x+from.width/2,to.y+2,{steps:8});
+        await page.locator('.page-drop-indicator').waitFor();
+        await page.mouse.up();
+        assert.deepEqual(await order(),['Gamma','Beta','Alpha'],'Dragging the handle drops the block above the target');
+      }
+      // A callout from the slash menu, then its type from the context bar.
+      await body.press('ControlOrMeta+End');await body.press('Enter');await body.press('/');
+      await page.getByRole('textbox',{name:'Search page commands'}).fill('warning');
+      await page.getByRole('textbox',{name:'Search page commands'}).press('Enter');
+      await body.pressSequentially('Mind the gap');
+      await body.locator('.page-callout[data-callout="warning"]').getByText('Mind the gap').waitFor();
+      await page.getByRole('toolbar',{name:'Callout'}).getByRole('combobox',{name:'Callout type'}).selectOption('tip');
+      await body.locator('.page-callout[data-callout="tip"]').waitFor();
+      // A table and its context bar.
+      await page.getByRole('toolbar',{name:'Callout'}).getByRole('button',{name:'Remove callout'}).click();
+      await body.press('ControlOrMeta+End');await body.press('Enter');
+      await page.getByLabel('Insert',{exact:true}).click();
+      await page.getByRole('textbox',{name:'Search page commands'}).fill('table');
+      await page.getByRole('textbox',{name:'Search page commands'}).press('Enter');
+      const tableBar=page.getByRole('toolbar',{name:'Table'});
+      await tableBar.getByRole('button',{name:'Add row below'}).click();
+      await tableBar.getByRole('button',{name:'Add column right'}).click();
+      assert.equal(await body.locator('table tr').count(),4);assert.equal(await body.locator('table tr').first().locator('th,td').count(),4);
+      await tableBar.getByRole('button',{name:'Delete column'}).click();
+      assert.equal(await body.locator('table tr').first().locator('th,td').count(),3);
+      // Image layout from an imported Markdown image (served locally so the test needs no network).
+      const {deflateSync}=await import('node:zlib');
+      const png=(()=>{const w=160,h=90,raw=Buffer.alloc((w*3+1)*h,0x88);for(let y=0;y<h;y++)raw[y*(w*3+1)]=0;
+        const crc=b=>{let c,t=[];for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}c=0xffffffff;for(const x of b)c=t[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0;};
+        const chunk=(type,data)=>{const len=Buffer.alloc(4);len.writeUInt32BE(data.length);const body=Buffer.concat([Buffer.from(type),data]);const c=Buffer.alloc(4);c.writeUInt32BE(crc(body));return Buffer.concat([len,body,c]);};
+        const head=Buffer.alloc(13);head.writeUInt32BE(w,0);head.writeUInt32BE(h,4);head[8]=8;head[9]=2;
+        return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);})();
+      await page.route('https://example.com/diagram.png',route=>route.fulfill({contentType:'image/png',body:png}));
+      await body.press('ControlOrMeta+End');
+      await page.getByLabel('Insert',{exact:true}).click();
+      const md=page.waitForEvent('filechooser');
+      await page.getByRole('button',{name:'Import Markdown',exact:true}).click();
+      await (await md).setFiles({name:'img.md',mimeType:'text/markdown',buffer:Buffer.from('![Diagram](https://example.com/diagram.png)\n\nAfter image')});
+      const img=body.locator('img[alt="Diagram"]');await img.scrollIntoViewIfNeeded();await img.waitFor();
+      await img.click();
+      const imageBar=page.getByRole('toolbar',{name:'Image layout'});await imageBar.waitFor();
+      await imageBar.getByRole('button',{name:'Image width M'}).click();
+      await imageBar.getByRole('button',{name:'Image center'}).click();
+      assert.equal(await img.getAttribute('width'),'50%');assert.equal(await img.getAttribute('data-align'),'center');
+      assert.ok(await page.getByRole('region',{name:'Page',exact:true}).evaluate(el=>el.scrollWidth<=el.clientWidth+1),'No sideways scrolling');
+      if (process.env.PAGES_SCREENSHOTS) await page.screenshot({path:`${process.env.PAGES_SCREENSHOTS}-${mobile?'phone':'desktop'}.png`,fullPage:false});
+      // Everything survives a reload from the stored Markdown.
+      await page.waitForTimeout(450);await page.reload();
+      await body.or(page.locator('.outline-scroll')).first().waitFor();
+      if (!await body.isVisible()) await page.locator('.outline-row').filter({hasText:'Advanced page'}).getByRole('button',{name:'Open page',exact:true}).click();
+      await body.locator('.page-callout[data-callout="tip"]').waitFor({state:'attached'}).catch(()=>{});
+      assert.equal(await para('Beta').getAttribute('data-align'),'center');
+      assert.equal(await para('Beta').getAttribute('data-indent'),'1');
+      assert.equal(await body.locator('img[alt="Diagram"]').getAttribute('width'),'50%');
+      assert.equal(await body.locator('table tr').count(),4);
+    }
     assert.deepEqual(errors,[]);
     console.log(mobile ? 'Mobile Pages passed' : 'Desktop Pages passed');
     await page.close();
