@@ -1,5 +1,6 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {CSSProperties, FormEvent, ReactNode} from 'react';
+import {autoUpdate, computePosition, flip, offset, shift, size} from '@floating-ui/react-dom';
 import {Editor} from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import {Markdown} from '@tiptap/markdown';
@@ -36,6 +37,7 @@ type Props = {
   disabled: boolean;
   focusTitle: boolean;
   fontSize: number;
+  defaultSize: number;
   onFontSize: (size: number) => void;
   onTitleFocused: () => void;
   readBody: () => string | undefined;
@@ -55,7 +57,9 @@ type Props = {
 export default function PageEditor(props: Props) {
   const {page, body, disabled} = props;
   const host = useRef<HTMLDivElement>(null);
-  const title = useRef<HTMLInputElement>(null);
+  const title = useRef<HTMLTextAreaElement>(null);
+  const pageRoot=useRef<HTMLElement>(null);
+  const dock=useRef<HTMLDivElement>(null);
   const markdownInput = useRef<HTMLInputElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const insert = useRef<HTMLDetailsElement>(null);
@@ -80,6 +84,54 @@ export default function PageEditor(props: Props) {
     const next = Math.max(80, Math.min(160, value));
     setZoom(next);
     try { localStorage.setItem(zoomKey, String(next)); } catch {}
+  };
+
+  useLayoutEffect(()=>{
+    const el=title.current!, root=pageRoot.current!, bar=dock.current!;
+    const resize=()=>{
+      el.style.height='auto';
+      el.style.height=el.scrollHeight+'px';
+      root.style.setProperty('--page-toolbar-height',bar.offsetHeight+'px');
+    };
+    resize();
+    const observer=new ResizeObserver(resize);
+    observer.observe(root);observer.observe(bar);
+    return ()=>observer.disconnect();
+  },[page.text,zoom]);
+
+  // Position all three menus against the visible viewport, including narrow panes.
+  useEffect(()=>{
+    const root=pageRoot.current!;
+    let cleanup: (()=>void)|undefined;
+    let active:HTMLDetailsElement|null=null;
+    const toggle=(event:Event)=>{
+      const menu=event.target as HTMLDetailsElement;
+      if(!menu.matches('details.page-popover'))return;
+      if(!menu.open){if(active===menu){cleanup?.();active=null;}return;}
+      if(active&&active!==menu)active.open=false;
+      cleanup?.();active=menu;
+      const trigger=menu.querySelector('summary')!, box=menu.querySelector<HTMLElement>('.page-popover-menu')!;
+      cleanup=autoUpdate(trigger,box,async()=>{
+        const pos=await computePosition(trigger,box,{strategy:'fixed',placement:'bottom-start',
+          middleware:[offset(5),flip({padding:8}),shift({padding:8}),size({padding:8,apply({availableHeight}){
+            box.style.maxHeight=Math.max(0,availableHeight)+'px';
+          }})]});
+        if(active===menu)Object.assign(box.style,{left:pos.x+'px',top:pos.y+'px'});
+      });
+    };
+    const dismiss=(event:PointerEvent)=>{if(active&&!active.contains(event.target as globalThis.Node))active.open=false;};
+    root.addEventListener('toggle',toggle,true);
+    document.addEventListener('pointerdown',dismiss);
+    return ()=>{cleanup?.();root.removeEventListener('toggle',toggle,true);document.removeEventListener('pointerdown',dismiss);};
+  },[]);
+
+  const formOpen=link!==null?'link':card?'card':null;
+  useLayoutEffect(()=>{
+    if(formOpen)dock.current?.querySelector<HTMLInputElement>('form input')?.focus({preventScroll:true});
+  },[formOpen]);
+  const closeForm=()=>{
+    setLink(null);setCard(null);setError('');
+    editor?.view.dom.focus({preventScroll:true});
   };
 
   useLayoutEffect(() => {
@@ -219,7 +271,7 @@ export default function PageEditor(props: Props) {
     if (!editor || disabled || link === null || !linkSelection.current) return;
     const href = link.trim() ? safeLink(link.trim()) : null;
     if (link.trim() && !href) {setError('Enter a full URL beginning with https:// or http://.'); return;}
-    const chain = editor.chain().focus().setTextSelection(linkSelection.current);
+    const chain = editor.chain().focus(undefined,{scrollIntoView:false}).setTextSelection(linkSelection.current);
     if (!href) chain.extendMarkRange('link').unsetLink().run();
     else if (linkSelection.current.from === linkSelection.current.to && !editor.isActive('link'))
       chain.insertContent({type: 'text', text: href, marks: [{type: 'link', attrs: {href}}]}).run();
@@ -239,13 +291,24 @@ export default function PageEditor(props: Props) {
     <button type="button" disabled={blocked} aria-label={label} title={label} aria-pressed={pressed}
       onMouseDown={event => event.preventDefault()} onClick={command}>{icon}</button>;
 
-  return <section className="document-page" aria-label="Page" style={{'--page-zoom': zoom / 100, '--page-font-size': `${props.fontSize}px`} as CSSProperties}>
+  return <section ref={pageRoot} className="document-page" onKeyDown={event=>{
+    if(event.nativeEvent.isComposing)return;
+    if(event.key==='Escape'&&formOpen&&!savingCard){event.preventDefault();event.stopPropagation();closeForm();}
+    if(event.key==='Escape'&&(event.target as Element).closest('details.page-popover[open]')){
+      event.preventDefault();event.stopPropagation();
+      (event.target as Element).closest('details')!.open=false;
+    }
+  }} aria-label="Page" style={{'--page-zoom': zoom / 100, '--page-font-size': `${props.fontSize}px`} as CSSProperties}>
     <div className="document-page-sheet">
       <header className="document-page-heading">
-        <input className="document-page-title" aria-label="Page title" ref={title}
+        <textarea rows={1} className="document-page-title" aria-label="Page title" ref={title}
           placeholder="Untitled page" value={page.text} readOnly={disabled}
-          onChange={event => props.onTitle(event.target.value)}
-          onKeyDown={event => {if (event.key === 'Enter' && !event.nativeEvent.isComposing) {event.preventDefault();editor?.commands.focus('start');}}}
+          onChange={event => props.onTitle(event.target.value.replace(/[\r\n]+/g,' '))}
+          onKeyDown={event => {
+            if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='z'&&!event.nativeEvent.isComposing){
+              event.preventDefault();props.onUndo(event.shiftKey);return;
+            }
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {event.preventDefault();editor?.commands.focus('start');}}}
           onCompositionStart={event => {event.currentTarget.dataset.composing = 'true';}}
           onCompositionEnd={event => {delete event.currentTarget.dataset.composing;}}/>
         {headings.length>0&&<details className="page-popover"><summary>Contents</summary>
@@ -264,6 +327,7 @@ export default function PageEditor(props: Props) {
           {action('Zoom in', <Plus size={15}/>, () => changeZoom(zoom + 10), undefined, zoom >= 160)}
         </div>
       </header>
+      <div className="page-dock" ref={dock}>
       <div className="document-page-toolbar" role="toolbar" aria-label="Page formatting">
         <select aria-label="Paragraph style" value={heading} disabled={toolbarDisabled} onChange={event => {
           const value = event.target.value;
@@ -274,6 +338,7 @@ export default function PageEditor(props: Props) {
         </select>
         <select aria-label="Page font size" title="Page font size" value={props.fontSize} disabled={disabled}
           onChange={event => props.onFontSize(Number(event.target.value))}>
+          <option value="0">Default ({props.defaultSize} px)</option>
           {pageFontSizes.map(size => <option key={size} value={size}>{size} px</option>)}
         </select>
         {action('Bold', <Bold size={16}/>, () => editor?.chain().focus().toggleBold().run(), editor?.isActive('bold'))}
@@ -327,20 +392,21 @@ export default function PageEditor(props: Props) {
         {action('Redo page edit', <Redo2 size={16}/>, () => props.onUndo(true), undefined, disabled||!props.canRedo)}
       </div>
       {link!==null&&<form onSubmit={saveLink} className="page-link-form">
-        <input type="url" autoFocus aria-label="Link address" placeholder="https://" value={link} onChange={e=>setLink(e.target.value)}/>
-        <button type="submit">Apply</button><button type="button" onClick={()=>{setLink(null);setError('');editor?.commands.focus();}}>Cancel</button>
+        <input type="url" aria-label="Link address" placeholder="https://" value={link} onChange={e=>setLink(e.target.value)}/>
+        <button type="submit">Apply</button><button type="button" onClick={closeForm}>Cancel</button>
       </form>}
       {card&&<form onSubmit={createCard} className="page-card-form" aria-label="Create flashcard">
-        <label>Question<input autoFocus maxLength={600} required value={card.question} disabled={savingCard}
+        <label>Question<input maxLength={600} required value={card.question} disabled={savingCard}
           onChange={event=>setCard({...card, question:event.target.value})}/></label>
         <div><span>Answer</span><blockquote>{card.passage.exact}</blockquote></div>
         <div className="page-card-actions">
-          <button type="button" disabled={savingCard} onClick={()=>{setCard(null);setError('');editor?.commands.focus();}}>Cancel</button>
+          <button type="button" disabled={savingCard} onClick={closeForm}>Cancel</button>
           <button className="primary" type="submit" disabled={disabled||savingCard||!card.question.trim()}>{savingCard?'Saving…':'Add flashcard'}</button>
         </div>
       </form>}
-      {sourceNotice&&<p className="page-source-notice" role="status">{sourceNotice}</p>}
       {error&&<p className="page-error" role="alert">{error}</p>}
+      </div>
+      {sourceNotice&&<p className="page-source-notice" role="status">{sourceNotice}</p>}
       <div ref={host} data-empty={!body.text || undefined}/>
       {props.attachments}
       <input ref={markdownInput} type="file" accept=".md,.markdown,text/markdown,text/plain" hidden onChange={event => {void importMarkdown(event.target.files?.[0]);event.target.value='';}}/>

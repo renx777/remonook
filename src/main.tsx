@@ -186,7 +186,8 @@ import {
 import { OutlineView } from "./OutlineView";
 import { MediaContent } from './MediaContent';
 import { CitationTools } from './CitationTools';
-import { isPage, isPageBody, makePage, pageFlashcard, pageScope, resolvePageFontSize } from './pages.mjs';
+import {createPageHistory} from "./page-history.mjs";
+import { pageFontSizes, isPage, isPageBody, makePage, pageFlashcard, pageScope, resolvePageFontSize } from './pages.mjs';
 import { readPageCardSource } from './page-passages.mjs';
 import './page-editor.css';
 import { OutlinePopover, OutlineSidebar } from "./OutlineChrome";
@@ -390,6 +391,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       undo: [],
       redo: [],
     }),
+    [pageHistory] = useState(createPageHistory),
     lastText = useRef({ id: "", at: 0 }),
     editor = useRef<Editor | null>(null),
     [activeEditor, setActiveEditor] = useState<Editor | null>(null),
@@ -739,7 +741,29 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   React.useEffect(()=>{if(!moved)return;const t=setTimeout(()=>setMoved(null),7000);return()=>clearTimeout(t);},[moved]);
   const calendarWorkdays=React.useMemo(()=>workdaysV2(doc||{web:{}}),[doc?.web.workdays]);
   const readCurrentNode=(id:string)=>docRef.current?.tables.bullets.find(n=>n.id===id) as Node|undefined;
+  const editPageText=(pageId:string,id:string,text:string,record=true)=>{
+    const current=docRef.current;
+    if(!current||failed.current)return;
+    const original=readCurrentNode(id);
+    if(!original||original.text===text)return;
+    const changed=updateBulletContent(current,id,{text,formatting:''});
+    const next=id===pageId?reconcilePinEdit(current,changed,id):changed;
+    if(record)pageHistory.record(pageId,id,original.text,text);
+    commit(next,record?id:undefined,true,id===pageId||!record);
+  };
+  const undoPage=(pageId:string,redo=false)=>{
+    if(working||failed.current)return;
+    try{
+      const ok=pageHistory.step(pageId,redo,readCurrentNode,(id:string,text:string)=>editPageText(pageId,id,text,false));
+      if(ok===false){setHistoryTick(x=>x+1);setNotice('This page changed elsewhere. Its earlier undo history was cleared.');}
+    }catch(error){showError(error);}
+  };
   const undo = (redo = false) => {
+    if(tab==='notes'&&!views.active.search&&docRef.current){
+      const index=snapshotIndex(docRef.current.tables.bullets as Node[]);
+      const active=index.byId.get(pageScope(index,views.active.scope));
+      if(isPage(active))return undoPage(active.id,redo);
+    }
     const h = history.current,
       from = redo ? h.redo : h.undo,
       to = redo ? h.undo : h.redo,
@@ -1835,7 +1859,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       setAssets(restoredAssets);
       assetsRef.current = restoredAssets;
       pendingAssets.current.clear();
-      history.current = { undo: [], redo: [] };
+      history.current = { undo: [], redo: [] };pageHistory.clear();
       setScope(null);
       setEditing(null);
       setRestore(null);
@@ -1955,6 +1979,9 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     ap = doc.preferences.appearance,
     showCompleted = doc.preferences.editor_tools?.showCompleted !== false,
     disabled = working || failed.current;
+  const activePage=tab==='notes'&&!views.active.search?idx.byId.get(pageScope(idx,views.active.scope)):null;
+  const canUndo=isPage(activePage)?pageHistory.can(activePage.id):history.current.undo.length>0;
+  const canRedo=isPage(activePage)?pageHistory.can(activePage.id,true):history.current.redo.length>0;
   const paneCompleted = tab === "notes" && views.panes.length > 1 ? (views.active.completed ?? showCompleted) : showCompleted;
   const menuTargets = menuNode ? [...bulletTargets(menuNode.id)].map(id => idx.byId.get(id)).filter(Boolean) : [];
   const menuListStyle = new Set(menuTargets.map(node => node.listType)).size > 1 ? '' : menuNode?.listType;
@@ -2208,7 +2235,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               className="icon-button"
               title="Undo"
               aria-label="Undo"
-              disabled={!history.current.undo.length || disabled}
+              disabled={!canUndo || disabled}
               onClick={() => undo()}
             >
               <Icon name="undo" />
@@ -2217,7 +2244,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               className="icon-button"
               title="Redo"
               aria-label="Redo"
-              disabled={!history.current.redo.length || disabled}
+              disabled={!canRedo || disabled}
               onClick={() => undo(true)}
             >
               <Icon name="redo" />
@@ -2293,17 +2320,16 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               key={storageAccountKey()+':'+page.id}
               page={page} body={pageBody} disabled={disabled||failed.current} focusTitle={newPageFocus.current===page.id}
               onTitleFocused={()=>{if(newPageFocus.current===page.id)newPageFocus.current=null;}}
-              fontSize={resolvePageFontSize(ap.pageFontSize)}
-              onFontSize={size=>prefs("pageFontSize", size)}
-              readBody={()=>readCurrentNode(pageBody.id)?.text}
-              onTitle={text=>changeBulletContent(page.id,{text,formatting:''})}
-              onBody={text=>{
-                try {
-                  const current=docRef.current!;
-                  const next=updateBulletContent(current,pageBody.id,{text,formatting:''});
-                  if(next!==current)commit(next,pageBody.id,true,false);
-                } catch(error) {showError(error);}
+              fontSize={resolvePageFontSize(ap.pageSizes?.[page.id]??ap.pageFontSize)}
+              defaultSize={resolvePageFontSize(ap.pageFontSize)}
+              onFontSize={size=>{
+                const sizes={...docRef.current!.preferences.appearance.pageSizes};
+                if(size)sizes[page.id]=size;else delete sizes[page.id];
+                prefs("pageSizes",sizes);
               }}
+              readBody={()=>readCurrentNode(pageBody.id)?.text}
+              onTitle={text=>{try{editPageText(page.id,page.id,text);}catch(error){showError(error);}}}
+              onBody={text=>{try{editPageText(page.id,pageBody.id,text);}catch(error){showError(error);}}}
               onImages={files=>{void attachImages(page.id,files);}}
               sourcePassage={pageSource&&pageSource.pageId===page.id&&views.activePane===pane.id?pageSource:undefined}
               onSourceOpened={()=>setPageSource(null)}
@@ -2315,8 +2341,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                 });
                 setNotice('Flashcard added to Study Desk.');
               }}
-              canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0}
-              onUndo={undo}
+              canUndo={pageHistory.can(page.id)} canRedo={pageHistory.can(page.id,true)}
+              onUndo={redo=>undoPage(page.id,redo)}
               tools={<details className="page-popover"><summary>Details</summary><div className="page-popover-menu">
                 <button type="button" disabled={disabled} onClick={()=>openPkm('properties',page.id)}>Properties</button>
                 <button type="button" disabled={disabled} onClick={()=>openPkm('save-template',page.id)}>Save as template</button>
@@ -2842,8 +2868,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       <WorkspaceOverlaySurface store={overlayStore}>{({viewMenu})=><>
       {viewMenu && <OutlinePopover title="Outline options" anchor={viewAnchor.current} onClose={() => setViewMenu(false)}>
         <div className="popover-quick-actions">
-          <button className="menu-history" aria-label="Undo last change" disabled={!history.current.undo.length||disabled} onClick={()=>{setViewMenu(false);undo();}}><Icon name="undo" size={16}/><span>Undo</span></button>
-          <button className="menu-history" aria-label="Redo last change" disabled={!history.current.redo.length||disabled} onClick={()=>{setViewMenu(false);undo(true);}}><Icon name="redo" size={16}/><span>Redo</span></button>
+          <button className="menu-history" aria-label="Undo last change" disabled={!canUndo||disabled} onClick={()=>{setViewMenu(false);undo();}}><Icon name="undo" size={16}/><span>Undo</span></button>
+          <button className="menu-history" aria-label="Redo last change" disabled={!canRedo||disabled} onClick={()=>{setViewMenu(false);undo(true);}}><Icon name="redo" size={16}/><span>Redo</span></button>
           {dedicatedKind&&<button className="menu-outline-toggle" onClick={()=>{setViewMenu(false);void toggleOutlineView();}}><Icon name="notes" size={16}/><span>{dedicatedOutline?'Back to the page view':'Show as outline'}</span></button>}
           {tab==='notes'&&<button type="button" disabled={disabled} onClick={()=>{setViewMenu(false);createPage(views.activePane,scope);}}>
             <Icon name="notes" size={16}/><span>New page</span></button>}
@@ -2914,6 +2940,11 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               </select>
             </label>
           </div>
+          <label className="field-label">Default page font size
+            <select value={resolvePageFontSize(ap.pageFontSize)} disabled={disabled} onChange={event=>prefs('pageFontSize',Number(event.target.value))}>
+              {pageFontSizes.map(size=><option key={size} value={size}>{size} px</option>)}
+            </select>
+          </label>
           <AppearanceChoice name="headings" label="Page titles" hint="Serif display face or the interface sans." value={ap.headings==="sans"?"sans":"serif"} options={[["serif","Serif"],["sans","Sans"]]} disabled={disabled} onChange={value=>prefs("headings", value)}/>
           <label className="field-label">
             Reading size · {ap.size || 16}px
@@ -3153,7 +3184,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                   persisted.current = written;
                   docRef.current = written;
                   setDoc(written);
-                  history.current = { undo: [], redo: [] };
+                  history.current = { undo: [], redo: [] };pageHistory.clear();
                   setHistoryTick((x) => x + 1);
                   const nextAssets=new Map([...assetsRef.current].filter(([path])=>!removed.includes(path)));assetsRef.current=nextAssets;setAssets(nextAssets);for(const path of removed)pendingAssets.current.delete(path);
                   setDialog("trash");
