@@ -48,12 +48,6 @@ import {createUiSignal} from './ui-signal';
 import {KeyboardShortcuts} from './KeyboardShortcuts';
 import {FsrsPreferences} from './FsrsPreferences';
 /** Settings sections, grouped as shown in the section list. */
-const SETTINGS_GROUPS:[string,[string,string,string][]][]=[
-  ["You",[["appearance","Appearance","settings"],["account","Account and sync","people"]]],
-  ["Notes",[["supertags","Supertags","tags"],["study","Study","study"],["storage","Storage","folder"],["backups","Backups","folder"]]],
-  ["Apps",[["ai","AI apps","globe"],["connections","Connections","connections"],["desktop","Desktop","settings"]]],
-  ["Help",[["shortcuts","Keyboard shortcuts","help"],["about","About","info"]]],
-];
 import {CommandPalette} from './CommandPalette';
 import {bindWorkspaceShortcuts,modLabel,shortcutAllowed} from './workspace-shortcuts';
 import {GuidedTours} from './GuidedTours';
@@ -229,6 +223,7 @@ import "./navigation-refinement.css";
 import "./design-tokens.css";
 import "./workspace-themes.css";
 import "./appearance-options.css";
+import {SettingsLayout} from "./SettingsLayout";
 import { AppearanceChoice, WorkspaceAccentPicker, WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
 import { resolveWorkspaceAccent, resolveWorkspaceTheme, workspaceThemes } from "./workspace-themes";
 import { MovieConnections, LookupConnections, AiKeyConnections } from "./MovieConnections";
@@ -2231,7 +2226,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             {dedicatedKind&&<button className={`icon-button outline-view-toggle ${dedicatedOutline?'is-active':''}`} aria-pressed={dedicatedOutline} aria-label="Outline view" title={dedicatedOutline?'Back to the page view':'Show as outline'} onClick={()=>void toggleOutlineView()}><Icon name="notes" size={17}/></button>}
             {doc&&<ViewStats doc={doc} tab={tab} scope={scope} scopeTitle={String(current?.text||'').replace(/<[^>]*>/g,'').trim()} calendarDate={calendarDate} counts={notesFilterCounts} kinds={NOTE_FILTERS as any}/>}
             <button data-guide-help className="icon-button" aria-label="Show me how" title="Show me how" onClick={()=>{setViewMenu(false);setMenu(null);setDialog("help");}}><Icon name="help" size={17}/></button>
-            <CloudDeviceSaveIndicator signal={deviceStatus} isPending={()=>!!cloudUser&&(dirty.current||persisted.current?.revision!==cloud.acknowledgedRevision)} cloudSignal={cloud.signal} connected={!!cloudUser} onOpen={()=>{setSettingsPanel('account');setDialog('settings');}}/>
+            <CloudDeviceSaveIndicator signal={deviceStatus} isPending={()=>!!cloudUser&&(dirty.current||persisted.current?.revision!==cloud.acknowledgedRevision)} cloudSignal={cloud.signal} connected={!!cloudUser} onOpen={()=>{setSettingsPanel('account');setSettingsList(false);setDialog('settings');}}/>
             {selected&&activeEditor&&!activeEditor.isDestroyed&&<button type="button" className="icon-button outline-format-trigger"
               aria-label="Format selected text" title="Format selected text · Alt+F10"
               onMouseDown={event=>event.preventDefault()}
@@ -2241,7 +2236,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             <WorkspaceOverlaySurface store={overlayStore}>{({viewMenu})=><button className="icon-button" aria-label="Outline options" aria-expanded={viewMenu} title="Outline options" onClick={event => { viewAnchor.current = event.currentTarget; setViewMenu(value => !value); setMenu(null); }}><Icon name="more" /></button>}</WorkspaceOverlaySurface>
             {tab==='notes'&&views.panes.length>1&&<button className="icon-button" aria-label="Close pane" title="Close pane · Alt+W" onClick={()=>{views.close(views.activePane);setEditing(null);}}><Icon name="close" size={16}/></button>}
             {tab==='notes'&&<button className="icon-button" aria-label="New pane" title="New pane · Alt+R" onClick={()=>openPane()}><Icon name="pane" size={17}/></button>}
-            <ProfileMenu user={cloudUser} environment={APP_ENV} signal={cloud.signal} onSync={()=>cloud.sync()} onSettings={panel=>{setSettingsPanel(panel);setDialog('settings');}} onSignIn={()=>void accountAction()} onSignOut={()=>void accountAction(true)}/>
+            <ProfileMenu user={cloudUser} environment={APP_ENV} signal={cloud.signal} onSync={()=>cloud.sync()} onSettings={panel=>{setSettingsPanel(panel);setSettingsList(false);setDialog('settings');}} onSignIn={()=>void accountAction()} onSignOut={()=>void accountAction(true)}/>
           </div>
         </header>
         <IncomingAndroidShare accountLabel={cloudUser?.email||'On this device'} ready={!!doc&&!working&&!failed.current} onSave={async(entry,text,kind,owner)=>{
@@ -2890,23 +2885,18 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       {dialog === "shortcuts" && <Dialog title="Keyboard shortcuts" className="shortcuts-dialog" onClose={() => setDialog(null)}><KeyboardShortcuts/></Dialog>}
       {dialog === "settings" && (
         <Dialog title="Settings" className="settings-dialog" onClose={() => setDialog(null)}>
-          <nav className="settings-navigation" aria-label="Settings sections" data-mobile-shown={settingsList}>
-            {SETTINGS_GROUPS.map(([group,items])=><div key={group} className="settings-group"><span className="settings-group-title">{group}</span>
-              {items.filter(([id])=>(id!=='desktop'||isApp())&&(id!=='supertags'||supertagsAvailable())).map(([id,label,icon])=>[id,id==='desktop'&&isMobileApp()?'This device':label,icon]).map(([id,label,icon])=><button key={id} aria-current={settingsPanel===id?"page":undefined} onClick={()=>{setSettingsPanel(id);setSettingsList(false);}}><Icon name={icon} size={15}/><span>{label}</span><Icon name="forward" size={14}/></button>)}
-            </div>)}
-          </nav>
-          <div className="settings-content" key={settingsPanel} data-mobile-shown={!settingsList}>
-          <button className="settings-back" onClick={()=>setSettingsList(true)}><Icon name="back" size={16}/>All settings</button>
+          <SettingsLayout panel={settingsPanel} list={settingsList} onPanel={setSettingsPanel} onList={setSettingsList}
+            native={isApp()} mobile={isMobileApp()} supertags={supertagsAvailable()}>
           {settingsPanel==="supertags"&&<React.Suspense fallback={<p role="status">Loading supertags…</p>}><SupertagConfig key={storageAccountKey()} onNavigate={tag=>{setDialog(null);navigateTo(null);setSearch(tag);}}/></React.Suspense>}
           {settingsPanel==="study" && <section aria-label="Study"><div className="settings-section-heading"><h3>Study</h3><p>How Study Desk schedules your flashcards and multiple-choice questions.</p></div><NativeStudyWidgetSettings widget={nativeWidget}/><FsrsPreferences open doc={doc} disabled={disabled} onChange={next=>commit(next,undefined,false)}/></section>}
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
-          {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Feel at home.</h3><p>Choose how your workspace looks and reads.</p></div><SystemTagToggle/>
+          {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Appearance</h3><p>Choose how your workspace looks and reads.</p></div>
           <fieldset className="appearance-group"><legend>Colour</legend>
           <WorkspaceThemePicker value={ap.theme} systemDark={systemDark} disabled={disabled} onChange={value => prefs("theme", value)} />
           <WorkspaceAccentPicker value={ap.accent} theme={theme} custom={ap.accentCustom as string|undefined} disabled={disabled} onChange={value=>prefs("accent", value)} onCustom={hex=>prefs("accentCustom", hex)} />
           <AppearanceChoice name="area-colors" label="Area colours" hint="With Theme default: Notes, Calendar and Tasks, Study and Library each keep their own colour." value={ap.areaColors==="off"?"off":"on"} options={[["on","Per area"],["off","One colour"]]} disabled={disabled} onChange={value=>prefs("areaColors", value)}/>
           </fieldset>
-          <fieldset className="appearance-group"><legend>Text</legend>
+          <fieldset className="appearance-group" data-setting="text"><legend>Text</legend>
           <div className="settings-tabs">
             <label className="field-label">
               Font
@@ -2934,17 +2924,18 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             />
           </label>
           </fieldset>
-          <fieldset className="appearance-group"><legend>Layout</legend>
+          <fieldset className="appearance-group" data-setting="layout"><legend>Layout</legend>
           <AppearanceChoice name="density" label="Density" hint="Compact fits more rows, cards and calendar days on screen." value={ap.density==="compact"?"compact":"comfortable"} options={[["comfortable","Comfortable"],["compact","Compact"]]} disabled={disabled} onChange={value=>prefs("density", value)}/>
           <AppearanceChoice name="buttons" label="Main buttons" hint="Filled with your accent, or in ink (the text colour)." value={ap.buttons==="ink"?"ink":"accent"} options={[["accent","Accent"],["ink","Ink"]]} disabled={disabled} onChange={value=>prefs("buttons", value)}/>
           <AppearanceChoice name="contrast" label="Contrast" hint="High darkens secondary text and lines, and widens focus rings." value={ap.contrast==="high"?"high":"standard"} options={[["standard","Standard"],["high","High"]]} disabled={disabled} onChange={value=>prefs("contrast", value)}/>
           </fieldset>
+          <SystemTagToggle/>
           <label className="emoji-setting"><input type="checkbox" checked={ap.animateEmojis !== false} disabled={disabled} onChange={event => prefs('animateEmojis', event.target.checked)} />Animate emojis</label>
           <p className="dialog-muted">Motion follows your device’s reduced-motion preference.</p>
           </section>}
           {settingsPanel==="account" && <section aria-label="Account">
           <section className="cloud-account">
-            <div className="cloud-account-heading"><div><h3>{cloudUser ? 'Your account' : 'Your notes, everywhere'}</h3><p>{cloudUser?.email || 'Sign in to keep a private workspace.'}</p></div><CloudAccountStatus signal={cloud.signal}/></div>
+            <div className="cloud-account-heading"><div><h3>{cloudUser ? 'Your account' : 'Account and sync'}</h3><p>{cloudUser?.email || 'Sign in to keep a private workspace.'}</p></div><CloudAccountStatus signal={cloud.signal}/></div>
             {cloudUser ? <><AccountSecurity user={cloudUser}/><div className="cloud-account-actions"><button className="action" onClick={()=>void accountAction(true)}>Sign out</button></div><p className="dialog-muted">Edits save securely in this browser first, including while offline. Your signed-in workspace syncs to the cloud and your other devices when connected.</p><details className="settings-disclosure"><summary>Sync details & limits</summary><button className="action" onClick={async()=>{try{const entries=await syncOperation('recovery-export');if(!entries.length){setNotice('No sync recovery entries on this device.');return;}download(new Blob([JSON.stringify({format:'remonook-sync-recovery-v1',entries},null,2)],{type:'application/json'}),'remonook-sync-recovery.json');}catch(e){showError(e);}}}>Download device sync recovery</button><p className="dialog-muted">Your changes save on this device first and update across devices automatically when connected. RemoNook keeps recovery copies in the background. Note attachments: 2 MiB each · 20 MiB total. Books: 25 MiB each. Combined cloud storage: 100 MiB. Notes: 900 KiB per workspace.</p></details>
 
             {!doc.tables.bullets.length&&<button className="wide action" disabled={disabled} onClick={async()=>{try{await flush();const guest=await load('remo-web'),guestAssets=await getAssets('remo-web');if(!guest)throw Error('No device-only notes found.');if(!confirm('Copy device-only notes into this account? They will upload to your private cloud workspace.'))return;const next=await save(persisted.current,{...guest,web:{...guest.web,deviceId:docRef.current!.web.deviceId}},'copy device notes',guestAssets,true);persisted.current=next;docRef.current=next;assetsRef.current=guestAssets;setDoc(next);setAssets(guestAssets);}catch(e){showError(e);}}}>Import existing device-only notes…</button>}
@@ -2953,13 +2944,13 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           </section>
           <section className="upload-storage-status"><h3>Attachment storage</h3><p className="dialog-muted">{(attachmentBytes(assets)/1024/1024).toFixed(1)} MB / 20 MB used · 2 MB per file</p><progress aria-label="Attachment storage used" max={MAX_ATTACHMENT_BYTES} value={Math.min(attachmentBytes(assets),MAX_ATTACHMENT_BYTES)}/><p className="dialog-muted">Note attachments in this workspace. Books have separate on-demand storage in Settings → Storage. Embedded links use no space.</p></section>
           </section>}
-          {settingsPanel==="connections"&&<><GoogleTasksConnection/><AiKeyConnections/><MovieConnections/><LookupConnections/></>}
+          {settingsPanel==="connections"&&<><div className="settings-section-heading"><h3>Connections</h3><p>Connect Google Tasks or add your own provider keys.</p></div><GoogleTasksConnection/><AiKeyConnections/><MovieConnections/><LookupConnections/></>}
           {settingsPanel==="ai"&&<AiApps user={cloudUser}/>}
           {settingsPanel==="desktop"&&isDesktop()&&<DesktopSettings/>}
           {settingsPanel==="about"&&<About/>}
           {settingsPanel==="desktop"&&isMobileApp()&&<section className="ai-apps" aria-label="This device"><LocalSyncSettings/></section>}
           {settingsPanel==="storage"&&<BookStorage key={cloudUser?.uid||'guest'} user={cloudUser} doc={doc} disabled={disabled} onRead={openReader} onSignIn={()=>accountAction()} onChange={async update=>{const current=docRef.current!,next=update(current);if(next!==current){commit(next,undefined,false);await flush();if(failed.current)throw Error('Book metadata could not be saved. The original remains on this device; try adding it again.');}}}/>}
-          {settingsPanel==="backups" && <section aria-label="Backups"><div className="settings-section-heading"><h3>Your notes. Your copy.</h3><p>A full backup includes notes, media, decks and study progress.</p></div><div className="settings-backup-actions">
+          {settingsPanel==="backups" && <section aria-label="Backups"><div className="settings-section-heading"><h3>Backups</h3><p>A full backup includes notes, media, decks and study progress.</p></div><div className="settings-backup-actions">
           <button
             className="wide action"
             disabled={working}
@@ -2977,7 +2968,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             Restore from backup…
           </button>
           </div><p className="dialog-muted">Automatic folder syncing has been retired. Existing RemoNook folder ZIPs were not deleted; use “Restore from backup…” to import a copy when needed.</p><PortabilityTools/>
-          <details className="settings-disclosure"><summary><Icon name="history" size={16}/>Recovery & more</summary><div className="settings-advanced">
+          <details className="settings-disclosure settings-advanced-disclosure"><summary><Icon name="history" size={16}/>Recovery & more</summary><div className="settings-advanced">
           <button
             className="wide action"
             disabled={working || androidBlockers(doc).length > 0}
@@ -3038,7 +3029,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             Request persistent browser storage
           </button>
           </div></details><p className="settings-footnote">Notes save automatically in this browser. Keep a backup somewhere safe.</p></section>}
-          </div>
+          </SettingsLayout>
         </Dialog>
       )}
       </>}</WorkspaceOverlaySurface>

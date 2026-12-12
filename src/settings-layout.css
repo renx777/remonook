@@ -1,0 +1,51 @@
+.settings-dialog[open] { width:min(972px,96vw); grid-template-columns:242px minmax(0,1fr); }
+.settings-dialog>.dialog-head { padding:12px 20px; }
+.settings-dialog .settings-navigation { min-height:0; overflow:hidden; gap:12px; padding:14px 10px 0; }
+.settings-navigation .settings-finder {
+  flex:none; display:flex; align-items:center; gap:8px; padding:0 9px;
+  margin-inline:3px; color:var(--muted); border:1px solid var(--line); border-radius:9px; background:var(--bg);
+}
+.settings-finder:focus-within { border-color:var(--accent); }
+.settings-finder>svg { flex:none; }
+.settings-dialog .settings-finder input {
+  border:0; background:transparent; color:var(--text); flex:1; width:0; min-width:0;
+  font:inherit; font-size:13px; padding:10px 0; outline:none; box-shadow:none;
+}
+.settings-navigation .settings-finder button { width:28px; flex:none; padding:6px; min-height:30px; border:none; color:var(--muted); }
+.settings-navigation .settings-finder button>svg:last-child { display:block; }
+.settings-directory { overflow:auto; overscroll-behavior:contain; padding:3px 4px 16px; }
+.settings-directory .settings-group+.settings-group { margin-top:15px; }
+.settings-directory .settings-group-title { font-size:10px; text-transform:uppercase; letter-spacing:.09em; padding:2px 9px 5px; }
+.settings-directory button { width:100%; min-height:37px; padding:7px 9px; border-radius:8px; line-height:1.35; }
+.settings-directory button svg { flex:none; color:var(--muted); }
+.settings-directory button[aria-current=page] { background:var(--soft); }
+.settings-directory button[aria-current=page] svg:first-child { color:var(--accent); }
+.settings-directory button small { display:block; margin-top:2px; font-weight:400; color:var(--muted); font-size:11px; }
+.settings-directory p { margin:6px 9px; color:var(--muted); font-size:13px; }
+.settings-pane { display:flex; flex-direction:column; min-width:0; min-height:0; }
+.settings-pane .settings-content { flex:1; min-height:0; padding:22px 30px 36px; }
+.settings-pane .settings-content:focus { outline:none; }
+.settings-pane .settings-content [tabindex="-1"]:focus { outline:2px solid var(--accent); outline-offset:4px; border-radius:6px; }
+.settings-toolbar { flex:none; }
+.settings-toolbar [role=group] { display:flex; gap:4px; flex-wrap:wrap; padding:9px 24px; border-bottom:1px solid var(--line); }
+.settings-toolbar button { color:var(--muted); background:transparent; border:0; border-radius:7px; font:inherit; font-size:13px; padding:7px 10px; }
+.settings-toolbar button:hover { background:var(--soft); color:var(--text); }
+.settings-pane .settings-section-heading p { margin-bottom:16px; }
+.settings-pane .appearance-group+.appearance-group { border-top:1px solid var(--line); padding-top:6px; }
+.settings-pane .appearance-group legend { padding-right:10px; }
+.settings-pane .settings-content>.settings-section-heading { max-width:580px; margin-inline:auto; }
+@media(max-width:760px) and (min-width:641px) {
+  .settings-dialog[open] { grid-template-columns:202px minmax(0,1fr); }
+  .settings-pane .settings-content { padding:18px; }
+  .settings-toolbar [role=group] { padding-inline:10px; }
+}
+@media(max-width:640px) {
+  .settings-dialog[open] { grid-template-columns:minmax(0,1fr); width:100vw; max-width:100vw; }
+  .settings-pane[data-mobile-shown=false] { display:none; }
+  .settings-dialog .settings-finder input { font-size:16px; }
+  .settings-directory button { min-height:46px; }
+  .settings-toolbar .settings-back { margin:4px 8px; min-height:40px; color:var(--text); font-size:14px; }
+  .settings-toolbar [role=group] { padding:0 10px 6px; gap:0; }
+  .settings-toolbar [role=group] button { padding:6px 7px; min-height:38px; }
+  .settings-pane .settings-content { padding:16px 18px 36px; }
+}

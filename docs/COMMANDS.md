@@ -56,3 +56,22 @@ guest workspace before testing authenticated integrations.
 
 Run the command registry, editor, overlay and mobile action tests, then
 repeat the guest checks on staging. Settings and Help remain separate.
+
+## Phase 3 · Settings
+
+- Group preferences under Workspace, Account & data, Integrations and
+  Reference. Keep platform-specific panels gated by the same capabilities.
+- Search a local list of setting names and synonyms. Search never reads
+  notes, account data or key values. Use arrows to browse, Enter to open
+  the first result, and Escape to clear the query from the navigation.
+- Provide shortcuts within Appearance and Connections. Search for
+  “font size”, “Gemini”, “TMDB”, “attachment” or “trash” to jump to the
+  relevant controls. Recovery opens its disclosure without executing any
+  action. Keep existing validation, storage and account handling intact.
+- Keep All settings visible on narrow screens. Returning restores the
+  query and focus. Direct links from the profile open the requested panel.
+
+Run `node scripts/e2e-settings-layout.mjs` against a local guest build
+on port 5193 or set `SETTINGS_URL` to the guest app URL. The check uses
+isolated contexts at 1280, 390 and 320 px. Set `CHROMIUM_PATH` for a
+system Chromium install. The Help redesign is separate.
