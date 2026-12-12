@@ -2,6 +2,15 @@
 
 ## Current state
 
+### Pages and selection formatting
+
+12 December 2026 · Web staging · main · release `2026-11-14.1`
+
+- [PR 212](https://github.com/renx777/remonook/pull/212) merged at `f3a95fed104d882a90c295647abc2cd4b1fde2e0`. The marker matched and [CI passed](https://github.com/renx777/remonook/actions/runs/48994402225). The next push superseded [the intermediate run](https://github.com/renx777/remonook/actions/runs/48994402192) during smoke testing.
+- [PR 213](https://github.com/renx777/remonook/pull/213) merged at `3387b6ef71b9228935621ca8a2b2a6913e7a51a3`. [Main CI](https://github.com/renx777/remonook/actions/runs/48994861400) passed. Verified the [live marker](https://staging.remonook.com/staging-source.json) using normal TLS.
+- The selection and Pages guest suites passed locally and on web staging at desktop and phone widths. The local Chromium staging rerun used a temporary certificate exception after a trust error. [Staging workflow](https://github.com/renx777/remonook/actions/runs/48994861358) passed in 12m 36s. The marker matched again after completion.
+- [Integration notes](project/changes/2026-12-12-integration-pages.md). For recovery, coordinate a staging rerun from the preceding verified main revision `56206836dfb52d1533eb5b462242bde69a904005`.
+
 ### Consolidated web staging · 12 December 2026
 
 [PR 208](https://github.com/renx777/remonook/pull/208) merged PR 193 and PRs 196–207 into

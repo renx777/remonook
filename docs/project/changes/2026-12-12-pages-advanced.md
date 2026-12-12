@@ -87,7 +87,4 @@ Pages Phase 3, roster assignment `2026-12-12-pages-advanced` for opus/pages (har
   caption).
 
 ## Dashboard
-Pending. The RemoNook connector in this session returns only counts, not bullet text or IDs, so the Agent desk
-can't be read or written reliably.
-- **Drafted:** ACK, CLAIM (base 5620683, checked with `node scripts/agents.mjs desk-draft`), CHECKPOINT and HANDOFF.
-- **Retry:** once the desk is readable, or the owner pastes the thread with bullet IDs.
+Verified by integration under RemoNook Development → Change log. See the [integration record](2026-12-12-integration-pages.md) for the subsequent release.
