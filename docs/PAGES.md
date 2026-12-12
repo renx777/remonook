@@ -23,3 +23,39 @@ Run `node --test tests/page-history.test.mjs`. With a local server at http://loc
 - The word count uses whitespace-separated words in the page body, including headings. Estimated reading time assumes 220 words per minute. Languages without spaces can be undercounted.
 
 Run `node scripts/e2e-pages-writing.mjs` using the same local setup as the reliability suite. Use PAGES_TEST_FLASHCARDS=true with scripts/e2e-pages.mjs to exercise the return from Study Desk.
+
+## Phase 3 · Advanced blocks
+
+Markdown stays the stored form, and every block writes syntax other tools can read. Pages without these blocks save
+exactly as before.
+
+| Block | How to use it | Stored as |
+| --- | --- | --- |
+| **Callout** | Insert or `/`, search "note", "tip", "warning" and so on. The callout bar changes the type or removes the callout. | A GitHub alert: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`. A title on the first line moves inside the callout. Unknown types stay ordinary quotes. |
+| **Alignment** | Block menu (toolbar) → left, center or right. Shortcuts: Ctrl/⌘+Shift+L, E or R. Works on paragraphs and headings. | A `<div align="center">` (or `"right"`) wrapper with a blank line before and after the text. GitHub renders this centered. Left needs no wrapper. |
+| **Indent** | Block menu, or Tab and Shift+Tab in a paragraph or heading, up to three levels. At the third level Tab moves focus on as usual. In lists Tab still nests items, and in tables it moves between cells. | A `data-indent="1–3"` attribute on the same wrapper. |
+| **Move blocks** | Drag the handle in the left margin, with a mouse or a finger. On a phone it sits beside the block holding the caret. Or focus the handle and press ↑ or ↓, use Alt+Shift+↑/↓, or use Move up / Move down in the Block menu. | Only the block order changes. |
+| **Tables** | Insert → Table. With the caret in a table, the table bar adds or deletes rows and columns, aligns the column left, center or right, toggles the header row, or deletes the table. | GFM tables, as before. Column alignment uses GFM markers (`:---`, `:---:`, `---:`). |
+| **Image layout** | Click an image. The image bar sets its width (S, M, L, Full, Auto), its placement (left, center, right) and its alt text, which describes the image for screen readers and serves as its caption (up to 300 characters). | `![alt](src)` while unchanged. Brackets in alt text are escaped, so text like "a ] b" can't break the image. A sized or placed image becomes `<img src alt width="50%" data-align="center">`. |
+
+**Undo and sync:**
+- Every block action is one page edit, so one Undo reverses it. Quick successive edits still group within 700 ms.
+- The editor now follows the stored body whenever it changes. Previously an undo straight after a fast edit could
+  leave the editor showing the newer text.
+- Moving a block is a text move in the body's CRDT. An edit made on another device inside a moving block is kept,
+  and both devices converge.
+
+**Flashcards:** saved passages anchor on the page's plain text. Alignment, indentation, callouts and moves don't
+change that text, so cards still open their source.
+
+**Code:**
+- `src/page-blocks.ts`: nodes, Markdown tokenizers and renderers, commands.
+- `src/PageBlockTools.tsx`: the context bar and block handle.
+- `src/PageEditor.tsx`: wiring and the Block menu.
+
+**Tests:**
+- `node --test tests/pages.test.mjs` covers the round-trip of every block, the unchanged save of older pages, the
+  commands, Tab, flashcard anchors and a concurrent move-and-edit merge.
+- `node scripts/e2e-pages.mjs` covers the Phase 3 steps on desktop and on a 390 px touch phone: callouts, alignment,
+  indent, the move button, keys and handle, a mouse drag (desktop) and a touch drag (phone), one undo per move, the
+  table bar with column alignment, image layout and alt text, and reload.

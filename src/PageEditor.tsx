@@ -5,34 +5,22 @@ import {PageCommands} from './PageCommands';
 import {PageSelection} from './PageSelection';
 import {Scan,Minimize} from 'lucide-react';
 import {Editor} from '@tiptap/core';
-import StarterKit from '@tiptap/starter-kit';
 import {Markdown} from '@tiptap/markdown';
-import Image from '@tiptap/extension-image';
-import {TaskList, TaskItem} from '@tiptap/extension-list';
-import {TableKit} from '@tiptap/extension-table';
-import {Bold, Italic, Underline, List, ListOrdered, ListTodo, Link2, Plus, Redo2, Undo2, BookOpen, Minus, Strikethrough, Code2, EyeOff, RemoveFormatting} from 'lucide-react';
+import {NodeSelection} from '@tiptap/pm/state';
+import {Bold, Italic, Underline, List, ListOrdered, ListTodo, Link2, Plus, Redo2, Undo2, BookOpen, Minus, Strikethrough, Code2, EyeOff, RemoveFormatting,
+  TextAlignStart, TextAlignCenter, TextAlignEnd, ListIndentIncrease, ListIndentDecrease, ArrowUp, ArrowDown} from 'lucide-react';
 import {accountLocalKey, download, type Node} from './data';
 import {pageFontSizes} from './pages.mjs';
 import {FormattingPalette} from './FormattingPalette';
 import {RoughAnnotationPicker} from './RoughAnnotationPicker';
-import {pageFormatMarks} from './page-format-marks';
+import {pageContentExtensions, MAX_INDENT} from './page-blocks';
 import {safeLink} from './media.mjs';
+import {PageContextBar, PageBlockHandle} from './PageBlockTools';
 import {findPagePassage, pagePassage, MAX_PAGE_PASSAGE} from './page-passages.mjs';
 import {PagePassageDecoration, pagePassageKey, pageRange, pageText} from './page-passage-decoration';
 
 type Passage = NonNullable<ReturnType<typeof pagePassage>>;
 
-const LinkedImage = Image.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      src: {default: null, renderHTML: attributes => {
-        const src = typeof attributes.src === 'string' ? safeLink(attributes.src) : null;
-        return src ? {src, loading: 'lazy', referrerpolicy: 'no-referrer'} : {};
-      }},
-    };
-  },
-});
 
 type Props = {
   page: Node;
@@ -66,6 +54,7 @@ export default function PageEditor(props: Props) {
   const markdownInput = useRef<HTMLInputElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const insert = useRef<HTMLDetailsElement>(null);
+  const blockMenu = useRef<HTMLDetailsElement>(null);
   const latest = useRef(props);
   latest.current = props;
   const [editor, setEditor] = useState<Editor|null>(null);
@@ -144,14 +133,9 @@ export default function PageEditor(props: Props) {
     const instance = new Editor({
       element: host.current,
       extensions: [
-        StarterKit.configure({undoRedo: false, link: {openOnClick: false}}),
+        ...pageContentExtensions(),
         Markdown.configure({markedOptions: {gfm: true}}),
-        TaskList,
-        TaskItem.configure({nested: true}),
-        TableKit,
-        LinkedImage,
         PagePassageDecoration,
-        ...pageFormatMarks,
       ],
       content: latest.current.body.text,
       contentType: 'markdown',
@@ -208,17 +192,21 @@ export default function PageEditor(props: Props) {
     editor?.setEditable(!disabled, false);
   }, [editor, disabled]);
 
+  // Follow the stored body (undo, redo, sync). The view can render lazily while typing, so the rendered
+  // body.text may lag behind the store; compare against the stored text and re-check whenever the body node
+  // changes. Otherwise an undo back to the last rendered text would leave the editor showing the newer version.
   useEffect(() => {
-    if (!editor || editor.isDestroyed || editor.view.composing || body.text !== latest.current.readBody()) return;
+    if (!editor || editor.isDestroyed || editor.view.composing) return;
+    const stored = latest.current.readBody() ?? body.text;
     const markdown = editor.isEmpty ? '' : editor.getMarkdown();
-    if (markdown === body.text) return;
+    if (markdown === stored) return;
     const {from, to} = editor.state.selection;
-    editor.commands.setContent(body.text, {contentType: 'markdown', emitUpdate: false});
+    editor.commands.setContent(stored, {contentType: 'markdown', emitUpdate: false});
     if (editor.isFocused && editor.state.doc.content.size > 1) {
       const end = editor.state.doc.content.size - 1;
       editor.commands.setTextSelection({from: Math.min(from, end), to: Math.min(to, end)});
     }
-  }, [editor, body.text]);
+  }, [editor, body]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed || !props.sourcePassage) return;
@@ -318,9 +306,16 @@ export default function PageEditor(props: Props) {
   const heading = editor?.isActive('heading', {level: 1}) ? '1'
     : editor?.isActive('heading', {level: 2}) ? '2' : editor?.isActive('heading', {level: 3}) ? '3' : 'paragraph';
   const toolbarDisabled = disabled || !editor;
+  const blockAttr = (name: string) => {
+    const parent = editor?.state.selection.$from.parent;
+    return parent && (parent.type.name === 'paragraph' || parent.type.name === 'heading') ? parent.attrs[name] : undefined;
+  };
   const action = (label: string, icon: ReactNode, command: () => void, pressed?: boolean, blocked = toolbarDisabled) =>
     <button type="button" disabled={blocked} aria-label={label} title={label} aria-pressed={pressed}
       onMouseDown={event => event.preventDefault()} onClick={command}>{icon}</button>;
+  // Block menu actions close the menu like Insert does, so it never covers the text being changed.
+  const blockAction = (label: string, icon: ReactNode, command: () => void, pressed?: boolean, blocked = toolbarDisabled) =>
+    action(label, icon, () => {command(); if (blockMenu.current) blockMenu.current.open = false;}, pressed, blocked);
 
   return <section ref={pageRoot} className="document-page" data-focus={focusMode||undefined} onKeyDown={event=>{
     if(event.nativeEvent.isComposing)return;
@@ -391,6 +386,18 @@ export default function PageEditor(props: Props) {
         {action('Bulleted list', <List size={16}/>, () => editor?.chain().focus().toggleBulletList().run(), editor?.isActive('bulletList'))}
         {action('Numbered list', <ListOrdered size={16}/>, () => editor?.chain().focus().toggleOrderedList().run(), editor?.isActive('orderedList'))}
         {action('Checklist', <ListTodo size={16}/>, () => editor?.chain().focus().toggleTaskList().run(), editor?.isActive('taskList'))}
+        <details className="page-popover page-block-menu" ref={blockMenu}>
+          <summary aria-label="Block layout" title="Alignment, indent and order"><TextAlignStart size={16}/></summary>
+          <div className="page-popover-menu" role="group" aria-label="Block layout">
+            {blockAction('Align left', <TextAlignStart size={16}/>, () => editor?.chain().focus().setBlockAlign(null).run(), !!editor&&!blockAttr('textAlign'))}
+            {blockAction('Align center', <TextAlignCenter size={16}/>, () => editor?.chain().focus().setBlockAlign('center').run(), blockAttr('textAlign')==='center')}
+            {blockAction('Align right', <TextAlignEnd size={16}/>, () => editor?.chain().focus().setBlockAlign('right').run(), blockAttr('textAlign')==='right')}
+            {blockAction('Decrease indent', <ListIndentDecrease size={16}/>, () => editor?.chain().focus().changeIndent(-1).run(), undefined, toolbarDisabled||!blockAttr('indent'))}
+            {blockAction('Increase indent', <ListIndentIncrease size={16}/>, () => editor?.chain().focus().changeIndent(1).run(), undefined, toolbarDisabled||Number(blockAttr('indent')||0)>=MAX_INDENT)}
+            {blockAction('Move block up', <ArrowUp size={16}/>, () => editor?.chain().focus().moveBlock(-1).run(), undefined, toolbarDisabled||!editor?.can().moveBlock(-1))}
+            {blockAction('Move block down', <ArrowDown size={16}/>, () => editor?.chain().focus().moveBlock(1).run(), undefined, toolbarDisabled||!editor?.can().moveBlock(1))}
+          </div>
+        </details>
         {action('Link', <Link2 size={16}/>, startLink)}
         {editor&&!editor.state.selection.empty&&!card&&
           action('Create flashcard from selection', <BookOpen size={16}/>, startCard)}
@@ -403,6 +410,7 @@ export default function PageEditor(props: Props) {
         {action('Undo page edit', <Undo2 size={16}/>, () => props.onUndo(false), undefined, disabled||!props.canUndo)}
         {action('Redo page edit', <Redo2 size={16}/>, () => props.onUndo(true), undefined, disabled||!props.canRedo)}
       </div>
+      {editor&&!focusMode&&<PageContextBar editor={editor} disabled={toolbarDisabled}/>}
       {link!==null&&<form onSubmit={saveLink} className="page-link-form">
         <input type="url" aria-label="Link address" placeholder="https://" value={link} onChange={e=>setLink(e.target.value)}/>
         <button type="submit">Apply</button><button type="button" onClick={closeForm}>Cancel</button>
@@ -419,8 +427,11 @@ export default function PageEditor(props: Props) {
       {error&&<p className="page-error" role="alert">{error}</p>}
       </div>
       {sourceNotice&&<p className="page-source-notice" role="status">{sourceNotice}</p>}
-      <div ref={host} data-empty={!body.text || undefined}/>
-      {editor&&!editor.isDestroyed&&!disabled&&!dismissed&&!formOpen&&!editor.state.selection.empty&&
+      <div className="page-body" data-empty={!body.text || undefined}>
+        <div ref={host}/>
+        {editor&&!disabled&&<PageBlockHandle editor={editor}/>}
+      </div>
+      {editor&&!editor.isDestroyed&&!disabled&&!dismissed&&!formOpen&&!editor.state.selection.empty&&!(editor.state.selection instanceof NodeSelection)&&
         <PageSelection editor={editor} link={startLink} card={startCard}/>}
       {props.attachments}
       <input ref={markdownInput} type="file" accept=".md,.markdown,text/markdown,text/plain" hidden onChange={event => {void importMarkdown(event.target.files?.[0]);event.target.value='';}}/>

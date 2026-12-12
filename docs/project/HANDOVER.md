@@ -2,6 +2,16 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-12 · Pages Phase 3 (2026-12-12-pages-advanced)
+
+- [Change record](changes/2026-12-12-pages-advanced.md) on feature/pages-advanced, built by opus/pages.
+  - Adds callouts, alignment, indentation, movable blocks, a table bar and image layout. All stay readable Markdown.
+  - Fixes the editor's sync after undo.
+- **Outside the roster paths:** `src/page-blocks.ts`, `src/PageBlockTools.tsx`, and `package.json` (two already-locked
+  Tiptap packages declared). For integration review.
+- **Agent desk:** ACK, CLAIM and HANDOFF are pending because the connector here can't read the desk.
+- Nothing is deployed. Device touch and screen reader checks are still open.
+
 ## 2026-12-12 · Selection format bar restored
 
 - [2026-12-12-selection-formatbar](changes/2026-12-12-selection-formatbar.md) on fix/selection-formatbar.
