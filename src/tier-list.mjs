@@ -1,13 +1,13 @@
 import {noteTrait, traitsBlocks} from './traits-block.mjs';
 import {snapshotIndex} from './outline-snapshot.mjs';
 
-const grades = 'SABCDEF';
+export const tierGrades = [...'SABCDEF'];
 const modifiers = ['+', '', '-'];
-const ranks = [...grades].flatMap(grade => modifiers.map(modifier => grade + modifier));
+export const tierRanks = tierGrades.flatMap(grade => modifiers.map(modifier => grade + modifier));
 
 export function normalizeRank(value) {
   const rank = String(value ?? '').trim().toUpperCase().replace(/＋/g, '+').replace(/[−－]/g, '-');
-  return ranks.includes(rank) ? rank : '';
+  return tierRanks.includes(rank) ? rank : '';
 }
 
 function itemRank(doc, node, idx) {
@@ -27,5 +27,5 @@ export function rankedRows(doc, items, idx = snapshotIndex(doc.tables.bullets)) 
     if (!groups.has(rank)) groups.set(rank, []);
     groups.get(rank).push(node);
   }
-  return [...ranks, ''].filter(rank => groups.has(rank)).map(rank => ({rank, items: groups.get(rank)}));
+  return [...tierRanks, ''].filter(rank => groups.has(rank)).map(rank => ({rank, items: groups.get(rank)}));
 }

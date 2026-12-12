@@ -5,6 +5,7 @@ test('shortcut reference groups existing commands, searches descriptions and key
  await act(async()=>root.render(React.createElement(KeyboardShortcuts)));assert.equal(document.querySelectorAll('section').length,4);assert.ok(document.querySelector('.shortcuts-scroll dl'));const input=document.querySelector('input');
  const search=async text=>act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,text);input.dispatchEvent(new window.Event('input',{bubbles:true}));});
  await search('sidebar');assert.equal(document.querySelectorAll('dt').length,1);assert.match(document.querySelector('dt').textContent,/Toggle sidebar/);
+ await search('checkbox');assert.match(document.querySelector('dt').textContent,/Turn into task/);await search('Ctrl + Alt + 0');assert.equal(document.querySelector('dt').textContent,'Paragraph');
  await search('ctrl + k');assert.match(document.querySelector('dt').textContent,/Commands & notes/);await search('missing shortcut');assert.match(document.querySelector('[role="status"]').textContent,/No shortcuts/);
  await search('');assert.ok(document.querySelectorAll('dt').length>20);
  }finally{await act(async()=>root.unmount());dom.window.close();}});

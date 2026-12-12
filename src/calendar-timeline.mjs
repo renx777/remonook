@@ -1,5 +1,5 @@
-import {calendarEvents,eventsOnDate,saveCalendarEvent,occurrenceComplete} from './calendar-events.mjs';
-import {taskCatalog,updateTask} from './tasks.mjs';
+import {calendarEvents,eventsOnDate,saveCalendarEvent,occurrenceComplete,validEventDate} from './calendar-events.mjs';
+import {taskCatalog,updateTask,startTask} from './tasks.mjs';
 export const clockMinutes=s=>Number(s.slice(0,2))*60+Number(s.slice(3));
 export const clockTime=n=>`${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
 export const snapMinute=n=>Math.max(0,Math.min(1435,Math.round(n/5)*5));
@@ -17,4 +17,14 @@ export function timelineLayout(items){
 export function changeTimelineItem(doc,item,patch){
  if(item.type==='task')return updateTask(doc,item.source,{...(patch.time!==undefined?{taskStartTime:patch.time}:{}),...(patch.minutes!==undefined?{taskBlockMinutes:patch.minutes}:{}),...(patch.date!==undefined?{scheduledDate:patch.date}:{})});
  const event=calendarEvents(doc).find(e=>e.id===item.source);if(!event)throw Error('This reminder was removed. Your form is kept.');return saveCalendarEvent(doc,{...event,time:patch.time??event.time});
+}
+
+export function addTimelineItem(doc, {type, title, date, time, minutes}) {
+ const name = title.trim();
+ if (!name || name.length > 160) throw Error('Enter a title of up to 160 characters.');
+ if (!validEventDate(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw Error('Choose a valid date and start time.');
+ if (type === 'event') return saveCalendarEvent(doc,{title:name,date,time,kind:'other',repeat:'none',leadDays:0});
+ if (type !== 'task') throw Error('Choose a task or event.');
+ const task = startTask(doc,crypto.randomUUID(),name);
+ return updateTask(task.doc,task.id,{scheduledDate:date,taskStartTime:time,taskBlockMinutes:minutes});
 }

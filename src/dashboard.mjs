@@ -1,22 +1,32 @@
 import {localDate,validEventDate} from './calendar-events.mjs';
 
 export const WIDGET_LIMIT=16;
+export const knowledgeWidgets=[
+ {kind:'continue',title:'Continue',icon:'play',description:'Recent work on this device.',w:4,h:7},
+ {kind:'pins',title:'Pinboard',icon:'pin',description:'Pinned notes and live checklists.',w:4,h:7},
+ {kind:'shortcuts',title:'Quick access',icon:'star',description:'Starred notes, pages and saved searches.',w:4,h:7},
+ {kind:'rediscover',title:'Rediscover',icon:'refresh',description:'Older notes and reading highlights.',w:4,h:7},
+ {kind:'anniversary',title:'On this day',icon:'calendar',description:'Memories from this date in earlier years.',w:4,h:7},
+];
 export const widgetCatalog=[
- {kind:'clock',title:'Clock',icon:'clock',description:'A little perspective on your day. Digital, analog, or split.',w:4,h:4},
- {kind:'focus',title:'Focus timer',icon:'timer',description:'Make space for deep work with focus sessions and restorative breaks.',w:4,h:5},
- {kind:'agenda',title:'Today',icon:'calendar',description:'Your note tasks and upcoming reminders, together at a glance.',w:4,h:7},
- {kind:'habits',title:'Habits',icon:'sprout',description:'Small steps, repeated. Track your habits through the week.',w:8,h:7},
- {kind:'capture',title:'Quick capture',icon:'pencil',description:'Catch a thought before it goes. Send it straight to your notes.',w:4,h:5},
- {kind:'googleTasks',title:'Google Tasks',icon:'check',description:'Your Google task lists, with room to plan and finish.',w:4,h:5},
- {kind:'reading',title:'Daily reading',icon:'notes',description:'A page or passage each day. Keep your place and your best ideas.',w:8,h:5},
- {kind:'quotes',title:'Quotes',icon:'quote',description:'Words worth keeping. Explore the classics and your own #quote notes.',w:8,h:6},
- {kind:'study',title:'Study snapshot',icon:'study',description:'See what is ready to review and keep your learning moving.',w:4,h:5},
+ ...knowledgeWidgets,
+ {kind:'weekly',title:'Weekly activity',icon:'calendar',description:'Focus minutes, reviews, reading and habit check-ins.',w:4,h:7},
+ {kind:'clock',title:'Clock',icon:'clock',description:'Local time or another time zone.',w:4,h:4},
+ {kind:'focus',title:'Focus timer',icon:'timer',description:'Timed sessions and breaks.',w:4,h:5},
+ {kind:'agenda',title:'Today',icon:'calendar',description:'Note tasks and upcoming reminders.',w:4,h:7},
+ {kind:'habits',title:'Habits',icon:'sprout',description:'Daily checks and weekly streaks.',w:8,h:7},
+ {kind:'capture',title:'Quick capture',icon:'pencil',description:'Notes, tasks and reminders.',w:4,h:5},
+ {kind:'googleTasks',title:'Google Tasks',icon:'check',description:'Work through a Google task list.',w:4,h:5},
+ {kind:'workdays',title:'Workdays',icon:'calendar',description:'Monthly attendance, plans and heatmap.',w:4,h:7},
+ {kind:'reading',title:'Daily reading',icon:'notes',description:'Resume a book or daily passage.',w:8,h:5},
+ {kind:'quotes',title:'Quotes',icon:'quote',description:'Library excerpts or your #quote notes.',w:8,h:6},
+ {kind:'study',title:'Study snapshot',icon:'study',description:'Due cards, MCQs and review history.',w:4,h:6},
 ];
 export const dashboardCols={lg:12,md:8,sm:4};
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
-const defaultSettings=kind=>kind==='clock'?{style:'digital',timezone:'local',hour12:false,seconds:true}:kind==='focus'?{focus:25,short:5,long:15}:kind==='quotes'?{source:'all'}:kind==='googleTasks'?{listId:''}:kind==='reading'?{bookHash:''}:{};
+const defaultSettings=kind=>kind==='clock'?{style:'digital',timezone:'local',hour12:false,seconds:false}:kind==='focus'?{focus:25,short:5,long:15}:kind==='quotes'?{source:'all'}:kind==='googleTasks'?{listId:''}:kind==='reading'?{bookHash:''}:{};
 export function defaultDashboard(){
  const widgets={};
  for(const [order,kind] of ['clock','focus','agenda','habits','capture'].entries()){
@@ -28,7 +38,15 @@ export function defaultDashboard(){
 export function dashboard(doc){return doc.web.dashboard||defaultDashboard();}
 export function visibleWidgets(value,tabId){return Object.values(value.widgets).filter(w=>!w.removed&&!value.tabs?.[w.tabId||'today']?.removed&&(tabId===undefined||(w.tabId||'today')===tabId)).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));}
 // Phone order is independent of desktop positions and evaluated against the latest document.
-export function mobileWidgets(value,tabId){return visibleWidgets(value,tabId).sort((a,b)=>(a.settings.mobileOrder??a.order)-(b.settings.mobileOrder??b.order)||a.id.localeCompare(b.id));}
+const phoneDefaults=['default-capture','default-agenda','default-focus','default-habits','default-clock'];
+export function mobileWidgets(value,tabId){
+ const widgets=visibleWidgets(value,tabId);
+ // Keep explicit ordering authoritative, even after adding another widget.
+ if(widgets.some(w=>w.settings.mobileOrder!==undefined))
+  return widgets.sort((a,b)=>(a.settings.mobileOrder??a.order)-(b.settings.mobileOrder??b.order));
+ const priority=w=>phoneDefaults.includes(w.id)?phoneDefaults.indexOf(w.id):phoneDefaults.length;
+ return widgets.sort((a,b)=>priority(a)-priority(b));
+}
 export function reorderMobileWidget(doc,id,target,tabId){return changeDashboard(doc,value=>{
  const ids=mobileWidgets(value,tabId).map(w=>w.id),from=ids.indexOf(id),to=ids.indexOf(target);if(from<0||to<0||from===to)return value;
  ids.splice(from,1);ids.splice(to,0,id);
@@ -48,7 +66,9 @@ export function addWidget(doc,kind,uuid=()=>crypto.randomUUID(),tabId='today'){
  return changeDashboard(doc,value=>{
   if(visibleWidgets(value,tabId).length>=WIDGET_LIMIT)throw Error('Your dashboard can hold up to 16 widgets per tab.');
   const id=uuid(),order=Math.max(-1,...Object.values(value.widgets).map(w=>w.order))+1;
-  return {...value,widgets:{...value.widgets,[id]:{id,kind,title:item.title,order,removed:false,tabId,settings:defaultSettings(kind)}}};
+  // An agenda variant keeps saved layouts readable on older clients.
+  const weekly=kind==='weekly',workdays=kind==='workdays',knowledge=knowledgeWidgets.some(w=>w.kind===kind);
+  return {...value,widgets:{...value.widgets,[id]:{id,kind:weekly||workdays||knowledge?'agenda':kind,title:item.title,order,removed:false,tabId,settings:weekly?{weekly:true}:knowledge?{knowledge:kind}:workdays?{workdays:true}:defaultSettings(kind)}}};
  });
 }
 export function widgetLayout(widgets,bp){
@@ -112,7 +132,7 @@ export function finishTimer(doc,id,now=Date.now()){
  return changeDashboard(doc,value=>{
   const widget=value.widgets[id],timer=widget?.timer;
   if(!timer?.running||timer.endsAt>now)return value;
-  const record=timer.mode==='focus'?{[timer.cycle]:{id:timer.cycle,endedAt:timer.endsAt,minutes:timer.duration/60}}:{};
+  const record=timer.mode==='focus'?{[timer.cycle]:{id:timer.cycle,endedAt:timer.endsAt,minutes:timer.duration/60,...(timer.taskId?{taskId:timer.taskId}:{})}}:{};
   return {...value,focusSessions:{...value.focusSessions,...record},widgets:{...value.widgets,[id]:{...widget,timer:{...timer,running:false,remaining:0,endsAt:0}}}};
  });
 }
@@ -134,11 +154,15 @@ export function validateDashboard(value){
   if(w.kind==='focus'&&(!integer(w.settings.focus,1,120)||!integer(w.settings.short,1,60)||!integer(w.settings.long,1,60)))throw Error('Invalid focus timer settings.');
   if(w.kind==='focus'&&w.settings.breakSkip!==undefined&&typeof w.settings.breakSkip!=='boolean')throw Error('Invalid focus timer settings.');
   for(const [bp,l]of Object.entries(w.layouts||{}))if(!dashboardCols[bp]||!plain(l)||!integer(l.x,0,dashboardCols[bp]-1)||!integer(l.y,0,10000)||!integer(l.w,3,dashboardCols[bp])||!integer(l.h,3,10)||l.x+l.w>dashboardCols[bp])throw Error('Invalid widget layout.');
+  if(w.settings.weekly!==undefined&&(w.kind!=='agenda'||typeof w.settings.weekly!=='boolean'))throw Error('Invalid weekly widget.');
+  if(w.settings.knowledge!==undefined&&(w.kind!=='agenda'||!knowledgeWidgets.some(item=>item.kind===w.settings.knowledge)))throw Error('Invalid dashboard shortcut.');
+  if(w.settings.workdays!==undefined&&typeof w.settings.workdays!=='boolean')throw Error('Invalid Workdays widget.');
+  for(const id of [w.settings.taskId,w.timer?.taskId])if(id!==undefined&&(typeof id!=='string'||id.length>1024))throw Error('Invalid focus task.');
   const t=w.timer;if(t&&(!plain(t)||!['focus','short','long'].includes(t.mode)||typeof t.running!=='boolean'||!Number.isFinite(t.endsAt)||t.endsAt<0||!Number.isFinite(t.remaining)||t.remaining<0||t.remaining>7200||!Number.isFinite(t.duration)||t.duration<=0||t.duration>7200||!safeId(t.cycle)))throw Error('Invalid focus timer.');
  }
  for(const [id,h]of Object.entries(value.habits))if(!safeId(id)||!plain(h)||id!==h.id||typeof h.title!=='string'||!h.title.trim()||h.title.length>80||!Number.isFinite(h.order)||typeof h.archived!=='boolean')throw Error('Invalid habit.');
  for(const [key,checked]of Object.entries(value.checks)){const at=key.lastIndexOf(':');if(!safeId(key.slice(0,at))||!validEventDate(key.slice(at+1))||typeof checked!=='boolean')throw Error('Invalid habit check-in.');}
- for(const [id,s]of Object.entries(value.focusSessions))if(!safeId(id)||!plain(s)||s.id!==id||!Number.isFinite(s.endedAt)||s.endedAt<0||!Number.isFinite(s.minutes)||s.minutes<=0||s.minutes>120)throw Error('Invalid focus session.');
+ for(const [id,s]of Object.entries(value.focusSessions))if(!safeId(id)||!plain(s)||s.id!==id||(s.taskId!==undefined&&(typeof s.taskId!=='string'||s.taskId.length>1024))||!Number.isFinite(s.endedAt)||s.endedAt<0||!Number.isFinite(s.minutes)||s.minutes<=0||s.minutes>120)throw Error('Invalid focus session.');
 }
 
 export function dashboardTabs(value){return Object.values(value.tabs||{today:{id:'today',title:'Today',order:0,removed:false}}).filter(t=>!t.removed).sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));}

@@ -4,7 +4,7 @@
 
 ### Speak or paste, live query blocks, local graph, Email to Inbox on staging — 10 December 2026
 
-Web staging runs `main` at `61d3290`, from [PR #194](https://github.com/renx777/remonook/pull/194):
+Web staging ran `main` at `61d3290`, from [PR #194](https://github.com/renx777/remonook/pull/194):
 
 - **Speak or paste** in Inbox: a ramble is sorted into tasks, reminders and notes, reviewed, then added as one undo.
 - **Live `#query` blocks.**
@@ -28,6 +28,17 @@ owner-approved for staging only).
   and it passed.
 
 Production is untouched. This release-record commit changes documentation only.
+
+### Timeline scheduling and tier moves on web staging — 10 December 2026
+
+Web staging served `feature/timeline-tier-interactions` at
+`f6d3bd967535f64b4d55e92f9c22005793fbff2c`, release marker `2026-11-14.1`.
+
+Desktop and mobile guest checks confirmed slot-based task and event scheduling,
+tier moves and note navigation. The desktop check used pointer dragging. The
+mobile check used the tier picker. [PR #193](https://github.com/renx777/remonook/pull/193)
+· [CI](https://github.com/renx777/remonook/actions/runs/48604341821)
+· [Staging frontend](https://github.com/renx777/remonook/actions/runs/48607034784).
 
 ### Calendar Week view on staging — 10 December 2026
 
@@ -3230,3 +3241,112 @@ Free-tier build and usage quotas apply across the account. Staging does not mult
 - https://firebase.google.com/docs/projects/dev-workflows/overview-environments
 - https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/
 - https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments
+
+### 2026-12-11 — Dashboard Phase 1
+
+Web staging served branch `feature/dashboard-phase-one`, commit
+`2c74e8838f90f8211a15a09c9bd011fe219b68b6`, release `2026-11-14.1`
+from [run 48874458822](https://github.com/renx777/remonook/actions/runs/48874458822).
+Verified the source marker, default widget sizing at five viewport widths
+(320–1440 px), mobile order, tab creation and adding Quotes in a guest session.
+
+### 2026-12-11 — Dashboard Phase 2
+
+Web staging served branch `feature/dashboard-phase-two`, commit
+`071292d99186eeb162b8bdc71103b525b082ab86`, release `2026-11-14.1`
+from [run 48877764157](https://github.com/renx777/remonook/actions/runs/48877764157).
+Guest Chromium verified the source marker, layout at 320, 390, 1024 and
+1440 px, reminder and task ordering, rescheduling, the Workdays overview,
+two-way check-ins, Speak or paste dialog and captured media in the Inbox
+outline. The focused note title does not show its own attachment preview.
+
+### 2026-12-11 — Dashboard Phase 3
+
+Web staging served branch `feature/dashboard-phase-three`, commit
+`1d9776ad5dc672ccc9ceb2da51c2a3269e9e0bb3`, release `2026-11-14.1`
+from [run 48881795781](https://github.com/renx777/remonook/actions/runs/48881795781).
+Verified the source marker and all seven Phase 3 widgets on a guest
+Learning tab in Chromium. The tab survived reload, Continue reopened a
+captured note and clearing recent history preserved the pin. Widget bodies
+fit at 320, 390, 1024 and 1440 px in this fixture. The local suite passed
+119 focused tests. A simulated YouTube player resumed at 1:25 and cleared
+its checkpoint on completion. Production and native releases are unchanged.
+
+### 2026-12-12 — Dashboard Phase 4
+
+Web staging served branch `feature/dashboard-phase-four`, application commit
+`12afa472a8a8f9379d3929b2c5977beee0ea902f`, release `2026-11-14.1`
+from [run 48917299900](https://github.com/renx777/remonook/actions/runs/48917299900).
+Verified the source marker and tested Weekly review in guest Chromium.
+One habit check-in produced one counted event. Week navigation, widget search,
+moving Quick access to Today, reload, local metric selection and opening
+Calendar from a chart column passed. The chart fit at 320, 390, 1024 and
+1440 px. The local suite passed 122 focused tests. Production and native
+releases are unchanged.
+
+### 2026-12-12 — Quick actions Phase 1
+
+Web staging served branch `feature/command-consistency`, application commit
+`473c544da0d6e08a33e0c635746c8c82628c1a1b`, release `2026-11-14.1`
+from [run 48922064486](https://github.com/renx777/remonook/actions/runs/48922064486).
+Verified the source marker and tested both menus in guest Chromium.
+Task aliases, keyboard focus, pin state, media links, child pages and
+preserving an unavailable photo query passed. Checked typo matching at
+390 px and opened template, color, reminder and emoji dialogs on desktop.
+The local build and 32 focused tests passed. Production and native releases
+are unchanged.
+
+### 2026-12-12 — Quick actions Phase 2
+
+Web staging served branch `feature/quick-action-layout`, application commit
+`301be91198531ce8a52b464060b75286b2a00528`, release `2026-11-14.1`
+from [run 48924461449](https://github.com/renx777/remonook/actions/runs/48924461449).
+Verified the marker and both menus in guest Chromium. Checked 47 grouped
+commands, keyboard wraparound, search, dialogs, the 320 px layout and
+a single match above the caret. The build and 15 targeted test files
+passed locally. Production and native releases are unchanged.
+
+### 2026-12-12 — Settings Phase 3
+
+Web staging served branch `feature/settings-navigation`, application commit
+`bc4f93c7fe3fb3e914f706188ed71ef0e9611e94`, release `2026-11-14.1`
+from [run 48932178364](https://github.com/renx777/remonook/actions/runs/48932178364).
+Verified the marker and guest Settings in Chromium at 1280, 390 and 320 px.
+Checked keyboard search, jumping to appearance and provider settings,
+recovery disclosure, return focus, panel widths, the desktop profile
+shortcut and phone account links. The build and 12 targeted test files
+passed locally. Production and native releases are unchanged.
+
+### 2026-12-12 — Help Phase 4
+
+Web staging served branch `feature/help-center`, application commit
+`27391af573765e0a1e104f8f21aa706a5c197239`, release `2026-11-14.1`
+from [run 48936720259](https://github.com/renx777/remonook/actions/runs/48936720259).
+Verified the marker and guest Help in Chromium at 1280, 390 and 320 px.
+Checked search, filters, links to Connections and shortcuts, keyboard
+and emulated touch tour controls, and completion status. The build and
+11 targeted test files passed locally. Production and native releases
+are unchanged.
+
+### 2026-12-12 — Pages Phase 1
+
+Web staging served branch `feature/pages-reliability`, application commit
+`a0df56fedf06c6898f110856fe07a478397e8405`, release `2026-11-14.1`
+from [run 48941316208](https://github.com/renx777/remonook/actions/runs/48941316208).
+Verified the marker and both guest Pages suites in Chromium. Checked
+page-specific undo, redo and font choices on desktop, plus navigation,
+forms, long titles and toolbar layout at 1280, 390 and 320 px with mobile
+emulation for narrow widths. The local build and 12 targeted test files
+passed. Production and native releases are unchanged.
+
+### 2026-12-12 — Pages Phase 2
+
+Web staging served branch `feature/pages-writing`, application commit
+`adbcf623250a4a9c4fa94aff212ca9b06bbe85b5`, release `2026-11-14.1`
+from [run 48946354820](https://github.com/renx777/remonook/actions/runs/48946354820).
+Verified the marker and all three guest Pages suites in Chromium. Writing
+and reliability tests passed at 1280, 390 and 320 px, including keyboard
+commands, focus mode, selection formatting and links. The desktop and
+emulated mobile suites also passed the flashcard source and long page
+checks. The local build and 14 targeted test files passed. Production
+and native releases are unchanged.

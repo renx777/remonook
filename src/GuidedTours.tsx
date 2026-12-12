@@ -3,11 +3,12 @@ import type {Driver,DriveStep} from 'driver.js';
 import {ImageDialog} from './ImageTools';
 import {Icon} from './icons';
 import {guideCatalog,guideSteps,readGuideProgress,writeGuideProgress} from './guided-tours.mjs';
+import {answers,findHelp} from './help-topics.mjs';
 import './guided-tours.css';
 type GuideStep={title:string;description:string;target:string;prepare:string};
 const storage=()=>{try{return window.localStorage;}catch{return null;}};
 const loadDriver=async()=>{const [engine]=await Promise.all([import('driver.js'),import('driver.js/dist/driver.css')]);return engine;};
-export function GuidedTours({open,onOpenChange,account,signedIn,onNavigate,onBulletMenu,onCloseMenus,load=loadDriver}:{open:boolean;onOpenChange:(open:boolean)=>void;account:string;signedIn:boolean;onNavigate:(tab:string)=>Promise<void>|void;onBulletMenu:()=>boolean;onCloseMenus:()=>void;load?:typeof loadDriver}){
+export function GuidedTours({area='notes',supertags=false,onDestination,open,onOpenChange,account,signedIn,onNavigate,onBulletMenu,onCloseMenus,load=loadDriver}:{area?:string;supertags?:boolean;onDestination?:(id:string)=>void;open:boolean;onOpenChange:(open:boolean)=>void;account:string;signedIn:boolean;onNavigate:(tab:string)=>Promise<void>|void;onBulletMenu:()=>boolean;onCloseMenus:()=>void;load?:typeof loadDriver}){
  const [progress,setProgress]=useState<Record<string,string>>(()=>readGuideProgress(storage(),account)),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const current=useRef<Driver|null>(null),alive=useRef(true),generation=useRef(0),moving=useRef(false),origin=useRef<HTMLElement|null>(null),activeId=useRef(''),outcome=useRef('skipped'),plan=useRef<GuideStep[]>([]),status=useRef(progress),frame=useRef(0);
  const callbacks=useRef({onOpenChange,onNavigate,onBulletMenu,onCloseMenus});callbacks.current={onOpenChange,onNavigate,onBulletMenu,onCloseMenus};
@@ -50,7 +51,7 @@ export function GuidedTours({open,onOpenChange,account,signedIn,onNavigate,onBul
   window.addEventListener('keydown',keyboard,true);motion?.addEventListener?.('change',reduce);
   return()=>{window.removeEventListener('keydown',keyboard,true);motion?.removeEventListener?.('change',reduce);};
  },[]);
- const close=()=>{if(current.current)end();else{generation.current++;setLoading(false);}onOpenChange(false);};
+ const close=()=>{if(current.current)end();else{generation.current++;setLoading(false);}setError('');onOpenChange(false);};
  const start=async(id:string)=>{
   if(document.querySelector('.book-reader[open]')&&id!=='reading'){setError('Return to the workspace to start study or visual walkthroughs.');return;}
   if(loading||current.current)return;setLoading(true);setError('');origin.current=document.activeElement as HTMLElement;activeId.current=id;outcome.current='skipped';const token=++generation.current;let loaded=false;
@@ -66,5 +67,68 @@ export function GuidedTours({open,onOpenChange,account,signedIn,onNavigate,onBul
   }catch(e){if(alive.current&&generation.current===token){setError(loaded?(e as Error).message:'The walkthrough could not load. Check your connection and try again.');callbacks.current.onOpenChange(true);}}finally{if(alive.current&&generation.current===token)setLoading(false);}
  };
  if(!open)return null;const inReader=!!document.querySelector('.book-reader[open]');
- return <ImageDialog title="Show me how" className="guided-help" onClose={close}><p className="guided-intro">A few steps to find your way. Choose a guide and go at your own pace.</p><div className="guided-catalog">{guideCatalog.map((guide:any)=><button key={guide.id} disabled={loading||inReader&&guide.id!=='reading'} onClick={()=>void start(guide.id)}><span className="guided-icon"><Icon name={guide.icon} size={22}/></span><span><strong>{guide.title}</strong><small>{guide.detail}</small><em>{loading&&activeId.current===guide.id?'Opening…':progress[guide.id]==='done'?'Completed · Replay':progress[guide.id]==='skipped'?'Replay walkthrough':'Start walkthrough'}</em></span><Icon name="forward" size={17}/></button>)}</div>{error&&<p className="guided-error" role="alert">{error}</p>}<p className="guided-footnote">{inReader&&<>For study and visual walkthroughs, return to your workspace first. </>}Optional, always skippable. Walkthroughs open views and menus; your notes and study progress stay as they are. Guide progress is remembered in this browser.</p><a className="guided-link" href="/guides" target="_blank" rel="noopener noreferrer">Read the feature guides <Icon name="forward" size={14}/></a></ImageDialog>;
+ return <ImageDialog title="Show me how" className="guided-help" closeLabel="Close help" onClose={close}>
+   <HelpBrowser area={inReader?'bookshelf':area} inReader={inReader} progress={progress}
+     supertags={supertags} loading={loading?activeId.current:''} error={error}
+     onStart={start} onDestination={inReader?undefined:onDestination}/>
+ </ImageDialog>;
+}
+
+type BrowserProps={
+ area:string; inReader:boolean; progress:Record<string,string>; supertags:boolean;
+ loading:string; error:string; onStart:(id:string)=>void; onDestination?:(id:string)=>void;
+};
+function HelpBrowser({area,inReader,progress,supertags,loading,error,onStart,onDestination}:BrowserProps){
+ const [query,setQuery]=useState(''),[filter,setFilter]=useState('All');
+ const input=useRef<HTMLInputElement>(null);
+ const preferred=area==='bookshelf'?'reading':area==='study'?'study':area==='mindmap'||area==='canvas'?'visual':'actions';
+ const tours:typeof guideCatalog=filter==='Quick answers'?[]:findHelp(guideCatalog.filter(g=>!inReader||g.id==='reading')
+   .sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred)),query);
+ const topics:typeof answers=filter==='Walkthroughs'?[]:findHelp(answers.filter(a=>a.panel!=='supertags'||supertags)
+   .sort((a,b)=>Number(b.area===area)-Number(a.area===area)),query);
+ const clear=()=>{setQuery('');input.current?.focus();};
+ return <div className="help-browser" onKeyDown={e=>{
+   if(e.nativeEvent.isComposing)return;
+   if(e.key==='Escape'&&query){e.preventDefault();clear();}
+   if(e.target===input.current&&e.key==='ArrowDown'){
+     e.preventDefault();e.currentTarget.querySelector<HTMLElement>('.help-results :is(button:enabled,summary)')?.focus();
+   }
+ }}>
+   <div className="help-tools">
+     <div className="help-search">
+       <Icon name="search" size={17}/>
+       <input ref={input} value={query} aria-label="Search help" placeholder="Search help, e.g. pin a note" onChange={e=>setQuery(e.target.value)}/>
+       {query&&<button aria-label="Clear help search" onClick={clear}><Icon name="close" size={15}/></button>}
+     </div>
+     <div className="help-filters" role="group" aria-label="Help type">
+       {['All','Quick answers','Walkthroughs'].map(name=><button key={name} aria-pressed={filter===name} onClick={()=>setFilter(name)}>{name}</button>)}
+     </div>
+   </div>
+   {error&&<p className="guided-error" role="alert">{error}</p>}
+   <div className="help-results" key={filter+query}>
+     {!topics.length&&!tours.length&&<div className="help-empty"><p role="status">No matches here. Try “task”, “PDF” or “backup”.</p>
+       <button onClick={()=>{setFilter('All');clear();}}>Show all help</button></div>}
+     {!!tours.length&&<section>
+       <h3>Walkthroughs</h3>
+       <div className="guided-catalog">{tours.map(guide=><button key={guide.id} disabled={!!loading} onClick={()=>onStart(guide.id)}>
+         <span className="guided-icon"><Icon name={guide.icon} size={18}/></span>
+         <span><strong>{guide.title}</strong><small>{guide.detail}</small>
+         <em>{loading===guide.id?'Opening…':progress[guide.id]==='done'?'Completed · Replay':progress[guide.id]==='skipped'?'Replay walkthrough':'Start walkthrough'}</em></span>
+       </button>)}</div>
+       <p className="guided-footnote">You can exit at any step. Progress stays in this browser.{inReader&&' Close the reader to explore other tours.'}</p>
+     </section>}
+     {!!topics.length&&<section>
+       <h3>Quick answers</h3>
+       {topics.map(topic=><details key={topic.title}>
+         <summary>{topic.title}<Icon name="chevron" size={15}/></summary>
+         <p>{topic.body}</p>
+         {topic.panel&&onDestination&&<button disabled={!!loading} onClick={()=>onDestination(topic.panel!)}>{topic.link}<Icon name="forward" size={14}/></button>}
+       </details>)}
+     </section>}
+   </div>
+   <footer>
+     {onDestination&&<button disabled={!!loading} onClick={()=>onDestination('shortcuts')}>Keyboard shortcuts</button>}
+     <a href="/guides" target="_blank" rel="noopener noreferrer">Feature guides <Icon name="forward" size={14}/></a>
+   </footer>
+ </div>;
 }

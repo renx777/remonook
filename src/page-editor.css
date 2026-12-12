@@ -12,7 +12,8 @@
   padding: clamp(18px, 4vw, 52px) clamp(16px, 4vw, 42px) 64px;
 }
 .document-page-heading { display: flex; flex-wrap: wrap; column-gap: .75rem; align-items: center; }
-.app .document-page .document-page-heading input.document-page-title {
+.app .document-page .document-page-heading textarea.document-page-title {
+  resize:none; overflow:hidden; overflow-wrap:anywhere; min-width:0; min-height:0; border-radius:0; box-shadow:none;
   flex: 1 0 100%;
   width: 100%;
   padding: 0;
@@ -23,15 +24,17 @@
   color: var(--text);
   font: 650 calc(clamp(27px, 3.6vw, 42px) * var(--page-zoom, 1))/1.18 var(--reading-font, inherit);
 }
-.document-page-toolbar {
+.page-dock {
   position: sticky;
   top: 0;
   z-index: 2;
+  margin-block: .8rem 1.5rem;
+}
+.document-page-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 2px;
-  margin-block: .8rem 1.5rem;
   padding: .3rem;
   border-block: 1px solid var(--line);
   background: var(--bg);
@@ -57,7 +60,7 @@
 .document-page :is(button, summary, select):hover, .document-page button[aria-pressed="true"] { background: var(--soft); color: var(--text); }
 .document-page :is(button, summary, select, input):focus-visible { outline: 2px solid var(--accent); }
 .document-page input:focus-visible { outline: none; box-shadow: inset 0 -2px var(--accent); }
-.document-page .document-page-title:focus-visible { outline: none; box-shadow: none; background: var(--soft); border-radius: 5px; }
+.app .document-page .document-page-heading textarea.document-page-title:focus-visible { outline: none; box-shadow: none; background: var(--soft); border-radius: 5px; }
 .page-zoom { display: inline-flex; align-items: center; margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .page-zoom button:nth-child(2) { min-width: 52px; }
 .document-page-toolbar .palette-popover { width: min(280px, calc(100vw - 20px)); }
@@ -72,10 +75,8 @@
 .page-popover summary { list-style: none; }
 .page-popover summary::-webkit-details-marker { display: none; }
 .page-popover-menu {
-  position: absolute;
+  position: fixed;
   z-index: 4;
-  inset-block-start: calc(100% + 4px);
-  inset-inline-start: 0;
   width: min(230px, 62vw);
   max-height: 55dvh;
   overflow: auto;
@@ -100,7 +101,7 @@
 }
 .page-prose p { margin: 0 0 .9em; font-size: inherit; line-height: inherit; }
 .page-prose ol > li::marker { font-size: inherit; }
-.page-prose :is(h1,h2,h3,h4,h5,h6) { margin-block: 1.55em .35em; line-height: 1.25; scroll-margin-block-start: 16px; }
+.page-prose :is(h1,h2,h3,h4,h5,h6) { margin-block: 1.55em .35em; line-height: 1.25; scroll-margin-block-start: calc(var(--page-toolbar-height, 80px) + 16px); }
 .page-prose > :first-child { margin-top: 0; }
 .page-prose a { color: var(--accent); }
 .page-prose img { display: block; max-width: 100%; height: auto; margin-block: 1em; border-radius: 7px; }
@@ -116,7 +117,7 @@
 .page-prose :is(td,th) { border: 1px solid var(--line); min-width: 3.5rem; padding: .35em .55em; vertical-align: top; }
 .page-prose th { background: var(--soft); text-align: start; }
 .document-page [data-empty] .page-prose > p:only-child::before {
-  content: 'Start writing…';
+  content: 'Start writing or type / for commands…';
   color: var(--muted);
   float: inline-start;
   height: 0;
@@ -138,6 +139,8 @@
 }
 .outline-add-row .outline-new-page:hover { color: var(--text); background: var(--soft); }
 @media (pointer: coarse), (max-width: 600px) {
+  .document-page-toolbar { flex-wrap:nowrap; overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin; }
+  .document-page-toolbar > * { flex:none; }
   .document-page-toolbar :is(button,select,summary) { min-height: 44px; min-width: 44px; }
 }
 
@@ -169,3 +172,46 @@
   box-shadow: inset 0 -2px var(--accent);
 }
 .page-source-notice { color: var(--muted); font-size: .86rem; }
+
+.page-dock :is(.page-link-form,.page-card-form,.page-error) {
+  position:absolute; inset:calc(100% + 5px) 0 auto; margin:0; padding:12px;
+  background:var(--panel); border:1px solid var(--line); border-radius:10px;
+  box-shadow:var(--toast-shadow); max-height:min(52dvh,360px); overflow:auto;
+}
+.page-dock form .page-error { position:static; }
+.page-dock form input { min-width:0; font-size:16px; }
+.page-dock .page-card-form { grid-template-columns:minmax(0,1fr); }
+.page-card-form blockquote { margin-inline:0; }
+.page-dock .page-card-actions { flex-wrap:wrap; }
+.page-dock form + .page-error { inset:auto 0 100%; }
+
+.page-stats { color:var(--muted); font-size:.8rem; font-variant-numeric:tabular-nums; }
+.document-page[data-focus] .document-page-heading > :not(textarea),
+.document-page[data-focus] .document-page-toolbar > :not(:first-child,details.page-popover) { display:none; }
+.document-page[data-focus] .document-page-toolbar { border-color:transparent; justify-content:flex-end; }
+.document-page .page-command-menu { width:min(274px,calc(100vw - 20px)); scroll-padding-top:46px; }
+.page-command-menu label {
+  position:sticky; top:-.3rem; display:flex; align-items:center; gap:8px; padding:6px 10px;
+  background:var(--panel,var(--bg)); border-bottom:1px solid var(--line); color:var(--muted);
+}
+.app .page-command-menu label input {
+  width:100%; min-width:0; font:inherit; font-size:16px; background:transparent; color:var(--text);
+  border:0; padding:4px 0; box-shadow:none;
+}
+.page-command-menu p { font-size:.85rem; padding:0 10px; color:var(--muted); }
+.page-command-menu button { gap:10px; scroll-margin-block:2px; }
+.page-command-menu button[aria-current=true] { background:var(--soft); color:var(--text); }
+.page-selection {
+  position:fixed; visibility:hidden; z-index:3; display:flex; align-items:center; gap:2px; padding:4px;
+  border-radius:10px; background:var(--panel,var(--bg)); border:1px solid var(--line); box-shadow:var(--toast-shadow);
+}
+.page-selection button {
+  color:var(--text); background:transparent; border:none; padding:0; display:grid;
+  place-items:center; width:34px; height:34px; border-radius:6px;
+}
+.page-selection button:nth-child(4) { margin-inline-start:6px; }
+.document-page:not(:has(.page-prose:focus,.page-selection:focus-within)) .page-selection,
+.document-page:has(details[open]) .page-selection { display:none; }
+@media (pointer:coarse) {
+  .page-selection button { width:44px; height:44px; }
+}

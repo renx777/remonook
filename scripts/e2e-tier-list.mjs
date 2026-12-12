@@ -61,6 +61,31 @@ try {
     await page.getByRole('button',{name:'Outline view',exact:true}).click();
     await page.locator('[data-node-id=m0]').waitFor();
     await page.getByRole('button',{name:'Tier list view',exact:true}).click();
+    assert.equal(await tiers.locator('.tier-label small').count(),0);
+    const grip=tiers.getByRole('button',{name:'Move Inception to another tier',exact:true});
+    const target=tiers.getByRole('region',{name:'Tier A',exact:true});
+    if(mobile){
+      await grip.click();
+      await tiers.getByLabel('New tier for Inception',{exact:true}).selectOption('A');
+    }else{
+      await grip.evaluate(el=>el.scrollIntoView({block:'center'}));
+      const start=await grip.boundingBox();
+      await page.mouse.move(start.x+start.width/2,start.y+start.height/2);
+      await page.mouse.down();
+      await page.mouse.move(start.x+45,start.y+15,{steps:6});
+      // Dragging reveals additional empty grades, shifting the destination.
+      await tiers.getByRole('region',{name:'Tier S',exact:true}).waitFor();
+      const end=await target.locator('.tier-label').boundingBox();
+      await page.mouse.move(end.x+end.width/2,end.y+end.height/2,{steps:20});
+      await page.mouse.up();
+    }
+    const moved=target.getByRole('button',{name:'Open note: Inception',exact:true});
+    await moved.waitFor();
+    await page.waitForTimeout(800);
+    await page.reload();
+    await page.locator('.outline-scroll,.tier-list').first().waitFor();
+    if(await shelf.isVisible())await shelf.getByRole('button',{name:'Zoom into bullet',exact:true}).click();
+    await moved.waitFor();
     await tiers.getByRole('button',{name:'Open note: Interstellar',exact:true}).click();
     await page.locator('[data-node-id=m0rank]').waitFor();
     assert.deepEqual(errors,[]);

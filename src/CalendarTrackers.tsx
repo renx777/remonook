@@ -12,6 +12,7 @@ import { WorkMode } from "./WorkMode";
 const WorkdaysCalendar = lazy(() =>
   import("./WorkdaysCalendar").then((m) => ({ default: m.WorkdaysCalendar })),
 );
+import {dashboard,toggleHabit} from './dashboard.mjs';
 import { localDate } from "./calendar-events.mjs";
 import { allTrackers, valueOn, setTrackerValue, fmtValue, fmtMinutes, archiveTracker, TYPE_NAMES, fmtGoal } from "./trackers.mjs";
 import { goalProgress } from "./tracker-stats.mjs";
@@ -23,6 +24,7 @@ export function CalendarTrackers({
   onChange,
   onDate,
   workModeInHeader = false,
+  showHabits = true,
   workspaceOpen,
   onWorkspace,
   settingsOpen,
@@ -39,6 +41,7 @@ export function CalendarTrackers({
   onDate?: (date: string) => void;
   /** The page shows the work mode switch itself. */
   workModeInHeader?: boolean;
+  showHabits?: boolean;
   workspaceOpen?: boolean;
   onWorkspace?: (open: boolean) => void;
   /** Controlled tracker settings dialog (Calendar settings opens it). */
@@ -62,6 +65,7 @@ export function CalendarTrackers({
     setOpen = onSettings ?? setOwnOpen,
     [chip, setChip] = useState<string | null>(null),
     [error, setError] = useState("");
+  const habits = dashboard(doc);
   const data = dailyTrackers(doc),
     w = workdaysV2(doc, date),
     fields = Object.values(data.definitions) as any[],
@@ -91,6 +95,14 @@ export function CalendarTrackers({
               onWorkspace={() => setWorkspace(true)}
             />
           )}
+          {showHabits && Object.values(habits.habits).filter((h:any)=>!h.archived).map((h:any)=>{
+            const checked=!!habits.checks[h.id+':'+date];
+            return <div className={'checkin-chip'+(checked?' is-set':'')} key={'habit-'+h.id}>
+              <button type="button" disabled={disabled||future} aria-pressed={checked} aria-label={h.title+' on '+date} onClick={()=>change(d=>toggleHabit(d,h.id,date))}>
+                <span>{h.title}</span><b>{checked?'✓':'+'}</b>
+              </button>
+            </div>;
+          })}
           {enabled.map((t) => (
             <CheckinChip
               key={t.id}

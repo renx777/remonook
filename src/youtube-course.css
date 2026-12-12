@@ -116,3 +116,4 @@
 }
 
 .youtube-note-timestamp { color:var(--accent); font-size:.8rem; text-underline-offset:.18em }
+.dash-resume-video {margin:6px 12px;padding:6px 12px;border-radius:20px;font-size:12px;color:var(--accent);background:var(--hover);border:1px solid var(--line)}

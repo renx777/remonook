@@ -1,0 +1,11 @@
+# Deployment index
+
+Record each deployment once in [ENVIRONMENTS.md](../ENVIRONMENTS.md). Link the specific evidence here and in the change record. Include environment, branch, full SHA, release, run, verification, failures and recovery path. Confirm the live marker independently.
+
+| Observation | Evidence |
+| --- | --- |
+| Web staging checked 12 Dec 2026 | feature/pages-writing at adbcf623250a4a9c4fa94aff212ca9b06bbe85b5, release 2026-11-14.1. [Run](https://github.com/renx777/remonook/actions/runs/48946354820) · [branch ledger](https://github.com/renx777/remonook/blob/1c9ea05/docs/ENVIRONMENTS.md) · [marker](https://staging.remonook.com/staging-source.json) |
+| Native staging recorded 10 Dec | Android 0.1.56, Windows/macOS 0.1.44 and iPad 0.1.12. [Record](https://github.com/renx777/remonook/commit/9b2e812) |
+| Production | [10 Dec release review](../RELEASE-CANDIDATE.md) gives a historical baseline. Live production was not checked during this audit. |
+
+[Android](../ANDROID.md) · [Desktop](../DESKTOP.md) · [iPad](../IPAD.md). Do not infer native parity from a frontend workflow.

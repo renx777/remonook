@@ -59,7 +59,7 @@ export function NowBar({ doc, disabled, onChange, onOpen, onManage, placement }:
     <div className="now-sheet" role="dialog" aria-label="Now">
       {placement === 'phone' && <span className="now-grip" aria-hidden="true" />}
       {widget && <section className="now-timer">
-        <div><span>{mode === 'focus' ? 'Focus' : mode === 'short' ? 'Short break' : 'Long break'}{running ? '' : ' · paused'}</span><strong role="timer">{fmt(remaining)}</strong></div>
+        <div>{timer?.taskId&&<small style={{overflowWrap:'anywhere'}}>{doc.tables.bullets.find(n=>n.id===timer.taskId)?.text||'Linked task unavailable'}</small>}<span>{mode === 'focus' ? 'Focus' : mode === 'short' ? 'Short break' : 'Long break'}{running ? '' : ' · paused'}</span><strong role="timer">{fmt(remaining)}</strong></div>
         <button type="button" disabled={disabled} onClick={pause}>{running ? 'Pause' : 'Resume'}</button>
         <button type="button" disabled={disabled || (timer?.duration || 0) >= 7200} onClick={extend}>+5</button>
         <button type="button" disabled={disabled} onClick={stop}>Stop</button>

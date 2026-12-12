@@ -398,7 +398,7 @@ test("DOM integration: blank persistence, keyboard split, nesting, undo and Tras
 
   await click(document.querySelector('[data-node-id="welcome"] [aria-label="Bullet actions"]'));
   await click(document.querySelector('[data-category="0"]'));
-  await click([...document.querySelectorAll('.outline-popover button')].find(button => button.textContent === 'Turn into question'));
+  await click([...document.querySelectorAll('.outline-popover button')].find(button => button.textContent === 'Turn into flashcard question'));
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)); });
   stored = await load();
   assert.ok(stored.tables.cards.some(card => card.id === 'welcome' && card.state === 'ACTIVE'));

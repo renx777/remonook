@@ -1,3 +1,4 @@
+import {accountLocalKey} from './data-store';
 import {useContext,useEffect,useRef,useState} from 'react';
 import {Play,Pause,ChevronDown,Camera,Paperclip,RotateCcw,RotateCw,Keyboard,ScreenShareOff,Clock,ChevronLeft,ChevronRight} from 'lucide-react';
 import {NoteMetadataContext} from './NoteMetadataContext';
@@ -76,6 +77,27 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
     return ()=>{captureSession.current=null;session.stop();};
   },[ctx?.scope]);
   const embed=mediaLink(href)?.embed;
+  const positionKey=accountLocalKey('lesson-resume:'+id+':'+embed);
+  const [resumeAt,setResumeAt]=useState(0);
+  useEffect(()=>{
+    let saved=0;
+    try{saved=Number(window.localStorage.getItem(positionKey))}catch{}
+    setResumeAt(Number.isFinite(saved)&&saved>=5?saved:0);
+    const checkpoint=()=>{
+      const player=controller.current;
+      if(!player)return;
+      try{
+        const state=player.getPlayerState();
+        if(![0,1,2].includes(state))return;
+        const seconds=Math.floor(player.getCurrentTime()),duration=player.getDuration();
+        if(state===0||duration>0&&seconds>=duration-3)window.localStorage.removeItem(positionKey);
+        else if(seconds>=5)window.localStorage.setItem(positionKey,String(seconds));
+      }catch{}
+    };
+    const timer=setInterval(checkpoint,5000);
+    window.addEventListener('pagehide',checkpoint);
+    return ()=>{checkpoint();clearInterval(timer);window.removeEventListener('pagehide',checkpoint)};
+  },[positionKey]);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[failed,setFailed]=useState(false);
   useEffect(()=>{
     if(busy||failed||!message)return;
@@ -113,6 +135,7 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
       const rates=target.getAvailablePlaybackRates()||[];
       const playing=target.getPlayerState()===1;
       if(playing!==wasPlaying.current)lastPlaybackChange.current=performance.now();
+      if(playing)setResumeAt(0);
       wasPlaying.current=playing;
       setPlayback({playing,rate,rates:rates.length?rates:[rate]});
       setControlsUnavailable(false);
@@ -265,6 +288,7 @@ export function YoutubeLessonPlayer({id,href}:{id:string;href:string}){
         <div ref={player} className="youtube-lesson-frame"
           onPointerLeave={()=>{lastPlayerInteraction.current=performance.now();}}/>
         <a className="embed-source" href={href} target="_blank" rel="noopener noreferrer">Open on YouTube</a>
+        {!!resumeAt&&playback&&<button className="dash-resume-video" onClick={()=>{controller.current?.seekTo(resumeAt,true);controller.current?.playVideo();setResumeAt(0)}}>Resume at {formatLength(resumeAt)}</button>}
         <YoutubeDetails href={href} nodeId={id}/>
       </div>
     </div>

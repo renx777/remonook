@@ -87,3 +87,170 @@ RemoNook sign-in. The connected account label, list selector, task checkboxes,
 completed section, and task-entry form are kept compact. Settings → Connections
 manages account replacement and disconnect. Setup, credentials, security and
 staging acceptance are documented in [GOOGLE-TASKS.md](GOOGLE-TASKS.md).
+
+## Phase 1 — Dashboard presentation and usability
+
+1. Keep the heading lightweight. Count only open, non-mirrored note tasks due
+   on the local date. Hide the summary at zero. Retain the independent clock
+   widget for users with custom layouts. Local clocks omit the repeated date,
+   explicit time zones retain it, and new clocks default to minute precision.
+2. Surface tabs and Add tab in normal mode. Keep renaming, reordering and
+   removal in Edit. Preserve the existing eight-tab limit, tab keyboard
+   navigation, separate scroll positions and undo.
+3. Use theme surfaces, readable headings and secondary text. Place timer
+   actions alongside the countdown, stacking them in very narrow cards.
+   Preserve scrolling when saved cards are too small for their content.
+4. Prioritize Quick capture, Today, Focus timer, Habits and Clock on narrow
+   screens without writing defaults into the workspace. Explicit mobile order
+   wins. Desktop positions and saved widget settings are unchanged.
+5. Show miniature examples of all nine widgets in Add widget. Samples are
+   decorative and static, so opening the library does not request Google data,
+   open books or start extra clocks.
+6. Verify phone, tablet and desktop widths, add a tab and widget, check timer
+   visibility and run the dashboard model and app suites. Existing agenda
+   filters, capture destination, tracker storage and sync remain unchanged.
+
+## Phase 2 — Daily planning
+
+### Plan and storage decisions
+
+1. **Today** opens on Plan. Use the Tasks catalog to resolve mirrors, ignore
+   progress checkboxes, group overdue work, and show scheduled tasks alongside
+   incomplete Calendar occurrences in local time. Include a current-time line,
+   untimed items, and a collapsible preview of tomorrow. The Tasks tab retains
+   the backlog and a clock action to schedule for today. Preserve an existing
+   block length or use 30 minutes. The Reminders tab retains Calendar's upcoming
+   list. Google Tasks remains a separate optional widget.
+2. **Quick capture** defaults to Inbox. A note or task can go to Notes or a
+   chosen parent via Inbox's existing filing operation. Task text supports the
+   Tasks parser, including dates, times, priority and tags. Reminder mode uses
+   an explicit local date and optional time. Ctrl/Cmd+Enter submits. Speak
+   opens the existing Speak or paste review flow. Dictation needs sign-in.
+   Text drafts are device-local. Selected files and routing choices are
+   temporary. Media uploads use the existing note attachment pipeline after
+   saving the text. If an upload fails, the text remains saved.
+3. **Focus** lets users choose an open task before starting. The running timer
+   retains the task ID through pause and resume. Completed cycles record that
+   ID and duration, without completing the task. The selector shows today's
+   minutes for the chosen task. Existing automatic breaks and session IDs stay
+   intact. A missing task does not invalidate past sessions.
+4. **Habits and trackers** use shared controls in both directions. Calendar Day
+   can toggle Dashboard habits, including earlier dates. Dashboard uses the
+   Calendar tracker editor and check-in controls for today's choice, number,
+   duration and yes/no entries. Existing habits and tracker histories keep
+   their own IDs and storage. Same-named records are never auto-merged.
+5. **Workdays** is opt-in via Add widget. Enable tracking if needed, then open
+   the yearly heatmap from the monthly split. The figures use Calendar's
+   scheduled days, half days, leave rules and future plans. Planned days and
+   pending confirmations are labelled separately. Store the snapshot as an
+   agenda variant so older clients can render a standard agenda.
+
+### Verification
+
+- Capture a task for 14:00 and a reminder for 12:30. Verify ordering, move
+  the task to 15:30 from Tasks and compare with Calendar. Check that completing
+  an occurrence does not erase the series.
+- Link a focus session to a task and check the recorded cycle after expiry.
+  Check draft restoration, deleted destinations and attachment limits.
+- Check a habit in Dashboard and verify it in Calendar Day. Log a Calendar
+  tracker in Dashboard, then confirm the same value in Calendar.
+- Add Workdays, open the overview heatmap and check responsive layouts on
+  phone, tablet and desktop. No automatic layout migration is required.
+
+## Phase 3 — Returning to your work
+
+### Implementation plan
+
+1. **Preserve the current dashboard.** Keep the five default widgets and
+   existing tab positions. Offer five additions in Add widget. Store their
+   type in the agenda settings so clients that predate these options can
+   still load the layout and show a regular agenda. Reuse existing widget
+   resizing, removal, undo and phone ordering.
+2. **Continue.** Record the last 24 distinct destinations per account in
+   local storage. Resolve titles from the active workspace at display time
+   and skip missing destinations. Link back to notes, Pages, lessons,
+   books, bookmarks, canvases, mindmaps and an unfinished study session.
+   Show five destinations initially. Clear recent history clears this list
+   on the device. It leaves reader positions and lesson checkpoints intact.
+   Sample lesson playback every five seconds and when leaving. Offer a
+   manual resume button after the player is ready. Drop completed positions.
+3. **Quick access and Pinboard.** Read existing stars and saved searches.
+   Follow Pinboard order, skip archived cards and preview four children per
+   pin. Use the Pinboard checklist operation on the source bullet so changes
+   are visible from Notes too. Open the source for longer checklists.
+4. **Study snapshot.** Prioritize resuming the saved queue. Otherwise offer
+   spaced review for due flashcards and MCQs separately. Count review days
+   in local time and allow an active streak through yesterday. Estimate the
+   minutes for due cards using the mean of at least ten spaced reviews
+   between half a second and five minutes each.
+5. **Daily reading.** Prefer the selected book, then the most recently
+   opened available book and finally the first book. Show its cover,
+   checkpoint, completion progress, units completed today and a highlight
+   where available. Opening the reader leaves completion unchanged.
+6. **Rediscover and On this day.** Rotate through notes of at least 24
+   characters last edited at least 30 days ago and saved book highlights.
+   Include undated highlights in Rediscover only. For anniversaries use a
+   journal date or original creation date on the same month and day in a
+   prior year. Skip mirrors, trait subtrees, page bodies, code and open
+   task records. Another cycles through matches without editing the notes.
+
+### Verification
+
+- Add a Learning tab, add all seven widgets and reload. Verify the original
+  tab layout and check the new tab at desktop, tablet and phone widths.
+- Open a pinned note, return through Continue and toggle a checklist item.
+  Confirm the original bullet updates. Try a saved search and a removed star.
+- Start a due review, leave midway and resume the same queue. Check streaks
+  across New Year and verify estimates disappear with insufficient timings.
+- Reopen a lesson after playing past five seconds. Check that finishing
+  clears the checkpoint. Open a book and compare last location with read
+  progress after scrolling without marking a page complete.
+- Check a prior-year entry, a recently edited older note and an undated
+  highlight in both resurfacing widgets. Open each result at its source.
+
+## Phase 4 — Personalization and weekly review
+
+### Implementation plan
+
+1. Keep existing tabs and layouts intact. In **Dashboard → + Tab**, let
+   people choose a blank tab or a starter. Show its contents before saving.
+   Suggest the starter name unless the user has typed a name. Create the
+   tab and all widgets in one workspace update with fresh IDs.
+2. Add search to **Add widget**. Match all search terms, ignoring case,
+   across widget names, descriptions and identifiers. Keep all 16 options
+   available when search is empty.
+3. Offer **Move to tab** from a widget menu when a second tab exists.
+   Preserve the same widget ID, settings, timer and size. Place the widget
+   below existing items at each breakpoint and discard its old phone order.
+   Disable full destinations and validate the latest workspace when moving.
+4. Build **Weekly activity** from completed focus sessions, review logs,
+   completed PDF pages and EPUB passages, and Dashboard habit check-ins.
+   Each series has its own scale. Open a date in Calendar by selecting its
+   column. Save the widget as an agenda variant for compatibility. The device remembers
+   the metric for each widget. Week navigation is temporary. Neither
+   action writes to sync.
+5. Honor Calendar's Sunday or Monday start. Compare elapsed days through
+   today with the matching days in the preceding week. Historical weeks
+   compare all seven days. Future dates show a dash. Reading counts measure
+   completed units, not scrolling time. Habit totals exclude unchecked
+   records and do not include separate custom Calendar tracker values.
+
+### Starter contents
+
+| Tab | Widgets |
+| --- | --- |
+| Blank | Choose widgets individually |
+| Work | Today, Workdays, Focus timer, Quick capture, Quick access, Pinboard |
+| Learning | Continue, Study snapshot, Daily reading, Rediscover, Quick capture |
+| Weekly review | Weekly activity, Habits, On this day, Study snapshot, Today |
+
+### Verification
+
+- Check a habit today and add Weekly review. Switch to Habit check-ins,
+  compare the count, navigate back a week and return. Select a bar to open
+  the corresponding date in Calendar.
+- Search for a missing widget, clear the search and add Quick access.
+  Move it to Today and reload. Check that both tabs keep their contents.
+- Exercise a running timer move, a full destination, Sunday and Monday week
+  starts, a year boundary and records from future days. Check the chart
+  for overflow at 320, 390, 1024 and 1440 px.

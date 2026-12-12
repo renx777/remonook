@@ -1,5 +1,9 @@
-import {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, FormEvent, ReactNode} from 'react';
+import {autoUpdate, computePosition, flip, offset, shift, size} from '@floating-ui/react-dom';
+import {PageCommands} from './PageCommands';
+import {PageSelection} from './PageSelection';
+import {Scan,Minimize} from 'lucide-react';
 import {Editor} from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import {Markdown} from '@tiptap/markdown';
@@ -36,6 +40,7 @@ type Props = {
   disabled: boolean;
   focusTitle: boolean;
   fontSize: number;
+  defaultSize: number;
   onFontSize: (size: number) => void;
   onTitleFocused: () => void;
   readBody: () => string | undefined;
@@ -55,7 +60,9 @@ type Props = {
 export default function PageEditor(props: Props) {
   const {page, body, disabled} = props;
   const host = useRef<HTMLDivElement>(null);
-  const title = useRef<HTMLInputElement>(null);
+  const title = useRef<HTMLTextAreaElement>(null);
+  const pageRoot=useRef<HTMLElement>(null);
+  const dock=useRef<HTMLDivElement>(null);
   const markdownInput = useRef<HTMLInputElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const insert = useRef<HTMLDetailsElement>(null);
@@ -63,6 +70,8 @@ export default function PageEditor(props: Props) {
   latest.current = props;
   const [editor, setEditor] = useState<Editor|null>(null);
   const [, renderSelection] = useState(0);
+  const [focusMode,setFocusMode]=useState(false);
+  const [dismissed,setDismissed]=useState(false);
   const [error, setError] = useState('');
   const [link, setLink] = useState<string|null>(null);
   const linkSelection = useRef<{from:number;to:number}|null>(null);
@@ -80,6 +89,54 @@ export default function PageEditor(props: Props) {
     const next = Math.max(80, Math.min(160, value));
     setZoom(next);
     try { localStorage.setItem(zoomKey, String(next)); } catch {}
+  };
+
+  useLayoutEffect(()=>{
+    const el=title.current!, root=pageRoot.current!, bar=dock.current!;
+    const resize=()=>{
+      el.style.height='auto';
+      el.style.height=el.scrollHeight+'px';
+      root.style.setProperty('--page-toolbar-height',bar.offsetHeight+'px');
+    };
+    resize();
+    const observer=new ResizeObserver(resize);
+    observer.observe(root);observer.observe(bar);
+    return ()=>observer.disconnect();
+  },[page.text,zoom]);
+
+  // Position all three menus against the visible viewport, including narrow panes.
+  useEffect(()=>{
+    const root=pageRoot.current!;
+    let cleanup: (()=>void)|undefined;
+    let active:HTMLDetailsElement|null=null;
+    const toggle=(event:Event)=>{
+      const menu=event.target as HTMLDetailsElement;
+      if(!menu.matches('details.page-popover'))return;
+      if(!menu.open){if(active===menu){cleanup?.();active=null;}return;}
+      if(active&&active!==menu)active.open=false;
+      cleanup?.();active=menu;
+      const trigger=menu.querySelector('summary')!, box=menu.querySelector<HTMLElement>('.page-popover-menu')!;
+      cleanup=autoUpdate(trigger,box,async()=>{
+        const pos=await computePosition(trigger,box,{strategy:'fixed',placement:'bottom-start',
+          middleware:[offset(5),flip({padding:8}),shift({padding:8}),size({padding:8,apply({availableHeight}){
+            box.style.maxHeight=Math.max(0,availableHeight)+'px';
+          }})]});
+        if(active===menu)Object.assign(box.style,{left:pos.x+'px',top:pos.y+'px'});
+      });
+    };
+    const dismiss=(event:PointerEvent)=>{if(active&&!active.contains(event.target as globalThis.Node))active.open=false;};
+    root.addEventListener('toggle',toggle,true);
+    document.addEventListener('pointerdown',dismiss);
+    return ()=>{cleanup?.();root.removeEventListener('toggle',toggle,true);document.removeEventListener('pointerdown',dismiss);};
+  },[]);
+
+  const formOpen=link!==null?'link':card?'card':null;
+  useLayoutEffect(()=>{
+    if(formOpen)dock.current?.querySelector<HTMLInputElement>('form input')?.focus({preventScroll:true});
+  },[formOpen]);
+  const closeForm=()=>{
+    setLink(null);setCard(null);setError('');
+    editor?.view.dom.focus({preventScroll:true});
   };
 
   useLayoutEffect(() => {
@@ -102,10 +159,14 @@ export default function PageEditor(props: Props) {
       editorProps: {
         attributes: {'aria-label': 'Page content', role: 'textbox', 'aria-multiline': 'true', class: 'page-prose', spellcheck: 'true'},
         handleKeyDown: (view, event) => {
+          if(event.key==='Escape'&&!event.isComposing){
+            if(!view.state.selection.empty){setDismissed(true);return true;}
+            setFocusMode(false);
+          }
           const {empty, $from} = view.state.selection;
           if (!event.isComposing && event.key === '/' && empty && !$from.parent.content.size && $from.parent.type.name==='paragraph' && insert.current) {
             insert.current.open = true;
-            insert.current.querySelector('summary')?.focus();
+            insert.current.querySelector('input')?.focus({preventScroll:true});
             return true;
           }
           if (event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return false;
@@ -131,6 +192,7 @@ export default function PageEditor(props: Props) {
         },
       },
       onUpdate: ({editor}) => latest.current.onBody(editor.isEmpty ? '' : editor.getMarkdown()),
+      onSelectionUpdate:()=>setDismissed(false),
       onTransaction: () => renderSelection(value => value + 1),
     });
     setEditor(instance);
@@ -192,7 +254,13 @@ export default function PageEditor(props: Props) {
     setError('');
     setSavingCard(true);
     try {
+      const selection=editor?.state.selection;
       await props.onFlashcard(card.id, card.question, card.passage);
+      // Leave the caret after the source so the next keystroke cannot replace it.
+      if(editor&&!editor.isDestroyed&&selection?.eq(editor.state.selection)){
+        editor.commands.setTextSelection(selection.to);
+        editor.view.dom.focus({preventScroll:true});
+      }
       setCard(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The flashcard could not be saved.');
@@ -219,7 +287,7 @@ export default function PageEditor(props: Props) {
     if (!editor || disabled || link === null || !linkSelection.current) return;
     const href = link.trim() ? safeLink(link.trim()) : null;
     if (link.trim() && !href) {setError('Enter a full URL beginning with https:// or http://.'); return;}
-    const chain = editor.chain().focus().setTextSelection(linkSelection.current);
+    const chain = editor.chain().focus(undefined,{scrollIntoView:false}).setTextSelection(linkSelection.current);
     if (!href) chain.extendMarkRange('link').unsetLink().run();
     else if (linkSelection.current.from === linkSelection.current.to && !editor.isActive('link'))
       chain.insertContent({type: 'text', text: href, marks: [{type: 'link', attrs: {href}}]}).run();
@@ -227,11 +295,26 @@ export default function PageEditor(props: Props) {
     setLink(null);
     setError('');
   };
-  const headings: {text:string;level:number;position:number}[] = [];
-  editor?.state.doc.descendants((node, position) => {
-    if (node.type.name === 'heading' && node.textContent.trim())
-      headings.push({text: node.textContent, level: node.attrs.level, position});
-  });
+  const startLink = () => {
+    if (!editor) return;
+    linkSelection.current = {from: editor.state.selection.from, to: editor.state.selection.to};
+    setCard(null);
+    setLink(editor.getAttributes('link').href || '');
+    setError('');
+  };
+  const doc=editor?.state.doc;
+  const {headings,words}=useMemo(()=>{
+    const headings: {text:string;level:number;position:number}[] = [];
+    let words=0;
+    doc?.descendants((node,position)=>{
+      if(!node.isTextblock)return;
+      const text=node.textBetween(0,node.content.size,' ',' ');
+      words+=text.match(/\S+/gu)?.length??0;
+      if(node.type.name==='heading'&&text.trim())headings.push({text,level:node.attrs.level,position});
+      return false;
+    });
+    return {headings,words};
+  },[doc]);
   const heading = editor?.isActive('heading', {level: 1}) ? '1'
     : editor?.isActive('heading', {level: 2}) ? '2' : editor?.isActive('heading', {level: 3}) ? '3' : 'paragraph';
   const toolbarDisabled = disabled || !editor;
@@ -239,13 +322,24 @@ export default function PageEditor(props: Props) {
     <button type="button" disabled={blocked} aria-label={label} title={label} aria-pressed={pressed}
       onMouseDown={event => event.preventDefault()} onClick={command}>{icon}</button>;
 
-  return <section className="document-page" aria-label="Page" style={{'--page-zoom': zoom / 100, '--page-font-size': `${props.fontSize}px`} as CSSProperties}>
+  return <section ref={pageRoot} className="document-page" data-focus={focusMode||undefined} onKeyDown={event=>{
+    if(event.nativeEvent.isComposing)return;
+    if(event.key==='Escape'&&formOpen&&!savingCard){event.preventDefault();event.stopPropagation();closeForm();}
+    if(event.key==='Escape'&&(event.target as Element).closest('details.page-popover[open]')){
+      event.preventDefault();event.stopPropagation();
+      (event.target as Element).closest('details')!.open=false;
+    }
+  }} aria-label="Page" style={{'--page-zoom': zoom / 100, '--page-font-size': `${props.fontSize}px`} as CSSProperties}>
     <div className="document-page-sheet">
       <header className="document-page-heading">
-        <input className="document-page-title" aria-label="Page title" ref={title}
+        <textarea rows={1} className="document-page-title" aria-label="Page title" ref={title}
           placeholder="Untitled page" value={page.text} readOnly={disabled}
-          onChange={event => props.onTitle(event.target.value)}
-          onKeyDown={event => {if (event.key === 'Enter' && !event.nativeEvent.isComposing) {event.preventDefault();editor?.commands.focus('start');}}}
+          onChange={event => props.onTitle(event.target.value.replace(/[\r\n]+/g,' '))}
+          onKeyDown={event => {
+            if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='z'&&!event.nativeEvent.isComposing){
+              event.preventDefault();props.onUndo(event.shiftKey);return;
+            }
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {event.preventDefault();editor?.commands.focus('start');}}}
           onCompositionStart={event => {event.currentTarget.dataset.composing = 'true';}}
           onCompositionEnd={event => {delete event.currentTarget.dataset.composing;}}/>
         {headings.length>0&&<details className="page-popover"><summary>Contents</summary>
@@ -258,13 +352,19 @@ export default function PageEditor(props: Props) {
               }}>{item.text}</button>)}</div>
         </details>}
         {props.tools}
+        <span className="page-stats">{words.toLocaleString()} {words===1?'word':'words'}{words>0&&' · '+Math.ceil(words/220)+' min read'}</span>
         <div className="page-zoom" role="group" aria-label="Page zoom">
           {action('Zoom out', <Minus size={15}/>, () => changeZoom(zoom - 10), undefined, zoom <= 80)}
           {action('Reset page zoom', <span>{zoom}%</span>, () => changeZoom(100))}
           {action('Zoom in', <Plus size={15}/>, () => changeZoom(zoom + 10), undefined, zoom >= 160)}
         </div>
       </header>
+      <div className="page-dock" ref={dock}>
       <div className="document-page-toolbar" role="toolbar" aria-label="Page formatting">
+        {action(focusMode?'Exit focus mode':'Focus mode',focusMode?<Minimize size={16}/>:<Scan size={16}/>,()=>{
+          setFocusMode(!focusMode);
+          editor?.view.dom.focus({preventScroll:true});
+        },focusMode,false)}
         <select aria-label="Paragraph style" value={heading} disabled={toolbarDisabled} onChange={event => {
           const value = event.target.value;
           if (value==='paragraph') editor?.chain().focus().setParagraph().run();
@@ -274,6 +374,7 @@ export default function PageEditor(props: Props) {
         </select>
         <select aria-label="Page font size" title="Page font size" value={props.fontSize} disabled={disabled}
           onChange={event => props.onFontSize(Number(event.target.value))}>
+          <option value="0">Default ({props.defaultSize} px)</option>
           {pageFontSizes.map(size => <option key={size} value={size}>{size} px</option>)}
         </select>
         {action('Bold', <Bold size={16}/>, () => editor?.chain().focus().toggleBold().run(), editor?.isActive('bold'))}
@@ -290,58 +391,37 @@ export default function PageEditor(props: Props) {
         {action('Bulleted list', <List size={16}/>, () => editor?.chain().focus().toggleBulletList().run(), editor?.isActive('bulletList'))}
         {action('Numbered list', <ListOrdered size={16}/>, () => editor?.chain().focus().toggleOrderedList().run(), editor?.isActive('orderedList'))}
         {action('Checklist', <ListTodo size={16}/>, () => editor?.chain().focus().toggleTaskList().run(), editor?.isActive('taskList'))}
-        {action('Link', <Link2 size={16}/>, () => {
-          if (!editor) return;
-          linkSelection.current = {from: editor.state.selection.from, to: editor.state.selection.to};
-          setCard(null);
-          setLink(editor.getAttributes('link').href || '');
-          setError('');
-        })}
+        {action('Link', <Link2 size={16}/>, startLink)}
         {editor&&!editor.state.selection.empty&&!card&&
           action('Create flashcard from selection', <BookOpen size={16}/>, startCard)}
-        <details ref={insert} className="page-popover" onKeyDown={event => {
-          if(event.key==='Escape'&&insert.current?.open){
-            event.preventDefault();event.stopPropagation();insert.current.open=false;editor?.commands.focus();
-          }
-        }}><summary aria-label="Insert"><Plus size={17}/>Insert</summary>
-          <div className="page-popover-menu" onClick={event => {
-            if ((event.target as Element).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');
-          }}>
-            <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().toggleBlockquote().run()}>Quote</button>
-            <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().toggleCodeBlock().run()}>Code block</button>
-            <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().setHorizontalRule().run()}>Divider</button>
-            <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().insertTable({rows: 3, cols: 3, withHeaderRow: true}).run()}>Table</button>
-            {editor?.isActive('table')&&<>
-              <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().addRowAfter().run()}>Add table row</button>
-              <button disabled={toolbarDisabled} onClick={() => editor?.chain().focus().addColumnAfter().run()}>Add table column</button>
-            </>}
-            <button disabled={toolbarDisabled} onClick={() => imageInput.current?.click()}>Attach image</button>
-            <button disabled={toolbarDisabled} onClick={() => markdownInput.current?.click()}>Import Markdown</button>
-            <button disabled={!editor} onClick={() => {
+        <PageCommands menu={insert} disabled={toolbarDisabled} editor={editor} link={startLink}
+          attach={()=>imageInput.current?.click()} load={()=>markdownInput.current?.click()} save={()=>{
+              if(!editor)return;
               const name = page.text.trim().replace(/[\\/:*?"<>|]/g, '-').slice(0, 100) || 'Untitled page';
               download(new Blob([editor?.getMarkdown() || ''], {type:'text/markdown;charset=utf-8'}), name+'.md');
-            }}>Export Markdown</button>
-          </div>
-        </details>
+          }}/>
         {action('Undo page edit', <Undo2 size={16}/>, () => props.onUndo(false), undefined, disabled||!props.canUndo)}
         {action('Redo page edit', <Redo2 size={16}/>, () => props.onUndo(true), undefined, disabled||!props.canRedo)}
       </div>
       {link!==null&&<form onSubmit={saveLink} className="page-link-form">
-        <input type="url" autoFocus aria-label="Link address" placeholder="https://" value={link} onChange={e=>setLink(e.target.value)}/>
-        <button type="submit">Apply</button><button type="button" onClick={()=>{setLink(null);setError('');editor?.commands.focus();}}>Cancel</button>
+        <input type="url" aria-label="Link address" placeholder="https://" value={link} onChange={e=>setLink(e.target.value)}/>
+        <button type="submit">Apply</button><button type="button" onClick={closeForm}>Cancel</button>
       </form>}
       {card&&<form onSubmit={createCard} className="page-card-form" aria-label="Create flashcard">
-        <label>Question<input autoFocus maxLength={600} required value={card.question} disabled={savingCard}
+        <label>Question<input maxLength={600} required value={card.question} disabled={savingCard}
           onChange={event=>setCard({...card, question:event.target.value})}/></label>
         <div><span>Answer</span><blockquote>{card.passage.exact}</blockquote></div>
         <div className="page-card-actions">
-          <button type="button" disabled={savingCard} onClick={()=>{setCard(null);setError('');editor?.commands.focus();}}>Cancel</button>
+          <button type="button" disabled={savingCard} onClick={closeForm}>Cancel</button>
           <button className="primary" type="submit" disabled={disabled||savingCard||!card.question.trim()}>{savingCard?'Saving…':'Add flashcard'}</button>
         </div>
       </form>}
-      {sourceNotice&&<p className="page-source-notice" role="status">{sourceNotice}</p>}
       {error&&<p className="page-error" role="alert">{error}</p>}
+      </div>
+      {sourceNotice&&<p className="page-source-notice" role="status">{sourceNotice}</p>}
       <div ref={host} data-empty={!body.text || undefined}/>
+      {editor&&!editor.isDestroyed&&!disabled&&!dismissed&&!formOpen&&!editor.state.selection.empty&&
+        <PageSelection editor={editor} link={startLink} card={startCard}/>}
       {props.attachments}
       <input ref={markdownInput} type="file" accept=".md,.markdown,text/markdown,text/plain" hidden onChange={event => {void importMarkdown(event.target.files?.[0]);event.target.value='';}}/>
       <input ref={imageInput} type="file" accept="image/*" multiple hidden onChange={event => {if (event.target.files?.length) props.onImages(Array.from(event.target.files));event.target.value='';}}/>

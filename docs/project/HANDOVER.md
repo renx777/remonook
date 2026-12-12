@@ -1,0 +1,23 @@
+# Continue here
+
+Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
+
+## 2026-12-12 · Consolidated web baseline
+
+- [2026-12-12-web-consolidation](changes/2026-12-12-web-consolidation.md) combines PR 193 and PRs 196–207 on integration/web-consolidation. All 13 source heads are ancestors of df92e6b. Use the combined baseline instead of dispatching one of the older feature branches.
+- Check the live marker and main ancestry before resuming. Once merged, base new work on the updated origin/main. The dated snapshots below describe earlier states.
+- Check signed-in Pages behavior and real devices separately. Production, native builds and backend changes remain out of scope.
+
+## 2026-12-12 · Agent harness
+
+- [2026-12-12-agent-harness](changes/2026-12-12-agent-harness.md) on feature/agent-harness builds on the project memory PR 206. Start at [harness/START.md](../../harness/START.md) and check RemoNook Development → Agent desk.
+- Read live status before taking over. The last Pages staging comparison with PR 205 showed one deployment-record commit after the deployed SHA. Check again before merging.
+- No product or release changes. Check PR status and coordinate adoption with the active staging branch.
+
+## 2026-12-12 · Project memory
+
+- Current change [2026-12-12-project-memory](changes/2026-12-12-project-memory.md) on docs/project-memory. Independent of feature branches. RemoNook Development is the confirmed test outline.
+- Audited main at c0d83a5 (PR 195). [Latest verified staging](DEPLOYMENTS.md) was feature/pages-writing at adbcf62. The subsequent 1c9ea05 commit records deployment. The branch contains the ten PRs 196–205 in sequence. They were open at audit. Reconcile overlapping history before merging. A push to main can redeploy staging and drop unmerged features.
+- Last product work was [Pages Phase 2](features/pages.md). All three guest suites passed. Physical device and signed-in coverage remain open. No subsequent Pages scope was confirmed in the available record.
+- Next session should check approval and CI for the logging PR, compare live markers, resolve pending dashboard writes, then pick up the owner's requested workstream. Check [PR 193](https://github.com/renx777/remonook/pull/193) separately before promising Timeline or Tier interactions. Keep [parked work](BACKLOG.md) parked.
+- No product deployment, data migration or native release for this documentation change.

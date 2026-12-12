@@ -1,3 +1,6 @@
+import {commandKeys} from './commands.mjs';
+import {CommandAccess} from './SlashMenu';
+import {remember} from './dashboard-history';
 import {isPinned,setPinned,createPinnedNote,reconcilePinEdit,togglePinCheck} from './pinboard.mjs';
 import {ViewMemoryContext,useViewMemoryStore} from './ViewMemory';
 import {useWorkspaceOverlays, WorkspaceOverlaySurface} from './WorkspaceOverlays';
@@ -45,12 +48,6 @@ import {createUiSignal} from './ui-signal';
 import {KeyboardShortcuts} from './KeyboardShortcuts';
 import {FsrsPreferences} from './FsrsPreferences';
 /** Settings sections, grouped as shown in the section list. */
-const SETTINGS_GROUPS:[string,[string,string,string][]][]=[
-  ["You",[["appearance","Appearance","settings"],["account","Account and sync","people"]]],
-  ["Notes",[["supertags","Supertags","tags"],["study","Study","study"],["storage","Storage","folder"],["backups","Backups","folder"]]],
-  ["Apps",[["ai","AI apps","globe"],["connections","Connections","connections"],["desktop","Desktop","settings"]]],
-  ["Help",[["shortcuts","Keyboard shortcuts","help"],["about","About","info"]]],
-];
 import {CommandPalette} from './CommandPalette';
 import {bindWorkspaceShortcuts,modLabel,shortcutAllowed} from './workspace-shortcuts';
 import {GuidedTours} from './GuidedTours';
@@ -189,7 +186,8 @@ import {
 import { OutlineView } from "./OutlineView";
 import { MediaContent } from './MediaContent';
 import { CitationTools } from './CitationTools';
-import { isPage, isPageBody, makePage, pageFlashcard, pageScope, resolvePageFontSize } from './pages.mjs';
+import {createPageHistory} from "./page-history.mjs";
+import { pageFontSizes, isPage, isPageBody, makePage, pageFlashcard, pageScope, resolvePageFontSize } from './pages.mjs';
 import { readPageCardSource } from './page-passages.mjs';
 import './page-editor.css';
 import { OutlinePopover, OutlineSidebar } from "./OutlineChrome";
@@ -226,6 +224,7 @@ import "./navigation-refinement.css";
 import "./design-tokens.css";
 import "./workspace-themes.css";
 import "./appearance-options.css";
+import {SettingsLayout} from "./SettingsLayout";
 import { AppearanceChoice, WorkspaceAccentPicker, WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
 import { resolveWorkspaceAccent, resolveWorkspaceTheme, workspaceThemes } from "./workspace-themes";
 import { MovieConnections, LookupConnections, AiKeyConnections } from "./MovieConnections";
@@ -344,6 +343,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     assetsRef = useRef(new Map<string, Blob>()),
     pendingAssets = useRef(new Map<string, Blob>()),
     imageInput = useRef<HTMLInputElement>(null),
+    colorTarget = useRef<string | null>(null),
     mediaTarget = useRef<string | null>(null),
     emojiTarget = useRef<{ id: string; start: number; end: number } | null>(null),
     emojiDownload = useRef<AbortController | null>(null),
@@ -391,6 +391,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       undo: [],
       redo: [],
     }),
+    [pageHistory] = useState(createPageHistory),
     lastText = useRef({ id: "", at: 0 }),
     editor = useRef<Editor | null>(null),
     [activeEditor, setActiveEditor] = useState<Editor | null>(null),
@@ -740,7 +741,29 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   React.useEffect(()=>{if(!moved)return;const t=setTimeout(()=>setMoved(null),7000);return()=>clearTimeout(t);},[moved]);
   const calendarWorkdays=React.useMemo(()=>workdaysV2(doc||{web:{}}),[doc?.web.workdays]);
   const readCurrentNode=(id:string)=>docRef.current?.tables.bullets.find(n=>n.id===id) as Node|undefined;
+  const editPageText=(pageId:string,id:string,text:string,record=true)=>{
+    const current=docRef.current;
+    if(!current||failed.current)return;
+    const original=readCurrentNode(id);
+    if(!original||original.text===text)return;
+    const changed=updateBulletContent(current,id,{text,formatting:''});
+    const next=id===pageId?reconcilePinEdit(current,changed,id):changed;
+    if(record)pageHistory.record(pageId,id,original.text,text);
+    commit(next,record?id:undefined,true,id===pageId||!record);
+  };
+  const undoPage=(pageId:string,redo=false)=>{
+    if(working||failed.current)return;
+    try{
+      const ok=pageHistory.step(pageId,redo,readCurrentNode,(id:string,text:string)=>editPageText(pageId,id,text,false));
+      if(ok===false){setHistoryTick(x=>x+1);setNotice('This page changed elsewhere. Its earlier undo history was cleared.');}
+    }catch(error){showError(error);}
+  };
   const undo = (redo = false) => {
+    if(tab==='notes'&&!views.active.search&&docRef.current){
+      const index=snapshotIndex(docRef.current.tables.bullets as Node[]);
+      const active=index.byId.get(pageScope(index,views.active.scope));
+      if(isPage(active))return undoPage(active.id,redo);
+    }
     const h = history.current,
       from = redo ? h.redo : h.undo,
       to = redo ? h.undo : h.redo,
@@ -1427,6 +1450,20 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       return;
     }
     if(action==='action:ai-bulk'){void openBulletAi('answers',selectedIds||[id]);return;}
+    if(action==='action:page'){setMenu(null);if(tab==='notes')createPage(paneId,id);return;}
+    if(action==='action:media'){mediaTarget.current=id;setEmbedValue('');setMenu(null);setDialog('embed');return;}
+    if(action==='action:emoji'){openEmojiPicker(id);return;}
+    if(action==='action:template'){openPkm('templates',id);return;}
+    if(action==='action:reminder'){
+      const node=docRef.current!.tables.bullets.find(n=>n.id===id);
+      setMenu(null);setReminderEditor({date:node?.dueDate||getLocalDateString(),kind:'other',title:node?.text.slice(0,160)||''});return;
+    }
+    if(action==='action:color'){colorTarget.current=id;setDialog('bullet-color');return;}
+    if(action==='action:pin'){
+      const current=docRef.current!,index=snapshotIndex(current.tables.bullets);
+      commit(setPinned(current,id,!isPinned(index.byId.get(sourceId(current.tables.bullets,id)))));
+      setMenu(null);setEditing(null);return;
+    }
     if(action==='action:photo'){if(!cloudUser){setNotice('Sign in to read photos with AI.');return;}setPhotoTarget({id:sourceId(docRef.current!.tables.bullets,id),account:storageAccountKey()});return;}
     if(action==='action:meeting'){if(!cloudUser&&!geminiKeyInUse()){setNotice('Sign in, or connect your own Gemini key, to take meeting notes with AI.');return;}setMeetingTarget({id:sourceId(docRef.current!.tables.bullets,id),account:storageAccountKey()});return;}
     if(action==='action:dictate'){if(!cloudUser){setNotice('Sign in to dictate.');return;}setDictateTarget({id,account:storageAccountKey()});return;}
@@ -1822,7 +1859,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       setAssets(restoredAssets);
       assetsRef.current = restoredAssets;
       pendingAssets.current.clear();
-      history.current = { undo: [], redo: [] };
+      history.current = { undo: [], redo: [] };pageHistory.clear();
       setScope(null);
       setEditing(null);
       setRestore(null);
@@ -1902,6 +1939,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   }, [editing, dialog, menu, doc, views.panes, views.activePane, tab]);
   readerOpenHandler.current=(hash,unit,id)=>{void (async()=>{try{await flush();if(failed.current)throw Error('Save your changes before opening a book.');readerOrigin.current=document.activeElement as HTMLElement|null;setEditing(null);setDialog(null);setReaderTarget({hash,unit,id});}catch(e){showError(e);}})();};
   // Board bullets (under "Canvases") open their canvas from Notes.
+  useEffect(()=>{if(tab==='notes'&&scope)remember('note',scope)},[tab,scope]);
+  useEffect(()=>{if(readerTarget)remember('book',readerTarget.hash)},[readerTarget]);
   const [canvasOpen,setCanvasOpen]=React.useState<{id:string;n:number}|null>(null);
   const canvasRoots=React.useMemo(()=>new Map(Object.values(doc?.web.canvases||{}).filter((b:any)=>!b.removed).map((b:any)=>[b.rootId,b.id])),[doc?.web.canvases]);
   const readingSourceMap=React.useMemo(()=>doc?{...readingSources(doc),...Object.fromEntries(Object.entries(doc.web.bookmarkSources||{}).map(([id,s]:[string,any])=>[id,{kind:"web",bookmarkId:s.bookmarkId,highlightId:s.highlightId||"",url:s.url,snapshotHash:s.snapshotHash,label:s.title||"Web article"}])),
@@ -1940,6 +1979,9 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     ap = doc.preferences.appearance,
     showCompleted = doc.preferences.editor_tools?.showCompleted !== false,
     disabled = working || failed.current;
+  const activePage=tab==='notes'&&!views.active.search?idx.byId.get(pageScope(idx,views.active.scope)):null;
+  const canUndo=isPage(activePage)?pageHistory.can(activePage.id):history.current.undo.length>0;
+  const canRedo=isPage(activePage)?pageHistory.can(activePage.id,true):history.current.redo.length>0;
   const paneCompleted = tab === "notes" && views.panes.length > 1 ? (views.active.completed ?? showCompleted) : showCompleted;
   const menuTargets = menuNode ? [...bulletTargets(menuNode.id)].map(id => idx.byId.get(id)).filter(Boolean) : [];
   const menuListStyle = new Set(menuTargets.map(node => node.listType)).size > 1 ? '' : menuNode?.listType;
@@ -2090,6 +2132,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   return (
     <ViewMemoryContext.Provider value={viewMemory}><NoteMetadataContext.Provider value={{doc,disabled,save:saveTraits,saveAssets:saveTraitsAssets,getAssets:()=>assetsRef.current,scope:storageAccountKey(),studying:tab==='study',openNote:id=>navigateTo(id),trash:ids=>removeMultiple(ids),undo:()=>undo(),properties:id=>openPkm('properties',id),templates:id=>openPkm('templates',id)}}><GoogleTasksProvider key={cloudUser?.uid||'guest'} user={cloudUser} onSignIn={()=>accountAction()}><ReadingSources.Provider value={readingSourceValue}><MusicProvider assets={assets}><GalleryContext.Provider value={{doc,onPreviewDetails:disabled?undefined:async(id,url,details)=>{if(failed.current)throw Error('Saving needs attention. Your details remain in this form.');const next=saveCardDetails(docRef.current!,id,url,details);if(next!==docRef.current)commit(next);await flush();if(failed.current)throw Error('Could not save on this device. Your details remain in this form.');},onAdd:disabled?undefined:id=>{mediaTarget.current=id;imageInput.current?.click();}}}><TableContext.Provider value={disabled?null:(id,text)=>mutate(ns=>ns.map(n=>n.id===id?{...n,text}:n))}><SearchContext.Provider value={{times:doc.web.noteTimes||{}}}><VisualToolsContext.Provider value={disabled?{}:{diagram:openDiagram,drawing:openDrawing,ocr:extractImageText,crop:cropMedia}}>
     <TagSettingsContext.Provider value={tagSettings}><ConnectionContext.Provider value={{nodes,onOpenPane:openPane,onNavigate:id=>navigateTo(id),onTag:tag=>{navigateTo(null);setSearch(tag);},onMirror:mirrorHere,onPinTag:(key,pinned)=>saveTagSetting(key,{pinned:pinned||null})}}>
+    <CommandAccess.Provider value={{signedIn:!!cloudUser,meeting:!!cloudUser||!!geminiKeyInUse(),pages:tab==='notes',aiReady:!!research.state}}>
     <EmojiProvider emojis={doc.tables.emojis} assets={assets} animate={doc.preferences.appearance.animateEmojis !== false} onInsert={async (item, id, start, end) => {
       emojiTarget.current = { id, start, end };
       await chooseEmoji(item, true);
@@ -2192,7 +2235,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               className="icon-button"
               title="Undo"
               aria-label="Undo"
-              disabled={!history.current.undo.length || disabled}
+              disabled={!canUndo || disabled}
               onClick={() => undo()}
             >
               <Icon name="undo" />
@@ -2201,7 +2244,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               className="icon-button"
               title="Redo"
               aria-label="Redo"
-              disabled={!history.current.redo.length || disabled}
+              disabled={!canRedo || disabled}
               onClick={() => undo(true)}
             >
               <Icon name="redo" />
@@ -2210,7 +2253,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             {dedicatedKind&&<button className={`icon-button outline-view-toggle ${dedicatedOutline?'is-active':''}`} aria-pressed={dedicatedOutline} aria-label="Outline view" title={dedicatedOutline?'Back to the page view':'Show as outline'} onClick={()=>void toggleOutlineView()}><Icon name="notes" size={17}/></button>}
             {doc&&<ViewStats doc={doc} tab={tab} scope={scope} scopeTitle={String(current?.text||'').replace(/<[^>]*>/g,'').trim()} calendarDate={calendarDate} counts={notesFilterCounts} kinds={NOTE_FILTERS as any}/>}
             <button data-guide-help className="icon-button" aria-label="Show me how" title="Show me how" onClick={()=>{setViewMenu(false);setMenu(null);setDialog("help");}}><Icon name="help" size={17}/></button>
-            <CloudDeviceSaveIndicator signal={deviceStatus} isPending={()=>!!cloudUser&&(dirty.current||persisted.current?.revision!==cloud.acknowledgedRevision)} cloudSignal={cloud.signal} connected={!!cloudUser} onOpen={()=>{setSettingsPanel('account');setDialog('settings');}}/>
+            <CloudDeviceSaveIndicator signal={deviceStatus} isPending={()=>!!cloudUser&&(dirty.current||persisted.current?.revision!==cloud.acknowledgedRevision)} cloudSignal={cloud.signal} connected={!!cloudUser} onOpen={()=>{setSettingsPanel('account');setSettingsList(false);setDialog('settings');}}/>
             {selected&&activeEditor&&!activeEditor.isDestroyed&&<button type="button" className="icon-button outline-format-trigger"
               aria-label="Format selected text" title="Format selected text · Alt+F10"
               onMouseDown={event=>event.preventDefault()}
@@ -2220,7 +2263,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             <WorkspaceOverlaySurface store={overlayStore}>{({viewMenu})=><button className="icon-button" aria-label="Outline options" aria-expanded={viewMenu} title="Outline options" onClick={event => { viewAnchor.current = event.currentTarget; setViewMenu(value => !value); setMenu(null); }}><Icon name="more" /></button>}</WorkspaceOverlaySurface>
             {tab==='notes'&&views.panes.length>1&&<button className="icon-button" aria-label="Close pane" title="Close pane · Alt+W" onClick={()=>{views.close(views.activePane);setEditing(null);}}><Icon name="close" size={16}/></button>}
             {tab==='notes'&&<button className="icon-button" aria-label="New pane" title="New pane · Alt+R" onClick={()=>openPane()}><Icon name="pane" size={17}/></button>}
-            <ProfileMenu user={cloudUser} environment={APP_ENV} signal={cloud.signal} onSync={()=>cloud.sync()} onSettings={panel=>{setSettingsPanel(panel);setDialog('settings');}} onSignIn={()=>void accountAction()} onSignOut={()=>void accountAction(true)}/>
+            <ProfileMenu user={cloudUser} environment={APP_ENV} signal={cloud.signal} onSync={()=>cloud.sync()} onSettings={panel=>{setSettingsPanel(panel);setSettingsList(false);setDialog('settings');}} onSignIn={()=>void accountAction()} onSignOut={()=>void accountAction(true)}/>
           </div>
         </header>
         <IncomingAndroidShare accountLabel={cloudUser?.email||'On this device'} ready={!!doc&&!working&&!failed.current} onSave={async(entry,text,kind,owner)=>{
@@ -2277,17 +2320,16 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               key={storageAccountKey()+':'+page.id}
               page={page} body={pageBody} disabled={disabled||failed.current} focusTitle={newPageFocus.current===page.id}
               onTitleFocused={()=>{if(newPageFocus.current===page.id)newPageFocus.current=null;}}
-              fontSize={resolvePageFontSize(ap.pageFontSize)}
-              onFontSize={size=>prefs("pageFontSize", size)}
-              readBody={()=>readCurrentNode(pageBody.id)?.text}
-              onTitle={text=>changeBulletContent(page.id,{text,formatting:''})}
-              onBody={text=>{
-                try {
-                  const current=docRef.current!;
-                  const next=updateBulletContent(current,pageBody.id,{text,formatting:''});
-                  if(next!==current)commit(next,pageBody.id,true,false);
-                } catch(error) {showError(error);}
+              fontSize={resolvePageFontSize(ap.pageSizes?.[page.id]??ap.pageFontSize)}
+              defaultSize={resolvePageFontSize(ap.pageFontSize)}
+              onFontSize={size=>{
+                const sizes={...docRef.current!.preferences.appearance.pageSizes};
+                if(size)sizes[page.id]=size;else delete sizes[page.id];
+                prefs("pageSizes",sizes);
               }}
+              readBody={()=>readCurrentNode(pageBody.id)?.text}
+              onTitle={text=>{try{editPageText(page.id,page.id,text);}catch(error){showError(error);}}}
+              onBody={text=>{try{editPageText(page.id,pageBody.id,text);}catch(error){showError(error);}}}
               onImages={files=>{void attachImages(page.id,files);}}
               sourcePassage={pageSource&&pageSource.pageId===page.id&&views.activePane===pane.id?pageSource:undefined}
               onSourceOpened={()=>setPageSource(null)}
@@ -2299,8 +2341,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                 });
                 setNotice('Flashcard added to Study Desk.');
               }}
-              canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0}
-              onUndo={undo}
+              canUndo={pageHistory.can(page.id)} canRedo={pageHistory.can(page.id,true)}
+              onUndo={redo=>undoPage(page.id,redo)}
               tools={<details className="page-popover"><summary>Details</summary><div className="page-popover-menu">
                 <button type="button" disabled={disabled} onClick={()=>openPkm('properties',page.id)}>Properties</button>
                 <button type="button" disabled={disabled} onClick={()=>openPkm('save-template',page.id)}>Save as template</button>
@@ -2440,10 +2482,23 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             </>;}}
           /></React.Suspense>
         ) : tab === "dashboard" ? (
-          <Dashboard doc={doc} disabled={disabled} onRead={openReader} onLibrary={()=>{setTab('bookshelf');setEditing(null);}} onChange={update=>commit(update(docRef.current!),undefined,false)} onCapture={text=>{
-            if(disabled||failed.current)throw Error('Resolve the saving error before adding a note.');
-            const result=startInboxCapture(docRef.current!,crypto.randomUUID(),text);commit(result.doc);return result.id;
-          }} onNote={id=>navigateTo(id||null)} onStudy={()=>{setTab('study');setEditing(null);}} onCalendar={date=>{setTab('calendar');setCalendarDate(date);setEditing(null);}} onTask={id=>mutate(ns=>ns.map(node=>node.id===id?{...node,taskState:'DONE'}:node))}/>
+          <Dashboard canvas={canvasEnabled} open={(kind,id)=>{
+             setEditing(null);
+             switch(kind){
+              case 'note': navigateTo(id);break;
+              case 'search': navigateTo(null);setSearch(id);break;
+              case 'book': openReader(id);break;
+              case 'bookmark': setBookmarkTarget({id});setTab('bookmarks');break;
+              case 'canvas': if(canvasEnabled){setCanvasOpen({id,n:Date.now()});setTab('canvas')}break;
+              case 'mindmap': setViewOutlines(v=>({...v,mindmap:false}));setMindmapTarget(id);setTab('mindmap');break;
+              case 'pinboard': setTab('pinboard');break;
+              default:
+               if(kind!=='study'&&!disabled)(window as any).remoWidgetStudy={resume:kind==='resume',deck:kind==='mcqs'?'__all_mcqs__':'__all_flashcards__',spaced:true};
+               setTab('study');
+             }
+          }} doc={doc} user={cloudUser} weekStart={calendarWeekStart} disabled={disabled||failed.current} onRead={openReader} onLibrary={()=>{setTab('bookshelf');setEditing(null);}}
+            onChange={update=>{if(failed.current)throw Error('Saving needs attention.');const current=docRef.current!,next=update(current);commit(next,undefined,next.tables!==current.tables||next.web.calendarEvents!==current.web.calendarEvents);}}
+            onAttach={attachImages} onNote={id=>navigateTo(id||null)} onStudy={()=>{setTab('study');setEditing(null);}} onCalendar={date=>{setCalendarMode('day');setTab('calendar');setCalendarDate(date);setEditing(null);}} onTask={id=>mutate(ns=>ns.map(node=>node.id===id?{...node,taskState:'DONE'}:node))}/>
         ) : tab === "bookmarks" ? (
           <React.Suspense fallback={<p role="status">Loading bookmarks…</p>}><Bookmarks onSaveSocialNote={async(bookmarkId,text,id)=>{
             const owner=storageAccountKey();if(failed.current)throw Error('Saving needs attention. Your draft is kept.');
@@ -2614,26 +2669,29 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       {researchTarget===''&&<React.Suspense fallback={null}><AiDraftList drafts={Object.values(research.state?.drafts||{})} onChoose={setResearchTarget} onClose={closeResearch}/></React.Suspense>}
       {menuNode && (
         <OutlinePopover className="bullet-actions-menu" key={menuNode.id} title="Bullet actions" anchor={menuAnchor.current} onClose={() => setMenu(null)}>
-<BulletMenuBody><div className="popover-quick-actions">
-            <button disabled={!research.state} onClick={()=>void openAi(menuNode.id)}><Icon name="star" size={16}/><span>Ask AI</span></button>
+<BulletMenuBody>
+<div className="bullet-shortcuts" role="group" aria-label="Quick actions">
+            <button title={menuNode.taskState === "DONE" ? "Uncomplete" : "Complete"} data-command="complete" disabled={disabled} onClick={() => { command("complete", menuNode.id, 0, 0); setMenu(null); }}><Icon name="check" size={16} /><span>{menuNode.taskState === "DONE" ? "Uncomplete" : "Complete"}</span><small aria-hidden="true">{menuNode.taskState === "DONE" ? "Reopen" : "Done"}</small><kbd>{commandKeys('complete').replace('Ctrl',modLabel())}</kbd></button>
+            {!menuNode.codeLanguage&&<button title={isPinned(idx.byId.get(menuNode.mirrorSourceId||menuNode.id))?'Unpin from Pinboard':'Pin to Pinboard'} data-command="pin" disabled={disabled} onClick={()=>command('action:pin',menuNode.id,0,0)}><Icon name="pin" size={16}/><span>{isPinned(idx.byId.get(menuNode.mirrorSourceId||menuNode.id))?'Unpin from Pinboard':'Pin to Pinboard'}</span><small aria-hidden="true">{isPinned(idx.byId.get(menuNode.mirrorSourceId||menuNode.id))?'Unpin':'Pin'}</small></button>}
+            <button disabled={disabled} onClick={() => { toggleStar(menuNode.id); setMenu(null); }}><Icon name="star" size={16} /><span>{starred.includes(menuNode.id) ? "Unstar" : "Star"}</span></button>
+            <button title={'Open in pane'} data-command="pane" onClick={()=>openPane(menuNode.id)}><Icon name="pane" size={16}/><span>{'Open in pane'}</span><small aria-hidden="true">Pane</small><kbd>{commandKeys('pane').replace('Ctrl',modLabel())}</kbd></button>
+</div>
+<div className="popover-quick-actions">
+            <button disabled={!research.state} onClick={()=>void openAi(menuNode.id)}><Icon name="star" size={16}/><span>Ask AI</span>{!cloudUser&&<kbd>Sign in to generate</kbd>}</button>
             {superEnabled&&!menuNode.codeLanguage&&!isTraitsBlock(menuNode)&&<button disabled={disabled} onClick={()=>{setMenu(null);setSuperEditor({source:menuNode.id});}}><Icon name="tags" size={16}/><span>Save as supertag…</span></button>}
             {menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&!isTraitsBlock(menuNode)&&!hasTag(String(menuNode.text||''),'views')&&<button disabled={disabled} onClick={()=>{setMenu(null);let row='';void saveTraits(d=>{const r=addTraitsBlock(d,menuNode.id);row=r.row;return r.doc;}).then(()=>{if(row)focus(row);}).catch(showError);}}><Icon name="sliders" size={16}/><span>{traitsBlocks(doc,menuNode.id).length?'Show traits':'Add traits'}</span></button>}
-            <button disabled={disabled} onClick={()=>openPkm('templates',menuNode.id)}><Icon name="notes" size={16}/><span>Use note template…</span></button>
+            <button data-command="template" disabled={disabled} onClick={()=>openPkm('templates',menuNode.id)}><Icon name="notes" size={16}/><span>Use note template…</span></button>
             <button disabled={disabled} onClick={()=>openPkm('save-template',menuNode.id)}><Icon name="notes" size={16}/><span>Save as note template…</span></button>
-            {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button disabled={disabled} onClick={()=>{setMenu(null);command('action:dictate',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Dictate</span></button>}
-            {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button disabled={disabled} onClick={()=>{setMenu(null);command('action:photo',menuNode.id,0,0);}}><Icon name="camera" size={16}/><span>Photo to notes…</span></button>}
-            {(cloudUser||geminiKeyInUse())&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button disabled={disabled} onClick={()=>{setMenu(null);command('action:meeting',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Meeting notes…</span></button>}
+            {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button data-command="dictate" disabled={disabled} onClick={()=>{setMenu(null);command('action:dictate',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Dictate</span></button>}
+            {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button data-command="photo" disabled={disabled} onClick={()=>{setMenu(null);command('action:photo',menuNode.id,0,0);}}><Icon name="camera" size={16}/><span>Photo to notes…</span></button>}
+            {(cloudUser||geminiKeyInUse())&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button data-command="meeting" disabled={disabled} onClick={()=>{setMenu(null);command('action:meeting',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Meeting notes…</span></button>}
             {cloudUser&&<button onClick={()=>{setMenu(null);setRelatedTarget(sourceId(docRef.current!.tables.bullets,menuNode.id));}}><Icon name="link" size={16}/><span>Related notes</span></button>}
             {menuSelection.current.length>1&&<button disabled={disabled} onClick={()=>void openBulletAi('answers',[...menuSelection.current])}><Icon name="study" size={16}/><span>Answer selected bullets…</span></button>}
-            {menuNode.blockStyle!=='divider'&&<button disabled={disabled} onClick={()=>void openBulletAi('image',[menuNode.id])}><Icon name="image" size={16}/><span>Generate image…</span></button>}
-            <button onClick={()=>openPane(menuNode.id)}><Icon name="pane" size={16}/><span>Open in pane</span><kbd>Alt+click</kbd></button>
-            <button disabled={disabled} onClick={()=>command('action:mindmap',menuNode.id,0,0)}><Icon name="mindmap" size={16}/><span>{menuNode.mindmap?'Remove mindmap':'Mindmap'}</span></button>
-            <button disabled={disabled} onClick={()=>command('action:date',menuNode.id,0,0)}><Icon name="calendar" size={16}/><span>Add date…</span></button>
-            <button disabled={disabled} onClick={() => { command("complete", menuNode.id, 0, 0); setMenu(null); }}><Icon name="check" size={16} /><span>{menuNode.taskState === "DONE" ? "Uncomplete" : "Complete"}</span><kbd>Ctrl ↵</kbd></button>
-            {!menuNode.codeLanguage&&<button disabled={disabled} onClick={()=>{commit(setPinned(docRef.current!,menuNode.id,!isPinned(idx.byId.get(menuNode.mirrorSourceId||menuNode.id))));setMenu(null);setEditing(null);}}><Icon name="pin" size={16}/><span>{isPinned(idx.byId.get(menuNode.mirrorSourceId||menuNode.id))?'Unpin from Pinboard':'Pin to Pinboard'}</span></button>}
-            <button disabled={disabled} onClick={() => { toggleStar(menuNode.id); setMenu(null); }}><Icon name="star" size={16} /><span>{starred.includes(menuNode.id) ? "Unstar" : "Star"}</span></button>
-            {(idx.children.get(menuNode.id) || []).length > 0 && <button disabled={disabled} onClick={() => { command("toggleCollapse", menuNode.id, 0, 0); setMenu(null); }}><Icon name={menuNode.collapsed ? "expand" : "collapse"} size={16} /><span>{menuNode.collapsed ? "Expand" : "Collapse"}</span><kbd>Ctrl Space</kbd></button>}
-</div>{menuNode.blockStyle !== 'divider' && <BulletColorPicker value={menuNode.bulletColor} disabled={disabled} onChange={color => mutate(ns => ns.map(n => n.id === menuNode.id ? { ...n, bulletColor: color } : n))}/>}<details data-tour="format-category" className="bullet-action-section"><summary><Icon name="format" size={16}/><span>Format & type</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <label className="field-label">Text style<select aria-label="Bullet text style" disabled={disabled} value={['h1','h2','h3','quote','divider'].includes(menuNode.blockStyle) ? menuNode.blockStyle : 'paragraph'} onChange={event => command('block:' + event.target.value, menuNode.id, 0, 0)}><option value="paragraph">Paragraph</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="quote">Quote</option><option value="divider">Divider</option></select></label>
+            {menuNode.blockStyle!=='divider'&&<button data-command="ai-image" disabled={disabled} onClick={()=>void openBulletAi('image',[menuNode.id])}><Icon name="image" size={16}/><span>Generate image…</span>{!cloudUser&&<kbd>Sign in to generate</kbd>}</button>}
+            <button data-command="mindmap" disabled={disabled} onClick={()=>command('action:mindmap',menuNode.id,0,0)}><Icon name="mindmap" size={16}/><span>{menuNode.mindmap?'Remove mindmap':'Mindmap'}</span></button>
+            <button data-command="date" disabled={disabled} onClick={()=>command('action:date',menuNode.id,0,0)}><Icon name="calendar" size={16}/><span>Add date…</span></button>
+            {(idx.children.get(menuNode.id) || []).length > 0 && <button disabled={disabled} onClick={() => { command("toggleCollapse", menuNode.id, 0, 0); setMenu(null); }}><Icon name={menuNode.collapsed ? "expand" : "collapse"} size={16} /><span>{menuNode.collapsed ? "Expand" : "Collapse"}</span><kbd>{modLabel()} Space</kbd></button>}
+</div>{menuNode.blockStyle !== 'divider' && <BulletColorPicker data-command="color" value={menuNode.bulletColor} disabled={disabled} onChange={color => mutate(ns => ns.map(n => n.id === menuNode.id ? { ...n, bulletColor: color } : n))}/>}<details data-tour="format-category" className="bullet-action-section"><summary><Icon name="format" size={16}/><span>Format & type</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <label className="field-label">Text style<select aria-label="Bullet text style" disabled={disabled} value={['h1','h2','h3','quote','divider'].includes(menuNode.blockStyle) ? menuNode.blockStyle : 'paragraph'} onChange={event => command('block:' + event.target.value, menuNode.id, 0, 0)}><option value="paragraph">Paragraph</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="quote">Quote</option><option value="divider">Divider</option></select></label>
             {menuNode.blockStyle === 'divider' && (
               <>
                 <label className="field-label">Divider line style
@@ -2651,10 +2709,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                 </label>
               </>
             )}
-            <button disabled={disabled} onClick={() => { command('action:divider', menuNode.id, 0, 0); setMenu(null); }}><Icon name="divider" size={16}/><span>Insert horizontal divider</span></button>
-            <button disabled={disabled} onClick={() => { command("block:code", menuNode.id, 0, 0); focus(menuNode.id); setMenu(null); }}><Icon name="code" size={16}/><span>Turn into code block</span><kbd>Ctrl Alt C</kbd></button>
-            <button disabled={disabled} onClick={() => { mutate(ns => ns.map(node => node.id === menuNode.id ? { ...node, taskState: node.taskState === "NONE" ? "TODO" : "NONE", dueDate: "" } : node)); setMenu(null); }}><Icon name="check" size={16} /><span>{menuNode.taskState === "NONE" ? "Turn into task" : "Remove task checkbox"}</span></button>
-            <button disabled={disabled} onClick={() => { mutate(ns => ns.map(node => node.id === menuNode.id ? { ...node, kind: node.kind === "QUESTION" ? "NOTE" : "QUESTION" } : node)); setMenu(null); setNotice(menuNode.kind === "QUESTION" ? "Question unmarked" : "Question marked. Its children are the answer."); }}><Icon name="study" size={16} /><span>{menuNode.kind === "QUESTION" ? "Remove question mark" : "Turn into question"}</span></button>
+            <button data-command="divider" disabled={disabled} onClick={() => { command('action:divider', menuNode.id, 0, 0); setMenu(null); }}><Icon name="divider" size={16}/><span>Insert horizontal divider</span></button>
+            <button data-command="code" disabled={disabled} onClick={() => { command("block:code", menuNode.id, 0, 0); focus(menuNode.id); setMenu(null); }}><Icon name="code" size={16}/><span>Turn into code block</span><kbd>{commandKeys('code').replace('Ctrl',modLabel())}</kbd></button>
+            <button data-command="task" disabled={disabled} onClick={() => { mutate(ns => ns.map(node => node.id === menuNode.id ? { ...node, taskState: node.taskState === "NONE" ? "TODO" : "NONE", dueDate: "" } : node)); setMenu(null); }}><Icon name="check" size={16} /><span>{menuNode.taskState === "NONE" ? "Turn into task" : "Remove task checkbox"}</span></button>
+            <button data-command="question" disabled={disabled} onClick={() => { mutate(ns => ns.map(node => node.id === menuNode.id ? { ...node, kind: node.kind === "QUESTION" ? "NOTE" : "QUESTION" } : node)); setMenu(null); setNotice(menuNode.kind === "QUESTION" ? "Question unmarked" : "Question marked. Its children are the answer."); }}><Icon name="study" size={16} /><span>{menuNode.kind === "QUESTION" ? "Remove flashcard question" : "Turn into flashcard question"}</span></button>
           <label className="field-label">
             List style
             <select
@@ -2683,14 +2741,16 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               <option value="ANSWER">Answer</option>
             </select>
           </label>
-</div></details><details data-tour="insert-category" className="bullet-action-section"><summary><Icon name="insert" size={16}/><span>Insert</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content"><button disabled={disabled} onClick={()=>command('action:music',menuNode.id,0,0)}><Icon name="music" size={16}/><span>{doc.web.musicNodes?.[menuNode.id]?"Turn off music gallery":"Music gallery"}</span></button><button disabled={disabled} onClick={()=>command('action:gallery',menuNode.id,0,0)}><Icon name="image" size={16}/><span>{doc.web.galleryNodes?.[menuNode.id]?"Turn off gallery":"Show as gallery"}</span></button><button disabled={disabled} onClick={()=>command('action:table',menuNode.id,0,0)}><Icon name="table" size={16}/><span>Insert table</span></button>            <button disabled={disabled || unsupportedFormatting(menuNode as Node)} onClick={() => insertNotation(menuNode.id, false)}><Icon name="equation" size={16}/><span>Insert LaTeX equation</span></button>
-            <button disabled={disabled || unsupportedFormatting(menuNode as Node)} data-tour="create-diagram" data-keywords="diagram flowchart mindmap chart sequence" onClick={() => openDiagram({id:menuNode.id})}><Icon name="diagram" size={16}/><span>Create diagram…</span></button><button disabled={disabled} data-tour="create-drawing" data-keywords="drawing sketch excalidraw canvas whiteboard" onClick={()=>openDrawing(menuNode.id)}><Icon name="sketch" size={16}/><span>Draw with Excalidraw…</span></button>
-            <button data-tour="insert-image" disabled={disabled} onClick={() => { mediaTarget.current = menuNode.id; imageInput.current?.click(); }}><Icon name="image" size={16} /><span>Add images…</span></button>
-            <button disabled={disabled || unsupportedFormatting(menuNode as Node)} onClick={() => openEmojiPicker(menuNode.id)}><Icon name="emoji" size={16} /><span>Insert emoji…</span></button>
-            <button disabled={disabled} onClick={() => { mediaTarget.current = menuNode.id; setEmbedValue(""); setMenu(null); setDialog("embed"); }}><Icon name="play" size={16} /><span>Insert media link…</span></button>
-</div></details><details className="bullet-action-section"><summary><Icon name="connections" size={16}/><span>Connections</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <button disabled={disabled} onClick={()=>command('relation:link',menuNode.id,menuNode.text.length,menuNode.text.length)}><Icon name="link" size={16}/><span>Link to a bullet…</span><kbd>[[</kbd></button>
-            <button disabled={disabled} onClick={()=>command('relation:mirror',menuNode.id,menuNode.text.length,menuNode.text.length)}><Icon name="mirror" size={16}/><span>Mirror a bullet here…</span><kbd>((</kbd></button>
-            <button onClick={()=>command('relation:backlinks',menuNode.id,0,0)}><Icon name="backlinks" size={16}/><span>Backlinks & mirrors…</span></button>
+</div></details><details data-tour="insert-category" className="bullet-action-section"><summary><Icon name="insert" size={16}/><span>Insert</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content"><button data-command="music" disabled={disabled} onClick={()=>command('action:music',menuNode.id,0,0)}><Icon name="music" size={16}/><span>{doc.web.musicNodes?.[menuNode.id]?"Turn off music gallery":"Music gallery"}</span></button><button data-command="gallery" disabled={disabled} onClick={()=>command('action:gallery',menuNode.id,0,0)}><Icon name="image" size={16}/><span>{doc.web.galleryNodes?.[menuNode.id]?"Turn off gallery":"Show as gallery"}</span></button><button data-command="table" disabled={disabled} onClick={()=>command('action:table',menuNode.id,0,0)}><Icon name="table" size={16}/><span>Insert table</span></button>            <button disabled={disabled || unsupportedFormatting(menuNode as Node)} onClick={() => insertNotation(menuNode.id, false)}><Icon name="equation" size={16}/><span>Insert LaTeX equation</span></button>
+            <button data-command="diagram" disabled={disabled || unsupportedFormatting(menuNode as Node)} data-tour="create-diagram" data-keywords="diagram flowchart mindmap chart sequence" onClick={() => openDiagram({id:menuNode.id})}><Icon name="diagram" size={16}/><span>Create diagram…</span></button><button data-command="drawing" disabled={disabled} data-tour="create-drawing" data-keywords="drawing sketch excalidraw canvas whiteboard" onClick={()=>openDrawing(menuNode.id)}><Icon name="sketch" size={16}/><span>Draw with Excalidraw…</span></button>
+            <button data-command="reminder" disabled={disabled} onClick={()=>command('action:reminder',menuNode.id,0,0)}><Icon name="calendar" size={16}/><span>Add reminder…</span></button>
+            {tab==='notes'&&<button data-command="page" disabled={disabled} onClick={()=>command('action:page',menuNode.id,0,0)}><Icon name="notes" size={16}/><span>New child page</span></button>}
+            <button data-command="image"  data-tour="insert-image" disabled={disabled} onClick={() => { mediaTarget.current = menuNode.id; imageInput.current?.click(); }}><Icon name="image" size={16} /><span>Add images…</span></button>
+            <button data-command="emoji" disabled={disabled || unsupportedFormatting(menuNode as Node)} onClick={() => openEmojiPicker(menuNode.id)}><Icon name="emoji" size={16} /><span>Insert emoji…</span></button>
+            <button data-command="media" disabled={disabled} onClick={()=>command('action:media',menuNode.id,0,0)}><Icon name="play" size={16} /><span>Insert media link…</span></button>
+</div></details><details className="bullet-action-section"><summary><Icon name="connections" size={16}/><span>Connections</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <button data-command="link" disabled={disabled} onClick={()=>command('relation:link',menuNode.id,menuNode.text.length,menuNode.text.length)}><Icon name="link" size={16}/><span>Link to a bullet…</span><kbd>[[</kbd></button>
+            <button data-command="mirror" disabled={disabled} onClick={()=>command('relation:mirror',menuNode.id,menuNode.text.length,menuNode.text.length)}><Icon name="mirror" size={16}/><span>Mirror a bullet here…</span><kbd>((</kbd></button>
+            <button data-command="backlinks" onClick={()=>command('relation:backlinks',menuNode.id,0,0)}><Icon name="backlinks" size={16}/><span>Backlinks & mirrors…</span></button>
             {menuNode.mirrorSourceId&&<button onClick={()=>{navigateTo(menuNode.mirrorSourceId);setMenu(null);}}><Icon name="mirror" size={16}/><span>Open mirror source</span></button>}
             {menuNode.mirrorSourceId&&<button disabled={disabled} onClick={()=>{mutate(ns=>detachMirror(ns,menuNode.id));setMenu(null);setNotice('Mirror detached. This branch is now independent.');}}><Icon name="mirror" size={16}/><span>Detach mirror</span></button>}
 
@@ -2736,7 +2796,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               Outdent
             </button>
           </div>
-</div></details>{menuNode.blockStyle !== 'divider' && <details data-tour="study-category" className="bullet-action-section"><summary><Icon name="learn" size={16}/><span>Study</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <button disabled={disabled} onClick={() => { setMcqEditing(menuNode.id); setMenu(null); }}><span aria-hidden="true">Ⓐ</span><span>{doc.web.mcqs?.[menuNode.id] ? "Edit MCQ…" : "Turn into MCQ…"}</span></button>
+</div></details>{menuNode.blockStyle !== 'divider' && <details data-tour="study-category" className="bullet-action-section"><summary><Icon name="learn" size={16}/><span>Study</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <button data-command="mcq" disabled={disabled} onClick={() => { setMcqEditing(menuNode.id); setMenu(null); }}><span aria-hidden="true">Ⓐ</span><span>{doc.web.mcqs?.[menuNode.id] ? "Edit MCQ…" : "Turn into MCQ…"}</span></button>
           <button
             className="wide action"
             disabled={disabled}
@@ -2789,6 +2849,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
 </div>        </OutlinePopover>
       )}
       <input ref={imageInput} type="file" className="media-file-input" aria-label="Choose images for bullet" accept="image/*,audio/*,video/mp4,video/webm,video/ogg,.heic,.heif,.tif,.tiff,.jxl,.psd,.raw" multiple onChange={event => { const files = [...(event.target.files || [])]; event.target.value = ""; if (mediaTarget.current) void attachImages(mediaTarget.current, files); }} />
+      {dialog==='bullet-color'&&<Dialog title="Bullet color" onClose={()=>setDialog(null)}>
+       <BulletColorPicker value={idx.byId.get(colorTarget.current||'')?.bulletColor} disabled={disabled} onChange={color=>{
+        const target=colorTarget.current;
+        mutate(ns=>ns.map(n=>n.id===target?{...n,bulletColor:color}:n));setDialog(null);
+       }}/>
+      </Dialog>}
       {dialog === 'emoji' && <Dialog title="Emojis" onClose={() => { emojiDownload.current?.abort(); emojiTarget.current = null; setDialog(null); }}><React.Suspense fallback={<p role="status">Loading emojis…</p>}><EmojiPicker emojis={doc.tables.emojis} assets={assets} disabled={disabled} onChoose={chooseEmoji} onImport={importEmojiFiles} /></React.Suspense></Dialog>}
       {dialog === "embed" && <Dialog title="Insert media link" onClose={() => setDialog(null)}><form onSubmit={event => {
         event.preventDefault();
@@ -2802,8 +2868,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       <WorkspaceOverlaySurface store={overlayStore}>{({viewMenu})=><>
       {viewMenu && <OutlinePopover title="Outline options" anchor={viewAnchor.current} onClose={() => setViewMenu(false)}>
         <div className="popover-quick-actions">
-          <button className="menu-history" aria-label="Undo last change" disabled={!history.current.undo.length||disabled} onClick={()=>{setViewMenu(false);undo();}}><Icon name="undo" size={16}/><span>Undo</span></button>
-          <button className="menu-history" aria-label="Redo last change" disabled={!history.current.redo.length||disabled} onClick={()=>{setViewMenu(false);undo(true);}}><Icon name="redo" size={16}/><span>Redo</span></button>
+          <button className="menu-history" aria-label="Undo last change" disabled={!canUndo||disabled} onClick={()=>{setViewMenu(false);undo();}}><Icon name="undo" size={16}/><span>Undo</span></button>
+          <button className="menu-history" aria-label="Redo last change" disabled={!canRedo||disabled} onClick={()=>{setViewMenu(false);undo(true);}}><Icon name="redo" size={16}/><span>Redo</span></button>
           {dedicatedKind&&<button className="menu-outline-toggle" onClick={()=>{setViewMenu(false);void toggleOutlineView();}}><Icon name="notes" size={16}/><span>{dedicatedOutline?'Back to the page view':'Show as outline'}</span></button>}
           {tab==='notes'&&<button type="button" disabled={disabled} onClick={()=>{setViewMenu(false);createPage(views.activePane,scope);}}>
             <Icon name="notes" size={16}/><span>New page</span></button>}
@@ -2820,7 +2886,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         </div>
       </OutlinePopover>}
       </>}</WorkspaceOverlaySurface>
-      <GuidedTours key={cloudUser?.uid||'guest'} open={dialog==='help'} account={storageAccountKey()} signedIn={!!cloudUser} onOpenChange={open=>setDialog(open?'help':null)} onCloseMenus={()=>{setMenu(null);setViewMenu(false);}} onNavigate={async nextTab=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');if(readerTarget)closeReader();setMenu(null);setViewMenu(false);setEditing(null);setTab(nextTab);if(nextTab==='notes'){setScope(null);setSearch('');}}} onBulletMenu={()=>{document.querySelector('[data-tour-active-bullet]')?.removeAttribute('data-tour-active-bullet');const row=[...document.querySelectorAll<HTMLElement>('.outline-row[data-node-id]')].find(el=>el.getClientRects().length>0&&docRef.current?.tables.bullets.some(n=>n.id===el.dataset.nodeId&&n.blockStyle!=='divider')),button=row&&[...row.querySelectorAll<HTMLButtonElement>('[aria-label="Bullet actions"]')].find(el=>el.getClientRects().length>0);if(!button)return false;button.setAttribute('data-tour-active-bullet','');return true;}}/>
+      <GuidedTours area={tab} supertags={dialog==='help'&&supertagsAvailable()} onDestination={id=>{
+        if(id==='shortcuts'){setDialog('shortcuts');return;}
+        setSettingsPanel(id);setSettingsList(false);setDialog('settings');
+      }} key={cloudUser?.uid||'guest'} open={dialog==='help'} account={storageAccountKey()} signedIn={!!cloudUser} onOpenChange={open=>setDialog(open?'help':null)} onCloseMenus={()=>{setMenu(null);setViewMenu(false);}} onNavigate={async nextTab=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');if(readerTarget)closeReader();setMenu(null);setViewMenu(false);setEditing(null);setTab(nextTab);if(nextTab==='notes'){setScope(null);setSearch('');}}} onBulletMenu={()=>{document.querySelector('[data-tour-active-bullet]')?.removeAttribute('data-tour-active-bullet');const row=[...document.querySelectorAll<HTMLElement>('.outline-row[data-node-id]')].find(el=>el.getClientRects().length>0&&docRef.current?.tables.bullets.some(n=>n.id===el.dataset.nodeId&&n.blockStyle!=='divider')),button=row&&[...row.querySelectorAll<HTMLButtonElement>('[aria-label="Bullet actions"]')].find(el=>el.getClientRects().length>0);if(!button)return false;button.setAttribute('data-tour-active-bullet','');return true;}}/>
       {librarySearch&&doc&&<React.Suspense fallback={null}><LibrarySearch key={storageAccountKey()} doc={doc} owner={storageAccountKey()} uid={cloudUser?.uid} assets={assets} onClose={()=>setLibrarySearch(false)} onBook={openReader} onArticle={(id,snapshotHash,quote)=>{setEditing(null);setBookmarkTarget({id,snapshotHash,quote});setTab('bookmarks');}}/></React.Suspense>}
       {readerTarget&&<ReaderBoundary key={readerTarget.hash} onClose={closeReader}><React.Suspense fallback={<ReaderStartup onClose={closeReader}/>}><BookReader onHelp={()=>setDialog("help")} user={cloudUser} doc={doc} target={readerTarget} disabled={disabled||failed.current} onClose={closeReader} onAi={openReaderAi} onNote={id=>navigateTo(id)} renderNotes={()=> <React.Suspense fallback={<p role="status">Loading book notes…</p>}><ReaderBookNotes onCommit={()=>{if(viewTimer.current)publishView(true);}} doc={doc} hash={readerTarget.hash} assets={assets} disabled={disabled||failed.current} onText={changeEditorContent} readCurrentNode={readCurrentNode} onUndo={undo} canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0} onFullNotes={id=>{closeReader();navigateTo(id);}} onAdd={()=>{if(failed.current)throw Error('Saving is paused. Open Account settings to retry.');const current=docRef.current!,book=readingBook(current,readerTarget.hash),id=crypto.randomUUID();const next=addReadingNote(current,book,id);commit(withNodes(next,next.tables.bullets as Node[]));return id;}}/></React.Suspense>} onScreenshot={async(unit,blob)=>{
         if(cloudUser&&authenticatedUid()!==cloudUser.uid)throw Error('Your account changed. Open the book again to capture a page.');
@@ -2834,34 +2903,29 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       <WorkspaceOverlaySurface store={overlayStore}>{({dialog,settingsPanel,settingsList})=><>
       {dialog === "jump" && <CommandPalette nodes={nodes} onClose={()=>setDialog(value=>value==='jump'?null:value)} onChoose={async id=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');navigateTo(id);}} actions={[
         ...[['pinboard','Open Pinboard','pin'],['notes','Open notes','notes'],['inbox','Open Inbox','inbox'],['tasks','Open Tasks','check'],['dashboard','Open dashboard','dashboard'],['bookmarks','Open Bookmarks','link'],['bookshelf','Open bookshelf','study'],['study','Open Study Desk','study'],['calendar','Open calendar','calendar'],['mindmap','Open Mindmaps','mindmap']].map(([id,label,icon])=>({id,label,icon,keywords:id==='study'?['review','cards','learn']:id==='bookshelf'?['pdf','epub','reader','books']:[],run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');setEditing(null);if(id==='mindmap')setMindmapTarget(null);setTab(id);setSearch('');if(id==='notes')setScope(null);}})),
-        {id:'meeting-notes',label:'Record a meeting',icon:'mic',keywords:['meeting','notes','record','transcribe','minutes','voice','summary'],disabled:disabled||(!cloudUser&&!geminiKeyInUse()),run:()=>setMeetingTarget({id:INBOX_ID,account:storageAccountKey()})},
-        {id:'note-templates',label:'New note from template',icon:'notes',keywords:['template','meeting','project','daily review'],disabled,run:()=>openPkm('templates',null)},
+        {id:'meeting-notes',commandId:'meeting',disabledReason:!cloudUser&&!geminiKeyInUse()?'Sign in or connect Gemini':undefined,label:'Record a meeting',icon:'mic',keywords:['meeting','notes','record','transcribe','minutes','voice','summary'],disabled:disabled||(!cloudUser&&!geminiKeyInUse()),run:()=>setMeetingTarget({id:INBOX_ID,account:storageAccountKey()})},
+        {id:'note-templates',commandId:'template',label:'New note from template',icon:'notes',keywords:['template','meeting','project','daily review'],disabled,run:()=>openPkm('templates',null)},
         {id:'new-note',label:'Create a new note',icon:'plus',keywords:['add','bullet'],disabled,run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before adding a note.');setTab('notes');setScope(null);setSearch('');add(null);}},
         {id:'sidebar',label:'Toggle sidebar',icon:'pane',run:toggleSidebar},
         {id:'settings',label:'Open settings & backups',icon:'settings',run:()=>setDialog('settings')},
-        {id:'help',label:'Show me how',icon:'help',keywords:['tour','walkthrough','guide'],run:()=>setDialog('help')},
+        {id:'help',label:'Show me how',icon:'help',keywords:['help','tour','walkthrough','guide','answers'],run:()=>setDialog('help')},
         {id:'shortcuts',label:'Keyboard shortcuts',icon:'help',run:()=>setDialog('shortcuts')},
       ]}/>}
       {dialog === "shortcuts" && <Dialog title="Keyboard shortcuts" className="shortcuts-dialog" onClose={() => setDialog(null)}><KeyboardShortcuts/></Dialog>}
       {dialog === "settings" && (
         <Dialog title="Settings" className="settings-dialog" onClose={() => setDialog(null)}>
-          <nav className="settings-navigation" aria-label="Settings sections" data-mobile-shown={settingsList}>
-            {SETTINGS_GROUPS.map(([group,items])=><div key={group} className="settings-group"><span className="settings-group-title">{group}</span>
-              {items.filter(([id])=>(id!=='desktop'||isApp())&&(id!=='supertags'||supertagsAvailable())).map(([id,label,icon])=>[id,id==='desktop'&&isMobileApp()?'This device':label,icon]).map(([id,label,icon])=><button key={id} aria-current={settingsPanel===id?"page":undefined} onClick={()=>{setSettingsPanel(id);setSettingsList(false);}}><Icon name={icon} size={15}/><span>{label}</span><Icon name="forward" size={14}/></button>)}
-            </div>)}
-          </nav>
-          <div className="settings-content" key={settingsPanel} data-mobile-shown={!settingsList}>
-          <button className="settings-back" onClick={()=>setSettingsList(true)}><Icon name="back" size={16}/>All settings</button>
+          <SettingsLayout panel={settingsPanel} list={settingsList} onPanel={setSettingsPanel} onList={setSettingsList}
+            native={isApp()} mobile={isMobileApp()} supertags={supertagsAvailable()}>
           {settingsPanel==="supertags"&&<React.Suspense fallback={<p role="status">Loading supertags…</p>}><SupertagConfig key={storageAccountKey()} onNavigate={tag=>{setDialog(null);navigateTo(null);setSearch(tag);}}/></React.Suspense>}
           {settingsPanel==="study" && <section aria-label="Study"><div className="settings-section-heading"><h3>Study</h3><p>How Study Desk schedules your flashcards and multiple-choice questions.</p></div><NativeStudyWidgetSettings widget={nativeWidget}/><FsrsPreferences open doc={doc} disabled={disabled} onChange={next=>commit(next,undefined,false)}/></section>}
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
-          {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Feel at home.</h3><p>Choose how your workspace looks and reads.</p></div><SystemTagToggle/>
+          {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Appearance</h3><p>Choose how your workspace looks and reads.</p></div>
           <fieldset className="appearance-group"><legend>Colour</legend>
           <WorkspaceThemePicker value={ap.theme} systemDark={systemDark} disabled={disabled} onChange={value => prefs("theme", value)} />
           <WorkspaceAccentPicker value={ap.accent} theme={theme} custom={ap.accentCustom as string|undefined} disabled={disabled} onChange={value=>prefs("accent", value)} onCustom={hex=>prefs("accentCustom", hex)} />
           <AppearanceChoice name="area-colors" label="Area colours" hint="With Theme default: Notes, Calendar and Tasks, Study and Library each keep their own colour." value={ap.areaColors==="off"?"off":"on"} options={[["on","Per area"],["off","One colour"]]} disabled={disabled} onChange={value=>prefs("areaColors", value)}/>
           </fieldset>
-          <fieldset className="appearance-group"><legend>Text</legend>
+          <fieldset className="appearance-group" data-setting="text"><legend>Text</legend>
           <div className="settings-tabs">
             <label className="field-label">
               Font
@@ -2876,6 +2940,11 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               </select>
             </label>
           </div>
+          <label className="field-label">Default page font size
+            <select value={resolvePageFontSize(ap.pageFontSize)} disabled={disabled} onChange={event=>prefs('pageFontSize',Number(event.target.value))}>
+              {pageFontSizes.map(size=><option key={size} value={size}>{size} px</option>)}
+            </select>
+          </label>
           <AppearanceChoice name="headings" label="Page titles" hint="Serif display face or the interface sans." value={ap.headings==="sans"?"sans":"serif"} options={[["serif","Serif"],["sans","Sans"]]} disabled={disabled} onChange={value=>prefs("headings", value)}/>
           <label className="field-label">
             Reading size · {ap.size || 16}px
@@ -2889,17 +2958,18 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             />
           </label>
           </fieldset>
-          <fieldset className="appearance-group"><legend>Layout</legend>
+          <fieldset className="appearance-group" data-setting="layout"><legend>Layout</legend>
           <AppearanceChoice name="density" label="Density" hint="Compact fits more rows, cards and calendar days on screen." value={ap.density==="compact"?"compact":"comfortable"} options={[["comfortable","Comfortable"],["compact","Compact"]]} disabled={disabled} onChange={value=>prefs("density", value)}/>
           <AppearanceChoice name="buttons" label="Main buttons" hint="Filled with your accent, or in ink (the text colour)." value={ap.buttons==="ink"?"ink":"accent"} options={[["accent","Accent"],["ink","Ink"]]} disabled={disabled} onChange={value=>prefs("buttons", value)}/>
           <AppearanceChoice name="contrast" label="Contrast" hint="High darkens secondary text and lines, and widens focus rings." value={ap.contrast==="high"?"high":"standard"} options={[["standard","Standard"],["high","High"]]} disabled={disabled} onChange={value=>prefs("contrast", value)}/>
           </fieldset>
+          <SystemTagToggle/>
           <label className="emoji-setting"><input type="checkbox" checked={ap.animateEmojis !== false} disabled={disabled} onChange={event => prefs('animateEmojis', event.target.checked)} />Animate emojis</label>
           <p className="dialog-muted">Motion follows your device’s reduced-motion preference.</p>
           </section>}
           {settingsPanel==="account" && <section aria-label="Account">
           <section className="cloud-account">
-            <div className="cloud-account-heading"><div><h3>{cloudUser ? 'Your account' : 'Your notes, everywhere'}</h3><p>{cloudUser?.email || 'Sign in to keep a private workspace.'}</p></div><CloudAccountStatus signal={cloud.signal}/></div>
+            <div className="cloud-account-heading"><div><h3>{cloudUser ? 'Your account' : 'Account and sync'}</h3><p>{cloudUser?.email || 'Sign in to keep a private workspace.'}</p></div><CloudAccountStatus signal={cloud.signal}/></div>
             {cloudUser ? <><AccountSecurity user={cloudUser}/><div className="cloud-account-actions"><button className="action" onClick={()=>void accountAction(true)}>Sign out</button></div><p className="dialog-muted">Edits save securely in this browser first, including while offline. Your signed-in workspace syncs to the cloud and your other devices when connected.</p><details className="settings-disclosure"><summary>Sync details & limits</summary><button className="action" onClick={async()=>{try{const entries=await syncOperation('recovery-export');if(!entries.length){setNotice('No sync recovery entries on this device.');return;}download(new Blob([JSON.stringify({format:'remonook-sync-recovery-v1',entries},null,2)],{type:'application/json'}),'remonook-sync-recovery.json');}catch(e){showError(e);}}}>Download device sync recovery</button><p className="dialog-muted">Your changes save on this device first and update across devices automatically when connected. RemoNook keeps recovery copies in the background. Note attachments: 2 MiB each · 20 MiB total. Books: 25 MiB each. Combined cloud storage: 100 MiB. Notes: 900 KiB per workspace.</p></details>
 
             {!doc.tables.bullets.length&&<button className="wide action" disabled={disabled} onClick={async()=>{try{await flush();const guest=await load('remo-web'),guestAssets=await getAssets('remo-web');if(!guest)throw Error('No device-only notes found.');if(!confirm('Copy device-only notes into this account? They will upload to your private cloud workspace.'))return;const next=await save(persisted.current,{...guest,web:{...guest.web,deviceId:docRef.current!.web.deviceId}},'copy device notes',guestAssets,true);persisted.current=next;docRef.current=next;assetsRef.current=guestAssets;setDoc(next);setAssets(guestAssets);}catch(e){showError(e);}}}>Import existing device-only notes…</button>}
@@ -2908,13 +2978,13 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           </section>
           <section className="upload-storage-status"><h3>Attachment storage</h3><p className="dialog-muted">{(attachmentBytes(assets)/1024/1024).toFixed(1)} MB / 20 MB used · 2 MB per file</p><progress aria-label="Attachment storage used" max={MAX_ATTACHMENT_BYTES} value={Math.min(attachmentBytes(assets),MAX_ATTACHMENT_BYTES)}/><p className="dialog-muted">Note attachments in this workspace. Books have separate on-demand storage in Settings → Storage. Embedded links use no space.</p></section>
           </section>}
-          {settingsPanel==="connections"&&<><GoogleTasksConnection/><AiKeyConnections/><MovieConnections/><LookupConnections/></>}
+          {settingsPanel==="connections"&&<><div className="settings-section-heading"><h3>Connections</h3><p>Connect Google Tasks or add your own provider keys.</p></div><GoogleTasksConnection/><AiKeyConnections/><MovieConnections/><LookupConnections/></>}
           {settingsPanel==="ai"&&<AiApps user={cloudUser}/>}
           {settingsPanel==="desktop"&&isDesktop()&&<DesktopSettings/>}
           {settingsPanel==="about"&&<About/>}
           {settingsPanel==="desktop"&&isMobileApp()&&<section className="ai-apps" aria-label="This device"><LocalSyncSettings/></section>}
           {settingsPanel==="storage"&&<BookStorage key={cloudUser?.uid||'guest'} user={cloudUser} doc={doc} disabled={disabled} onRead={openReader} onSignIn={()=>accountAction()} onChange={async update=>{const current=docRef.current!,next=update(current);if(next!==current){commit(next,undefined,false);await flush();if(failed.current)throw Error('Book metadata could not be saved. The original remains on this device; try adding it again.');}}}/>}
-          {settingsPanel==="backups" && <section aria-label="Backups"><div className="settings-section-heading"><h3>Your notes. Your copy.</h3><p>A full backup includes notes, media, decks and study progress.</p></div><div className="settings-backup-actions">
+          {settingsPanel==="backups" && <section aria-label="Backups"><div className="settings-section-heading"><h3>Backups</h3><p>A full backup includes notes, media, decks and study progress.</p></div><div className="settings-backup-actions">
           <button
             className="wide action"
             disabled={working}
@@ -2932,7 +3002,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             Restore from backup…
           </button>
           </div><p className="dialog-muted">Automatic folder syncing has been retired. Existing RemoNook folder ZIPs were not deleted; use “Restore from backup…” to import a copy when needed.</p><PortabilityTools/>
-          <details className="settings-disclosure"><summary><Icon name="history" size={16}/>Recovery & more</summary><div className="settings-advanced">
+          <details className="settings-disclosure settings-advanced-disclosure"><summary><Icon name="history" size={16}/>Recovery & more</summary><div className="settings-advanced">
           <button
             className="wide action"
             disabled={working || androidBlockers(doc).length > 0}
@@ -2993,7 +3063,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             Request persistent browser storage
           </button>
           </div></details><p className="settings-footnote">Notes save automatically in this browser. Keep a backup somewhere safe.</p></section>}
-          </div>
+          </SettingsLayout>
         </Dialog>
       )}
       </>}</WorkspaceOverlaySurface>
@@ -3114,7 +3184,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                   persisted.current = written;
                   docRef.current = written;
                   setDoc(written);
-                  history.current = { undo: [], redo: [] };
+                  history.current = { undo: [], redo: [] };pageHistory.clear();
                   setHistoryTick((x) => x + 1);
                   const nextAssets=new Map([...assetsRef.current].filter(([path])=>!removed.includes(path)));assetsRef.current=nextAssets;setAssets(nextAssets);for(const path of removed)pendingAssets.current.delete(path);
                   setDialog("trash");
@@ -3169,7 +3239,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         </div>
       )}
     </div>
-    </EmojiProvider>
+    </EmojiProvider></CommandAccess.Provider>
     </ConnectionContext.Provider></TagSettingsContext.Provider>
     </VisualToolsContext.Provider></SearchContext.Provider></TableContext.Provider></GalleryContext.Provider></MusicProvider></ReadingSources.Provider></GoogleTasksProvider></NoteMetadataContext.Provider></ViewMemoryContext.Provider>
   );
