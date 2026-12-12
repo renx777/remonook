@@ -3327,3 +3327,15 @@ page-specific undo, redo and font choices on desktop, plus navigation,
 forms, long titles and toolbar layout at 1280, 390 and 320 px with mobile
 emulation for narrow widths. The local build and 12 targeted test files
 passed. Production and native releases are unchanged.
+
+### 2026-12-12 — Pages Phase 2
+
+Web staging served branch `feature/pages-writing`, application commit
+`adbcf623250a4a9c4fa94aff212ca9b06bbe85b5`, release `2026-11-14.1`
+from [run 48946354820](https://github.com/renx777/remonook/actions/runs/48946354820).
+Verified the marker and all three guest Pages suites in Chromium. Writing
+and reliability tests passed at 1280, 390 and 320 px, including keyboard
+commands, focus mode, selection formatting and links. The desktop and
+emulated mobile suites also passed the flashcard source and long page
+checks. The local build and 14 targeted test files passed. Production
+and native releases are unchanged.
