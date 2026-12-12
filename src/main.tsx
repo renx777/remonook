@@ -1,3 +1,5 @@
+import {commandKeys} from './commands.mjs';
+import {CommandAccess} from './SlashMenu';
 import {remember} from './dashboard-history';
 import {isPinned,setPinned,createPinnedNote,reconcilePinEdit,togglePinCheck} from './pinboard.mjs';
 import {ViewMemoryContext,useViewMemoryStore} from './ViewMemory';
@@ -345,6 +347,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     assetsRef = useRef(new Map<string, Blob>()),
     pendingAssets = useRef(new Map<string, Blob>()),
     imageInput = useRef<HTMLInputElement>(null),
+    colorTarget = useRef<string | null>(null),
     mediaTarget = useRef<string | null>(null),
     emojiTarget = useRef<{ id: string; start: number; end: number } | null>(null),
     emojiDownload = useRef<AbortController | null>(null),
@@ -1428,6 +1431,20 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       return;
     }
     if(action==='action:ai-bulk'){void openBulletAi('answers',selectedIds||[id]);return;}
+    if(action==='action:page'){setMenu(null);if(tab==='notes')createPage(paneId,id);return;}
+    if(action==='action:media'){mediaTarget.current=id;setEmbedValue('');setMenu(null);setDialog('embed');return;}
+    if(action==='action:emoji'){openEmojiPicker(id);return;}
+    if(action==='action:template'){openPkm('templates',id);return;}
+    if(action==='action:reminder'){
+      const node=docRef.current!.tables.bullets.find(n=>n.id===id);
+      setMenu(null);setReminderEditor({date:node?.dueDate||getLocalDateString(),kind:'other',title:node?.text.slice(0,160)||''});return;
+    }
+    if(action==='action:color'){colorTarget.current=id;setDialog('bullet-color');return;}
+    if(action==='action:pin'){
+      const current=docRef.current!,index=snapshotIndex(current.tables.bullets);
+      commit(setPinned(current,id,!isPinned(index.byId.get(sourceId(current.tables.bullets,id)))));
+      setMenu(null);setEditing(null);return;
+    }
     if(action==='action:photo'){if(!cloudUser){setNotice('Sign in to read photos with AI.');return;}setPhotoTarget({id:sourceId(docRef.current!.tables.bullets,id),account:storageAccountKey()});return;}
     if(action==='action:meeting'){if(!cloudUser&&!geminiKeyInUse()){setNotice('Sign in, or connect your own Gemini key, to take meeting notes with AI.');return;}setMeetingTarget({id:sourceId(docRef.current!.tables.bullets,id),account:storageAccountKey()});return;}
     if(action==='action:dictate'){if(!cloudUser){setNotice('Sign in to dictate.');return;}setDictateTarget({id,account:storageAccountKey()});return;}
@@ -2093,6 +2110,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   return (
     <ViewMemoryContext.Provider value={viewMemory}><NoteMetadataContext.Provider value={{doc,disabled,save:saveTraits,saveAssets:saveTraitsAssets,getAssets:()=>assetsRef.current,scope:storageAccountKey(),studying:tab==='study',openNote:id=>navigateTo(id),trash:ids=>removeMultiple(ids),undo:()=>undo(),properties:id=>openPkm('properties',id),templates:id=>openPkm('templates',id)}}><GoogleTasksProvider key={cloudUser?.uid||'guest'} user={cloudUser} onSignIn={()=>accountAction()}><ReadingSources.Provider value={readingSourceValue}><MusicProvider assets={assets}><GalleryContext.Provider value={{doc,onPreviewDetails:disabled?undefined:async(id,url,details)=>{if(failed.current)throw Error('Saving needs attention. Your details remain in this form.');const next=saveCardDetails(docRef.current!,id,url,details);if(next!==docRef.current)commit(next);await flush();if(failed.current)throw Error('Could not save on this device. Your details remain in this form.');},onAdd:disabled?undefined:id=>{mediaTarget.current=id;imageInput.current?.click();}}}><TableContext.Provider value={disabled?null:(id,text)=>mutate(ns=>ns.map(n=>n.id===id?{...n,text}:n))}><SearchContext.Provider value={{times:doc.web.noteTimes||{}}}><VisualToolsContext.Provider value={disabled?{}:{diagram:openDiagram,drawing:openDrawing,ocr:extractImageText,crop:cropMedia}}>
     <TagSettingsContext.Provider value={tagSettings}><ConnectionContext.Provider value={{nodes,onOpenPane:openPane,onNavigate:id=>navigateTo(id),onTag:tag=>{navigateTo(null);setSearch(tag);},onMirror:mirrorHere,onPinTag:(key,pinned)=>saveTagSetting(key,{pinned:pinned||null})}}>
+    <CommandAccess.Provider value={{signedIn:!!cloudUser,meeting:!!cloudUser||!!geminiKeyInUse(),pages:tab==='notes',aiReady:!!research.state}}>
     <EmojiProvider emojis={doc.tables.emojis} assets={assets} animate={doc.preferences.appearance.animateEmojis !== false} onInsert={async (item, id, start, end) => {
       emojiTarget.current = { id, start, end };
       await chooseEmoji(item, true);
@@ -2631,25 +2649,25 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       {menuNode && (
         <OutlinePopover className="bullet-actions-menu" key={menuNode.id} title="Bullet actions" anchor={menuAnchor.current} onClose={() => setMenu(null)}>
 <BulletMenuBody><div className="popover-quick-actions">
-            <button disabled={!research.state} onClick={()=>void openAi(menuNode.id)}><Icon name="star" size={16}/><span>Ask AI</span></button>
+            <button disabled={!research.state} onClick={()=>void openAi(menuNode.id)}><Icon name="star" size={16}/><span>Ask AI</span>{!cloudUser&&<kbd>Sign in to generate</kbd>}</button>
             {superEnabled&&!menuNode.codeLanguage&&!isTraitsBlock(menuNode)&&<button disabled={disabled} onClick={()=>{setMenu(null);setSuperEditor({source:menuNode.id});}}><Icon name="tags" size={16}/><span>Save as supertag…</span></button>}
             {menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&!isTraitsBlock(menuNode)&&!hasTag(String(menuNode.text||''),'views')&&<button disabled={disabled} onClick={()=>{setMenu(null);let row='';void saveTraits(d=>{const r=addTraitsBlock(d,menuNode.id);row=r.row;return r.doc;}).then(()=>{if(row)focus(row);}).catch(showError);}}><Icon name="sliders" size={16}/><span>{traitsBlocks(doc,menuNode.id).length?'Show traits':'Add traits'}</span></button>}
-            <button disabled={disabled} onClick={()=>openPkm('templates',menuNode.id)}><Icon name="notes" size={16}/><span>Use note template…</span></button>
+            <button data-command="template" disabled={disabled} onClick={()=>openPkm('templates',menuNode.id)}><Icon name="notes" size={16}/><span>Use note template…</span></button>
             <button disabled={disabled} onClick={()=>openPkm('save-template',menuNode.id)}><Icon name="notes" size={16}/><span>Save as note template…</span></button>
-            {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button disabled={disabled} onClick={()=>{setMenu(null);command('action:dictate',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Dictate</span></button>}
-            {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button disabled={disabled} onClick={()=>{setMenu(null);command('action:photo',menuNode.id,0,0);}}><Icon name="camera" size={16}/><span>Photo to notes…</span></button>}
-            {(cloudUser||geminiKeyInUse())&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button disabled={disabled} onClick={()=>{setMenu(null);command('action:meeting',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Meeting notes…</span></button>}
+            {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button data-command="dictate" disabled={disabled} onClick={()=>{setMenu(null);command('action:dictate',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Dictate</span></button>}
+            {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button data-command="photo" disabled={disabled} onClick={()=>{setMenu(null);command('action:photo',menuNode.id,0,0);}}><Icon name="camera" size={16}/><span>Photo to notes…</span></button>}
+            {(cloudUser||geminiKeyInUse())&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button data-command="meeting" disabled={disabled} onClick={()=>{setMenu(null);command('action:meeting',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Meeting notes…</span></button>}
             {cloudUser&&<button onClick={()=>{setMenu(null);setRelatedTarget(sourceId(docRef.current!.tables.bullets,menuNode.id));}}><Icon name="link" size={16}/><span>Related notes</span></button>}
             {menuSelection.current.length>1&&<button disabled={disabled} onClick={()=>void openBulletAi('answers',[...menuSelection.current])}><Icon name="study" size={16}/><span>Answer selected bullets…</span></button>}
-            {menuNode.blockStyle!=='divider'&&<button disabled={disabled} onClick={()=>void openBulletAi('image',[menuNode.id])}><Icon name="image" size={16}/><span>Generate image…</span></button>}
-            <button onClick={()=>openPane(menuNode.id)}><Icon name="pane" size={16}/><span>Open in pane</span><kbd>Alt+click</kbd></button>
-            <button disabled={disabled} onClick={()=>command('action:mindmap',menuNode.id,0,0)}><Icon name="mindmap" size={16}/><span>{menuNode.mindmap?'Remove mindmap':'Mindmap'}</span></button>
-            <button disabled={disabled} onClick={()=>command('action:date',menuNode.id,0,0)}><Icon name="calendar" size={16}/><span>Add date…</span></button>
-            <button disabled={disabled} onClick={() => { command("complete", menuNode.id, 0, 0); setMenu(null); }}><Icon name="check" size={16} /><span>{menuNode.taskState === "DONE" ? "Uncomplete" : "Complete"}</span><kbd>Ctrl ↵</kbd></button>
-            {!menuNode.codeLanguage&&<button disabled={disabled} onClick={()=>{commit(setPinned(docRef.current!,menuNode.id,!isPinned(idx.byId.get(menuNode.mirrorSourceId||menuNode.id))));setMenu(null);setEditing(null);}}><Icon name="pin" size={16}/><span>{isPinned(idx.byId.get(menuNode.mirrorSourceId||menuNode.id))?'Unpin from Pinboard':'Pin to Pinboard'}</span></button>}
+            {menuNode.blockStyle!=='divider'&&<button data-command="ai-image" disabled={disabled} onClick={()=>void openBulletAi('image',[menuNode.id])}><Icon name="image" size={16}/><span>Generate image…</span>{!cloudUser&&<kbd>Sign in to generate</kbd>}</button>}
+            <button data-command="pane" onClick={()=>openPane(menuNode.id)}><Icon name="pane" size={16}/><span>Open in pane</span><kbd>{commandKeys('pane').replace('Ctrl',modLabel())}</kbd></button>
+            <button data-command="mindmap" disabled={disabled} onClick={()=>command('action:mindmap',menuNode.id,0,0)}><Icon name="mindmap" size={16}/><span>{menuNode.mindmap?'Remove mindmap':'Mindmap'}</span></button>
+            <button data-command="date" disabled={disabled} onClick={()=>command('action:date',menuNode.id,0,0)}><Icon name="calendar" size={16}/><span>Add date…</span></button>
+            <button data-command="complete" disabled={disabled} onClick={() => { command("complete", menuNode.id, 0, 0); setMenu(null); }}><Icon name="check" size={16} /><span>{menuNode.taskState === "DONE" ? "Uncomplete" : "Complete"}</span><kbd>{commandKeys('complete').replace('Ctrl',modLabel())}</kbd></button>
+            {!menuNode.codeLanguage&&<button data-command="pin" disabled={disabled} onClick={()=>command('action:pin',menuNode.id,0,0)}><Icon name="pin" size={16}/><span>{isPinned(idx.byId.get(menuNode.mirrorSourceId||menuNode.id))?'Unpin from Pinboard':'Pin to Pinboard'}</span></button>}
             <button disabled={disabled} onClick={() => { toggleStar(menuNode.id); setMenu(null); }}><Icon name="star" size={16} /><span>{starred.includes(menuNode.id) ? "Unstar" : "Star"}</span></button>
-            {(idx.children.get(menuNode.id) || []).length > 0 && <button disabled={disabled} onClick={() => { command("toggleCollapse", menuNode.id, 0, 0); setMenu(null); }}><Icon name={menuNode.collapsed ? "expand" : "collapse"} size={16} /><span>{menuNode.collapsed ? "Expand" : "Collapse"}</span><kbd>Ctrl Space</kbd></button>}
-</div>{menuNode.blockStyle !== 'divider' && <BulletColorPicker value={menuNode.bulletColor} disabled={disabled} onChange={color => mutate(ns => ns.map(n => n.id === menuNode.id ? { ...n, bulletColor: color } : n))}/>}<details data-tour="format-category" className="bullet-action-section"><summary><Icon name="format" size={16}/><span>Format & type</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <label className="field-label">Text style<select aria-label="Bullet text style" disabled={disabled} value={['h1','h2','h3','quote','divider'].includes(menuNode.blockStyle) ? menuNode.blockStyle : 'paragraph'} onChange={event => command('block:' + event.target.value, menuNode.id, 0, 0)}><option value="paragraph">Paragraph</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="quote">Quote</option><option value="divider">Divider</option></select></label>
+            {(idx.children.get(menuNode.id) || []).length > 0 && <button disabled={disabled} onClick={() => { command("toggleCollapse", menuNode.id, 0, 0); setMenu(null); }}><Icon name={menuNode.collapsed ? "expand" : "collapse"} size={16} /><span>{menuNode.collapsed ? "Expand" : "Collapse"}</span><kbd>{modLabel()} Space</kbd></button>}
+</div>{menuNode.blockStyle !== 'divider' && <BulletColorPicker data-command="color" value={menuNode.bulletColor} disabled={disabled} onChange={color => mutate(ns => ns.map(n => n.id === menuNode.id ? { ...n, bulletColor: color } : n))}/>}<details data-tour="format-category" className="bullet-action-section"><summary><Icon name="format" size={16}/><span>Format & type</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <label className="field-label">Text style<select aria-label="Bullet text style" disabled={disabled} value={['h1','h2','h3','quote','divider'].includes(menuNode.blockStyle) ? menuNode.blockStyle : 'paragraph'} onChange={event => command('block:' + event.target.value, menuNode.id, 0, 0)}><option value="paragraph">Paragraph</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="quote">Quote</option><option value="divider">Divider</option></select></label>
             {menuNode.blockStyle === 'divider' && (
               <>
                 <label className="field-label">Divider line style
@@ -2667,10 +2685,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                 </label>
               </>
             )}
-            <button disabled={disabled} onClick={() => { command('action:divider', menuNode.id, 0, 0); setMenu(null); }}><Icon name="divider" size={16}/><span>Insert horizontal divider</span></button>
-            <button disabled={disabled} onClick={() => { command("block:code", menuNode.id, 0, 0); focus(menuNode.id); setMenu(null); }}><Icon name="code" size={16}/><span>Turn into code block</span><kbd>Ctrl Alt C</kbd></button>
-            <button disabled={disabled} onClick={() => { mutate(ns => ns.map(node => node.id === menuNode.id ? { ...node, taskState: node.taskState === "NONE" ? "TODO" : "NONE", dueDate: "" } : node)); setMenu(null); }}><Icon name="check" size={16} /><span>{menuNode.taskState === "NONE" ? "Turn into task" : "Remove task checkbox"}</span></button>
-            <button disabled={disabled} onClick={() => { mutate(ns => ns.map(node => node.id === menuNode.id ? { ...node, kind: node.kind === "QUESTION" ? "NOTE" : "QUESTION" } : node)); setMenu(null); setNotice(menuNode.kind === "QUESTION" ? "Question unmarked" : "Question marked. Its children are the answer."); }}><Icon name="study" size={16} /><span>{menuNode.kind === "QUESTION" ? "Remove question mark" : "Turn into question"}</span></button>
+            <button data-command="divider" disabled={disabled} onClick={() => { command('action:divider', menuNode.id, 0, 0); setMenu(null); }}><Icon name="divider" size={16}/><span>Insert horizontal divider</span></button>
+            <button data-command="code" disabled={disabled} onClick={() => { command("block:code", menuNode.id, 0, 0); focus(menuNode.id); setMenu(null); }}><Icon name="code" size={16}/><span>Turn into code block</span><kbd>{commandKeys('code').replace('Ctrl',modLabel())}</kbd></button>
+            <button data-command="task" disabled={disabled} onClick={() => { mutate(ns => ns.map(node => node.id === menuNode.id ? { ...node, taskState: node.taskState === "NONE" ? "TODO" : "NONE", dueDate: "" } : node)); setMenu(null); }}><Icon name="check" size={16} /><span>{menuNode.taskState === "NONE" ? "Turn into task" : "Remove task checkbox"}</span></button>
+            <button data-command="question" disabled={disabled} onClick={() => { mutate(ns => ns.map(node => node.id === menuNode.id ? { ...node, kind: node.kind === "QUESTION" ? "NOTE" : "QUESTION" } : node)); setMenu(null); setNotice(menuNode.kind === "QUESTION" ? "Question unmarked" : "Question marked. Its children are the answer."); }}><Icon name="study" size={16} /><span>{menuNode.kind === "QUESTION" ? "Remove flashcard question" : "Turn into flashcard question"}</span></button>
           <label className="field-label">
             List style
             <select
@@ -2699,14 +2717,16 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               <option value="ANSWER">Answer</option>
             </select>
           </label>
-</div></details><details data-tour="insert-category" className="bullet-action-section"><summary><Icon name="insert" size={16}/><span>Insert</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content"><button disabled={disabled} onClick={()=>command('action:music',menuNode.id,0,0)}><Icon name="music" size={16}/><span>{doc.web.musicNodes?.[menuNode.id]?"Turn off music gallery":"Music gallery"}</span></button><button disabled={disabled} onClick={()=>command('action:gallery',menuNode.id,0,0)}><Icon name="image" size={16}/><span>{doc.web.galleryNodes?.[menuNode.id]?"Turn off gallery":"Show as gallery"}</span></button><button disabled={disabled} onClick={()=>command('action:table',menuNode.id,0,0)}><Icon name="table" size={16}/><span>Insert table</span></button>            <button disabled={disabled || unsupportedFormatting(menuNode as Node)} onClick={() => insertNotation(menuNode.id, false)}><Icon name="equation" size={16}/><span>Insert LaTeX equation</span></button>
-            <button disabled={disabled || unsupportedFormatting(menuNode as Node)} data-tour="create-diagram" data-keywords="diagram flowchart mindmap chart sequence" onClick={() => openDiagram({id:menuNode.id})}><Icon name="diagram" size={16}/><span>Create diagram…</span></button><button disabled={disabled} data-tour="create-drawing" data-keywords="drawing sketch excalidraw canvas whiteboard" onClick={()=>openDrawing(menuNode.id)}><Icon name="sketch" size={16}/><span>Draw with Excalidraw…</span></button>
-            <button data-tour="insert-image" disabled={disabled} onClick={() => { mediaTarget.current = menuNode.id; imageInput.current?.click(); }}><Icon name="image" size={16} /><span>Add images…</span></button>
-            <button disabled={disabled || unsupportedFormatting(menuNode as Node)} onClick={() => openEmojiPicker(menuNode.id)}><Icon name="emoji" size={16} /><span>Insert emoji…</span></button>
-            <button disabled={disabled} onClick={() => { mediaTarget.current = menuNode.id; setEmbedValue(""); setMenu(null); setDialog("embed"); }}><Icon name="play" size={16} /><span>Insert media link…</span></button>
-</div></details><details className="bullet-action-section"><summary><Icon name="connections" size={16}/><span>Connections</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <button disabled={disabled} onClick={()=>command('relation:link',menuNode.id,menuNode.text.length,menuNode.text.length)}><Icon name="link" size={16}/><span>Link to a bullet…</span><kbd>[[</kbd></button>
-            <button disabled={disabled} onClick={()=>command('relation:mirror',menuNode.id,menuNode.text.length,menuNode.text.length)}><Icon name="mirror" size={16}/><span>Mirror a bullet here…</span><kbd>((</kbd></button>
-            <button onClick={()=>command('relation:backlinks',menuNode.id,0,0)}><Icon name="backlinks" size={16}/><span>Backlinks & mirrors…</span></button>
+</div></details><details data-tour="insert-category" className="bullet-action-section"><summary><Icon name="insert" size={16}/><span>Insert</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content"><button data-command="music" disabled={disabled} onClick={()=>command('action:music',menuNode.id,0,0)}><Icon name="music" size={16}/><span>{doc.web.musicNodes?.[menuNode.id]?"Turn off music gallery":"Music gallery"}</span></button><button data-command="gallery" disabled={disabled} onClick={()=>command('action:gallery',menuNode.id,0,0)}><Icon name="image" size={16}/><span>{doc.web.galleryNodes?.[menuNode.id]?"Turn off gallery":"Show as gallery"}</span></button><button data-command="table" disabled={disabled} onClick={()=>command('action:table',menuNode.id,0,0)}><Icon name="table" size={16}/><span>Insert table</span></button>            <button disabled={disabled || unsupportedFormatting(menuNode as Node)} onClick={() => insertNotation(menuNode.id, false)}><Icon name="equation" size={16}/><span>Insert LaTeX equation</span></button>
+            <button data-command="diagram" disabled={disabled || unsupportedFormatting(menuNode as Node)} data-tour="create-diagram" data-keywords="diagram flowchart mindmap chart sequence" onClick={() => openDiagram({id:menuNode.id})}><Icon name="diagram" size={16}/><span>Create diagram…</span></button><button data-command="drawing" disabled={disabled} data-tour="create-drawing" data-keywords="drawing sketch excalidraw canvas whiteboard" onClick={()=>openDrawing(menuNode.id)}><Icon name="sketch" size={16}/><span>Draw with Excalidraw…</span></button>
+            <button data-command="reminder" disabled={disabled} onClick={()=>command('action:reminder',menuNode.id,0,0)}><Icon name="calendar" size={16}/><span>Add reminder…</span></button>
+            {tab==='notes'&&<button data-command="page" disabled={disabled} onClick={()=>command('action:page',menuNode.id,0,0)}><Icon name="notes" size={16}/><span>New child page</span></button>}
+            <button data-command="image"  data-tour="insert-image" disabled={disabled} onClick={() => { mediaTarget.current = menuNode.id; imageInput.current?.click(); }}><Icon name="image" size={16} /><span>Add images…</span></button>
+            <button data-command="emoji" disabled={disabled || unsupportedFormatting(menuNode as Node)} onClick={() => openEmojiPicker(menuNode.id)}><Icon name="emoji" size={16} /><span>Insert emoji…</span></button>
+            <button data-command="media" disabled={disabled} onClick={()=>command('action:media',menuNode.id,0,0)}><Icon name="play" size={16} /><span>Insert media link…</span></button>
+</div></details><details className="bullet-action-section"><summary><Icon name="connections" size={16}/><span>Connections</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <button data-command="link" disabled={disabled} onClick={()=>command('relation:link',menuNode.id,menuNode.text.length,menuNode.text.length)}><Icon name="link" size={16}/><span>Link to a bullet…</span><kbd>[[</kbd></button>
+            <button data-command="mirror" disabled={disabled} onClick={()=>command('relation:mirror',menuNode.id,menuNode.text.length,menuNode.text.length)}><Icon name="mirror" size={16}/><span>Mirror a bullet here…</span><kbd>((</kbd></button>
+            <button data-command="backlinks" onClick={()=>command('relation:backlinks',menuNode.id,0,0)}><Icon name="backlinks" size={16}/><span>Backlinks & mirrors…</span></button>
             {menuNode.mirrorSourceId&&<button onClick={()=>{navigateTo(menuNode.mirrorSourceId);setMenu(null);}}><Icon name="mirror" size={16}/><span>Open mirror source</span></button>}
             {menuNode.mirrorSourceId&&<button disabled={disabled} onClick={()=>{mutate(ns=>detachMirror(ns,menuNode.id));setMenu(null);setNotice('Mirror detached. This branch is now independent.');}}><Icon name="mirror" size={16}/><span>Detach mirror</span></button>}
 
@@ -2752,7 +2772,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               Outdent
             </button>
           </div>
-</div></details>{menuNode.blockStyle !== 'divider' && <details data-tour="study-category" className="bullet-action-section"><summary><Icon name="learn" size={16}/><span>Study</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <button disabled={disabled} onClick={() => { setMcqEditing(menuNode.id); setMenu(null); }}><span aria-hidden="true">Ⓐ</span><span>{doc.web.mcqs?.[menuNode.id] ? "Edit MCQ…" : "Turn into MCQ…"}</span></button>
+</div></details>{menuNode.blockStyle !== 'divider' && <details data-tour="study-category" className="bullet-action-section"><summary><Icon name="learn" size={16}/><span>Study</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <button data-command="mcq" disabled={disabled} onClick={() => { setMcqEditing(menuNode.id); setMenu(null); }}><span aria-hidden="true">Ⓐ</span><span>{doc.web.mcqs?.[menuNode.id] ? "Edit MCQ…" : "Turn into MCQ…"}</span></button>
           <button
             className="wide action"
             disabled={disabled}
@@ -2805,6 +2825,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
 </div>        </OutlinePopover>
       )}
       <input ref={imageInput} type="file" className="media-file-input" aria-label="Choose images for bullet" accept="image/*,audio/*,video/mp4,video/webm,video/ogg,.heic,.heif,.tif,.tiff,.jxl,.psd,.raw" multiple onChange={event => { const files = [...(event.target.files || [])]; event.target.value = ""; if (mediaTarget.current) void attachImages(mediaTarget.current, files); }} />
+      {dialog==='bullet-color'&&<Dialog title="Bullet color" onClose={()=>setDialog(null)}>
+       <BulletColorPicker value={idx.byId.get(colorTarget.current||'')?.bulletColor} disabled={disabled} onChange={color=>{
+        const target=colorTarget.current;
+        mutate(ns=>ns.map(n=>n.id===target?{...n,bulletColor:color}:n));setDialog(null);
+       }}/>
+      </Dialog>}
       {dialog === 'emoji' && <Dialog title="Emojis" onClose={() => { emojiDownload.current?.abort(); emojiTarget.current = null; setDialog(null); }}><React.Suspense fallback={<p role="status">Loading emojis…</p>}><EmojiPicker emojis={doc.tables.emojis} assets={assets} disabled={disabled} onChoose={chooseEmoji} onImport={importEmojiFiles} /></React.Suspense></Dialog>}
       {dialog === "embed" && <Dialog title="Insert media link" onClose={() => setDialog(null)}><form onSubmit={event => {
         event.preventDefault();
@@ -2850,8 +2876,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       <WorkspaceOverlaySurface store={overlayStore}>{({dialog,settingsPanel,settingsList})=><>
       {dialog === "jump" && <CommandPalette nodes={nodes} onClose={()=>setDialog(value=>value==='jump'?null:value)} onChoose={async id=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');navigateTo(id);}} actions={[
         ...[['pinboard','Open Pinboard','pin'],['notes','Open notes','notes'],['inbox','Open Inbox','inbox'],['tasks','Open Tasks','check'],['dashboard','Open dashboard','dashboard'],['bookmarks','Open Bookmarks','link'],['bookshelf','Open bookshelf','study'],['study','Open Study Desk','study'],['calendar','Open calendar','calendar'],['mindmap','Open Mindmaps','mindmap']].map(([id,label,icon])=>({id,label,icon,keywords:id==='study'?['review','cards','learn']:id==='bookshelf'?['pdf','epub','reader','books']:[],run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');setEditing(null);if(id==='mindmap')setMindmapTarget(null);setTab(id);setSearch('');if(id==='notes')setScope(null);}})),
-        {id:'meeting-notes',label:'Record a meeting',icon:'mic',keywords:['meeting','notes','record','transcribe','minutes','voice','summary'],disabled:disabled||(!cloudUser&&!geminiKeyInUse()),run:()=>setMeetingTarget({id:INBOX_ID,account:storageAccountKey()})},
-        {id:'note-templates',label:'New note from template',icon:'notes',keywords:['template','meeting','project','daily review'],disabled,run:()=>openPkm('templates',null)},
+        {id:'meeting-notes',commandId:'meeting',disabledReason:!cloudUser&&!geminiKeyInUse()?'Sign in or connect Gemini':undefined,label:'Record a meeting',icon:'mic',keywords:['meeting','notes','record','transcribe','minutes','voice','summary'],disabled:disabled||(!cloudUser&&!geminiKeyInUse()),run:()=>setMeetingTarget({id:INBOX_ID,account:storageAccountKey()})},
+        {id:'note-templates',commandId:'template',label:'New note from template',icon:'notes',keywords:['template','meeting','project','daily review'],disabled,run:()=>openPkm('templates',null)},
         {id:'new-note',label:'Create a new note',icon:'plus',keywords:['add','bullet'],disabled,run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before adding a note.');setTab('notes');setScope(null);setSearch('');add(null);}},
         {id:'sidebar',label:'Toggle sidebar',icon:'pane',run:toggleSidebar},
         {id:'settings',label:'Open settings & backups',icon:'settings',run:()=>setDialog('settings')},
@@ -3185,7 +3211,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         </div>
       )}
     </div>
-    </EmojiProvider>
+    </EmojiProvider></CommandAccess.Provider>
     </ConnectionContext.Provider></TagSettingsContext.Provider>
     </VisualToolsContext.Provider></SearchContext.Provider></TableContext.Provider></GalleryContext.Provider></MusicProvider></ReadingSources.Provider></GoogleTasksProvider></NoteMetadataContext.Provider></ViewMemoryContext.Provider>
   );

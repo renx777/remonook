@@ -7,7 +7,8 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ClipboardInput } from "./clipboard";
 import {ConnectedText,InlineConnections} from "./Connections";
 import {tagHighlight} from "./TagHighlight";
-import {tagsInText} from './tags.mjs';
+import {commandRoute} from './commands.mjs';
+import {hasTag,tagsInText} from './tags.mjs';
 import {noteLinks} from "./relations.mjs";
 import { SlashMenu } from "./SlashMenu";
 import { CodeRead, codeHighlight, codeLanguages } from "./CodeBlock";
@@ -675,7 +676,7 @@ function MountedBulletEditor({
       ) : (
         <div key="text-editor" ref={host} className="bullet-editor" />
       )}
-      {emojiEditor && !study && <SlashMenu editor={emojiEditor} enabled={!disabled && !node.codeLanguage && !unsupportedFormatting(node)} keyHandler={slashKeys} onChoose={id => onCommand((['link','mirror','backlinks'].includes(id)?'relation:':id.startsWith('ai-')?'action:':['pane','date','image','complete','countdown','table','gallery','music','divider','diagram','drawing','mindmap','dictate','photo','meeting'].includes(id)?'action:':'block:') + id, node.id, emojiEditor.state.selection.from-1, emojiEditor.state.selection.to-1)} />}
+      {emojiEditor && !study && <SlashMenu pinned={hasTag(node.text,'pin')} editor={emojiEditor} enabled={!disabled && !node.codeLanguage && !unsupportedFormatting(node)} keyHandler={slashKeys} onChoose={id => onCommand(commandRoute(id), node.id, emojiEditor.state.selection.from-1, emojiEditor.state.selection.to-1)} />}
       {emojiEditor && !study && <InlineConnections editor={emojiEditor} nodeId={node.id} enabled={!disabled&&!node.codeLanguage&&!unsupportedFormatting(node)} keyHandler={connectionKeys}/>}
       {emojiEditor && !study && !node.codeLanguage && <TraitNameSuggest editor={emojiEditor} nodeId={node.id} keyHandler={traitKeys}/>}
       {emojiEditor && <InlineEmojiLoader editor={emojiEditor} nodeId={node.id} enabled={!disabled && !node.codeLanguage && !unsupportedFormatting(node) && !/^(?:```|\$\$|\\\[)/.test(node.text)} keyHandler={emojiKeys} />}

@@ -30,7 +30,7 @@ export function guideSteps(id,{reader=false,pdf=false,hasNotes=true,signedIn=fal
  ];
  return [
   {title:'Start from an idea',description:'A question is a bullet whose children contain its answer. Open a note’s actions to choose its type.',target:'[data-tour-active-bullet]',prepare:'bullet'},
-  {title:'Choose the question type',description:'Open Format & type and choose Turn into question on a note when ready. Its children become the answer. This guide leaves the note unchanged.',target:'[data-tour="format-category"]',prepare:'bullet-menu'},
+  {title:'Choose the question type',description:'Open Format & type and choose Turn into flashcard question on a note when ready. Its children become the answer. This guide leaves the note unchanged.',target:'[data-tour="format-category"]',prepare:'bullet-menu'},
   {title:'Build a notebook',description:'For a whole branch, the Study category contains Make Q&A deck and multiple-choice tools.',target:'[data-tour="study-category"]',prepare:'bullet-menu'},
   {title:'Choose a review style',description:'Spaced repetition reviews cards when they are due. Cram lets you work through a deck in outline order. Open a notebook when you are ready.',target:'.study-mode-switch',prepare:'study'},
  ];

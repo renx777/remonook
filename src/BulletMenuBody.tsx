@@ -1,9 +1,10 @@
+import {commandScore,rankCommands} from './commands.mjs';
 import {Children,isValidElement,useId,useRef,useState,type ReactElement,type ReactNode} from 'react';
 import {Icon} from './icons';
 
 type Element = ReactElement<any>;
 const words = (node:ReactNode):string => Children.toArray(node).map(child => typeof child === 'string' || typeof child === 'number' ? String(child) : isValidElement<any>(child) && child.type !== 'kbd' ? words((child as Element).props.children) : '').join(' ');
-const controls = (node:ReactNode):Element[] => Children.toArray(node).flatMap(child => !isValidElement<any>(child) ? [] : child.type === 'button' || child.type === 'label' ? [child as Element] : controls((child as Element).props.children));
+const controls = (node:ReactNode):Element[] => Children.toArray(node).flatMap(child => !isValidElement<any>(child) ? [] : child.type === 'button' || child.type === 'label' || (child as Element).props['data-command'] ? [child as Element] : controls((child as Element).props.children));
 const descriptions = ['Text, lists & bullet types','Images, emoji, tables & media','Links, mirrors & backlinks','Indent, expand, navigate & copy','Flashcards, quizzes & decks'];
 
 export function BulletMenuBody({children}:{children:ReactNode}) {
@@ -17,12 +18,34 @@ export function BulletMenuBody({children}:{children:ReactNode}) {
   const root = useRef<HTMLDivElement>(null), id = useId();
   const searching = query.trim().length > 0;
   const groups = [{label:'Quick actions',content:common},...sections];
-  const matches = groups.map(group => ({...group,actions:controls(group.content).filter(action => (words(action.props.children)+' '+(action.props['data-keywords']||'')).toLowerCase().includes(query.trim().toLowerCase()))})).filter(group => group.actions.length);
+  const ranked=searching?rankCommands(groups.flatMap(group=>controls(group.content).map(action=>({
+    group,action,score:commandScore(query,words(action.props.children),action.props['data-command'],action.props['data-keywords'])
+  })))):[];
+  const matches=Array.from(new Set(ranked.map(hit=>hit.group)),group=>({
+    label:group.label,actions:ranked.filter(hit=>hit.group===group).map(hit=>hit.action)
+  }));
   function open(index:number|null) {
     setActive(index);
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(index === null ? `[data-category="${active}"]` : '.bullet-category-back')?.focus());
   }
   return <div ref={root} className="bullet-menu-body" data-escape-local={searching || active !== null} onKeyDownCapture={event => {
+    if(event.nativeEvent.isComposing)return;
+    if(['ArrowDown','ArrowUp'].includes(event.key)||searching&&event.key==='Enter'){
+      const field=root.current?.querySelector('.bullet-action-search input');
+      const targets=Array.from(root.current?.querySelectorAll<HTMLElement>('.bullet-action-scroll button:enabled, .bullet-action-scroll select:enabled')||[]);
+      const index=targets.indexOf(event.target as HTMLElement);
+      if(event.target===field||searching&&index>=0&&(event.target as HTMLElement).tagName==='BUTTON'&&event.key!=='Enter'){
+        event.preventDefault();event.stopPropagation();
+        if(!targets.length)return;
+        if(event.key==='Enter'){
+          const first=targets[0];
+          if(first.matches('select,.bullet-color-swatch'))first.focus();else first.click();
+        }else if(index===0&&event.key==='ArrowUp'){
+          (field as HTMLInputElement).focus();
+        }else targets[event.key==='ArrowUp'?(index<0?targets.length-1:index-1):(index+1)%targets.length].focus();
+        return;
+      }
+    }
     if(event.key === 'Escape' && (searching || active !== null)) {
       event.preventDefault();event.stopPropagation();
       if(searching){setQuery('');root.current?.querySelector<HTMLInputElement>('input')?.focus();}else open(null);

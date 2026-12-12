@@ -45,3 +45,5 @@
 .row-content[data-block-style="quote"] .tiptap { border-left:2px solid var(--muted);padding-left:12px; }
 .notes-panes:not(.is-single) .outline-scroll { margin:0;padding:28px 36px 0 60px; }
 @media(max-width:760px){.notes-panes:not(.is-single) .note-pane{flex-basis:calc(100vw - 16px)!important;}.notes-panes:not(.is-single) .outline-scroll{padding:32px 20px 0 32px;}}
+.slash-menu.action-slash-menu button:disabled {opacity:.68;cursor:not-allowed}
+.slash-menu.action-slash-menu button span small {display:block;font-size:11px;color:var(--muted);white-space:normal;text-align:left}
