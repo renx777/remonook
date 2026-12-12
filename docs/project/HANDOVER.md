@@ -5,7 +5,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 ## 2026-12-12 · Harness Phase 2
 
 - [Change record](changes/2026-12-12-harness-adoption.md) · [Worker startup](../../harness/ADOPTION.md). The test Agent desk is canonical for this wave. Read current statuses before acting.
-- After adoption on main, trigger opus/pages and sol/performance in parallel, on separate branches. The two assignments were delivered. Actual worker acknowledgement and first claims were pending at preparation.
+- [PR 210](https://github.com/renx777/remonook/pull/210) merged into main at 5620683. The staging marker matched and integration released Phase 2. Start opus/pages and sol/performance in parallel, on separate branches. The two assignments were delivered. Actual worker acknowledgement and first claims were pending at preparation.
 - asta/integration coordinates shared files, review and staging. Phase 3 follows both real acknowledgements and claims. No automatic release or agent launch.
 
 ## 2026-12-12 · Consolidated web baseline
