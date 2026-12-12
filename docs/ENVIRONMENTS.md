@@ -3316,3 +3316,14 @@ Checked search, filters, links to Connections and shortcuts, keyboard
 and emulated touch tour controls, and completion status. The build and
 11 targeted test files passed locally. Production and native releases
 are unchanged.
+
+### 2026-12-12 — Pages Phase 1
+
+Web staging served branch `feature/pages-reliability`, application commit
+`a0df56fedf06c6898f110856fe07a478397e8405`, release `2026-11-14.1`
+from [run 48941316208](https://github.com/renx777/remonook/actions/runs/48941316208).
+Verified the marker and both guest Pages suites in Chromium. Checked
+page-specific undo, redo and font choices on desktop, plus navigation,
+forms, long titles and toolbar layout at 1280, 390 and 320 px with mobile
+emulation for narrow widths. The local build and 12 targeted test files
+passed. Production and native releases are unchanged.
