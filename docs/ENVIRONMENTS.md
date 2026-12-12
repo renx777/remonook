@@ -3305,3 +3305,14 @@ Checked keyboard search, jumping to appearance and provider settings,
 recovery disclosure, return focus, panel widths, the desktop profile
 shortcut and phone account links. The build and 12 targeted test files
 passed locally. Production and native releases are unchanged.
+
+### 2026-12-12 — Help Phase 4
+
+Web staging served branch `feature/help-center`, application commit
+`27391af573765e0a1e104f8f21aa706a5c197239`, release `2026-11-14.1`
+from [run 48936720259](https://github.com/renx777/remonook/actions/runs/48936720259).
+Verified the marker and guest Help in Chromium at 1280, 390 and 320 px.
+Checked search, filters, links to Connections and shortcuts, keyboard
+and emulated touch tour controls, and completion status. The build and
+11 targeted test files passed locally. Production and native releases
+are unchanged.
