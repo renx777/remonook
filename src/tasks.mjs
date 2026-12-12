@@ -47,7 +47,7 @@ export function updateTask(doc,id,patch,options={}){
  const updated=configureTaskRepeat(node,patch,{...options,doc});if(JSON.stringify(updated)===JSON.stringify(node))return doc;
  return withNodes(doc,doc.tables.bullets.map(n=>n.id===source?updated:n));
 }
-export function startTask(doc,id){const result=startInboxCapture(doc,id);return {...result,doc:withNodes(result.doc,result.doc.tables.bullets.map(n=>n.id===result.id?{...n,taskState:'TODO'}:n))};}
+export function startTask(doc,id,title){const result=startInboxCapture(doc,id,title);return {...result,doc:withNodes(result.doc,result.doc.tables.bullets.map(n=>n.id===result.id?{...n,taskState:'TODO'}:n))};}
 export function taskDateCounts(doc){
  const dates=new Map();
  for(const t of taskCatalog(doc,'').tasks)if(t.node.taskState==='TODO')for(const date of new Set([t.deadline,t.plan.scheduledDate].filter(Boolean))){if(!dates.has(date))dates.set(date,new Set());dates.get(date).add(t.node.id);}

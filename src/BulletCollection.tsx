@@ -231,7 +231,13 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
   {members.length>0&&nodes.length===0&&<p role="status">No notes match this view. Adjust its filters or fill the new item’s Traits.</p>}
   {!members.length&&<div className="collection-empty"><LayoutGrid size={25}/><p>A little room for a collection.</p><small>Add child notes or paste website links, then choose how to see them.</small>{add&&<button type="button" disabled={!!metadata?.disabled||smartAdd&&!metadata?.save} onClick={add}>Add your first item</button>}</div>}
   {mode==='tier'&&tierRows.length>0&&<div style={{'--tier-image-fit':view.fit} as React.CSSProperties}>
-   <TierList rows={tierRows} renderItem={node=><TierCard doc={doc} node={node} assets={assets} cover={view.cover} onOpen={onOpen}/>}/>
+   <TierList rows={tierRows} onMove={metadata?.save&&!metadata.disabled?async (node,rank)=>{
+    await metadata.save!(latest=>{
+      const id=node.mirrorSourceId||node.id;
+      if(!latest.tables.bullets.some(item=>item.id===id))throw Error('This note was removed.');
+      return setNoteTrait(latest,id,'Rank',rank);
+    });
+   }:undefined} renderItem={node=><TierCard doc={doc} node={node} assets={assets} cover={view.cover} onOpen={onOpen}/>}/>
   </div>}
   {mode!=='tier'&&nodes.length>0&&(view.group&&mode!=='board'&&mode!=='calendar'?groupCollection(doc,items,view.group,view.groupDir,idx).map((g:{label:string;items:Node[]})=>{const key=g.label.toLocaleLowerCase()||'\u0000';const isClosed=closed.has(key);
     return <section key={key} className="collection-group"><button type="button" className="collection-group-head" aria-expanded={!isClosed} onClick={()=>setClosed(c=>{const n=new Set(c);if(n.has(key))n.delete(key);else n.add(key);return n;})}><ChevronDown size={14} className={isClosed?'is-closed':''}/><span>{g.label||'No '+view.group}</span><small>{g.items.length}</small></button>{!isClosed&&renderItems(g.items)}</section>;})
