@@ -93,7 +93,7 @@ test('dashboard widgets customize, save habits, survive timer suspension, captur
   await click([...document.querySelectorAll('.sidebar nav button')].find(button=>button.textContent.trim().startsWith('Notes')));await openDashboard();
   assert.equal(document.querySelector('[aria-label="Quick capture note"]').value,'A draft for later');
   await click(textButton('.dash-page-actions button','Add widget'));
-  assert.equal(document.querySelectorAll('.dash-library-card .dash-preview[aria-hidden="true"]').length,15);
+  assert.equal(document.querySelectorAll('.dash-library-card .dash-preview[aria-hidden="true"]').length,16);
   await click('[aria-label="Add Study snapshot widget"]');
   assert.equal(document.querySelectorAll('.dash-widget').length,6);assert.equal(document.querySelector('.dash-study-numbers strong').textContent,'1');
   await click('[aria-label="Options for World clock"]');await click(textButton('.dash-widget-menu button','Move later'));

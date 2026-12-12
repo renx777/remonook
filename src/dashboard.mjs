@@ -10,6 +10,7 @@ export const knowledgeWidgets=[
 ];
 export const widgetCatalog=[
  ...knowledgeWidgets,
+ {kind:'weekly',title:'Weekly activity',icon:'calendar',description:'Focus minutes, reviews, reading and habit check-ins.',w:4,h:7},
  {kind:'clock',title:'Clock',icon:'clock',description:'Local time or another time zone.',w:4,h:4},
  {kind:'focus',title:'Focus timer',icon:'timer',description:'Timed sessions and breaks.',w:4,h:5},
  {kind:'agenda',title:'Today',icon:'calendar',description:'Note tasks and upcoming reminders.',w:4,h:7},
@@ -66,8 +67,8 @@ export function addWidget(doc,kind,uuid=()=>crypto.randomUUID(),tabId='today'){
   if(visibleWidgets(value,tabId).length>=WIDGET_LIMIT)throw Error('Your dashboard can hold up to 16 widgets per tab.');
   const id=uuid(),order=Math.max(-1,...Object.values(value.widgets).map(w=>w.order))+1;
   // An agenda variant keeps saved layouts readable on older clients.
-  const workdays=kind==='workdays',knowledge=knowledgeWidgets.some(w=>w.kind===kind);
-  return {...value,widgets:{...value.widgets,[id]:{id,kind:workdays||knowledge?'agenda':kind,title:item.title,order,removed:false,tabId,settings:knowledge?{knowledge:kind}:workdays?{workdays:true}:defaultSettings(kind)}}};
+  const weekly=kind==='weekly',workdays=kind==='workdays',knowledge=knowledgeWidgets.some(w=>w.kind===kind);
+  return {...value,widgets:{...value.widgets,[id]:{id,kind:weekly||workdays||knowledge?'agenda':kind,title:item.title,order,removed:false,tabId,settings:weekly?{weekly:true}:knowledge?{knowledge:kind}:workdays?{workdays:true}:defaultSettings(kind)}}};
  });
 }
 export function widgetLayout(widgets,bp){
@@ -153,6 +154,7 @@ export function validateDashboard(value){
   if(w.kind==='focus'&&(!integer(w.settings.focus,1,120)||!integer(w.settings.short,1,60)||!integer(w.settings.long,1,60)))throw Error('Invalid focus timer settings.');
   if(w.kind==='focus'&&w.settings.breakSkip!==undefined&&typeof w.settings.breakSkip!=='boolean')throw Error('Invalid focus timer settings.');
   for(const [bp,l]of Object.entries(w.layouts||{}))if(!dashboardCols[bp]||!plain(l)||!integer(l.x,0,dashboardCols[bp]-1)||!integer(l.y,0,10000)||!integer(l.w,3,dashboardCols[bp])||!integer(l.h,3,10)||l.x+l.w>dashboardCols[bp])throw Error('Invalid widget layout.');
+  if(w.settings.weekly!==undefined&&(w.kind!=='agenda'||typeof w.settings.weekly!=='boolean'))throw Error('Invalid weekly widget.');
   if(w.settings.knowledge!==undefined&&(w.kind!=='agenda'||!knowledgeWidgets.some(item=>item.kind===w.settings.knowledge)))throw Error('Invalid dashboard shortcut.');
   if(w.settings.workdays!==undefined&&typeof w.settings.workdays!=='boolean')throw Error('Invalid Workdays widget.');
   for(const id of [w.settings.taskId,w.timer?.taskId])if(id!==undefined&&(typeof id!=='string'||id.length>1024))throw Error('Invalid focus task.');

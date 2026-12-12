@@ -207,3 +207,50 @@ staging acceptance are documented in [GOOGLE-TASKS.md](GOOGLE-TASKS.md).
   progress after scrolling without marking a page complete.
 - Check a prior-year entry, a recently edited older note and an undated
   highlight in both resurfacing widgets. Open each result at its source.
+
+## Phase 4 — Personalization and weekly review
+
+### Implementation plan
+
+1. Keep existing tabs and layouts intact. In **Dashboard → + Tab**, let
+   people choose a blank tab or a starter. Show its contents before saving.
+   Suggest the starter name unless the user has typed a name. Create the
+   tab and all widgets in one workspace update with fresh IDs.
+2. Add search to **Add widget**. Match all search terms, ignoring case,
+   across widget names, descriptions and identifiers. Keep all 16 options
+   available when search is empty.
+3. Offer **Move to tab** from a widget menu when a second tab exists.
+   Preserve the same widget ID, settings, timer and size. Place the widget
+   below existing items at each breakpoint and discard its old phone order.
+   Disable full destinations and validate the latest workspace when moving.
+4. Build **Weekly activity** from completed focus sessions, review logs,
+   completed PDF pages and EPUB passages, and Dashboard habit check-ins.
+   Each series has its own scale. Open a date in Calendar by selecting its
+   column. Save the widget as an agenda variant for compatibility. The device remembers
+   the metric for each widget. Week navigation is temporary. Neither
+   action writes to sync.
+5. Honor Calendar's Sunday or Monday start. Compare elapsed days through
+   today with the matching days in the preceding week. Historical weeks
+   compare all seven days. Future dates show a dash. Reading counts measure
+   completed units, not scrolling time. Habit totals exclude unchecked
+   records and do not include separate custom Calendar tracker values.
+
+### Starter contents
+
+| Tab | Widgets |
+| --- | --- |
+| Blank | Choose widgets individually |
+| Work | Today, Workdays, Focus timer, Quick capture, Quick access, Pinboard |
+| Learning | Continue, Study snapshot, Daily reading, Rediscover, Quick capture |
+| Weekly review | Weekly activity, Habits, On this day, Study snapshot, Today |
+
+### Verification
+
+- Check a habit today and add Weekly review. Switch to Habit check-ins,
+  compare the count, navigate back a week and return. Select a bar to open
+  the corresponding date in Calendar.
+- Search for a missing widget, clear the search and add Quick access.
+  Move it to Today and reload. Check that both tabs keep their contents.
+- Exercise a running timer move, a full destination, Sunday and Monday week
+  starts, a year boundary and records from future days. Check the chart
+  for overflow at 320, 390, 1024 and 1440 px.

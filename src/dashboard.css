@@ -563,3 +563,28 @@
 .dk-actions {display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
 .dashboard .dk-actions button {font-size:12px;padding:6px 8px}
 .dashboard .dk-actions button:last-child {background:transparent;color:var(--muted);border:0}
+
+.dash-starters {margin:0;padding:0;min-width:0;border:0;display:grid;gap:7px}
+.dash-starters legend {color:var(--muted);font-size:12px;margin-bottom:8px}
+.dash-starters label,.dash-move-tabs button {display:flex;align-items:center;gap:11px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;cursor:pointer;text-align:left;font-size:14px}
+.dash-starters label:has(:checked) {border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.dash-starters input[type=radio] {width:15px;height:15px;accent-color:var(--accent);margin:0;flex:none}
+.dash-starters small {display:block;color:var(--muted);margin-top:3px;line-height:1.5}
+.dash-move-tabs {display:grid;gap:6px}
+.dash-move-tabs button {justify-content:space-between;overflow-wrap:anywhere}
+.dash-library .dash-library-search {width:100%;background:var(--panel);border-radius:9px;border:1px solid var(--line);padding:11px 13px;color:var(--text);margin-bottom:12px;font-size:14px}
+.dash-library-weekly .dash-preview {align-items:end;padding-bottom:15px;box-sizing:border-box}
+.dash-week {display:flex;flex-direction:column;gap:5px;font-variant-numeric:tabular-nums}
+.dash-week-range,.dash-week-total {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
+.dashboard .dash-week button {padding:4px;border:0;background:transparent;color:var(--muted);font-size:11px;min-width:0}
+.dashboard .dash-week button:hover {background:var(--hover);color:var(--text)}
+.dash-week-total strong {font-size:29px;font-weight:500;letter-spacing:-.04em}
+.dash-week-total select {min-width:0;max-width:100%;font:inherit;color:var(--text);border:0;background:var(--panel);padding:5px}
+.dash-week small {color:var(--muted);font-size:11px;line-height:1.5}
+.dash-week-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:6px}
+.dashboard .dash-week-days button {display:flex;flex-direction:column;gap:6px;align-items:center;padding-inline:1px}
+.dash-week-days span {max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.dash-week-days i {height:56px;display:flex;align-items:end;width:min(65%,22px);border-bottom:2px solid var(--line);overflow:hidden}
+.dash-week-days b {display:block;width:100%;border-radius:5px;background:color-mix(in srgb,var(--widget-accent) 62%,transparent)}
+.dash-week-days [aria-current] b {background:var(--widget-accent)}
+.dashboard .dash-week-days [aria-current] {color:var(--widget-accent);font-weight:600}
