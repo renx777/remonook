@@ -2,8 +2,8 @@
 
 ## Follow up
 
-- [ ] Check the difference between main and the staged PR stack. Verify integration, deployment ownership and the release candidate before planning release.
-- [ ] Review Timeline and Tier changes in PR 193 separately. Test time-slot scheduling, drag and drop and persistence after reopening.
+- [x] Reconcile the staged PR stack, project memory and harness with main on the integration branch. Verify the deployed SHA before any later release.
+- [x] Review Timeline and Tier changes in PR 193 separately. Test time-slot scheduling, drag and drop and persistence after reopening.
 - [ ] Run signed-in and physical-device Pages checks with a disposable document. Confirm source navigation, touch selection, zoom, offline editing and cross-device convergence.
 
 ## Parked

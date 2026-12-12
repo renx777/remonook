@@ -14,9 +14,20 @@ try{for(const mobile of [false,true]){
  await drag(move,20);await page.getByRole('button',{name:'Edit time for Plan a focused reading block',exact:true}).getByText('09:25 · 45 min',{exact:true}).waitFor();await page.keyboard.press('Control+z');await page.getByRole('button',{name:'Edit time for Plan a focused reading block',exact:true}).getByText('09:05 · 45 min',{exact:true}).waitFor();await page.keyboard.press('Control+Shift+z');await page.getByRole('button',{name:'Edit time for Plan a focused reading block',exact:true}).getByText('09:25 · 45 min',{exact:true}).waitFor();
  await drag(resize,20);await page.getByRole('button',{name:'Edit time for Plan a focused reading block',exact:true}).getByText('09:25 · 65 min',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Edit time for Plan a focused reading block',exact:true}).click();await page.getByLabel('Timeline start time',{exact:true}).fill('10:15');await page.getByLabel('Timeline block minutes',{exact:true}).fill('45');await page.getByRole('button',{name:'Save time',exact:true}).click();await page.getByRole('button',{name:'Edit time for Plan a focused reading block',exact:true}).getByText('10:15 · 45 min',{exact:true}).waitFor();
+ for(const [type,hour] of [['task','13'],['event','15']]){
+   const slot=day.getByRole('button',{name:'Schedule at '+hour+':00',exact:true});
+   await slot.click({position:{x:30,y:20}});
+   const form=day.getByRole('form',{name:'Schedule on timeline'});
+   assert.equal(await form.getByLabel('Start time').inputValue(),hour+':15');
+   await form.getByLabel('Type').selectOption(type);
+   await form.getByLabel('Title').fill('Slot '+type);
+   await form.getByRole('button',{name:'Add '+type,exact:true}).click();
+   await page.getByRole('button',{name:'Edit time for Slot '+type,exact:true}).waitFor();
+ }
  if(mobile)await page.getByRole('button',{name:'Show month and agenda',exact:true}).click();
  const add=page.getByRole('button',{name:'Add reminder',exact:true});await add.first().click();await page.getByLabel('Reminder title',{exact:true}).fill('Daily planning check');await page.getByLabel('Reminder category',{exact:true}).selectOption('other');await page.getByLabel('Reminder repeat',{exact:true}).selectOption('daily');await page.getByLabel('Reminder time',{exact:true}).fill('08:00');await page.getByRole('button',{name:'Save reminder',exact:true}).click();await page.getByRole('button',{name:'Edit time for Daily planning check',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No horizontal page overflow');await page.waitForTimeout(800);await page.reload();await page.locator('.app').waitFor();await go('Calendar');await page.getByRole('button',{name:'Edit time for Plan a focused reading block',exact:true}).getByText('10:15 · 45 min',{exact:true}).waitFor();await page.getByRole('button',{name:'Edit time for Daily planning check',exact:true}).waitFor();
+ for(const type of ['task','event'])await page.getByRole('button',{name:'Edit time for Slot '+type,exact:true}).waitFor();
  await page.getByLabel('Background reminder settings',{exact:true}).click();assert.equal(await page.getByRole('button',{name:'Enable background reminders',exact:true}).isDisabled(),true,'Guest cannot register an account push endpoint');assert.deepEqual(errors,[]);await page.keyboard.press('Escape');
  if(process.env.CALENDAR_SCREENSHOTS)await page.waitForTimeout(250);
  if(process.env.CALENDAR_SCREENSHOTS)await page.screenshot({path:`${process.env.CALENDAR_SCREENSHOTS}-${mobile?'phone':'desktop'}.png`,fullPage:true});console.log(`Calendar ${mobile?'phone dark':'desktop light'}: timeline pointer/keyboard/form edits and one-step undo/redo, daily reminder, layout persistence, reload and guest isolation passed`);await context.close();

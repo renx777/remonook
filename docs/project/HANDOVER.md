@@ -2,6 +2,12 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-12 · Consolidated web baseline
+
+- [2026-12-12-web-consolidation](changes/2026-12-12-web-consolidation.md) combines PR 193 and PRs 196–207 on integration/web-consolidation. All 13 source heads are ancestors of df92e6b. Use the combined baseline instead of dispatching one of the older feature branches.
+- Check the live marker and main ancestry before resuming. Once merged, base new work on the updated origin/main. The dated snapshots below describe earlier states.
+- Check signed-in Pages behavior and real devices separately. Production, native builds and backend changes remain out of scope.
+
 ## 2026-12-12 · Agent harness
 
 - [2026-12-12-agent-harness](changes/2026-12-12-agent-harness.md) on feature/agent-harness builds on the project memory PR 206. Start at [harness/START.md](../../harness/START.md) and check RemoNook Development → Agent desk.
