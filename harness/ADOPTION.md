@@ -51,3 +51,9 @@ Append the single output item with write_notes to the dated thread. Use a unique
 - Use exactly the PR and full SHA from the offer for TAKEOVER. An acknowledgement alone never transfers work. A later checkpoint supersedes an offer. Verify the current SHA separately before acceptance.
 
 The desk is canonical for this wave. Do not duplicate claims publicly. The rehearsal used two simulated roles in a separate test thread. It generated no genuine worker acceptance.
+
+## Integration readiness
+
+Run `node scripts/agents.mjs readiness 213 214 < "$SESSION_SNAPSHOT"` with the PR numbers for the current roster. Supply a fresh complete private snapshot as described above. The command reads GitHub and the staging marker. It reports claims, missing or stale responses, current checkpoints, handoffs, PR conflicts, changed and renamed paths shared by open PRs, and build and project log results. Include all relevant PRs. A PR outside the roster needs separate review.
+
+A merged branch is reported as delivered only when its merge commit is confirmed on main. Its original acknowledgement remains visible separately. The dashboard array is a summary for review before appending to the private desk. Exit 2 means attention required, exit 1 means verification failed. A clear report still requires independent review and release authorization. Recheck immediately before merging. Live automation awaits both workers' own acknowledgements and claims.

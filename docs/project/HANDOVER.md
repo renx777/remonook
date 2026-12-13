@@ -2,6 +2,11 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-13 · Integration status
+
+- [2026-12-13-integration-readiness](changes/2026-12-13-integration-readiness.md) covers consolidated themes, PR evidence and the Pages concurrent-edit production blocker.
+- Verify live state before continuing. The earlier Pages assignment has independent merge evidence but no worker acknowledgement.
+
 ## 2026-12-13 · Dashboard and reading fonts
 
 - [2026-12-13-reading-themes](changes/2026-12-13-reading-themes.md) covers the Dashboard surfaces and Appearance reading font preview on feature/reading-themes.

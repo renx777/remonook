@@ -1,6 +1,7 @@
 import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
 import {readFileSync} from 'node:fs';
+import {readiness} from '../harness/readiness.mjs';
 import {desk,deskDraft,roster} from '../harness/desk.mjs';
 import {assess,format,guardPublication,inbox,overlaps,parse,nextSteps} from '../harness/protocol.mjs';
 
@@ -22,7 +23,7 @@ async function list(path,key){
 const git=async(...args)=>(await run('git',args)).stdout.trim();
 const [cmd,arg,flag]=process.argv.slice(2);
 const output=value=>console.log(JSON.stringify(value,null,2));
-const usage='node scripts/agents.mjs assignments | desk-draft change-id < event.json | desk [provider/session] [--live] < snapshot.md | board | inbox provider/session | thread N | resume N | draft N < message.json | post N --publish < reviewed.md';
+const usage='node scripts/agents.mjs assignments | readiness PR... < snapshot.md | desk-draft change-id < event.json | desk [provider/session] [--live] < snapshot.md | board | inbox provider/session | thread N | resume N | draft N < message.json | post N --publish < reviewed.md';
 function number(value){
   if(!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value)))throw Error('Expected a positive issue or PR number');
   return Number(value);
@@ -83,6 +84,23 @@ async function listChecks(sha){
   const pages=await list('commits/'+sha+'/check-runs','check_runs');
   return pages.map(c=>({name:c.name,result:c.conclusion||c.status,url:c.html_url}));
 }
+async function evidence(number, main) {
+  const route = 'pulls/' + number;
+  const pr = await api(route);
+  if (pr.head.repo?.full_name !== repo) throw Error('Expected a repository branch for PR ' + number);
+  const pull = {number, branch:pr.head.ref, head:pr.head.sha, base:pr.base.ref,
+    state:pr.state, merged:pr.merged, draft:pr.draft, mergeable:pr.mergeable};
+  if (pull.merged && pull.base === 'main') {
+    const comparison = await api('compare/' + pr.merge_commit_sha + '...' + main + '?per_page=1');
+    pull.inMain = ['identical', 'ahead'].includes(comparison.status);
+    if (pull.inMain) return pull;
+  }
+  const [checks, files] = await Promise.all([listChecks(pull.head), list(route + '/files')]);
+  if (files.length !== pr.changed_files || (await api(route)).head.sha !== pull.head)
+    throw Error('Incomplete or changing PR ' + number + '. Refresh and retry.');
+  return {...pull, checks, files:files.flatMap(f => f.previous_filename ? [f.previous_filename, f.filename] : [f.filename])};
+}
+
 async function post(task){
   if(flag!=='--publish')throw Error('Public write requires --publish and reviewed Markdown on stdin.');
   const body=readFileSync(0,'utf8').trimEnd();
@@ -127,6 +145,20 @@ async function post(task){
   output({posted:sent.html_url,accepted:!!current?.events.some(e=>e.id===sent.id),current});
 }
 async function main(){
+  if (cmd === 'readiness') {
+    const ids = [...new Set(process.argv.slice(3).map(number))];
+    if (!ids.length) throw Error('Supply the PR numbers for the current assignments.');
+    const markdown = readFileSync(0, 'utf8');
+    const [data, local] = await Promise.all([board(), snapshot()]);
+    const report = desk(markdown, {live:{...data, main:local.main}});
+    const pulls = [];
+    for (const id of ids) pulls.push(await evidence(id, local.main));
+    if ((await api('commits/main')).sha !== local.main) throw Error('Main changed during assessment. Retry.');
+    const result = readiness(report, pulls, local);
+    if (result.attention) process.exitCode = 2;
+    return output(result);
+  }
+
   if(cmd==='assignments'){
     const rows=roster();
     if(rows.some(r=>r.warnings.length))process.exitCode=1;
