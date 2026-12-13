@@ -10,3 +10,5 @@ Purpose: resume work and act on existing notes, tasks and trackers. Keep referen
 | [4](https://github.com/renx777/remonook/pull/199) | Starters, widget search, tab moves and weekly activity | Move a widget, reload and compare the weekly activity |
 
 All four are in the [staging stack](../DEPLOYMENTS.md). Verify stored layouts and physical device behavior before release.
+
+[13 December appearance update](../changes/2026-12-13-reading-themes.md) uses the workspace background behind widgets across all nine themes. The sidebar keeps its own surface.

@@ -1,3 +1,11 @@
+@import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+@import "@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css";
+@import "@fontsource-variable/literata/wght.css";
+@import "@fontsource-variable/literata/wght-italic.css";
+@import "@fontsource-variable/source-serif-4/wght.css";
+@import "@fontsource-variable/source-serif-4/wght-italic.css";
+@import "@fontsource-variable/newsreader/opsz-italic.css";
+
 /* Settings → Appearance options beyond theme and accent (docs/DESIGN.md → Theming). main.tsx sets each as a
    data attribute on .app. Loaded after workspace-themes.css; doubled .app raises specificity over theme blocks. */
 
@@ -49,3 +57,16 @@
 .custom-accent small { color: var(--muted); font-size: 12px; }
 .custom-accent .custom-accent-preview { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px; background: var(--action-bg); color: var(--action-ink); font-size: 13px; font-weight: 600; }
 .workspace-accent-picker .accent-hint { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
+
+.settings-dialog .reading-font-choice { margin-bottom: 8px; }
+.reading-font-choice select { max-width: 100%; }
+.reading-font-sample {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 var(--reading-size)/1.5 var(--reading-font);
+  overflow-wrap: anywhere;
+}
