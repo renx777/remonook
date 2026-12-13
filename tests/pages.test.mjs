@@ -230,16 +230,25 @@ test('Tab indents paragraphs but leaves lists, tables and the last level alone',
   e.destroy();
 });
 
-test('Moving a block while another device edits it keeps both changes', async()=>{
-  const original=withNodes(empty(),fixture().tables.bullets.map(n=>n.id==='body'?{...n,text:'Alpha one.\n\nBeta two.\n\nGamma three.'}:n));
-  const initial=applyDocument(new Map(),empty(),original,{clientID:91});
-  const edit=(text,clientID)=>{const changed=structuredClone(original);changed.tables.bullets.find(n=>n.id==='body').text=text;return applyDocument(initial.states,original,changed,{clientID});};
-  const moved=edit('Gamma three.\n\nAlpha one.\n\nBeta two.',92);       // Gamma dragged to the top
-  const typed=edit('Alpha one.\n\nBeta two.\n\nGamma three, edited.',93); // Gamma edited elsewhere
-  const results=[mergeUpdates(moved.states,typed.updates),mergeUpdates(typed.states,moved.updates)].map(s=>projectBuckets(s).doc.tables.bullets.find(n=>n.id==='body').text);
-  assert.equal(results[0],results[1],'Both devices converge');
-  assert.match(results[0],/edited/,'The concurrent edit is kept');
-  assert.match(results[0],/Alpha one\.[\s\S]*Beta two\./,'Untouched blocks keep their text');
+test('A concurrent paragraph edit stays with its moved block in either delivery order', () => {
+  const original = withNodes(empty(), fixture().tables.bullets.map(node =>
+    node.id === 'body' ? {...node, text: 'Alpha one.\n\nBeta two.\n\nGamma three.'} : node
+  ));
+  const initial = applyDocument(new Map(), empty(), original, {clientID: 91});
+  function edit(text, clientID) {
+    const changed = structuredClone(original);
+    changed.tables.bullets.find(node => node.id === 'body').text = text;
+    return applyDocument(initial.states, original, changed, {clientID});
+  }
+  const moved = edit('Gamma three.\n\nAlpha one.\n\nBeta two.', 92);
+  const typed = edit('Alpha one.\n\nBeta two.\n\nGamma three, edited.', 93);
+  const markdown = states => projectBuckets(states).doc.tables.bullets.find(node => node.id === 'body').text;
+  const results = [
+    markdown(mergeUpdates(moved.states, typed.updates)),
+    markdown(mergeUpdates(typed.states, moved.updates)),
+  ];
+  const expected = 'Gamma three, edited.\n\nAlpha one.\n\nBeta two.';
+  assert.deepEqual(results, [expected, expected], 'Only the moved paragraph receives the edit');
 });
 
 test('Flashcard passages in callouts and table cells survive moves and layout changes', async()=>{

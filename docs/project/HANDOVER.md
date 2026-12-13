@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-13 · Concurrent Pages move investigation
+
+- [2026-12-13-pages-concurrent-move](changes/2026-12-13-pages-concurrent-move.md) reproduces an edit attaching to the wrong paragraph. Isolated failing test. Dashboard mirror pending integration review.
+
 ## 2026-12-12 · Pages Phase 3 (2026-12-12-pages-advanced)
 
 - [Change record](changes/2026-12-12-pages-advanced.md) on feature/pages-advanced, built by opus/pages.
