@@ -32,4 +32,4 @@ The fix:
 Integration reviews and merges with the next coordinated staging build. Nothing is deployed from this branch.
 
 ## Dashboard
-Pending: the RemoNook connector in this session returns only counts, not bullet text, so the Agent desk cannot be read or written reliably. Retry the mirror under RemoNook Development when the desk is readable, or have integration copy this summary.
+Verified by integration under RemoNook Development → Change log. See the [integration record](2026-12-12-integration-pages.md) for the subsequent release.
