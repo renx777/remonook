@@ -23,7 +23,9 @@ const markdown = Array.from({length: 1000}, (_, index) => {
 }).join('\n\n');
 
 const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium'});
-console.log(JSON.stringify({chromium: browser.version(), runs, cpuThrottle: 4}));
+console.log(JSON.stringify({
+  source: process.env.PERF_SOURCE || null, chromium: browser.version(), runs, cpuThrottle: 4,
+}));
 try {
   for (const phone of [false, true]) {
     for (let run = 1; run <= runs; run++) {

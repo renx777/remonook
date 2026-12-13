@@ -28,15 +28,16 @@ for (const [layout, budgets] of [
 }
 
 const interactions = core.interactions;
-compare('desktop', 'Settings', interactions.map(run => median(run.settingsMs)), 425);
+compare('desktop', 'Settings first', interactions.map(run => run.settingsMs[0]), 525);
+compare('desktop', 'Settings median of seven', interactions.map(run => median(run.settingsMs)), 425);
 compare('desktop', 'Commands & notes', interactions.map(run => run.popupMs['Commands & notes']), 550);
 compare('desktop', 'Outline options', interactions.map(run => run.popupMs['Outline options']), 275);
 compare('desktop', 'Notes scroll median', interactions.map(run => run.scrollMedianMs), 60);
 compare('desktop', 'Notes scroll p95', interactions.map(run => run.scrollP95Ms), 160);
 
 for (const [phone, budgets] of [
-  [false, [6500, 6500, 1000, 3000, 125, 400, 250, 700]],
-  [true, [6500, 6500, 1000, 3000, 125, 400, 250, 700]],
+  [false, [5100, 6400, 1950, 3000, 90, 275, 250, 500]],
+  [true, [6100, 7500, 850, 3300, 75, 275, 230, 600]],
 ]) {
   const layout = phone ? 'phone' : 'desktop';
   const runs = supplemental.filter(run => run.phone === phone);

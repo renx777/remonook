@@ -4,8 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-12 · Performance Phase 1
 
-- [Benchmark baseline](changes/2026-12-12-performance-baseline.md) on `feature/performance-baseline` records the first pass, measurement definitions and follow-up coverage. Check the live claim before continuing.
-
+- [Benchmark baseline](changes/2026-12-12-performance-baseline.md) on `feature/performance-baseline` records the synthetic web baseline, advisory budgets and scroll profile. Check the live handoff and the specific source SHA before repeating measurements.
 
 ## 2026-12-13 · Dashboard and reading fonts
 
