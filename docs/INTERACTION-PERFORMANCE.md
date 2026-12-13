@@ -1,5 +1,7 @@
 # Application interaction performance review
 
+The [12 December baseline](performance/baseline-2026-12-12.md) records the consolidated web build pilot, setup and coverage still needed before setting regression budgets.
+
 ## Measured scenario
 
 Before and after use the production build in Chromium at 1440 × 900, with 4× CPU throttling and a fresh synthetic workspace of 3,300 bullets (3,000 notes, 300 of them questions with answer children). Typing uses 59 characters at a requested 45 ms interval. Keydown-to-next-animation-frame is a responsiveness proxy, not an INP measurement or a device-wide guarantee. Long tasks and Chrome performance counters are collected over the same scenario.

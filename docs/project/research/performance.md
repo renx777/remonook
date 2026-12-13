@@ -4,4 +4,4 @@
 
 Use [interaction measurements](../../INTERACTION-PERFORMANCE.md), [modal checks](../../MODAL-PERFORMANCE.md) and [typing checks](../../TYPING-PERFORMANCE.md). Record device, dataset scale, cold or warm start, action, before and after timings, and any missed keystrokes. Keep synthetic measurements separate from physical-device results.
 
-The new baseline and budgets phase is assigned to sol/performance. Confirm live ownership in the [Agent desk](../../../harness/ADOPTION.md). Keep profiling separate from editor modifications. Later optimization and native release decisions remain distinct.
+The [synthetic web baseline](../../performance/baseline-2026-12-12.md) covers startup, navigation, desktop dialogs and scrolling, text-only Grid, ordinary-note typing and large Pages. Confirm live ownership in the [Agent desk](../../../harness/ADOPTION.md). Candidate changes and native results need separately matched measurements.
