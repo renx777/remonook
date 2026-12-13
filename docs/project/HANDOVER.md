@@ -2,6 +2,15 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-13 · Dashboard and reading fonts
+
+- [2026-12-13-reading-themes](changes/2026-12-13-reading-themes.md) covers the Dashboard surfaces and Appearance reading font preview on feature/reading-themes.
+
+## 2026-12-12 · Pages and selection integration
+
+- [2026-12-12-integration-pages](changes/2026-12-12-integration-pages.md) records the merge of PRs 212 and 213 at 3387b6e. The feature sections below describe the pre-merge state. See the [deployment ledger](../ENVIRONMENTS.md#pages-and-selection-formatting) for verification.
+- PR 214 remains a performance draft. Check its active claim before resuming work.
+
 ## 2026-12-12 · Pages Phase 3 (2026-12-12-pages-advanced)
 
 - [Change record](changes/2026-12-12-pages-advanced.md) on feature/pages-advanced, built by opus/pages.
@@ -23,7 +32,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 ## 2026-12-12 · Harness Phase 2
 
 - [Change record](changes/2026-12-12-harness-adoption.md) · [Worker startup](../../harness/ADOPTION.md). The test Agent desk is canonical for this wave. Read current statuses before acting.
-- After adoption on main, trigger opus/pages and sol/performance in parallel, on separate branches. The two assignments were delivered. Actual worker acknowledgement and first claims were pending at preparation.
+- [PR 210](https://github.com/renx777/remonook/pull/210) merged into main at 5620683. The staging marker matched and integration released Phase 2. Start opus/pages and sol/performance in parallel, on separate branches. The two assignments were delivered. Actual worker acknowledgement and first claims were pending at preparation.
 - asta/integration coordinates shared files, review and staging. Phase 3 follows both real acknowledgements and claims. No automatic release or agent launch.
 
 ## 2026-12-12 · Consolidated web baseline

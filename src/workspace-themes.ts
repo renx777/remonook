@@ -45,3 +45,20 @@ export function customAccentAdjusted(theme: string, custom?: string | null) {
   const mode = themeMode(theme), bg = workspaceThemes.find(option => option.id === theme)?.bg ?? '#faf8f2';
   return readableAccent(custom, bg, mode).adjusted;
 }
+
+
+// Keep the original preference IDs for existing workspaces.
+export const readingFonts = [
+  {name: 'Sans', family: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'},
+  {name: 'Rounded', family: 'ui-rounded, system-ui, sans-serif'},
+  {name: 'Atkinson Hyperlegible Next', family: '"Atkinson Hyperlegible Next Variable", system-ui, sans-serif'},
+  {name: 'Serif', family: 'Georgia, serif'},
+  {name: 'Literata', family: '"Literata Variable", Georgia, serif'},
+  {name: 'Newsreader', family: '"Newsreader Variable", Georgia, serif'},
+  {name: 'Source Serif 4', family: '"Source Serif 4 Variable", Georgia, serif'},
+  {name: 'Mono', family: 'ui-monospace, monospace'},
+];
+
+export function resolveReadingFont(value: unknown) {
+  return readingFonts.find(font => font.name === value) ?? readingFonts[0];
+}
