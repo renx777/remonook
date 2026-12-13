@@ -32,9 +32,10 @@ try {
   const client = await page.context().newCDPSession(page);
   await client.send('Emulation.setCPUThrottlingRate', {rate: 4});
   await client.send('Profiler.enable');
-  await client.send('Profiler.start');
+  const scrollOnly = process.env.PERF_SCROLL_ONLY === '1';
+  if (!scrollOnly) await client.send('Profiler.start');
   const settingsMs = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < (scrollOnly ? 0 : 7); i++) {
     settingsMs.push(await page.evaluate(async () => {
       const start = performance.now();
       document.querySelector('[aria-label="Settings"]').click();
@@ -44,6 +45,7 @@ try {
     }));
     await page.getByRole('button', {name: 'Close dialog', exact: true}).click();
   }
+  if (scrollOnly) await client.send('Profiler.start');
   const scrollFrames = await page.evaluate(async () => {
     const el = document.querySelector('.outline-scroll'), frames = [];
     let last = performance.now();
@@ -57,10 +59,10 @@ try {
     return frames;
   });
   const {profile} = await client.send('Profiler.stop');
-  const path = '/tmp/remo-interaction-profile.json';
+  const path = scrollOnly ? '/tmp/remo-scroll-profile.json' : '/tmp/remo-interaction-profile.json';
   writeFileSync(path, JSON.stringify(profile));
   const popupMs = {};
-  for (const [name, selector] of [['Commands & notes', '.command-dialog'], ['Outline options', '.outline-popover']]) {
+  for (const [name, selector] of scrollOnly ? [] : [['Commands & notes', '.command-dialog'], ['Outline options', '.outline-popover']]) {
     popupMs[name] = await page.evaluate(async ({name, selector}) => {
       const start = performance.now();
       document.querySelector('[aria-label="' + name + '"]').click();
@@ -75,7 +77,8 @@ try {
   }
   scrollFrames.sort((a, b) => a - b);
   console.log(JSON.stringify({
-    settingsMs, popupMs, scrollMedianMs: scrollFrames[50], scrollP95Ms: scrollFrames[95], profile: path,
+    settingsMs, popupMs, scrollMedianMs: scrollFrames[50], scrollP95Ms: scrollFrames[95],
+    scrollFramesOver50Ms: scrollFrames.filter(ms => ms > 50).length, scrollSamples: scrollFrames.length, profile: path,
   }, null, 2));
 } finally {
   await browser.close();
