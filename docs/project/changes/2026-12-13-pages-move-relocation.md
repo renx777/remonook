@@ -8,21 +8,23 @@ Two devices start with "Alpha one.", "Beta two.", "Gamma three.". One moves Gamm
 
 ## Decision
 The owner chose "Record moves, relocate edits" over per-block identity on 13 December. A Page body stays one Y.Text, so Enter splits, joins and older apps keep working unchanged.
-- When a save is a pure reordering of blank-line separated blocks, the writer performs each move as delete plus insert and records it in the bucket's new `moves` Y.Map: the CRDT ids of the original characters and of the copy, plus their separators.
-- When a device receives a move it had not seen, it relocates its own concurrent characters (recognised by the client ids recorded in outbox `meta.clients`) to the matching place in the copy, and repeats in the copy any deletion of the original it already had. Only the author relocates its characters, so nothing is duplicated. The relocation is queued like a local edit and sent as that transaction's update only.
-- Saves that mix a move with text changes keep the ordinary character diff (no regression).
-- Older apps and the server ignore the `moves` map. They neither record nor relocate, which is today's behaviour.
+- When a save is a pure reordering of blank-line separated blocks, the writer performs each move as delete plus insert and records it in the bucket's `moves` Y.Map: the CRDT ids of the original characters and of the copy, their separators, and the mover's state vector for that text's clients (`seen`).
+- Every recorded move maps originals to copies, and chains are followed to the live copy, so a block moved twice still receives the edit. When two moves copied the same characters, the smaller key wins on every device; the other copy is deleted and edits typed into it follow the winner.
+- A device relocates only its own characters (client ids in outbox `meta.clients`, kept across restarts) that the mover had not seen. An original author whose text was merely moved emits nothing. Each relocation is written under a one-off client id, recorded as a move, and sent as that transaction's update only.
+- Deletions of an original made before the move arrived, other than by a move this device knows, are repeated in the copy (block moves only).
+- Relocations stay out of the local copy ('L') until adoption, so local clocks never collide. Edits saved after receiving a move but before adoption are relocated when queued.
+- Each text keeps its newest 64 move records. Saves that mix a move with text changes keep the ordinary character diff.
+- Older apps and the server ignore the `moves` map. They neither record nor relocate, which is today's behaviour; no text is lost.
 - Rollback: revert the commit. Recorded moves stay as inert map entries.
 
 ## Verification
-`node scripts/prepare-tests.mjs`, then `node --test tests/sync-moves.test.mjs` (8 pass) and `node --test tests/pages.test.mjs` (12 pass, including the previously failing exact-result regression). Sync, cloud and recurring-sync suites: 102 pass, 1 fail. The failure ("local sync carries bookshelf originals separately from note attachments") also fails on unchanged main `53d1e47`. `npm run build` (including `tsc --noEmit`) passed. Full `npm test`: 1,078 pass; the 6 failures needed a build and pass after it (production, reader-loading and seo suites: 13 pass). The local-sync bookshelf test passed in the full run. No device, staging or signed-in testing yet.
+Owner review on 0979ac9 found four failing cases: same move on two devices erased the paragraph, the original author relocated an existing suffix, a block moved twice misplaced the edit, and an edit saved before adoption was lost. These cases are now `tests/pages-move-review.test.mjs` (5 pass). `tests/sync-moves.test.mjs` (10 pass) adds restart with a new session client, a retried response, and bounded records. `tests/pages.test.mjs` 12 pass. Full `npm test`: 1,091 pass, 0 fail. `tsc --noEmit` passed. No device, staging or signed-in testing yet.
 
 ## Follow-up
 - The moving device shows the edit in the old place until the editing device's relocation arrives (one sync round when both are online).
-- Not relocated: edits written by older apps or by the server (AI apps), concurrent formatting on the moved text, and a block moved twice before the editor syncs. Text is never lost in these cases.
-- Move records are kept indefinitely; add pruning once acknowledged by all known devices.
+- Not relocated: edits written by older apps or by the server (AI apps), concurrent formatting on the moved text, and edits older than a text's newest 64 moves. Text is never lost in these cases.
 - The v2 sync path records moves but does not relocate.
-- Verify on staging with two signed-in devices before a production release.
+- Mixed-client review on staging: one current and one older app, both signed in, before a production release.
 
 ## Dashboard
 Pending: this session could not confirm access to the test account's Agent desk. Integration should mirror this ID and mark the production blocker as fixed pending staging verification.

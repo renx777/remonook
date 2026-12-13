@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {empty, withNodes} from './.build/data.mjs';
 import {bullet} from '../src/domain.mjs';
-import {applyDocument, mergeUpdates, mergeReceived, projectBuckets} from '../src/sync-buckets.mjs';
-import {blockPermutation} from '../src/sync-moves.mjs';
+import {applyDocument, mergeUpdates, mergeReceived, projectBuckets, openBucket} from '../src/sync-buckets.mjs';
+import {blockPermutation, MAX_MOVES, MOVES} from '../src/sync-moves.mjs';
 import {initializeOutbox, recordLocal, receiveOutbox, receivedProjection} from '../src/sync-outbox-v3.mjs';
 
 const ORIGINAL = 'Alpha one.\n\nBeta two.\n\nGamma three.';
@@ -107,4 +107,42 @@ test('The device outbox queues the relocation after a received move', async () =
   // The mover receives the editor's edit and relocation and converges.
   const mover = mergeUpdates(mergeUpdates(moved.states, meta.pending[0].updates), meta.pending[1].updates);
   assert.equal(text(mover), 'Gamma three, edited.\n\nAlpha one.\n\nBeta two.');
+});
+
+function memory() {
+  const values = new Map();
+  return {values, async load(kind, ids) { return new Map(ids.flatMap(b => values.has(kind + ':' + b) ? [[b, values.get(kind + ':' + b)]] : [])); },
+    put(kind, b, state) { values.set(kind + ':' + b, state); }};
+}
+
+test('After a restart the device still relocates edits it made in an earlier session, once', async () => {
+  const {base, initial, edit} = devices();
+  const moved = edit('Gamma three.\n\nAlpha one.\n\nBeta two.', 92);
+  const io = memory(), meta = await initializeOutbox({updates: Object.fromEntries(initial.states), revision: 1}, base, [], false, io);
+  const typed = structuredClone(base);
+  typed.tables.bullets.find(n => n.id === 'body').text = 'Alpha one.\n\nBeta two.\n\nGamma three, edited.';
+  await recordLocal(meta, typed, io);
+  // A new app session: a new module instance has a new client id; the outbox metadata persists.
+  const restarted = await import('../src/sync-outbox-v3.mjs?restart');
+  const saved = structuredClone(meta);
+  await restarted.receiveOutbox(saved, {protocol: 3, revision: 2, updates: moved.updates}, io);
+  assert.equal(saved.pending.length, 2, 'The relocation is queued after the earlier session\'s edit');
+  // The same response delivered again (a retry) relocates nothing more.
+  await restarted.receiveOutbox(saved, {protocol: 3, revision: 2, updates: moved.updates}, io);
+  assert.equal(saved.pending.length, 2);
+  const shared = await restarted.receivedProjection(saved, io, 'moves-restart');
+  assert.equal(shared.doc.tables.bullets.find(n => n.id === 'body').text, 'Gamma three, edited.\n\nAlpha one.\n\nBeta two.');
+  const server = saved.pending.map(e => e.updates).reduce(mergeUpdates, moved.states);
+  assert.equal(text(server), 'Gamma three, edited.\n\nAlpha one.\n\nBeta two.');
+});
+
+test('Move records per text stay bounded', () => {
+  const {base, initial, editFrom} = devices();
+  let states = initial.states, doc = base;
+  const orders = ['Gamma three.\n\nAlpha one.\n\nBeta two.', ORIGINAL];
+  for (let i = 0; i < MAX_MOVES + 20; i++) ({states, doc} = editFrom(states, doc, orders[i % 2], 92));
+  const bucket = [...states].find(([, s]) => { const d = openBucket(s); try { return d.getMap(MOVES).size; } finally { d.destroy(); } });
+  const d = openBucket(bucket[1]);
+  try { assert.equal(d.getMap(MOVES).size, MAX_MOVES); } finally { d.destroy(); }
+  assert.equal(text(states), ORIGINAL);
 });

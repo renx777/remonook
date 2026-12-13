@@ -61,10 +61,13 @@ concurrent edit from another device would otherwise stay with the deleted origin
 (`src/sync-moves.mjs`):
 
 - A save that only reorders blank-line separated blocks is written as explicit moves, each
-  recorded in the bucket's `moves` map with the ids of the original and copied characters.
-- A device receiving a move it had not seen relocates its own concurrent characters into the
-  copy and repeats there any deletion of the original it already had. Only the author moves its
-  characters, so relocations never duplicate. The relocation is queued like a local edit.
+  recorded in the bucket's `moves` map with the ids of the original and copied characters and
+  what the mover had seen. Each text keeps its newest 64 records.
+- A device receiving moves it had not seen relocates its own characters that the mover had not
+  seen into the final copy (chains are followed), and repeats there any deletion of the original
+  it already had. When two moves copied the same text, the smaller key wins everywhere.
+- Relocations use a one-off client id, are queued like local edits and reach the local copy on
+  adoption. Edits saved before adoption are relocated when queued.
 - Older apps and the server ignore the map and keep the previous result; no text is lost.
 
 ## Recurring task initialization
