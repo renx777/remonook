@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-14 · Notes scroll measurements
+
+- [Measured row heights](changes/2026-12-14-notes-measurements.md) on perf/notes-render-dec14. Preserve resize coverage.
+
 ## 2026-12-13 · Integration status
 
 - [2026-12-13-integration-readiness](changes/2026-12-13-integration-readiness.md) covers consolidated themes, PR evidence and the Pages concurrent-edit production blocker.

@@ -34,22 +34,29 @@ const nodes = Array.from({length: 300}, (_, i) => bullet('row-' + i, {text:'Note
 const assets = new Map(), media = [];
 test('scrolling keeps the row observer and only observes mounted rows, including later size changes', async () => {
   const root = createRoot(document.getElementById('root'));
+  let commits = 0;
   try {
     await act(async () => {
-      root.render(React.createElement(OutlineView, {nodes, scope:null, search:'', showCompleted:true, editing:null, caret:null, disabled:false,assets,media,onEdit:noop,onZoom:noop,onToggle:noop,onChange:noop,onCommand:noop,onOutlinePaste:noop,onReady:noop,onMove:noop,onTask:noop,onMenu:noop}));
+      const outline = React.createElement(OutlineView, {nodes, scope:null, search:'', showCompleted:true, editing:null, caret:null, disabled:false,assets,media,onEdit:noop,onZoom:noop,onToggle:noop,onChange:noop,onCommand:noop,onOutlinePaste:noop,onReady:noop,onMove:noop,onTask:noop,onMenu:noop});
+      root.render(React.createElement(React.Profiler, {id:'outline',onRender:()=>{commits++;}}, outline));
       await new Promise(resolve=>setTimeout(resolve,30));
     });
     const rows = observers.find(observer=>[...observer.targets].some(el=>el.dataset.nodeId));
     assert(rows);
     const count = observers.length;
+    const initialRows = new Set(rows.targets);
     const scroller = document.querySelector('.outline-scroll');
     await act(()=>{scroller.scrollTop=4500;scroller.dispatchEvent(new window.Event('scroll',{bubbles:true}));});
     assert.equal(observers.length,count);
     assert.equal(rows.disconnected,false);
     const mounted=[...document.querySelectorAll('.outline-row')];
+    assert(commits > 0 && mounted.some(el=>!initialRows.has(el)));
     assert(mounted.every(el=>rows.targets.has(el)));
     assert([...rows.targets].every(el=>el.isConnected));
     const item=mounted[0],next=mounted[1],before=parseFloat(next.style.top);
+    const beforeMeasure = commits;
+    await act(()=>rows.callback(mounted.map(target=>({target}))));
+    assert.equal(commits,beforeMeasure,'measuring newly mounted rows at their estimated height must not commit another render');
     item.getBoundingClientRect=()=>({height:100});
     await act(()=>rows.callback([{target:item}]));
     assert(parseFloat(next.style.top)>before);
