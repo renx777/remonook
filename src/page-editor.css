@@ -215,3 +215,61 @@
 @media (pointer:coarse) {
   .page-selection button { width:44px; height:44px; }
 }
+
+/* ── Phase 3 blocks (page-blocks.ts, PageBlockTools.tsx) ─────────────────────────────────────────────────── */
+.page-prose .page-callout {
+  --callout: var(--accent);
+  margin-block: 1em; padding: .7em .95em .7em 1em; border: 1px solid color-mix(in srgb, var(--callout) 35%, var(--line));
+  border-inline-start: 4px solid var(--callout); border-radius: 8px; background: color-mix(in srgb, var(--callout) 8%, var(--bg));
+}
+.page-prose .page-callout::before {
+  display: block; margin-bottom: .25em; color: var(--callout); font-size: .78em; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  content: attr(aria-label);
+}
+.page-prose .page-callout > :first-child { margin-top: 0; }
+.page-prose .page-callout > :last-child { margin-bottom: 0; }
+.page-prose .page-callout[data-callout="tip"] { --callout: #2f8a5b; }
+.page-prose .page-callout[data-callout="important"] { --callout: var(--reminder, #6a4fb8); }
+.page-prose .page-callout[data-callout="warning"] { --callout: #b7791f; }
+.page-prose .page-callout[data-callout="caution"] { --callout: #c2413b; }
+/* Dark themes: main.tsx sets data-mode="dark" for every dark workspace theme (design-tokens.css). */
+.app[data-mode="dark"] .page-prose .page-callout[data-callout="tip"] { --callout: #5cc48c; }
+.app[data-mode="dark"] .page-prose .page-callout[data-callout="warning"] { --callout: #e2b155; }
+.app[data-mode="dark"] .page-prose .page-callout[data-callout="caution"] { --callout: #f07b74; }
+.page-prose [data-indent="1"] { margin-inline-start: 2em; }
+.page-prose [data-indent="2"] { margin-inline-start: 4em; }
+.page-prose [data-indent="3"] { margin-inline-start: 6em; }
+@media (max-width: 560px) {
+  .page-prose [data-indent="1"] { margin-inline-start: 1.1em; }
+  .page-prose [data-indent="2"] { margin-inline-start: 2.2em; }
+  .page-prose [data-indent="3"] { margin-inline-start: 3.3em; }
+}
+.page-prose img[width] { max-width: 100%; }
+.page-prose img[data-align="center"] { margin-inline: auto; }
+.page-prose img[data-align="right"] { margin-inline-start: auto; }
+.page-prose img.ProseMirror-selectednode { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.page-context-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: .2rem .3rem; border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 5%, var(--bg));
+}
+.page-context-label { padding-inline: .45rem .3rem; color: var(--muted); font-size: .72rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.page-context-bar :is(button, select) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-height: 32px; min-width: 32px; padding: .3rem .5rem;
+  border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: .8rem;
+}
+.page-context-bar select { border: 1px solid var(--line); color: var(--text); }
+
+.page-body { position: relative; }
+.page-block-handle {
+  position: absolute; left: -34px; z-index: 1; display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted);
+  cursor: grab; touch-action: none; opacity: .55; transition: opacity .12s;
+}
+.page-block-handle:hover, .page-block-handle:focus-visible, .page-block-handle[data-dragging] { opacity: 1; background: var(--soft); color: var(--text); }
+.page-block-handle[data-dragging] { cursor: grabbing; }
+.page-drop-indicator { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.page-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 760px) { .page-body { margin-inline-start: 22px; } .page-block-handle { left: -26px; width: 24px; } }
+.document-page[data-focus] .page-block-handle { display: none; }
+.page-block-menu .page-popover-menu { display: flex; flex-wrap: wrap; gap: 2px; width: max-content; max-width: min(92vw, 320px); padding: .3rem; }

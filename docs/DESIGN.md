@@ -18,10 +18,10 @@ The mockups and the reasoning are on the design canvas "RemoNook planning UX rev
 ## Visual language (`src/design-tokens.css`)
 
 - **Workspace themes** live in `src/workspace-themes.css`. The appearance picker previews the actual navigation rail, writing surface, ink and accents. Follow device switches between Daybook and Night Desk as the system appearance changes.
-- **Surface hierarchy** distinguishes navigation, canvas and raised cards. Notes keep the quietest surface. Calendar separates the agenda rail, Study Desk draws attention to the review area, and Bookshelf gives prominence to covers. Editorial headings and card shapes vary across themes while the user's reading font and size stay independent.
+- **Surface hierarchy** distinguishes navigation, canvas and raised cards. Notes and Dashboard use the workspace background. Dashboard widgets use the panel surface and a single thin border. Calendar separates the agenda rail, Study Desk draws attention to the review area, and Bookshelf gives prominence to covers. Editorial headings and card shapes vary across themes while the user's reading font and size stay independent.
 - **Section accents** distinguish writing, planning, recall and library actions. Use the current section accent for selection and focus. Use the semantic tokens below for status.
 - **Meaning-only colour:** amber `--deadline*` for overdue and deadlines, violet `--reminder*` for reminders, green `--done` only for completion. Each also differs in lightness, so they stay distinct without colour vision. Dark themes get their own values for these tokens.
-- **Type:** page titles use Newsreader (bundled, works offline) through `--title-font`; everything else is Inter. Rows are 14–15 px, meta 12 px.
+- **Type:** page titles use Newsreader (bundled, works offline) through `--title-font`; the interface uses its own sans stack. Notes, Pages and study text use the reading font chosen in Appearance. Atkinson Hyperlegible Next emphasizes distinct letterforms, Literata and Source Serif 4 suit longer passages, and Newsreader is also available for body text. The reading preview uses the selected size. Rows are 14–15 px, meta 12 px.
 - **Shape:** 4 px grid; radii 8 (controls), 12 (panels), 20 (sheets); hairlines, with shadows only on floating things; 44 px touch targets.
 - **Motion:** hover/focus 120 ms; popovers 180 ms; completing a task checks, fades and slides away in about 450 ms; the toast stays 6 s. `prefers-reduced-motion` uses fades only.
 

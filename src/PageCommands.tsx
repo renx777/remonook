@@ -1,6 +1,6 @@
 import {useId,useRef,useState} from 'react';
 import type {Editor} from '@tiptap/core';
-import {Heading1,Heading2,Heading3,List,ListOrdered,ListTodo,Quote,SquareCode,Minus,Table,Rows3,Columns3,ImagePlus,FileUp,FileDown,Search,Link2,Plus} from 'lucide-react';
+import {Info,Lightbulb,BadgeAlert,TriangleAlert,OctagonAlert,Heading1,Heading2,Heading3,List,ListOrdered,ListTodo,Quote,SquareCode,Minus,Table,Rows3,Columns3,ImagePlus,FileUp,FileDown,Search,Link2,Plus} from 'lucide-react';
 
 type Props={
   menu:React.RefObject<HTMLDetailsElement|null>;
@@ -26,6 +26,8 @@ export function PageCommands({menu,editor,disabled,attach,load,save,link}:Props)
     {label:'Numbered list',icon:ListOrdered,terms:'ordered',run:()=>chain().toggleOrderedList().run()},
     {label:'Checklist',icon:ListTodo,terms:'todo task checkbox',run:()=>chain().toggleTaskList().run()},
     {label:'Quote',icon:Quote,terms:'blockquote',run:()=>chain().toggleBlockquote().run()},
+    ...([['note','Note',Info,'info aside'],['tip','Tip',Lightbulb,'hint idea'],['important','Important',BadgeAlert,'key'],['warning','Warning',TriangleAlert,'alert'],['caution','Caution',OctagonAlert,'danger']] as const)
+      .map(([type,name,icon,terms])=>({label:'Callout: '+name,icon,terms:'callout admonition box '+terms,run:()=>chain().setCallout(type).run()})),
     {label:'Code block',icon:SquareCode,terms:'snippet',run:()=>chain().toggleCodeBlock().run()},
     {label:'Divider',icon:Minus,terms:'horizontal rule line',run:()=>chain().setHorizontalRule().run()},
     {label:'Link',icon:Link2,terms:'url',run:link},

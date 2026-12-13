@@ -9,7 +9,7 @@ const sections: {name:string; panels:Panel[]}[] = [
     {id:'appearance', label:'Appearance', icon:'format', terms:'personalize customise customize', topics:[
       {label:'Theme', terms:'dark light classic white colour color system', selector:'.workspace-theme-picker', jump:'Theme'},
       {label:'Accent colour', terms:'custom color palette area colours', selector:'.workspace-accent-picker', jump:'Accent'},
-      {label:'Font and reading size', terms:'text typography headings page titles serif sans font size', selector:'[data-setting="text"]', jump:'Text'},
+      {label:'Font and reading size', terms:'text typography headings page titles serif sans font size atkinson hyperlegible next literata newsreader source serif 4 mono rounded', selector:'[data-setting="text"]', jump:'Text'},
       {label:'Layout and contrast', terms:'compact density comfortable buttons high', selector:'[data-setting="layout"]', jump:'Layout'},
       {label:'Animate emojis', terms:'animation motion emoji', selector:'.emoji-setting'},
       {label:'Suggest system tags', terms:'hashtag suggestions views moviesearch', selector:'.tag-settings-toggle'},

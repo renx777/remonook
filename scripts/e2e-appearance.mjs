@@ -22,6 +22,20 @@ try{for(const mobile of [false,true]){
  await page.goto(url);await page.getByText('Try as a guest',{exact:true}).click();await app.waitFor();
  const theme=mobile?'Dark':'Light';let s=await openSettings();await s.locator(`input[value="${theme}"]`).check();await page.locator(`.app[data-theme="${theme}"]`).waitFor();
 
+ // Verify real font loads in the preview and the persisted reading preference.
+ const readingFont = s.getByRole('combobox', {name: 'Reading font'});
+ for (const name of ['Atkinson Hyperlegible Next', 'Source Serif 4', 'Newsreader', 'Literata']) {
+   await readingFont.selectOption(name);
+   await page.waitForFunction(font => getComputedStyle(document.querySelector('.reading-font-sample')).fontFamily.includes(font), name);
+   const faces = await page.evaluate(async font => {
+     const loaded = await document.fonts.load('16px "' + font + ' Variable"', 'Field notes');
+     return loaded.length;
+   }, name);
+   assert.ok(faces > 0, name + ' loads from the app bundle');
+ }
+ await s.locator('.reading-font-sample').scrollIntoViewIfNeeded();
+ await shot('reading-font');
+
  // Custom accent: a bright yellow is darkened on a light page, kept on a dark one; either way it reads at 4.5:1.
  await s.getByText('Custom',{exact:true}).click();await s.getByLabel('Custom accent hex',{exact:true}).fill('#ffd400');
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.app')).getPropertyValue('--workspace-accent').trim()!=='');
@@ -53,5 +67,27 @@ try{for(const mobile of [false,true]){
  // Everything persists across a reload.
  await page.waitForTimeout(700);await page.reload();await app.waitFor();
  for(const [k,v] of [['area-colors','off'],['density','compact'],['buttons','ink'],['headings','sans'],['contrast','high']])assert.equal(await app.getAttribute('data-'+k),v,`${k} persists`);
+ assert.match(await cssVar('--reading-font'), /Literata/);
+ await go('Dashboard');
+ await page.locator('.dash-widget').first().waitFor();
+ s = await openSettings();
+ for (const theme of ['Light', 'Dark', 'Nord', 'Gruvbox', 'Dracula', 'Catppuccin Latte', 'Catppuccin Mocha', 'Classic Light', 'Classic Dark']) {
+   await s.locator('input[value="' + theme + '"]').check();
+   await page.locator('.app[data-theme="' + theme + '"]').waitFor();
+   const surfaces = await app.evaluate(root => {
+     const matches = (selector, token) => {
+       const probe = document.createElement('span');
+       root.appendChild(probe);
+       probe.style.backgroundColor = 'var(' + token + ')';
+       const expected = getComputedStyle(probe).backgroundColor;
+       probe.remove();
+       return getComputedStyle(root.querySelector(selector)).backgroundColor === expected;
+     };
+     return matches('.dashboard', '--bg') && matches('.dash-widget', '--panel');
+   });
+   assert.ok(surfaces, theme + ' dashboard uses workspace and panel surfaces');
+ }
+ await page.keyboard.press('Escape');
+ await shot('dashboard');
  assert.deepEqual(errors,[]);console.log(`Appearance ${mobile?'phone dark':'desktop light'}: custom accent readability, area colours, density, ink buttons, sans titles, high contrast and reload passed`);await context.close();
 }}finally{await browser.close();}

@@ -101,10 +101,18 @@ test("selection menu stays hidden for carets, preserves formatting selection, an
     editor.view.focus();
   });
   await settle();
-  assert.ok(bar.hidden, 'Outline selection does not automatically open the formatting bar');
+  assert.ok(bar.hidden, 'Manual mode (not used by the outline) waits for a request');
   await act(async () => window.dispatchEvent(new window.CustomEvent('remo-request-text-formatting', {detail:editor})));
   await settle();
   assert.equal(bar.hidden,false, 'The requested formatting bar works with the existing selection');
   await act(async () => { root.unmount(); editor.destroy(); });
   dom.window.close();
+});
+
+test("outline views open formatting on selection, with no header trigger", async () => {
+  const {readFile} = await import("node:fs/promises");
+  const main = await readFile(new URL("../src/main.tsx", import.meta.url), "utf8");
+  assert.ok(main.includes("<SelectionFormatting"), "The outline renders the selection bubble");
+  assert.doesNotMatch(main, /<SelectionFormatting\s+manual\b/, "Selecting or double-clicking text opens the bubble automatically (docs/SELECTION-EDITING.md)");
+  assert.doesNotMatch(main, /outline-format-trigger|Format selected text/, "No separate format button in the top bar");
 });

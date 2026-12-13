@@ -127,7 +127,6 @@ import { createRoot } from "react-dom/client";
 import type { Editor } from "@tiptap/core";
 import { parseClipboard, type ClipboardInput } from "./clipboard";
 import { SelectionFormatting } from "./SelectionFormatting";
-import { requestTextFormatting } from "./FloatingFormatbar";
 import { textColors } from "./color-palettes";
 import { prepareCoverImage, type DeckDesign } from "./deck-designs";
 import { configureMcq, configureMcqBranch, bulkMcqPlan, validateReactionGif } from "./mcq.mjs";
@@ -226,7 +225,7 @@ import "./workspace-themes.css";
 import "./appearance-options.css";
 import {SettingsLayout} from "./SettingsLayout";
 import { AppearanceChoice, WorkspaceAccentPicker, WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
-import { resolveWorkspaceAccent, resolveWorkspaceTheme, workspaceThemes } from "./workspace-themes";
+import { readingFonts, resolveReadingFont, resolveWorkspaceAccent, resolveWorkspaceTheme, workspaceThemes } from "./workspace-themes";
 import { MovieConnections, LookupConnections, AiKeyConnections } from "./MovieConnections";
 import { syncListProgress } from "./lookup-progress.mjs";
 const CalendarStats=React.lazy(()=>import('./CalendarStats').then(module=>({default:module.CalendarStats})));
@@ -2032,14 +2031,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     "--workspace-accent": resolveWorkspaceAccent(ap.accent, theme, ap.accentCustom as string|undefined),
     "--reading-size": `${ap.size || 16}px`,
     "--outline-line-height": `${(ap.size || 16) * (ap.density === "compact" ? 1.38 : 1.5)}px`,
-    "--reading-font":
-      ap.font === "Serif"
-        ? "Georgia, serif"
-        : ap.font === "Mono"
-          ? "ui-monospace, monospace"
-          : ap.font === "Rounded"
-            ? "ui-rounded, system-ui, sans-serif"
-            : '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+    "--reading-font": resolveReadingFont(ap.font).family,
   } as React.CSSProperties;
   const openDiagram=(target:DiagramTarget)=>{if(disabled)return;setMenu(null);setEditing(null);setDiagramTarget({...target,id:sourceId(docRef.current!.tables.bullets,target.id)});};
   const openDrawing=(id:string,mediaId?:string)=>{if(disabled)return;setMenu(null);setEditing(null);setDrawingTarget({id:sourceId(docRef.current!.tables.bullets,id),mediaId,account:storageAccountKey()});};
@@ -2254,12 +2246,6 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             {doc&&<ViewStats doc={doc} tab={tab} scope={scope} scopeTitle={String(current?.text||'').replace(/<[^>]*>/g,'').trim()} calendarDate={calendarDate} counts={notesFilterCounts} kinds={NOTE_FILTERS as any}/>}
             <button data-guide-help className="icon-button" aria-label="Show me how" title="Show me how" onClick={()=>{setViewMenu(false);setMenu(null);setDialog("help");}}><Icon name="help" size={17}/></button>
             <CloudDeviceSaveIndicator signal={deviceStatus} isPending={()=>!!cloudUser&&(dirty.current||persisted.current?.revision!==cloud.acknowledgedRevision)} cloudSignal={cloud.signal} connected={!!cloudUser} onOpen={()=>{setSettingsPanel('account');setSettingsList(false);setDialog('settings');}}/>
-            {selected&&activeEditor&&!activeEditor.isDestroyed&&<button type="button" className="icon-button outline-format-trigger"
-              aria-label="Format selected text" title="Format selected text · Alt+F10"
-              onMouseDown={event=>event.preventDefault()}
-              onClick={()=>{if(activeEditor.state.selection.empty)setNotice('Select text in the bullet to format it.');else requestTextFormatting(activeEditor);}}>
-              <Icon name="bold" size={16}/>
-            </button>}
             <WorkspaceOverlaySurface store={overlayStore}>{({viewMenu})=><button className="icon-button" aria-label="Outline options" aria-expanded={viewMenu} title="Outline options" onClick={event => { viewAnchor.current = event.currentTarget; setViewMenu(value => !value); setMenu(null); }}><Icon name="more" /></button>}</WorkspaceOverlaySurface>
             {tab==='notes'&&views.panes.length>1&&<button className="icon-button" aria-label="Close pane" title="Close pane · Alt+W" onClick={()=>{views.close(views.activePane);setEditing(null);}}><Icon name="close" size={16}/></button>}
             {tab==='notes'&&<button className="icon-button" aria-label="New pane" title="New pane · Alt+R" onClick={()=>openPane()}><Icon name="pane" size={17}/></button>}
@@ -2422,7 +2408,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               <ConnectionPanel id={pane.scope||(views.activePane===pane.id?editing:null)}/>
             </section>{tab==='notes'&&i<views.panes.length-1&&<PaneDivider onResize={delta=>views.resize(pane.id,views.panes[i+1].id,delta)}/>}</React.Fragment>;})}
             </div>}
-            {selected&&<SelectionFormatting manual editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style=>command('dividerStyle:'+style,selected.id,0,0)} onDividerColor={color=>command('dividerColor:'+color,selected.id,0,0)}/>}
+            {selected&&<SelectionFormatting editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style=>command('dividerStyle:'+style,selected.id,0,0)} onDividerColor={color=>command('dividerColor:'+color,selected.id,0,0)}/>}
           </>
         ) : tab === "tasks" ? (
           <React.Suspense fallback={<section className="secondary-page" role="status">Opening Tasks…</section>}><TasksView key={storageAccountKey()} storageKey={accountLocalKey('tasks-google-list')} doc={doc} disabled={disabled||failed.current} canUndo={history.current.undo.length>0} canRedo={history.current.redo.length>0} onUndo={redo=>{undo(redo);setEditing(null);}} onOpen={id=>navigateTo(id)} onInbox={()=>{setEditing(null);setTab('inbox');}} onNew={()=>{
@@ -2478,7 +2464,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               onImages={(id,files)=>{void attachImages(id,files);}} onImageDrop={(id,input)=>{void attachImages(id,input);}} onRemoveMedia={removeMedia} onResizeMedia={resizeMedia} onOccludeMedia={setOcclusionImage}
               onVisibleRows={ids=>{if(ids)outlineRows.current.set('pinboard:'+views.activePane,ids);else outlineRows.current.delete('pinboard:'+views.activePane);}}
             />
-              {selected&&<SelectionFormatting manual editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)}/>}
+              {selected&&<SelectionFormatting editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)}/>}
             </>;}}
           /></React.Suspense>
         ) : tab === "dashboard" ? (
@@ -2620,7 +2606,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             onDeleteNodes={removeMultiple}
             setNotice={setNotice}
           />}
-          {selected && <SelectionFormatting manual editor={activeEditor} disabled={disabled || unsupportedFormatting(selected)} blockStyle={selected.blockStyle || 'paragraph'} onBlock={type => command('block:' + type, selected.id, 0, 0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style => command('dividerStyle:' + style, selected.id, 0, 0)} onDividerColor={color => command('dividerColor:' + color, selected.id, 0, 0)} />}
+          {selected && <SelectionFormatting editor={activeEditor} disabled={disabled || unsupportedFormatting(selected)} blockStyle={selected.blockStyle || 'paragraph'} onBlock={type => command('block:' + type, selected.id, 0, 0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style => command('dividerStyle:' + style, selected.id, 0, 0)} onDividerColor={color => command('dividerColor:' + color, selected.id, 0, 0)} />}
           </>
         )}
         </React.Suspense>
@@ -2926,26 +2912,17 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           <AppearanceChoice name="area-colors" label="Area colours" hint="With Theme default: Notes, Calendar and Tasks, Study and Library each keep their own colour." value={ap.areaColors==="off"?"off":"on"} options={[["on","Per area"],["off","One colour"]]} disabled={disabled} onChange={value=>prefs("areaColors", value)}/>
           </fieldset>
           <fieldset className="appearance-group" data-setting="text"><legend>Text</legend>
-          <div className="settings-tabs">
-            <label className="field-label">
-              Font
-              <select
-                value={ap.font || "Sans"}
-                disabled={disabled}
-                onChange={(e) => prefs("font", e.target.value)}
-              >
-                {["Sans", "Serif", "Mono", "Rounded"].map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label className="field-label">Default page font size
-            <select value={resolvePageFontSize(ap.pageFontSize)} disabled={disabled} onChange={event=>prefs('pageFontSize',Number(event.target.value))}>
-              {pageFontSizes.map(size=><option key={size} value={size}>{size} px</option>)}
+          <label className="field-label reading-font-choice">
+            Reading font
+            <select value={resolveReadingFont(ap.font).name} disabled={disabled}
+              onChange={event => prefs("font", event.target.value)}>
+              {readingFonts.map(({name}) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
-          <AppearanceChoice name="headings" label="Page titles" hint="Serif display face or the interface sans." value={ap.headings==="sans"?"sans":"serif"} options={[["serif","Serif"],["sans","Sans"]]} disabled={disabled} onChange={value=>prefs("headings", value)}/>
+          <p className="reading-font-sample" aria-hidden="true">
+            <strong>Field notes</strong> · 10:45<br/>
+            A little light falls across the open book.
+          </p>
           <label className="field-label">
             Reading size · {ap.size || 16}px
             <input
@@ -2957,6 +2934,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               onChange={(e) => prefs("size", Number(e.target.value))}
             />
           </label>
+          <label className="field-label">Default page font size
+            <select value={resolvePageFontSize(ap.pageFontSize)} disabled={disabled} onChange={event=>prefs('pageFontSize',Number(event.target.value))}>
+              {pageFontSizes.map(size=><option key={size} value={size}>{size} px</option>)}
+            </select>
+          </label>
+          <AppearanceChoice name="headings" label="Page titles" hint="Serif display face or the interface sans." value={ap.headings==="sans"?"sans":"serif"} options={[["serif","Serif"],["sans","Sans"]]} disabled={disabled} onChange={value=>prefs("headings", value)}/>
           </fieldset>
           <fieldset className="appearance-group" data-setting="layout"><legend>Layout</legend>
           <AppearanceChoice name="density" label="Density" hint="Compact fits more rows, cards and calendar days on screen." value={ap.density==="compact"?"compact":"comfortable"} options={[["comfortable","Comfortable"],["compact","Compact"]]} disabled={disabled} onChange={value=>prefs("density", value)}/>

@@ -6,10 +6,38 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 - [Benchmark baseline](changes/2026-12-12-performance-baseline.md) on `feature/performance-baseline` records the first pass, measurement definitions and follow-up coverage. Check the live claim before continuing.
 
+
+## 2026-12-13 · Dashboard and reading fonts
+
+- [2026-12-13-reading-themes](changes/2026-12-13-reading-themes.md) covers the Dashboard surfaces and Appearance reading font preview on feature/reading-themes.
+
+## 2026-12-12 · Pages and selection integration
+
+- [2026-12-12-integration-pages](changes/2026-12-12-integration-pages.md) records the merge of PRs 212 and 213 at 3387b6e. The feature sections below describe the pre-merge state. See the [deployment ledger](../ENVIRONMENTS.md#pages-and-selection-formatting) for verification.
+- PR 214 tracks the performance benchmark. Check its current review and handoff status before resuming work.
+
+## 2026-12-12 · Pages Phase 3 (2026-12-12-pages-advanced)
+
+- [Change record](changes/2026-12-12-pages-advanced.md) on feature/pages-advanced, built by opus/pages.
+  - Adds callouts, alignment, indentation, movable blocks, a table bar and image layout. All stay readable Markdown.
+  - Fixes the editor's sync after undo.
+- **Outside the roster paths:** `src/page-blocks.ts`, `src/PageBlockTools.tsx`, and `package.json` (two already-locked
+  Tiptap packages declared). For integration review.
+- **Agent desk:** ACK, CLAIM and HANDOFF are pending because the connector here can't read the desk.
+- Nothing is deployed. Device touch and screen reader checks are still open.
+
+## 2026-12-12 · Selection format bar restored
+
+- [2026-12-12-selection-formatbar](changes/2026-12-12-selection-formatbar.md) on fix/selection-formatbar.
+  - Selecting or double-clicking text opens the formatting bubble again in Notes, Pinboard and outline views.
+  - The top-bar **B** button that replaced it (from e541a63) is removed.
+  - Phones keep the edit dock.
+- It touches the shared src/main.tsx at the owner's request; integration owns the merge. Nothing is deployed.
+
 ## 2026-12-12 · Harness Phase 2
 
 - [Change record](changes/2026-12-12-harness-adoption.md) · [Worker startup](../../harness/ADOPTION.md). The test Agent desk is canonical for this wave. Read current statuses before acting.
-- After adoption on main, trigger opus/pages and sol/performance in parallel, on separate branches. The two assignments were delivered. Actual worker acknowledgement and first claims were pending at preparation.
+- [PR 210](https://github.com/renx777/remonook/pull/210) merged into main at 5620683. The staging marker matched and integration released Phase 2. Start opus/pages and sol/performance in parallel, on separate branches. The two assignments were delivered. Actual worker acknowledgement and first claims were pending at preparation.
 - asta/integration coordinates shared files, review and staging. Phase 3 follows both real acknowledgements and claims. No automatic release or agent launch.
 
 ## 2026-12-12 · Consolidated web baseline
