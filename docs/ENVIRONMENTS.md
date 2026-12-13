@@ -2,6 +2,19 @@
 
 ## Current state
 
+### Agent harness adoption · 12 December 2026
+
+[PR 210](https://github.com/renx777/remonook/pull/210) brought the harness and
+the PR 209 documentation into `main` at `56206836dfb52d1533eb5b462242bde69a904005`.
+The [web staging marker](https://staging.remonook.com/staging-source.json) served
+that branch and commit with release `2026-11-14.1`. The merged tree matched
+the [tested PR head](https://github.com/renx777/remonook/actions/runs/48969580069).
+[Main CI](https://github.com/renx777/remonook/actions/runs/48969947742) and
+[staging checks](https://github.com/renx777/remonook/actions/runs/48969947762)
+run independently. Main CI passed. The marker was verified during smoke tests.
+No application code, production, native or backend release changed. If recovery
+is needed, coordinate a staging rerun of the preceding verified main revision below.
+
 ### Consolidated web staging · 12 December 2026
 
 [PR 208](https://github.com/renx777/remonook/pull/208) merged PR 193 and PRs 196–207 into
