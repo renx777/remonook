@@ -2,6 +2,11 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-13 · Integration status
+
+- [2026-12-13-integration-readiness](changes/2026-12-13-integration-readiness.md) covers consolidated themes, PR evidence and the Pages concurrent-edit production blocker.
+- Verify live state before continuing. The earlier Pages assignment has independent merge evidence but no worker acknowledgement.
+
 ## 2026-12-12 · Performance Phase 1
 
 - [Benchmark baseline](changes/2026-12-12-performance-baseline.md) on `feature/performance-baseline` records the synthetic web baseline, advisory budgets and scroll profile. Check the live handoff and the specific source SHA before repeating measurements.

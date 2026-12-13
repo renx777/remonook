@@ -1,3 +1,4 @@
+import {readiness} from '../harness/readiness.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {desk,deskDraft,roster} from '../harness/desk.mjs';
@@ -68,4 +69,29 @@ test('draft stays offline, round-trips and rejects unintended ownership and secr
   assert.throws(()=>deskDraft(pages.change,{...payload,text:'password=example'}));
   assert.throws(()=>deskDraft(pages.change,{...payload,text:'First\nSecond'}));
   assert.ok(report([line('  '+deskDraft(pages.change,{...payload,paths:['src']}),'wide')]).attention.length);
+});
+
+test('integration recognizes a delivered branch without inventing an acknowledgement', () => {
+  const row = report([]);
+  const merged = {number:213, branch:pages.branch, base:'main', merged:true, inMain:true, head};
+  const result = readiness(row, [merged], {main:head, staging:{branch:'main', commit:head}}, now);
+  assert.equal(result.tasks[0].status, 'merged');
+  assert.equal(result.tasks[0].acknowledged, false);
+  assert.equal(result.attention, false);
+  assert.ok(!JSON.stringify(result).includes('ASSIGN'));
+});
+
+test('readiness detects stale invitations, conflicting files, drafts and missing evidence', () => {
+  const work = [pages, perf].map(t => ({...t, assignment:{at:'2026-12-10T00:00:00Z'}, status:'assigned'}));
+  const pulls = work.map((t, i) => ({branch:t.branch, number:i+1, head, state:'open',
+    base:'main', draft:true, mergeable:false, files:['shared.txt'], checks:[]}));
+  const result = readiness({work}, pulls, {main:head}, now);
+  assert.equal(result.attention, true);
+  assert.match(result.warnings.join(' '), /shared.txt/);
+  assert.match(result.warnings.join(' '), /staging/);
+  for (const task of result.tasks) {
+    assert.match(task.issues.join(' '), /24 hours/);
+    assert.ok(task.issues.includes('Draft PR.'));
+    assert.match(task.issues.join(' '), /Required checks/);
+  }
 });
