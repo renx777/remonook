@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-13 · Pages concurrent-move fix
+
+- [2026-12-13-pages-move-relocation](changes/2026-12-13-pages-move-relocation.md) fixes the Pages concurrent-edit production blocker: moves are recorded and the editing device relocates its own concurrent edit. Not deployed. Needs staging verification on two signed-in devices.
+
 ## 2026-12-13 · Integration status
 
 - [2026-12-13-integration-readiness](changes/2026-12-13-integration-readiness.md) covers consolidated themes, PR evidence and the Pages concurrent-edit production blocker.

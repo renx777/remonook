@@ -9,7 +9,7 @@
 //   io.load(kind, buckets) → Promise<Map bucket → state>   (kind 'L' or 'R')
 //   io.put(kind, bucket, state)
 import {Y,pack,unpack,projectParts} from './sync-crdt.mjs';
-import {planDocument,writePlan,mergeChanged,projectVersions,openBucket,bulletBucket,ASSET_BUCKET} from './sync-buckets.mjs';
+import {planDocument,writePlan,mergeChanged,mergeChangedReceived,projectVersions,openBucket,bulletBucket,ASSET_BUCKET} from './sync-buckets.mjs';
 import {cloudDocument} from './cloud-model.mjs';
 import {catalogAssetPaths} from './emoji-kind.mjs';
 import {repairDocument} from './sync-checks.mjs';
@@ -17,6 +17,9 @@ import {repairDocument} from './sync-checks.mjs';
 const actor=new Y.Doc(),sessionClient=actor.clientID;actor.destroy();
 const BATCH_BYTES=3*1024*1024;
 const bump=(meta,kind,bucket)=>{meta.ver[kind][bucket]=(meta.ver[kind][bucket]||0)+1;};
+// Client ids this device has written with, so it can later recognise its own concurrent
+// edits after a block move arrives (src/sync-moves.mjs). Bounded; oldest are dropped.
+function own(meta){meta.clients||=[];if(!meta.clients.includes(sessionClient)){meta.clients.push(sessionClient);if(meta.clients.length>256)meta.clients.splice(0,meta.clients.length-256);}return sessionClient;}
 function put(meta,io,kind,changed){for(const [b,s] of changed){io.put(kind,b,s);bump(meta,kind,b);}}
 
 async function queue(meta,io,updates){
@@ -47,7 +50,7 @@ export async function initializeOutbox(server,doc,assets,pushDevice,io){
  meta.mappedDoc=cloudDocument(doc);meta.mappedRevision=doc.revision;meta.dirty=true;
  // A device with notes and an empty account uploads its notes; otherwise it adopts the account.
  if(pushDevice){
-  const plan=planDocument(null,doc,{assetsBefore:[],assetsAfter:assets}),{changed,updates}=writePlan(plan,b=>states.get(b),{clientID:sessionClient});
+  const plan=planDocument(null,doc,{assetsBefore:[],assetsAfter:assets}),{changed,updates}=writePlan(plan,b=>states.get(b),{clientID:own(meta)});
   put(meta,io,'L',changed);meta.mappedDoc=cloudDocument(doc);meta.mappedRevision=doc.revision;meta.assets=assets;await queue(meta,io,updates);
  }
  return meta;
@@ -60,7 +63,7 @@ export async function recordLocal(meta,doc,io,previous){
  const plan=planDocument(base,doc,{assetsBefore:meta.assets,assetsAfter:meta.assets});
  meta.mappedDoc=cloudDocument(doc);meta.mappedRevision=doc.revision;
  if(!plan.touched.size)return meta;
- const local=await io.load('L',[...plan.touched]),{changed,updates}=writePlan(plan,b=>local.get(b),{clientID:sessionClient});
+ const local=await io.load('L',[...plan.touched]),{changed,updates}=writePlan(plan,b=>local.get(b),{clientID:own(meta)});
  put(meta,io,'L',changed);await queue(meta,io,updates);
  return meta;
 }
@@ -72,7 +75,7 @@ export async function stageAssets(meta,assets,io){
  const effective=[...next.values()].sort((a,b)=>a.path.localeCompare(b.path)),before=[...prior.values()].sort((a,b)=>a.path.localeCompare(b.path));
  if(JSON.stringify(effective)!==JSON.stringify(before)){
   const plan=planDocument(meta.mappedDoc,meta.mappedDoc,{assetsBefore:before,assetsAfter:effective}),local=await io.load('L',[...plan.touched]);
-  const {changed,updates}=writePlan(plan,b=>local.get(b),{clientID:sessionClient});put(meta,io,'L',changed);await queue(meta,io,updates);
+  const {changed,updates}=writePlan(plan,b=>local.get(b),{clientID:own(meta)});put(meta,io,'L',changed);await queue(meta,io,updates);
  }
  meta.assets=effective;return meta;
 }
@@ -87,7 +90,13 @@ export function claimOutbox(meta){
 export async function receiveOutbox(meta,response,io){
  if(response.protocol!==3||!Number.isSafeInteger(response.revision)||response.revision<0)throw Error('Invalid sync response');
  const buckets=Object.keys(response.updates||{});
- if(buckets.length){const received=await io.load('R',buckets);put(meta,io,'R',mergeChanged(b=>received.get(b),response.updates));for(const b of buckets)meta.unsynced[b]=true;meta.receivedVersion=(meta.receivedVersion||0)+1;meta.dirty=true;}
+ if(buckets.length){
+  const received=await io.load('R',buckets),{changed,repairs}=mergeChangedReceived(b=>received.get(b),response.updates,{own:meta.clients||[],clientID:sessionClient});
+  put(meta,io,'R',changed);for(const b of buckets)meta.unsynced[b]=true;meta.receivedVersion=(meta.receivedVersion||0)+1;meta.dirty=true;
+  // This device's edits that were concurrent with a received block move, relocated into the
+  // moved copy. They travel like local edits, after anything already pending.
+  if(Object.keys(repairs).length){own(meta);const local=await io.load('L',Object.keys(repairs));put(meta,io,'L',mergeChanged(b=>local.get(b),repairs));meta.pending.push({id:crypto.randomUUID(),updates:repairs});}
+ }
  meta.since=Math.max(meta.since,response.revision);
  if(response.acked){if(response.acked!==meta.inflight?.operationId)throw Error('Unexpected sync acknowledgement');const ids=new Set(meta.inflight.ids);meta.pending=meta.pending.filter(x=>!ids.has(x.id));meta.inflight=null;const live=new Set(meta.pending.map(e=>e.id));for(const mode of Object.keys(meta.quotaDone||{}))meta.quotaDone[mode]=meta.quotaDone[mode].filter(t=>live.has(t.slice(0,t.lastIndexOf(':'))));for(const [mode,p] of Object.entries(meta.quotaProgress||{}))if(p.tokens.every(t=>!live.has(t.slice(0,t.lastIndexOf(':')))))delete meta.quotaProgress[mode];}
  return meta;
@@ -118,7 +127,7 @@ export async function recoverRefused(meta,io,account=''){
  const shared=await receivedProjection(meta,io,account),fix=repairDocument(shared.doc,shared.assets);
  if(!fix)return null;
  const plan=planDocument(shared.doc,fix.doc,{assetsBefore:shared.assets,assetsAfter:fix.assets}),buckets=[...plan.touched];
- const received=await io.load('R',buckets),{changed,updates}=writePlan(plan,b=>received.get(b),{clientID:sessionClient});
+ const received=await io.load('R',buckets),{changed,updates}=writePlan(plan,b=>received.get(b),{clientID:own(meta)});
  put(meta,io,'R',changed);
  const local=await io.load('L',Object.keys(updates));put(meta,io,'L',mergeChanged(b=>local.get(b),updates));
  meta.pending.push({id:crypto.randomUUID(),updates});

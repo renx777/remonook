@@ -4,7 +4,7 @@ import {archive, empty, parseArchive, withNodes} from './.build/data.mjs';
 import {bullet, flashcardSources} from '../src/domain.mjs';
 import {snapshotIndex} from '../src/outline-snapshot.mjs';
 import {makePage, pageScope, pageFlashcard} from '../src/pages.mjs';
-import {applyDocument, mergeUpdates, projectBuckets} from '../src/sync-buckets.mjs';
+import {applyDocument, mergeReceived, mergeUpdates, projectBuckets} from '../src/sync-buckets.mjs';
 import {instantiateNoteTemplate, saveNoteTemplate} from '../src/note-templates.mjs';
 import {pagePassage, findPagePassage, readPageCardSource} from '../src/page-passages.mjs';
 import {exportPortable, preparePortable, applyPortable} from '../src/note-portability.mjs';
@@ -243,9 +243,13 @@ test('A concurrent paragraph edit stays with its moved block in either delivery 
   const moved = edit('Gamma three.\n\nAlpha one.\n\nBeta two.', 92);
   const typed = edit('Alpha one.\n\nBeta two.\n\nGamma three, edited.', 93);
   const markdown = states => projectBuckets(states).doc.tables.bullets.find(node => node.id === 'body').text;
+  // Each device receives the other's change. The editing device relocates its own edit into the
+  // moved paragraph; the moving device then receives that relocation (src/sync-moves.mjs).
+  const editor = mergeReceived(typed.states, moved.updates, {own: [93], clientID: 93});
+  const mover = mergeReceived(moved.states, typed.updates, {own: [92], clientID: 92});
   const results = [
-    markdown(mergeUpdates(moved.states, typed.updates)),
-    markdown(mergeUpdates(typed.states, moved.updates)),
+    markdown(mergeUpdates(mover.states, editor.updates)),
+    markdown(editor.states),
   ];
   const expected = 'Gamma three, edited.\n\nAlpha one.\n\nBeta two.';
   assert.deepEqual(results, [expected, expected], 'Only the moved paragraph receives the edit');
