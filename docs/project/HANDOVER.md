@@ -11,6 +11,10 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 - [2026-12-13-integration-readiness](changes/2026-12-13-integration-readiness.md) covers consolidated themes, PR evidence and the Pages concurrent-edit production blocker.
 - Verify live state before continuing. The earlier Pages assignment has independent merge evidence but no worker acknowledgement.
 
+## 2026-12-12 · Performance Phase 1
+
+- [Benchmark baseline](changes/2026-12-12-performance-baseline.md) on `feature/performance-baseline` records the synthetic web baseline, advisory budgets and scroll profile. Check the live handoff and the specific source SHA before repeating measurements.
+
 ## 2026-12-13 · Dashboard and reading fonts
 
 - [2026-12-13-reading-themes](changes/2026-12-13-reading-themes.md) covers the Dashboard surfaces and Appearance reading font preview on feature/reading-themes.
@@ -18,7 +22,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 ## 2026-12-12 · Pages and selection integration
 
 - [2026-12-12-integration-pages](changes/2026-12-12-integration-pages.md) records the merge of PRs 212 and 213 at 3387b6e. The feature sections below describe the pre-merge state. See the [deployment ledger](../ENVIRONMENTS.md#pages-and-selection-formatting) for verification.
-- PR 214 remains a performance draft. Check its active claim before resuming work.
+- PR 214 tracks the performance benchmark. Check its current review and handoff status before resuming work.
 
 ## 2026-12-13 · Concurrent Pages move investigation
 
