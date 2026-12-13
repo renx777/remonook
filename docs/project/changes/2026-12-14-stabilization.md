@@ -23,3 +23,6 @@ Do not ship relocation based on client ownership alone. Two movers interpret eac
 
 ## Dashboard
 Verified the change ID, follow-up assignments and release blocker in the confirmed development outline.
+
+## Read-only adoption safeguards
+The deployed branch could be correctly detected as merged while the report gave no attention warning about missing adoption. Persist evidence of valid claims through release in the in-memory report, separate from current ownership. Include unregistered open PRs in pairwise file comparisons and label verified unmatched merges. Nine desk tests passed including invalid claims, release and three-way overlaps. This hardens the existing check only. Never use it to launch agents or authorize a release.
