@@ -14,3 +14,7 @@ items 1 and 2 on 1 December; the remaining items stay parked.
 
 Completed measurements and limitations remain in INTERACTION-PERFORMANCE.md;
 verified application releases remain in ENVIRONMENTS.md.
+
+## Stabilization resumed 14 December
+
+[Notes measurements](project/changes/2026-12-14-notes-measurements.md) show fewer slow frames on synthetic text. Trace the remaining long frames. Next verify keystroke fidelity, large Pages, startup, dialogs, image collections and mobile keyboard transitions. Calibrate regression budgets with independent matched runs.
