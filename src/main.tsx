@@ -225,7 +225,7 @@ import "./workspace-themes.css";
 import "./appearance-options.css";
 import {SettingsLayout} from "./SettingsLayout";
 import { AppearanceChoice, WorkspaceAccentPicker, WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
-import { resolveWorkspaceAccent, resolveWorkspaceTheme, workspaceThemes } from "./workspace-themes";
+import { readingFonts, resolveReadingFont, resolveWorkspaceAccent, resolveWorkspaceTheme, workspaceThemes } from "./workspace-themes";
 import { MovieConnections, LookupConnections, AiKeyConnections } from "./MovieConnections";
 import { syncListProgress } from "./lookup-progress.mjs";
 const CalendarStats=React.lazy(()=>import('./CalendarStats').then(module=>({default:module.CalendarStats})));
@@ -2031,14 +2031,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     "--workspace-accent": resolveWorkspaceAccent(ap.accent, theme, ap.accentCustom as string|undefined),
     "--reading-size": `${ap.size || 16}px`,
     "--outline-line-height": `${(ap.size || 16) * (ap.density === "compact" ? 1.38 : 1.5)}px`,
-    "--reading-font":
-      ap.font === "Serif"
-        ? "Georgia, serif"
-        : ap.font === "Mono"
-          ? "ui-monospace, monospace"
-          : ap.font === "Rounded"
-            ? "ui-rounded, system-ui, sans-serif"
-            : '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+    "--reading-font": resolveReadingFont(ap.font).family,
   } as React.CSSProperties;
   const openDiagram=(target:DiagramTarget)=>{if(disabled)return;setMenu(null);setEditing(null);setDiagramTarget({...target,id:sourceId(docRef.current!.tables.bullets,target.id)});};
   const openDrawing=(id:string,mediaId?:string)=>{if(disabled)return;setMenu(null);setEditing(null);setDrawingTarget({id:sourceId(docRef.current!.tables.bullets,id),mediaId,account:storageAccountKey()});};
@@ -2919,26 +2912,17 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           <AppearanceChoice name="area-colors" label="Area colours" hint="With Theme default: Notes, Calendar and Tasks, Study and Library each keep their own colour." value={ap.areaColors==="off"?"off":"on"} options={[["on","Per area"],["off","One colour"]]} disabled={disabled} onChange={value=>prefs("areaColors", value)}/>
           </fieldset>
           <fieldset className="appearance-group" data-setting="text"><legend>Text</legend>
-          <div className="settings-tabs">
-            <label className="field-label">
-              Font
-              <select
-                value={ap.font || "Sans"}
-                disabled={disabled}
-                onChange={(e) => prefs("font", e.target.value)}
-              >
-                {["Sans", "Serif", "Mono", "Rounded"].map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label className="field-label">Default page font size
-            <select value={resolvePageFontSize(ap.pageFontSize)} disabled={disabled} onChange={event=>prefs('pageFontSize',Number(event.target.value))}>
-              {pageFontSizes.map(size=><option key={size} value={size}>{size} px</option>)}
+          <label className="field-label reading-font-choice">
+            Reading font
+            <select value={resolveReadingFont(ap.font).name} disabled={disabled}
+              onChange={event => prefs("font", event.target.value)}>
+              {readingFonts.map(({name}) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
-          <AppearanceChoice name="headings" label="Page titles" hint="Serif display face or the interface sans." value={ap.headings==="sans"?"sans":"serif"} options={[["serif","Serif"],["sans","Sans"]]} disabled={disabled} onChange={value=>prefs("headings", value)}/>
+          <p className="reading-font-sample" aria-hidden="true">
+            <strong>Field notes</strong> · 10:45<br/>
+            A little light falls across the open book.
+          </p>
           <label className="field-label">
             Reading size · {ap.size || 16}px
             <input
@@ -2950,6 +2934,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               onChange={(e) => prefs("size", Number(e.target.value))}
             />
           </label>
+          <label className="field-label">Default page font size
+            <select value={resolvePageFontSize(ap.pageFontSize)} disabled={disabled} onChange={event=>prefs('pageFontSize',Number(event.target.value))}>
+              {pageFontSizes.map(size=><option key={size} value={size}>{size} px</option>)}
+            </select>
+          </label>
+          <AppearanceChoice name="headings" label="Page titles" hint="Serif display face or the interface sans." value={ap.headings==="sans"?"sans":"serif"} options={[["serif","Serif"],["sans","Sans"]]} disabled={disabled} onChange={value=>prefs("headings", value)}/>
           </fieldset>
           <fieldset className="appearance-group" data-setting="layout"><legend>Layout</legend>
           <AppearanceChoice name="density" label="Density" hint="Compact fits more rows, cards and calendar days on screen." value={ap.density==="compact"?"compact":"comfortable"} options={[["comfortable","Comfortable"],["compact","Compact"]]} disabled={disabled} onChange={value=>prefs("density", value)}/>

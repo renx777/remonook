@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-13 · Dashboard and reading fonts
+
+- [2026-12-13-reading-themes](changes/2026-12-13-reading-themes.md) covers the Dashboard surfaces and Appearance reading font preview on feature/reading-themes.
+
 ## 2026-12-12 · Pages and selection integration
 
 - [2026-12-12-integration-pages](changes/2026-12-12-integration-pages.md) records the merge of PRs 212 and 213 at 3387b6e. The feature sections below describe the pre-merge state. See the [deployment ledger](../ENVIRONMENTS.md#pages-and-selection-formatting) for verification.

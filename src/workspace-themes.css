@@ -89,10 +89,10 @@
 .app:not([data-area-colors="off"]):is([data-page="bookshelf"], [data-page="bookmarks"], [data-page="mindmap"], [data-page="canvas"]) { --accent: var(--workspace-accent, var(--archive)); }
 
 .app .dashboard {
-  --dash-blue: var(--writing);
+  --dash-blue: var(--accent);
   --dash-green: var(--done);
   --dash-warm: var(--planning);
-  background: var(--sidebar);
+  background: var(--bg);
 }
 .app .cal2-aside { background: var(--sidebar); }
 .app .cal2 .calendar-prefix { color: var(--planning); }
