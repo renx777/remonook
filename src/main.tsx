@@ -250,6 +250,10 @@ const canvasEnabled = APP_ENV !== 'production';
 const PropertiesDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m.PropertiesDialog})));
 const TemplatesDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m.TemplatesDialog})));
 const SupertagConfig=React.lazy(()=>import('./SupertagConfig'));
+// Connected Projects preview: staging and local builds only. Vite replaces the check at build time, so the
+// import is removed from production bundles rather than only hidden (docs/orchestration/ADR-0001).
+const connectedProjectsAvailable=()=>import.meta.env.VITE_REMO_ENV!=='production';
+const ConnectedProjects=React.lazy(()=>import.meta.env.VITE_REMO_ENV!=='production'?import('./ConnectedProjects'):Promise.resolve({default:()=>null}));
 const SaveTemplateDialog=React.lazy(()=>import('./PkmDialogs').then(m=>({default:m.SaveTemplateDialog})));
 const PageEditor = React.lazy(()=>import('./PageEditor'));
 const MindmapView = React.lazy(()=>import('./MindmapView').then(module=>({default:module.MindmapView})));
@@ -2901,7 +2905,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       {dialog === "settings" && (
         <Dialog title="Settings" className="settings-dialog" onClose={() => setDialog(null)}>
           <SettingsLayout panel={settingsPanel} list={settingsList} onPanel={setSettingsPanel} onList={setSettingsList}
-            native={isApp()} mobile={isMobileApp()} supertags={supertagsAvailable()}>
+            native={isApp()} mobile={isMobileApp()} supertags={supertagsAvailable()} connectedProjects={connectedProjectsAvailable()}>
           {settingsPanel==="supertags"&&<React.Suspense fallback={<p role="status">Loading supertags…</p>}><SupertagConfig key={storageAccountKey()} onNavigate={tag=>{setDialog(null);navigateTo(null);setSearch(tag);}}/></React.Suspense>}
           {settingsPanel==="study" && <section aria-label="Study"><div className="settings-section-heading"><h3>Study</h3><p>How Study Desk schedules your flashcards and multiple-choice questions.</p></div><NativeStudyWidgetSettings widget={nativeWidget}/><FsrsPreferences open doc={doc} disabled={disabled} onChange={next=>commit(next,undefined,false)}/></section>}
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
@@ -2963,6 +2967,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           </section>}
           {settingsPanel==="connections"&&<><div className="settings-section-heading"><h3>Connections</h3><p>Connect Google Tasks or add your own provider keys.</p></div><GoogleTasksConnection/><AiKeyConnections/><MovieConnections/><LookupConnections/></>}
           {settingsPanel==="ai"&&<AiApps user={cloudUser}/>}
+          {settingsPanel==="connected-projects"&&connectedProjectsAvailable()&&<React.Suspense fallback={<p role="status">Loading Connected Projects…</p>}><ConnectedProjects/></React.Suspense>}
           {settingsPanel==="desktop"&&isDesktop()&&<DesktopSettings/>}
           {settingsPanel==="about"&&<About/>}
           {settingsPanel==="desktop"&&isMobileApp()&&<section className="ai-apps" aria-label="This device"><LocalSyncSettings/></section>}
