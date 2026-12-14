@@ -32,4 +32,16 @@ export function refreshBookmark(doc,id,patch){const old=doc.web.bookmarks?.[id],
 export function articleSnapshotHashes(doc){return new Set([...Object.values(doc.web.bookmarks||{}).map(b=>b.snapshotHash),...Object.values(doc.web.bookmarkSources||{}).map(s=>s.snapshotHash),...Object.values(doc.web.webHighlights||{}).map(h=>h.hash)].filter(hash=>typeof hash==='string'&&/^[a-f0-9]{64}$/.test(hash)));}
 
 export function patchBookmarks(doc,ids,patch){let next=doc;for(const id of new Set(ids))if(next.web.bookmarks?.[id]&&!next.web.bookmarks[id].deleted)next=patchBookmark(next,id,patch);return next;}
-export function queryBookmarks(bookmarks,{query='',filter='all',tag='',sort='newest'}={}){const terms=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);const rows=bookmarks.filter(b=>!b.deleted&&(filter==='archived'?b.archived:!b.archived&&(filter==='unread'?!b.read:filter==='read'?b.read:filter==='favourites'?b.favourite:true))&&(!tag||b.tags.some(t=>t.toLocaleLowerCase()===tag.toLocaleLowerCase()))&&terms.every(term=>[b.title,b.url,b.excerpt||'',...b.tags].join(' ').toLocaleLowerCase().includes(term)));return [...rows].sort((a,b)=>{const byDate=(Number(b.createdAt)||0)-(Number(a.createdAt)||0);return (sort==='oldest'?-byDate:sort==='title'?a.title.localeCompare(b.title,undefined,{sensitivity:'base',numeric:true}):sort==='domain'?new URL(a.url).hostname.localeCompare(new URL(b.url).hostname):byDate)||a.id.localeCompare(b.id);});}
+export function inBookmarkView(b, filter, progress = {}) {
+  if (b.deleted) return false;
+  if (filter === 'archived') return !!b.archived;
+  if (b.archived) return false;
+  switch (filter) {
+    case 'reading': return !b.read && progress[b.id] > 0.02 && Math.round(progress[b.id] * 100) < 98;
+    case 'unread': return !b.read;
+    case 'read': return !!b.read;
+    case 'favourites': return !!b.favourite;
+    default: return true;
+  }
+}
+export function queryBookmarks(bookmarks,{query='',filter='all',tag='',sort='newest',progress={}}={}){const terms=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);const rows=bookmarks.filter(b=>inBookmarkView(b,filter,progress)&&(!tag||b.tags.some(t=>t.toLocaleLowerCase()===tag.toLocaleLowerCase()))&&terms.every(term=>[b.title,b.url,b.excerpt||'',...b.tags].join(' ').toLocaleLowerCase().includes(term)));return [...rows].sort((a,b)=>{const byDate=(Number(b.createdAt)||0)-(Number(a.createdAt)||0);return (sort==='oldest'?-byDate:sort==='title'?a.title.localeCompare(b.title,undefined,{sensitivity:'base',numeric:true}):sort==='domain'?new URL(a.url).hostname.localeCompare(new URL(b.url).hostname):byDate)||a.id.localeCompare(b.id);});}

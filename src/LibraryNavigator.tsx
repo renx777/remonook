@@ -27,14 +27,15 @@ export function LibraryNavigator({ doc, kind, folder, onFolder, onOpenNotes }: {
     return <li key={f.id}>
       <div className="lib-nav-row" style={{ paddingLeft: 6 + depth * 16 }} aria-current={folder === f.id ? 'true' : undefined}>
         {kids.length ? <button className="lib-nav-toggle" aria-label={(expanded ? 'Collapse ' : 'Expand ') + f.title} aria-expanded={expanded} onClick={() => toggle(f.id)}><Icon name={expanded ? 'down' : 'forward'} size={13} /></button> : <span className="lib-nav-toggle" aria-hidden="true" />}
-        <button className="lib-nav-name" onClick={() => onFolder(f.id)} onDoubleClick={() => onOpenNotes(f.id)}><span>{f.title}</span><small>{f.count}</small></button>
+        <button className="lib-nav-name" onClick={() => onFolder(f.id)} onDoubleClick={kind === "book" ? () => onOpenNotes(f.id) : undefined}><span>{f.title}</span><small>{f.count}</small></button>
+        {kind === "bookmark" && <button className="bl-folder-note" aria-label={"Open " + f.title + " in Notes"} title="Open in Notes" onClick={() => onOpenNotes(f.id)}>↗</button>}
       </div>
       {expanded && kids.length > 0 && <ul>{kids.map((k: any) => row(k, depth + 1))}</ul>}
     </li>;
   };
   const top = tree.children.get(null) || [];
   return <nav className="lib-nav" aria-label={kind === 'bookmark' ? 'Bookmark folders from your notes' : 'Book folders from your notes'}>
-    <button className="lib-nav-fixed" aria-current={folder === null ? 'true' : undefined} onClick={() => onFolder(null)}><span>All</span><small>{tree.visible.length}</small></button>
+    <button className="lib-nav-fixed" aria-current={folder === null ? 'true' : undefined} onClick={() => onFolder(null)}><span>{kind==='bookmark'?'All folders':'All'}</span><small>{tree.visible.length}</small></button>
     <button className="lib-nav-fixed" aria-current={folder === 'unsorted' ? 'true' : undefined} onClick={() => onFolder('unsorted')}><span>Not organized yet</span><small>{tree.unsorted.length}</small></button>
     {top.length > 0 && <><div className="lib-nav-title">From your notes</div><ul className="lib-nav-tree">{top.map((f: any) => row(f, 0))}</ul></>}
     <p className="lib-nav-hint">These follow the bullets your {kind === 'bookmark' ? 'bookmarks' : 'books'} sit under in Notes. File one with <strong>Move to…</strong> or by moving its bullet in Notes, and this list follows.{doc.tables.bullets.some(n => n.id === LIBRARY_ID) ? <> Filed items you have not placed yet are in <button className="lib-nav-link" onClick={() => onOpenNotes(LIBRARY_ID)}>Library</button>.</> : null}</p>

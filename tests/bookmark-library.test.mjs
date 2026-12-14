@@ -89,3 +89,17 @@ test("bulk library changes retain source-linked notes and skip missing/deleted I
     true,
   );
 });
+
+test("In progress respects reading boundaries, archive, read state, tags and search", () => {
+  const reading = (fraction, options = {}) =>
+    queryBookmarks([...rows, { ...rows[0], id: "d", deleted: true }], {
+      filter: "reading",
+      progress: { a: fraction, b: 0.5, c: 0.5, d: 0.5 },
+      ...options,
+    });
+  for (const fraction of [undefined, 0, 0.02, 0.979, 0.98, 1]) {
+    assert.deepEqual(reading(fraction), []);
+  }
+  assert.deepEqual(reading(0.46, { query: "patterns", tag: "work" }), [rows[0]]);
+  assert.deepEqual(reading(0.46, { tag: "other" }), []);
+});

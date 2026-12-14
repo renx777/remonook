@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-14 · Bookmarks library
+
+[Responsive library review](changes/2026-12-14-bookmarks-library.md) on `feature/bookmarks-library-dec14` from `e4e233f`. Guest checks passed. Review the folder picker and reader return on a signed-in touch device before release. Dashboard verified. No deployment.
+
 ## 2026-12-14 · Connected Projects Slice 2
 
 - [Live Agent desk, read-only](changes/2026-12-14-connected-projects-slice2.md) on `claude/connected-projects-slice2`, stacked on Slice 1 (PR 226). Staging and local builds only. The panel replays the desk from this account's own notes; only a device-local desk choice is stored. Inbox and Recent lists wait for the harness export (F4).

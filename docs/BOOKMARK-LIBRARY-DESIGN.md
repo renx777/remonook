@@ -1,6 +1,17 @@
 # Bookmarks library and Trash review
 
-## Findings and implemented changes
+## December 2026 review
+
+At 390 px the old folder strip and duplicated header information pushed the first result roughly 416 px down. The horizontal view selector cut off Favourites. Two All labels counted different sets when the collection included archived links. Returning from an article discarded the search.
+
+- A folder button opens the Notes tree and its totals, including archived links. All in the main view counts active pages in that scope. Search and tag refinements show their own result total.
+- Desktop has inline saving, reading views and a list/grid switch. On narrow screens the picker presents every view and Save link opens a dialog. The first source now appears around 255 px down at 390 px in the guest fixture.
+- In progress finds partially read pages on this device and excludes archived, deleted, marked-read and finished items. Unread includes those in progress until marked read. Reader navigation preserves query, tag and view in memory. Only sort and layout preferences persist across reloads.
+- The compact layout trades a permanently visible folder tree for space to scan titles. Every folder still offers direct navigation to Notes. A list remains the default for quick scanning.
+
+Run `scripts/e2e-bookmark-library.mjs` against local Vite with BOOKMARK_URL set to the localhost origin. Use BOOKMARK_THEME=dark for the dark appearance and BOOKMARK_SHOTS for an existing screenshot directory.
+
+## Earlier design
 
 The existing list retained the useful, quiet reading-list aesthetic, but oversized rows and weak controls made it difficult to organise a growing collection. Search text was clipped, reading states were hidden in menus, and managing several saved pages required repeated actions.
 
