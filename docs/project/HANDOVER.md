@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-14 · Agent desk Markdown escapes
+
+- [Escaped desk events](changes/2026-12-14-desk-markdown-escapes.md) fixes `Invalid event JSON` for desk messages that use `*`, `_`, backticks or backslashes. Harness only; no server change.
+
 ## 2026-12-14 · Stabilization
 
 - [Review and recovery](changes/2026-12-14-stabilization.md) covers merged 219, rejected 220 candidate and independent tests. Production remains blocked.

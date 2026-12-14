@@ -44,7 +44,7 @@ Use `node scripts/agents.mjs desk-draft CHANGE-ID < event.json` to validate one 
 {"kind":"ACK","from":"opus/pages","to":"asta/integration","reply":"ASSIGN-BULLET-ID","text":"Read the scope and checked for overlap."}
 ```
 
-Append the single output item with write_notes to the dated thread. Use a unique idempotency key and reuse it for retries. Read it back before proceeding. Each bullet is a single line starting with RN2 and a JSON object containing UTC at, from, to, kind and text. Use the fields from [PROTOCOL](PROTOCOL.md) with the following differences.
+Append the single output item with write_notes to the dated thread, exactly as printed. The draft escapes Markdown characters such as `*`, `_` and backticks so the stored bullet is the literal event, and desk undoes the connector's escapes before parsing. Use a unique idempotency key and reuse it for retries. Read it back before proceeding. Each bullet is a single line starting with RN2 and a JSON object containing UTC at, from, to, kind and text. Use the fields from [PROTOCOL](PROTOCOL.md) with the following differences.
 
 - ASSIGN is private only and must match the roster and coordinator. The dated parent supplies the task ID. Replies use actual prior bullet IDs.
 - CLAIM defaults to the roster paths. Optional paths are repository-relative. Path conflicts and expanded scope need review. Claims are advisory.

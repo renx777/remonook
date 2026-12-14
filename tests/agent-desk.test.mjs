@@ -1,7 +1,8 @@
 import {readiness} from '../harness/readiness.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {desk,deskDraft,roster} from '../harness/desk.mjs';
+import {desk,deskDraft,roster,escapeMarkdown,unescapeMarkdown} from '../harness/desk.mjs';
+import {parseMarkdown,inlineMarkdown} from '../src/ai-markdown.mjs';
 import {parse,format} from '../harness/protocol.mjs';
 
 const plan=roster();
@@ -113,4 +114,35 @@ test('unregistered branches still participate in overlap checks and report verif
   const {warnings} = readiness(report([]), pulls, {main:head}, now);
   assert.equal(warnings.filter(w => w.includes('both change shared')).length, 3);
   assert.ok(warnings.includes('Unmatched PR 4 already integrated on main.'));
+});
+
+test('events whose text uses Markdown characters survive the connector round trip',()=>{
+  const text='Fix *bold*, snake_case_ and `code` in C:\\temp with "quotes" ==x== [[link]] #tag |a|';
+  const payload={kind:'CLAIM',from:pages.agent,to:'team',text,base:head,next:'Review'};
+  const draft=deskDraft(pages.change,payload,new Date(now));
+  // write_notes parses the draft as Markdown: the stored bullet must be the literal event line.
+  const [stored]=parseMarkdown(draft);
+  assert.equal(stored.formatting,'');
+  assert.equal(JSON.parse(stored.text.slice(4)).text,text);
+  // read_page escapes the stored text again (escapeText in src/ai-markdown.mjs).
+  const read=inlineMarkdown(stored.text);
+  assert.notEqual(read,stored.text);
+  const result=report([line('  - '+read,'escaped')]);
+  assert.deepEqual(result.work[0].warnings,[]);
+  assert.equal(result.work[0].owner,pages.agent);
+  assert.equal(result.work[0].latest.text,text);
+});
+test('connector-escaped events written before this fix still parse',()=>{
+  const event={at:'2026-12-12T11:00:00Z',text:'Use `desk` and *care* on a_b_ \\ "q"',kind:'CLAIM',from:pages.agent,to:'team',base:head,next:'Implement'};
+  const escaped=inlineMarkdown('RN2 '+JSON.stringify(event));
+  const result=report([line('  - '+escaped,'legacy')]);
+  assert.ok(!result.work[0].warnings.some(w=>w.includes('Invalid event JSON')));
+  assert.equal(result.work[0].latest.text,event.text);
+  assert.equal(result.work[0].owner,pages.agent);
+});
+test('Markdown escaping is exactly reversible',()=>{
+  for(const s of ['plain','\\','\\\\*','a\\*b','*_`=<>~[]#|','\\n "x"']){
+    assert.equal(unescapeMarkdown(escapeMarkdown(s)),s);
+    assert.equal(unescapeMarkdown(inlineMarkdown(s)),s);
+  }
 });
