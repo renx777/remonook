@@ -1,4 +1,4 @@
-import {socialPost} from "./social-posts.mjs";
+import { socialPost } from "./social-posts.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -11,7 +11,11 @@ import {
   ExternalLink,
   Tag,
   Trash2,
-  ArrowUpDown,
+  SlidersHorizontal,
+  Folder,
+  ChevronDown,
+  LayoutGrid,
+  List,
   BookOpen,
   Download,
   Link as LinkIcon,
@@ -20,7 +24,7 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
-import { queryBookmarks } from "./bookmarks.mjs";
+import { inBookmarkView, queryBookmarks } from "./bookmarks.mjs";
 import { progressLabel, savedLabel, siteTile } from "./bookmark-progress";
 import "./bookmark-library.css";
 import { Sheet } from "./Sheet";
@@ -38,7 +42,42 @@ type Bookmark = {
   snapshotPath?: string;
   readingMinutes?: number;
 };
+// Keep the library context while its reader is mounted. Queries stay in memory.
+export function useBookmarkView() {
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [tag, setTag] = useState("");
+  const [layout, setLayout] = useState(() => {
+    try {
+      return localStorage.getItem("remo-bookmark-layout") === "grid"
+        ? "grid"
+        : "list";
+    } catch {
+      return "list";
+    }
+  });
+  return { filter, setFilter, query, setQuery, tag, setTag, layout, setLayout };
+}
+
+const views = [
+  ["all", "All"],
+  ["reading", "In progress"],
+  ["unread", "Unread"],
+  ["read", "Read"],
+  ["favourites", "Favourites"],
+  ["archived", "Archive"],
+] as const;
+const sorts = [
+  ["newest", "Newest"],
+  ["oldest", "Oldest"],
+  ["title", "Title"],
+  ["domain", "Website"],
+];
+
 type Props = {
+  view: ReturnType<typeof useBookmarkView>;
+  folderName?: string;
+  folders: (close: () => void) => React.ReactNode;
   bookmarks: Bookmark[];
   noteCounts: Record<string, number>;
   progress: Record<string, number>;
@@ -55,6 +94,9 @@ type Props = {
   onMove?: (bookmark: Bookmark) => void;
 };
 export function BookmarkLibrary({
+  view,
+  folders,
+  folderName,
   bookmarks,
   noteCounts,
   progress,
@@ -70,10 +112,11 @@ export function BookmarkLibrary({
   onTags,
   onMove,
 }: Props) {
-  const [filter, setFilter] = useState("all"),
-    [query, setQuery] = useState(""),
-    [tag, setTag] = useState(""),
-    [sort, setSort] = useState(() => {
+  const { filter, setFilter, query, setQuery, tag, setTag, layout, setLayout } =
+    view;
+  const [foldersOpen, setFoldersOpen] = useState(false);
+  const folderButton = useRef<HTMLButtonElement>(null);
+  const [sort, setSort] = useState(() => {
       try {
         const value = localStorage.getItem("remo-bookmark-sort") || "";
         return ["newest", "oldest", "title", "domain"].includes(value)
@@ -91,48 +134,49 @@ export function BookmarkLibrary({
     [notice, setNotice] = useState(""),
     [sortOpen, setSortOpen] = useState(false),
     sortButton = useRef<HTMLButtonElement>(null);
-  const rows = useMemo(
-    () => queryBookmarks(bookmarks, { query, filter, tag, sort }) as Bookmark[],
-    [bookmarks, query, filter, tag, sort],
-  );
   const counts = useMemo(
-    () => ({
-      all: bookmarks.filter((b) => !b.archived).length,
-      unread: bookmarks.filter((b) => !b.archived && !b.read).length,
-      read: bookmarks.filter((b) => !b.archived && b.read).length,
-      favourites: bookmarks.filter((b) => !b.archived && b.favourite).length,
-      archived: bookmarks.filter((b) => b.archived).length,
-    }),
-    [bookmarks],
+    () =>
+      Object.fromEntries(
+        views.map(([value]) => [
+          value,
+          bookmarks.reduce(
+            (n, b) => n + Number(inBookmarkView(b, value, progress)),
+            0,
+          ),
+        ]),
+      ),
+    [bookmarks, progress],
+  );
+  const rows = useMemo(
+    () =>
+      queryBookmarks(bookmarks, {
+        query,
+        filter,
+        tag,
+        sort,
+        progress,
+      }) as Bookmark[],
+    [bookmarks, query, filter, tag, sort, progress],
   );
   const tags = useMemo(() => {
     const names = new Map<string, string>();
     for (const b of bookmarks)
-      for (const t of b.tags)
-        if (t.trim() && !names.has(t.toLocaleLowerCase()))
-          names.set(t.toLocaleLowerCase(), t);
+      if (inBookmarkView(b, filter, progress))
+        for (const t of b.tags)
+          if (t.trim() && !names.has(t.toLocaleLowerCase()))
+            names.set(t.toLocaleLowerCase(), t);
     return [...names.values()].sort((a, b) => a.localeCompare(b));
-  }, [bookmarks]);
-  // The most used tags become one-tap filters; the rest stay in "More tags".
-  const tagCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const b of bookmarks)
-      if (!b.archived)
-        for (const t of new Set(b.tags.map((x) => x.toLocaleLowerCase())))
-          counts.set(t, (counts.get(t) || 0) + 1);
-    return counts;
-  }, [bookmarks]);
-  const topTags = useMemo(
-    () =>
-      [...tags]
-        .sort(
-          (a, b) =>
-            (tagCounts.get(b.toLocaleLowerCase()) || 0) -
-              (tagCounts.get(a.toLocaleLowerCase()) || 0) || a.localeCompare(b),
-        )
-        .slice(0, 8),
-    [tags, tagCounts],
-  );
+  }, [bookmarks, filter, progress]);
+  const chooseView = (value: string) => {
+    setFilter(value);
+    setTag("");
+  };
+  const changeLayout = (value: string) => {
+    setLayout(value);
+    try {
+      localStorage.setItem("remo-bookmark-layout", value);
+    } catch {}
+  };
   const [quickUrl, setQuickUrl] = useState(""),
     [quickSaving, setQuickSaving] = useState(false);
   const quickSave = async () => {
@@ -175,6 +219,34 @@ export function BookmarkLibrary({
     setSelected((v) =>
       v.includes(id) ? v.filter((x) => x !== id) : [...v, id],
     );
+  const empty =
+    query || tag
+      ? ["No matching pages", "Try another title, website or tag."]
+      : ({
+          reading: [
+            "No articles in progress",
+            "Start reading a saved article and come back here to resume it on this device.",
+          ],
+          read: ["No finished pages", "Mark a page as read to find it here."],
+          archived: [
+            "Your archive is empty",
+            "Archived pages stay here, along with their notes.",
+          ],
+          favourites: [
+            "Keep your favourites close",
+            "Use the star beside a page to find it here.",
+          ],
+          unread: [
+            "You’re all caught up",
+            "Save another page, or revisit your reading list.",
+          ],
+        }[filter] ??
+        (folderName
+          ? ["No pages here", "Choose another folder to see more bookmarks."]
+          : [
+              "Your next good read starts here",
+              "Save articles and social posts, then keep your thoughts beside them.",
+            ]));
   const clear = () => {
     setQuery("");
     setTag("");
@@ -185,17 +257,6 @@ export function BookmarkLibrary({
       <header className="bl-heading">
         <div>
           <h1 className="rn-display">Bookmarks</h1>
-          <p className="bl-count">
-            {counts.all + counts.archived
-              ? [
-                  `${counts.all} saved`,
-                  counts.unread ? `${counts.unread} unread` : "all read",
-                  counts.archived ? `${counts.archived} archived` : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-              : ""}
-          </p>
         </div>
         <form
           className="bl-quick-save"
@@ -204,6 +265,7 @@ export function BookmarkLibrary({
             void quickSave();
           }}
         >
+          <LinkIcon size={16} aria-hidden="true" />
           <label className="bl-sr" htmlFor="bl-quick-url">
             Paste a link to save
           </label>
@@ -217,7 +279,9 @@ export function BookmarkLibrary({
             disabled={disabled || !!busy || quickSaving}
             onChange={(e) => setQuickUrl(e.target.value)}
           />
-          <button disabled={disabled || !!busy || quickSaving || !quickUrl.trim()}>
+          <button
+            disabled={disabled || !!busy || quickSaving || !quickUrl.trim()}
+          >
             {quickSaving ? "Saving…" : "Save"}
           </button>
         </form>
@@ -231,25 +295,33 @@ export function BookmarkLibrary({
           <span>Save link</span>
         </button>
       </header>
-      <nav className="bl-views" aria-label="Bookmark views">
+      <div role="navigation" className="bl-views" aria-label="Bookmark views">
         <div className="bl-view-tabs">
-          {[
-            ["all", "All"],
-            ["unread", "Unread"],
-            ["read", "Read"],
-            ["favourites", "Favourites"],
-            ["archived", "Archive"],
-          ].map(([value, label]) => (
+          {views.map(([value, label]) => (
             <button
               key={value}
               aria-pressed={filter === value}
-              onClick={() => setFilter(value)}
+              onClick={() => chooseView(value)}
             >
               {label}
-              <span>{counts[value as keyof typeof counts]}</span>
+              {value === filter && <span>{counts[value]}</span>}
             </button>
           ))}
         </div>
+        <label className="bl-mobile-view">
+          <select
+            aria-label="Bookmark view"
+            value={filter}
+            onChange={(e) => chooseView(e.target.value)}
+          >
+            {views.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label} ({counts[value]})
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={15} aria-hidden="true" />
+        </label>
         <button
           className="bl-select"
           aria-pressed={selecting}
@@ -261,15 +333,40 @@ export function BookmarkLibrary({
           <CheckSquare size={15} />
           {selecting ? "Done" : "Select"}
         </button>
-      </nav>
+      </div>
       <div className="bl-tools">
+        <button
+          className="bl-folder"
+          ref={folderButton}
+          aria-label={folderName ? "Folder: " + folderName : "Folders"}
+          title={folderName || "Folders"}
+          aria-expanded={foldersOpen}
+          onClick={() => setFoldersOpen(true)}
+        >
+          <Folder size={16} />
+          <span>{folderName || "All folders"}</span>
+          <ChevronDown size={14} />
+        </button>
+        {foldersOpen && (
+          <Sheet
+            fitHeight
+            anchor={folderButton.current}
+            label="Bookmark folders"
+            onClose={() => setFoldersOpen(false)}
+          >
+            <div className="bl-folders">
+              <h2>Folders</h2>
+              {folders(() => setFoldersOpen(false))}
+            </div>
+          </Sheet>
+        )}
         <label className="bl-search">
           <Search size={17} />
           <span className="bl-sr">Search bookmarks</span>
           <input
             type="search"
             value={query}
-            placeholder="Search titles, websites or tags"
+            placeholder="Search"
             onChange={(e) => setQuery(e.target.value)}
           />
           {query && (
@@ -283,66 +380,121 @@ export function BookmarkLibrary({
         </label>
         <button
           ref={sortButton}
-          className={`rn-icon-btn ${sort !== "newest" || (tag && !topTags.some((t) => t.toLocaleLowerCase() === tag.toLocaleLowerCase())) ? "is-on" : ""}`}
+          className={"bl-filter" + (sort !== "newest" || tag ? " is-on" : "")}
+          title="Sort and filter bookmarks"
           aria-label="Sort and filter bookmarks"
           aria-expanded={sortOpen}
           onClick={() => setSortOpen((o) => !o)}
         >
-          <ArrowUpDown size={17} />
+          <SlidersHorizontal size={16} />
+          <span>
+            {sort === "newest"
+              ? "Filter"
+              : sorts.find(([id]) => id === sort)?.[1]}
+          </span>
         </button>
+        <div className="bl-layout" role="group" aria-label="Bookmark layout">
+          {(["list", "grid"] as const).map((value) => (
+            <button
+              key={value}
+              aria-label={value === "list" ? "List view" : "Grid view"}
+              title={value === "list" ? "List view" : "Grid view"}
+              aria-pressed={layout === value}
+              onClick={() => changeLayout(value)}
+            >
+              {value === "list" ? <List size={16} /> : <LayoutGrid size={16} />}
+            </button>
+          ))}
+        </div>
       </div>
       {sortOpen && (
-        <Sheet anchor={sortButton.current} label="Sort and filter bookmarks" onClose={() => setSortOpen(false)}>
+        <Sheet
+          fitHeight
+          anchor={sortButton.current}
+          label="Sort and filter bookmarks"
+          onClose={() => setSortOpen(false)}
+        >
           <h2>Sort & filter</h2>
           <span className="rn-label">Sort by</span>
-          <div className="rn-sheet-row" role="group" aria-label="Sort bookmarks">
-            {[["newest", "Newest"], ["oldest", "Oldest"], ["title", "Title"], ["domain", "Website"]].map(([value, label]) => (
-              <button key={value} className="rn-fchip" aria-pressed={sort === value} onClick={() => changeSort(value)}>{label}</button>
+          <div
+            className="rn-sheet-row"
+            role="group"
+            aria-label="Sort bookmarks"
+          >
+            {sorts.map(([value, label]) => (
+              <button
+                key={value}
+                className="rn-fchip"
+                aria-pressed={sort === value}
+                onClick={() => changeSort(value)}
+              >
+                {label}
+              </button>
             ))}
           </div>
-          {tags.length > 0 && (<>
-            <span className="rn-label">Tag</span>
-            <div className="rn-sheet-row" role="group" aria-label="Filter by tag">
-              <button className="rn-fchip" aria-pressed={!tag} onClick={() => setTag("")}>Any</button>
-              {tags.map((t) => (
-                <button key={t} className="rn-fchip" aria-pressed={tag.toLocaleLowerCase() === t.toLocaleLowerCase()} onClick={() => setTag(tag.toLocaleLowerCase() === t.toLocaleLowerCase() ? "" : t)}>#{t}</button>
-              ))}
-            </div>
-          </>)}
+          {tags.length > 0 && (
+            <>
+              <span className="rn-label">Tag</span>
+              <div
+                className="rn-sheet-row"
+                role="group"
+                aria-label="Filter by tag"
+              >
+                <button
+                  className="rn-fchip"
+                  aria-pressed={!tag}
+                  onClick={() => setTag("")}
+                >
+                  Any
+                </button>
+                {tags.map((t) => (
+                  <button
+                    key={t}
+                    className="rn-fchip"
+                    aria-pressed={
+                      tag.toLocaleLowerCase() === t.toLocaleLowerCase()
+                    }
+                    onClick={() =>
+                      setTag(
+                        tag.toLocaleLowerCase() === t.toLocaleLowerCase()
+                          ? ""
+                          : t,
+                      )
+                    }
+                  >
+                    #{t}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <button
+            className="rn-fchip bl-done"
+            onClick={() => setSortOpen(false)}
+          >
+            Done
+          </button>
         </Sheet>
       )}
-      {topTags.length > 0 && (
-        <div className="bl-tag-chips" role="group" aria-label="Filter by tag">
-          <span aria-hidden="true">Tags</span>
-          {topTags.map((t) => {
-            const on = tag.toLocaleLowerCase() === t.toLocaleLowerCase();
-            return (
-              <button
-                key={t}
-                aria-pressed={on}
-                onClick={() => setTag(on ? "" : t)}
-              >
-                #{t}
-                <span>{tagCounts.get(t.toLocaleLowerCase()) || 0}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {(query || tag) && (
+      {(query || tag || folderName) && (
         <div className="bl-results">
           <span>
+            {folderName && (
+              <span className="bl-folder-name">{folderName} · </span>
+            )}
             {rows.length} {rows.length === 1 ? "result" : "results"}
             {tag ? " · #" + tag : ""}
           </span>
-          <button
-            onClick={() => {
-              setQuery("");
-              setTag("");
-            }}
-          >
-            Clear filters
-          </button>
+          {(query || tag) && (
+            <button
+              onClick={() => {
+                setQuery("");
+                setTag("");
+              }}
+            >
+              Clear filters
+            </button>
+          )}
         </div>
       )}
       {selecting && rows.length > 0 && (
@@ -414,13 +566,15 @@ export function BookmarkLibrary({
           Preparing your saved article…
         </p>
       )}
-      <ul className="bl-list" aria-label="Saved webpages">
+      <ul className={"bl-list is-" + layout} aria-label="Saved webpages">
         {rows.map((b) => {
           const cached =
               !!b.snapshotHash &&
               (offline.has(b.snapshotHash) ||
                 (!!b.snapshotPath && assets.has(b.snapshotPath))),
-            source = new URL(b.url).hostname.replace(/^www\./, ""),
+            url = new URL(b.url),
+            source = url.hostname.replace(/^www\./, ""),
+            social = socialPost(b.url),
             thumb = b.snapshotHash && thumbnails.get(b.snapshotHash),
             tile = siteTile(source),
             reading = progress[b.id] || 0,
@@ -449,13 +603,14 @@ export function BookmarkLibrary({
                 </label>
               )}
               <span
-                className="bl-site-tile"
+                className={"bl-site-tile" + (thumb ? " has-thumb" : "")}
                 aria-hidden="true"
                 style={{ background: tile.bg, color: tile.fg }}
               >
                 {tile.letter}
                 {thumb && (
                   <img
+                    key={thumb}
                     src={thumb}
                     alt=""
                     loading="lazy"
@@ -473,169 +628,183 @@ export function BookmarkLibrary({
                     onClick={() => (selecting ? toggle(b.id) : onOpen(b.id))}
                   >
                     <div className="bl-item-copy">
-                      <h2>{b.title}</h2>
+                      <span className="bl-meta">
+                        {source}
+                        {b.readingMinutes
+                          ? ` · ${b.readingMinutes} min`
+                          : ""} · {savedLabel(b.createdAt)}
+                      </span>
+                      <h2>
+                        {b.title && b.title !== url.hostname
+                          ? b.title
+                          : source + (url.pathname === "/" ? "" : url.pathname)}
+                      </h2>
                       {b.excerpt && <p>{b.excerpt}</p>}
                     </div>
                   </button>
-                  <div className="bl-row-actions">
-                    <button
-                      aria-label={
-                        (b.favourite ? "Unfavourite " : "Favourite ") + b.title
-                      }
-                      aria-pressed={b.favourite}
-                      title={b.favourite ? "Remove favourite" : "Favourite"}
-                      disabled={disabled}
-                      onClick={() =>
-                        onPatch([b.id], { favourite: !b.favourite })
-                      }
-                    >
-                      <Star
-                        size={16}
-                        fill={b.favourite ? "currentColor" : "none"}
-                      />
-                    </button>
-                    <button
-                      aria-label={
-                        (b.read ? "Mark unread: " : "Mark read: ") + b.title
-                      }
-                      aria-pressed={b.read}
-                      title={b.read ? "Mark unread" : "Mark read"}
-                      disabled={disabled}
-                      onClick={() => onPatch([b.id], { read: !b.read })}
-                    >
-                      <Check size={17} />
-                    </button>
-                    <ActionMenu
-                      open={menu === b.id}
-                      onOpenChange={(open) => setMenu(open ? b.id : null)}
-                      trigger={
-                        <button
-                          aria-label={"Actions for " + b.title}
-                          title="More actions"
-                        >
-                          <MoreHorizontal size={18} />
-                        </button>
-                      }
-                    >
-                      <div className="bookmark-action-menu bl-action-menu">
-                        {onMove && <ActionMenuItem
-                          disabled={disabled}
-                          onClick={() => {
-                            setMenu(null);
-                            onMove(b);
-                          }}
-                        >
-                          <FolderInput size={16} />
-                          Move to…
-                        </ActionMenuItem>}
-                        <ActionMenuItem
-                          disabled={disabled}
-                          onClick={() => {
-                            onPatch([b.id], { favourite: !b.favourite });
-                            setMenu(null);
-                          }}
-                        >
-                          <Star size={16} />
-                          {b.favourite ? "Remove from favourites" : "Add to favourites"}
-                        </ActionMenuItem>
-                        <ActionMenuItem
-                          disabled={disabled}
-                          onClick={() => {
-                            onPatch([b.id], { read: !b.read });
-                            setMenu(null);
-                          }}
-                        >
-                          <Check size={16} />
-                          {b.read ? "Mark unread" : "Mark read"}
-                        </ActionMenuItem>
-                        <ActionMenuItem
-                          disabled={disabled}
-                          onClick={() => {
-                            update(
-                              [b.id],
-                              { archived: !b.archived },
-                              b.archived
-                                ? "Page returned to your reading list"
-                                : "Page archived",
-                            );
-                            setMenu(null);
-                          }}
-                        >
-                          <Archive size={16} />
-                          {b.archived ? "Unarchive" : "Archive"}
-                        </ActionMenuItem>
-                        <ActionMenuItem
-                          disabled={disabled}
-                          onClick={() => {
-                            onTags(b);
-                            setMenu(null);
-                          }}
-                        >
-                          <Tag size={16} />
-                          Edit tags
-                        </ActionMenuItem>
-                        <ActionMenuItem
-                          onClick={() => {
-                            window.open(b.url, "_blank", "noopener,noreferrer");
-                            setMenu(null);
-                          }}
-                        >
-                          <ExternalLink size={16} />
-                          Open original
-                        </ActionMenuItem>
-                        <ActionMenuItem
-                          disabled={disabled}
-                          onClick={() => {
-                            setRemove([b.id]);
-                            setMenu(null);
-                          }}
-                        >
-                          <Trash2 size={16} />
-                          Remove from library
-                        </ActionMenuItem>
-                      </div>
-                    </ActionMenu>
-                  </div>
+                  {!selecting && (
+                    <div className="bl-row-actions">
+                      <button
+                        aria-label={
+                          (b.favourite ? "Unfavourite " : "Favourite ") +
+                          b.title
+                        }
+                        aria-pressed={b.favourite}
+                        title={b.favourite ? "Remove favourite" : "Favourite"}
+                        disabled={disabled}
+                        onClick={() =>
+                          onPatch([b.id], { favourite: !b.favourite })
+                        }
+                      >
+                        <Star
+                          size={16}
+                          fill={b.favourite ? "currentColor" : "none"}
+                        />
+                      </button>
+                      <button
+                        aria-label={
+                          (b.read ? "Mark unread: " : "Mark read: ") + b.title
+                        }
+                        aria-pressed={b.read}
+                        title={b.read ? "Mark unread" : "Mark read"}
+                        disabled={disabled}
+                        onClick={() => onPatch([b.id], { read: !b.read })}
+                      >
+                        <Check size={17} />
+                      </button>
+                      <ActionMenu
+                        open={menu === b.id}
+                        onOpenChange={(open) => setMenu(open ? b.id : null)}
+                        trigger={
+                          <button
+                            aria-label={"Actions for " + b.title}
+                            title="More actions"
+                          >
+                            <MoreHorizontal size={18} />
+                          </button>
+                        }
+                      >
+                        <div className="bookmark-action-menu bl-action-menu">
+                          {onMove && (
+                            <ActionMenuItem
+                              disabled={disabled}
+                              onClick={() => {
+                                setMenu(null);
+                                onMove(b);
+                              }}
+                            >
+                              <FolderInput size={16} />
+                              Move to…
+                            </ActionMenuItem>
+                          )}
+                          <ActionMenuItem
+                            disabled={disabled}
+                            onClick={() => {
+                              onPatch([b.id], { favourite: !b.favourite });
+                              setMenu(null);
+                            }}
+                          >
+                            <Star size={16} />
+                            {b.favourite
+                              ? "Remove from favourites"
+                              : "Add to favourites"}
+                          </ActionMenuItem>
+                          <ActionMenuItem
+                            disabled={disabled}
+                            onClick={() => {
+                              onPatch([b.id], { read: !b.read });
+                              setMenu(null);
+                            }}
+                          >
+                            <Check size={16} />
+                            {b.read ? "Mark unread" : "Mark read"}
+                          </ActionMenuItem>
+                          <ActionMenuItem
+                            disabled={disabled}
+                            onClick={() => {
+                              update(
+                                [b.id],
+                                { archived: !b.archived },
+                                b.archived
+                                  ? "Page returned to your reading list"
+                                  : "Page archived",
+                              );
+                              setMenu(null);
+                            }}
+                          >
+                            <Archive size={16} />
+                            {b.archived ? "Unarchive" : "Archive"}
+                          </ActionMenuItem>
+                          <ActionMenuItem
+                            disabled={disabled}
+                            onClick={() => {
+                              onTags(b);
+                              setMenu(null);
+                            }}
+                          >
+                            <Tag size={16} />
+                            Edit tags
+                          </ActionMenuItem>
+                          <ActionMenuItem
+                            onClick={() => {
+                              window.open(
+                                b.url,
+                                "_blank",
+                                "noopener,noreferrer",
+                              );
+                              setMenu(null);
+                            }}
+                          >
+                            <ExternalLink size={16} />
+                            Open original
+                          </ActionMenuItem>
+                          <ActionMenuItem
+                            disabled={disabled}
+                            onClick={() => {
+                              setRemove([b.id]);
+                              setMenu(null);
+                            }}
+                          >
+                            <Trash2 size={16} />
+                            Remove from library
+                          </ActionMenuItem>
+                        </div>
+                      </ActionMenu>
+                    </div>
+                  )}
                 </div>
                 <div className="bl-details">
-                  {b.favourite && (
-                    <Star
-                      className="bl-fav-mark"
-                      size={13}
-                      fill="currentColor"
-                      aria-label="Favourite"
-                    />
-                  )}
-                  <span className="bl-meta">
-                    {source}
-                    {b.readingMinutes ? ` · ${b.readingMinutes} min` : ""}
-                    {" · " + savedLabel(b.createdAt)}
-                  </span>
-                  {socialPost(b.url)?<span className="bl-social-label">{socialPost(b.url)!.provider} · Live post</span>:<span
-                    className={"bl-availability is-" + availability}
-                    title={
-                      availability === "offline"
-                        ? "Saved copy available on this device"
-                        : availability === "article"
-                          ? "Open once to download the saved copy"
-                          : "Link saved; open to prepare reader mode"
-                    }
-                  >
-                    {availability === "offline" ? (
-                      <Download size={12} />
-                    ) : availability === "article" ? (
-                      <BookOpen size={12} />
-                    ) : (
-                      <LinkIcon size={12} />
-                    )}
-                    <span>
-                      {availability === "offline"
-                        ? "Offline"
-                        : availability === "article"
-                          ? "Saved article"
-                          : "Link only"}
+                  {social ? (
+                    <span className="bl-social-label">
+                      {social.provider} · Live post
                     </span>
-                  </span>}
+                  ) : (
+                    <span
+                      className={"bl-availability is-" + availability}
+                      title={
+                        availability === "offline"
+                          ? "Saved copy available on this device"
+                          : availability === "article"
+                            ? "Open once to download the saved copy"
+                            : "Link saved; open to prepare reader mode"
+                      }
+                    >
+                      {availability === "offline" ? (
+                        <Download size={12} />
+                      ) : availability === "article" ? (
+                        <BookOpen size={12} />
+                      ) : (
+                        <LinkIcon size={12} />
+                      )}
+                      <span>
+                        {availability === "offline"
+                          ? "Offline"
+                          : availability === "article"
+                            ? "Saved article"
+                            : "Link only"}
+                      </span>
+                    </span>
+                  )}
                   {(noteCounts[b.id] || 0) > 0 && (
                     <button
                       className="bl-note-count"
@@ -662,7 +831,7 @@ export function BookmarkLibrary({
                     </span>
                   )}
                 </div>
-                {!b.read && reading > 0.02 && reading < 0.98 && (
+                {inBookmarkView(b, "reading", progress) && (
                   <div className="bl-progress">
                     <span aria-hidden="true">
                       <i style={{ width: Math.round(reading * 100) + "%" }} />
@@ -678,30 +847,12 @@ export function BookmarkLibrary({
       {!rows.length && (
         <section className="bl-empty">
           <BookOpen size={27} />
-          <h2>
-            {query || tag
-              ? "No matching pages"
-              : filter === "archived"
-                ? "Your archive is empty"
-                : filter === "favourites"
-                  ? "Keep your favourites close"
-                  : filter === "unread"
-                    ? "You’re all caught up"
-                    : "Your next good read starts here"}
-          </h2>
-          <p>
-            {query || tag
-              ? "Try another title, website or tag."
-              : filter === "archived"
-                ? "Archived pages stay here, along with their notes."
-                : filter === "favourites"
-                  ? "Use the star beside a page to find it here."
-                  : filter === "unread"
-                    ? "Save another page, or revisit your reading list."
-                    : "Save articles and social posts, then keep your thoughts beside them."}
-          </p>
+          <h2>{empty[0]}</h2>
+          <p>{empty[1]}</p>
           {query || tag || filter !== "all" ? (
             <button onClick={clear}>Show all pages</button>
+          ) : folderName ? (
+            <button onClick={() => setFoldersOpen(true)}>Choose folder</button>
           ) : (
             <button disabled={disabled} onClick={() => setAdding(true)}>
               <Plus size={16} />
@@ -840,8 +991,9 @@ function SavePage({
           />
         </label>
         <p className="bl-dialog-copy">
-          Save an article or a public X, Reddit, Instagram, Bluesky or TikTok post. Social posts
-          appear as live previews; your link and notes stay in RemoNook.
+          Save an article or a public X, Reddit, Instagram, Bluesky or TikTok
+          post. Social posts appear as live previews; your link and notes stay
+          in RemoNook.
         </p>
         {error && (
           <p className="bl-error" role="alert">
