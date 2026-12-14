@@ -34,3 +34,26 @@ At a04deab52a9cdcc757fc40e7fefaf6171063d1d2 on claude/project-thread-8fxju1 the 
 The [new test](../research/pages-reorder-replay.mjs.txt) runs against that candidate. In a disposable checkout install dependencies, run node scripts/prepare-tests.mjs, append the file to tests/pages-move-review.test.mjs and run node tests/pages-move-review.test.mjs. It compares 24 × 24 permutations and two deterministic tie orders. Of 1,152 combinations, 168 fused paragraphs and 268 had incorrect spacing. No divergent outputs or lost words were observed in this matrix. This is an exhaustive synthetic case count, not a user failure rate.
 
 Starting with Alpha, Beta, Gamma, Delta, one editor swaps Beta and Gamma while the other reverses all four. With ascending move keys both replicas converge on an empty leading block, BetaDelta, Gamma, Alpha. Replay keeps the fused paragraph. Treat paragraph separators as part of the move invariant and test duplicate delivery, three writers, flashcard anchors, formatting and pending adoption before merging. Keep production blocked. Never normalize arbitrary user whitespace to mask this.
+
+## Consolidation and readiness
+
+- [PR 222](https://github.com/renx777/remonook/pull/222) at feabc272e2d0ca31db651dba9823734e29d77876 included [PR 221](https://github.com/renx777/remonook/pull/221) at 5cce2dab9abcf236cf6d8aee476855138f742f3a on fix/atomic-sync-receive and [Notes](2026-12-14-notes-measurements.md) on perf/notes-render-dec14. Both runtime changes were independently reviewed. Retained all handover sections. Main d7d86c9613b5acc78dc68882ed43f19c593567b2 has the identical tree. GitHub closed PR 221 as merged. No move relocation code is in this release.
+- On the isolated rollback branch, an initial local suite lacked a packaged build and had subprocess failures. The combined local build then passed all 1,079 tests with no skips and project memory checks passed. PR and main CI passed. [Staging ledger](../../ENVIRONMENTS.md#stabilization--14-december-2026).
+- Readiness exit 2 correctly retained the missing opus/pages adoption, identified 219 on main and reported unregistered overlaps, including the deliberate inclusion of 221 within 222. Verify main again before resuming. The private roster still describes the earlier wave. The integration role sent follow-up requests, no worker acceptance inferred. Production, automatic agent launches and live write automation remain disabled for this work.
+
+## Typing follow-up
+
+Ran scripts/e2e-supplemental-performance.mjs with PERF_RUNS=1 in order baseline, candidate, candidate, baseline, baseline, candidate. 25aaf1d and d7d86c9, Linux Chromium 156.0.8078.79 with 4× CPU slowdown. Each invocation used desktop and phone-width guest contexts. All 12 retained the exact 57 characters in each editor, reopened 1,000 blocks, exercised 300 grid entries and verified cache transfer. Median of three runs per cell, milliseconds from beforeinput to animation frame. Recheck before treating a difference as causal.
+
+| Context | Notes median | Notes p95 | Page median | Page p95 |
+| --- | --- | --- | --- | --- |
+| Desktop baseline | 43.9 | 81.3 | 114.8 | 166.6 |
+| Desktop candidate | 36.8 | 59.2 | 123.7 | 217.0 |
+| Phone width baseline | 38.1 | 64.1 | 124.4 | 240.7 |
+| Phone width candidate | 36.1 | 60.2 | 129.0 | 191.4 |
+
+Investigate the desktop Page tail. A separate local probe timed editor.getMarkdown() during the 57-character fixture and a 500 ms settle. It saw 58 calls taking 1,233 ms total on desktop and 1,401 ms at phone width. Only one repeated document identity each. Profile full serialization and transaction rendering before changing persistence. Test undo, remote updates, IME and pending writes. Avoid deferring durable edits. These are simulated widths, not device results.
+
+## Release decision
+
+Hold production. Signed-in generic sync, rollback-path tests and guest coverage cannot establish concurrent Pages safety. Require exact signed-in cross-device paragraph and anchor tests, mixed clients, accessibility and physical input checks. Validate all native packages on actual devices before promoting. The owner must approve the exact tested release independently. No production infrastructure changes authorized.
