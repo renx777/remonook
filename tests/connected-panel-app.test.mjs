@@ -107,9 +107,21 @@ test('the live desk is read from this account\'s notes; only the desk choice is 
   assert.match(text(),/2026-12-12-pages-advanced · blocked/);
   await view.unmount();
   assert.deepEqual(stored(),[],'nothing is stored when only one desk exists');
-  // Two desk bullets: the user picks one, and only that choice is stored locally.
   const {bullet}=await import('../src/domain.mjs');
-  const two=await render(React.createElement(ConnectedProjects,{nodes:[...workspace({events:pagesEvents}),bullet('elsewhere',{text:'Agent desk'})]}));
+  // A new empty desk elsewhere (seen on staging) doesn't displace the real one: the real desk stays open,
+  // the picker appears, and choosing the empty desk says it is empty instead of listing the roster as missing.
+  const withEmpty=await render(React.createElement(ConnectedProjects,{nodes:[...workspace({events:pagesEvents}),bullet('elsewhere',{text:'Session messages'})]}));
+  assert.ok(!/Several desks found/.test(withEmpty.host.textContent));
+  assert.match(withEmpty.host.textContent,/2026-12-12-pages-advanced · active/);
+  assert.equal(withEmpty.host.querySelectorAll('select')[1].value,'sm');
+  assert.deepEqual(stored(),[],'the default is not stored');
+  await choose(withEmpty.host.querySelectorAll('select')[1],'elsewhere');
+  assert.match(withEmpty.host.textContent,/This desk has no threads yet/);
+  assert.ok(!/missing/.test(withEmpty.host.textContent));
+  await withEmpty.unmount();
+  storage.clear();
+  // Two desks that both have threads: the user picks one, and only that choice is stored locally.
+  const two=await render(React.createElement(ConnectedProjects,{nodes:[...workspace({events:pagesEvents}),bullet('elsewhere',{text:'Agent desk'}),bullet('elsewhere-thread',{text:'2026-12-12-harness-adoption · Harness',parentId:'elsewhere'})]}));
   assert.match(two.host.textContent,/Several desks found/);
   await choose([...two.host.querySelectorAll('select')][1],'sm');
   assert.match(two.host.textContent,/owner declared as opus\/pages/);

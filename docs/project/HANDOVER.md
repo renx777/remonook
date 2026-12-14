@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-14 · Connected Projects desk default
+
+- Slice 2 is merged (225, 226, 228 → `main` `e4e233f`) and on staging. The owner's signed-in check against the real desk passed: correct desk, correct statuses, and live updates. [Follow-up](changes/2026-12-14-connected-projects-desk-default.md) on `claude/connected-projects-desk-default`: an empty desk no longer displaces the real one. It needs an independent review before merge.
+
 ## 2026-12-14 · Connected Projects Slice 2
 
 - [Live Agent desk, read-only](changes/2026-12-14-connected-projects-slice2.md) on `claude/connected-projects-slice2`, stacked on Slice 1 (PR 226). Staging and local builds only. The panel replays the desk from this account's own notes; only a device-local desk choice is stored. Inbox and Recent lists wait for the harness export (F4).

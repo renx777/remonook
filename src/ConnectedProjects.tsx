@@ -3,7 +3,7 @@
 import {useEffect, useMemo, useState, type ReactElement} from 'react';
 import {collect, reduce, detectAdapters, adapterById} from './connected/reducer.mjs';
 import {EXAMPLES} from './connected/fixtures.mjs';
-import {createDeskReader, findDesks, scanWorkspace, ROSTER_SIZE} from './connected/sources/desk-outline.mjs';
+import {createDeskReader, defaultDesk, findDesks, scanWorkspace, ROSTER_SIZE} from './connected/sources/desk-outline.mjs';
 import {accountLocalKey} from './data';
 import './connected-projects.css';
 
@@ -43,7 +43,8 @@ export default function ConnectedProjects({nodes}: Props = {}): ReactElement | n
   const desks = useMemo(() => scan ? findDesks(nodes, scan) : [], [scan, nodes]);
   const [readDesk] = useState(createDeskReader);
   const [deskChoice, setDeskChoice] = useState(storedDesk);
-  const deskId = desks.some(d => d.id === deskChoice) ? deskChoice : desks.length === 1 ? desks[0].id : '';
+  const deskId = defaultDesk(desks, deskChoice);
+  const emptyDesk = isLive && !!deskId && desks.find(d => d.id === deskId)?.threads === 0;
   const chooseDesk = (id: string) => { setDeskChoice(id); try { localStorage.setItem(DESK_KEY(), id); } catch {} };
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!isLive) return; const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, [isLive]);
@@ -51,10 +52,10 @@ export default function ConnectedProjects({nodes}: Props = {}): ReactElement | n
   // The reader returns the same result object until the desk's own bullets or the clock change,
   // so the reduce below is skipped for edits elsewhere in the workspace.
   const liveRead = useMemo(() => {
-    if (!isLive || !deskId) return null;
+    if (!isLive || !deskId || emptyDesk) return null;
     const observedAt = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
     return readDesk(nodes!, deskId, {observedAt, scan: scan || undefined});
-  }, [isLive, deskId, nodes, scan, readDesk, now]);
+  }, [isLive, deskId, emptyDesk, nodes, scan, readDesk, now]);
 
   const state = useMemo(() => {
     try {
@@ -102,6 +103,7 @@ export default function ConnectedProjects({nodes}: Props = {}): ReactElement | n
       </label>}
     </div>
     {isLive && !desks.length && <p className="dialog-muted" role="status">No “Session messages” or “Agent desk” bullet in this account’s notes. The desk is only visible while you are signed in to the account that holds it.</p>}
+    {emptyDesk && <p className="dialog-muted" role="status">This desk has no threads yet, so there is nothing to show. {desks.length > 1 ? 'Choose another desk above.' : 'Threads appear here once agents post to it.'}</p>}
     {isLive && desks.length > 1 && !deskId && <p className="dialog-muted" role="status">Several desks found. Choose one to read.</p>}
     {state.error && <p role="alert" className="connected-error">{isLive ? 'The desk could not be read' : 'This example could not be read'}: {state.error}</p>}
     {s && <>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bullet} from '../src/domain.mjs';
-import {createDeskReader,findDesks,liveDeskFacts,scanWorkspace} from '../src/connected/sources/desk-outline.mjs';
+import {createDeskReader,defaultDesk,findDesks,liveDeskFacts,scanWorkspace} from '../src/connected/sources/desk-outline.mjs';
 import {reduce} from '../src/connected/reducer.mjs';
 import {workspace,pagesEvents} from './fixtures/connected-desk.mjs';
 
@@ -14,6 +14,18 @@ test('desks are found by title, ignoring simple formatting', () => {
  assert.deepEqual(findDesks([...nodes,bullet('b',{text:'**Session messages**'})]).map(d=>d.id),['b','sm'],'a separate desk elsewhere is a real choice');
  assert.deepEqual(findDesks([bullet('a',{text:'Groceries'})]),[],'an account without a desk sees nothing');
  assert.deepEqual(findDesks(null),[]);
+});
+
+test('the default desk is the stored choice, the only desk, or the only desk with threads', () => {
+ const nodes=[...workspace({events:pagesEvents}),bullet('empty',{text:'Session messages'})];
+ const desks=findDesks(nodes);
+ assert.deepEqual(desks.map(d=>[d.id,d.threads]),[['empty',0],['sm',2]]);
+ assert.equal(defaultDesk(desks),'sm','an empty desk never displaces the real one');
+ assert.equal(defaultDesk(desks,'empty'),'empty','a choice made on this device wins');
+ assert.equal(defaultDesk(desks,'gone'),'sm','a stale choice is ignored');
+ assert.equal(defaultDesk([{id:'a',threads:1},{id:'b',threads:3}]),'','two real desks need a choice');
+ assert.equal(defaultDesk([{id:'a',threads:0}]),'a');
+ assert.equal(defaultDesk([]),'');
 });
 
 test('the live desk replays with the bundled roster, from either desk bullet', () => {
