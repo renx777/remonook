@@ -370,7 +370,10 @@ function OutlineCanvas(p:Props){
           height = element.getBoundingClientRect().height;
         if (height > 0 && Math.abs((heights.current.get(id) || 0) - height) > 1) {
           heights.current.set(id, height);
-          changed = true;
+          // A newly mounted row often has exactly its estimated height. Keep
+          // the measurement, but only rebuild the full outline when a row's
+          // actual height differs from the layout committed to the DOM.
+          if (height !== Number((element as HTMLElement).dataset.layoutHeight)) changed = true;
         }
       }
       // Publish the measurement with its cache update. Deferring only the render
@@ -853,6 +856,7 @@ function OutlineCanvas(p:Props){
               key={n.id}
               ref={rowRef(n.id)}
               data-node-id={n.id}
+              data-layout-height={r.height}
               data-depth={r.depth}
               data-block-style={n.blockStyle || "paragraph"}
               data-question={n.kind === "QUESTION" || undefined}

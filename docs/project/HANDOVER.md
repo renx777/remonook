@@ -2,9 +2,21 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-14 · Stabilization
+
+- [Review and recovery](changes/2026-12-14-stabilization.md) covers merged 219, rejected 220 candidate and independent tests. Production remains blocked.
+
+## 2026-12-14 · Sync transaction safety
+
+- [Atomic receipt rollback](changes/2026-12-14-atomic-receive.md) covers rejected responses on fix/atomic-sync-receive. Review independently of PR 220.
+
+## 2026-12-14 · Notes scroll measurements
+
+- [Measured row heights](changes/2026-12-14-notes-measurements.md) on perf/notes-render-dec14. Preserve resize coverage.
+
 ## 2026-12-13 · Pages concurrent-move fix
 
-- [2026-12-13-pages-move-relocation](changes/2026-12-13-pages-move-relocation.md) fixes the Pages concurrent-edit production blocker: moves are recorded and the editing device relocates its own concurrent edit. Not deployed. Needs staging verification on two signed-in devices.
+- [2026-12-13-pages-move-relocation](changes/2026-12-13-pages-move-relocation.md) fixes the Pages concurrent-edit production blocker: moves are recorded and the editing device relocates its own concurrent edit. Second owner review (paragraph fusion under competing moves) addressed on the same branch. Not deployed. Needs staging verification on two signed-in devices.
 
 ## 2026-12-13 · Integration status
 

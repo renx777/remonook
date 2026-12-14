@@ -3,6 +3,11 @@
 export function readiness(report, pulls, local, now = Date.now()) {
   const warnings = [];
   const files = new Map();
+  // A merge or release proves delivery or relinquishment, never participation.
+  const missingAdoption = report.work.filter(row => row.agent !== 'asta/integration' &&
+    (!row.assignment?.acks?.includes(row.agent) || !row.claimed)).map(row => row.agent);
+  for (const agent of missingAdoption)
+    warnings.push('Adoption incomplete for ' + agent + '. Verify worker acknowledgement and claim.');
   const tasks = report.work.map(row => {
     const issues = [...row.warnings];
     const matches = pulls.filter(p => p.branch === row.branch);
@@ -31,17 +36,21 @@ export function readiness(report, pulls, local, now = Date.now()) {
       if (pull.checks.some(check => !['success','skipped','neutral'].includes(check.result)) ||
           !['build-and-test','project-log'].every(name => pull.checks.some(c => c.name === name && c.result === 'success')))
         issues.push('Required checks missing, pending or unsuccessful.');
-      for (const file of pull.files) {
-        const other = files.get(file);
-        if (other && other !== pull.number) warnings.push('PRs ' + other + ' and ' + pull.number + ' both change ' + file);
-        files.set(file, pull.number);
-      }
     }
     return {agent:row.agent, status:delivered ? 'merged' : row.status, acknowledged,
       owner:row.owner ?? null, pr:pull?.number, head:pull?.head, issues};
   });
   for (const pull of pulls) {
-    if (!tasks.some(task => task.pr === pull.number)) warnings.push('Unmatched PR ' + pull.number);
+    // Include integration and follow-up PRs outside the original assignment roster.
+    if (pull.state === 'open') for (const file of new Set(pull.files)) {
+      const previous = files.get(file) ?? [];
+      for (const other of previous)
+        warnings.push('PRs ' + other + ' and ' + pull.number + ' both change ' + file);
+      previous.push(pull.number);
+      files.set(file, previous);
+    }
+    if (!tasks.some(task => task.pr === pull.number)) warnings.push('Unmatched PR ' + pull.number +
+      (pull.merged && pull.inMain && pull.base === 'main' ? ' already integrated on main.' : '. Review separately.'));
   }
   if (local.staging?.branch !== 'main' || local.staging.commit !== local.main)
     warnings.push('Check staging against main.');
@@ -51,5 +60,5 @@ export function readiness(report, pulls, local, now = Date.now()) {
     const pending = task.issues.length ? ' · ' + task.issues.length + ' checks need attention' : '';
     return '- ' + task.agent + ' · ' + task.status + revision + pending;
   });
-  return {main:local.main, staging:local.staging?.commit, attention, tasks, warnings, dashboard};
+  return {main:local.main, staging:local.staging?.commit, attention, missingAdoption, tasks, warnings, dashboard};
 }

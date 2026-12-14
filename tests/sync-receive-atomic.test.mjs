@@ -1,0 +1,31 @@
+import 'fake-indexeddb/auto';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {empty, save, setStorageAccount, syncMetadata, syncOperation} from './.build/data.mjs';
+import {bullet} from '../src/domain.mjs';
+import {applyDocument} from '../src/sync-buckets.mjs';
+
+test('a rejected receipt rolls back bucket writes and leaves the original batch retryable', async () => {
+  setStorageAccount(crypto.randomUUID());
+  const doc = empty();
+  doc.tables.bullets = [bullet('a', {text:'Original'})];
+  const base = await save(null, doc, 'seed');
+  const initial = applyDocument(new Map(), null, base, {clientID:91});
+  await syncOperation('initialize', {response:{updates:initial.updates, revision:1}, doc:base, assets:[]});
+  const local = structuredClone(base);
+  local.tables.bullets[0].text += ' local';
+  await save(base, local, 'edit');
+  const remote = structuredClone(base);
+  remote.tables.bullets[0].text = 'Remote ' + remote.tables.bullets[0].text;
+  const {updates} = applyDocument(initial.states, base, remote, {clientID:92});
+  const {inflight} = await syncOperation('network');
+  const before = await syncMetadata();
+  const read = async () => (await syncOperation('inspect', {assets:[]})).doc.tables.bullets[0].text;
+  const response = {protocol:3, revision:2, updates, acked:'wrong-operation'};
+  await assert.rejects(syncOperation('receive', {response}), /Unexpected sync acknowledgement/);
+  assert.deepEqual(await syncMetadata(), before);
+  assert.equal(await read(), 'Original local');
+  await syncOperation('receive', {response:{...response, acked:inflight.operationId}});
+  assert.equal(await read(), 'Remote Original local');
+  assert.equal((await syncMetadata()).inflight, null);
+});

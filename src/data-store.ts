@@ -772,11 +772,22 @@ function bucketIO(store:IDBObjectStore){
 async function syncTransaction(fn:(meta:any,io:ReturnType<typeof bucketIO>)=>any,write:boolean,expectedRevision?:number,account=storageName):Promise<any>{
  const db=await openDb(account);try{
   const tx=db.transaction(['meta','syncBuckets'],write?'readwrite':'readonly'),finished=done(tx),store=tx.objectStore('meta'),io=bucketIO(tx.objectStore('syncBuckets'));
-  if(expectedRevision!==undefined){const workspace=await request<any>(store.get('workspace'));if(workspace?.revision!==expectedRevision){tx.abort();await finished.catch(()=>{});throw Object.assign(Error('Newer device edits are ready.'),{deferred:true});}}
-  let value=await request<any>(store.get(SYNC_KEY));
-  const result=await fn(value||null,io);
-  if(write){value=result;store.put(value,SYNC_KEY);}
-  await finished;return write?value:result;
+  try{
+   if(expectedRevision!==undefined){
+    const workspace=await request<any>(store.get('workspace'));
+    if(workspace?.revision!==expectedRevision)throw Object.assign(Error('Newer device edits are ready.'),{deferred:true});
+   }
+   const value=await request<any>(store.get(SYNC_KEY));
+   const result=await fn(value||null,io);
+   if(write)store.put(result,SYNC_KEY);
+   await finished;
+   return result;
+  }catch(error){
+   // A rejected callback alone does not roll back already queued bucket puts.
+   try{tx.abort();}catch{/* The database may already have aborted the transaction. */}
+   await finished.catch(()=>{});
+   throw error;
+  }
  }finally{db.close();}
 }
 // These operations run next to IndexedDB in the persistence worker. Every mutation
