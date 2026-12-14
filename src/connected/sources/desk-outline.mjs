@@ -42,8 +42,20 @@ export function findDesks(nodes,scan=scanWorkspace(nodes)){
  const live=candidates.filter(n=>!removed(byId,n)),ids=new Set(live.map(n=>n.id)),outer=new Set();
  for(const n of live)for(let p=byId.get(n.parentId),seen=0;p&&seen<1000;p=byId.get(p.parentId),seen++)if(ids.has(p.id))outer.add(p.id);
  return live.filter(n=>!outer.has(n.id))
-  .map(n=>({id:n.id,title:deskTitle(n.text),path:notePath(nodes,n.parentId,{byId})||'Home'}))
+  .map(n=>({id:n.id,title:deskTitle(n.text),path:notePath(nodes,n.parentId,{byId})||'Home',threads:(scan.children.get(n.id)||[]).filter(c=>!c.deleted).length}))
   .sort((a,b)=>a.path.localeCompare(b.path)||a.id.localeCompare(b.id));
+}
+
+/**
+ * The desk to open when the user hasn't chosen one on this device: the only desk, or the only desk
+ * that has threads. An empty desk elsewhere (a new or test bullet) never displaces the real one.
+ * @param {{id:string,threads:number}[]} desks @param {string} [stored]
+ */
+export function defaultDesk(desks,stored=''){
+ if(stored&&desks.some(d=>d.id===stored))return stored;
+ if(desks.length===1)return desks[0].id;
+ const used=desks.filter(d=>d.threads>0);
+ return used.length===1?used[0].id:'';
 }
 
 /** The desk bullet and everything deskFromOutline can read below it, in a stable order. */
