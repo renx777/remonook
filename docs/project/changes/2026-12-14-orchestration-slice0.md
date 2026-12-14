@@ -35,6 +35,16 @@ These are proposed, not accepted.
 - Not run: app, UI, build or device tests (no code changed).
 - The private Agent Desk could not be read: the cloud RemoNook connector returned counts only. Its contents are not described.
 
+- **Independent review on PR 225** (2026-12-14). It confirmed the central claims and replayed the fixture oracle exactly. Its blocking item is fixed: CONTRACTS.md now defines that ownership state is recomputed in `reduce` from stored raw envelope comments (full body, at most 6,000 characters) and never stored. Should-fix items 2–9 and the nits are applied:
+  - the dashboard hazard reaches workspace load on older clients;
+  - RN2 truncation via `structured.next_offset`, and `desk()` returns task state only;
+  - a `rejected` validity for protocol conflicts;
+  - a smaller synced settings cap, with NoteMappings moved off the shared bucket;
+  - production bundle gating;
+  - Slice naming and a smaller Slice 1;
+  - separate GitHub Apps, the user-to-server binding token, and an `author_association` pre-live test.
+- F12 is added and the RN2 option is added to F2, both left for the owner.
+
 ## Follow-up
 - Independent review of Slice 0 by a different tool or person.
 - Owner decisions F1–F11 in [the index](../../orchestration/README.md#founder-decisions-still-open).

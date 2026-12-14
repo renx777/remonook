@@ -20,11 +20,14 @@ RemoNook reads. It never creates, edits or closes issues, comments, reviews, lab
 
 ```
 Transport (fixture | GitHub REST via Worker | local outline)
-  → Adapter.detect → Adapter.normalize → Fact store (device-local)
-  → reduce(facts) → ProjectState + Warnings → surfaces (widget, notes, canvas, calendar)
+  → Adapter.detect → Adapter.normalize
+  → Fact store (device-local): work items, open-PR snapshots, checks, plain-comment summaries,
+                               and raw envelope comments (full body, at most 6,000 characters)
+  → reduce(facts, now): re-runs the protocol state machine (assess / desk) from scratch
+  → ProjectState + Warnings (never stored) → surfaces
 ```
 
-Every stage after transport is a pure function of its inputs, with no clock, network or randomness inside (`now` is passed in). Replay of the same facts in any order yields the same state. This matches how `harness/protocol.mjs` already works and lets the same code run in Node tests, the browser and, later, the Worker.
+Every stage after transport is a pure function of its inputs, with no clock, network or randomness inside (`now` is passed in). Ownership and handoff state is **computed in `reduce` on every call, never stored**, so staleness and head-change warnings stay correct offline. That needs the protocol's raw inputs, so the fact store keeps raw envelope comments, and only those, at full length. Plain comments keep a summary and a pointer. Replay of the same facts in any order yields the same state. The normative rules are in [CONTRACTS.md](CONTRACTS.md#where-ownership-state-is-computed-normative). This matches how `harness/protocol.mjs` already works and lets the same code run in Node tests, the browser and, later, the Worker.
 
 *Rejected:* calling the `gh` CLI or executing repository code in the app runtime (spec §4). `scripts/agents.mjs` stays a developer tool.
 
@@ -32,8 +35,8 @@ Every stage after transport is a pure function of its inputs, with no clock, net
 
 | Tier | Holds | Where | Why |
 | --- | --- | --- | --- |
-| Facts | Normalized events, tasks, PRs, checks, SourceRefs, checkpoints | Device-local IndexedDB per account (`accountLocalKey`), bounded window | `leafBucket` in `src/sync-buckets.mjs` routes all of `web.<namespace>` into one of 16 shared root buckets. A raw event cache there would grow every sync of that bucket, enlarge backups, and replicate private repository text to every device whether or not it is connected. Facts can always be fetched again. |
-| Synced settings | `web.connectedProjects`: project config, NoteMappings, dismissed warning keys, canvas and widget links | Sync v3 document, keyed maps with tombstones (the `web.dashboard` pattern) | Small, user-owned and needed on every device. Bounded at 20 projects, 2,000 mappings per project and 500 dismissals per project. |
+| Facts | Work items, open-PR snapshots, checks, plain-comment summaries, raw envelope comments (full body), SourceRefs, checkpoints | Device-local IndexedDB per account (`accountLocalKey`), bounded window. Not used in Slice 1, where fixtures are read directly | `leafBucket` in `src/sync-buckets.mjs` routes all of `web.<namespace>` into one of 16 shared root buckets. A raw event cache there would grow every sync of that bucket, enlarge backups, and replicate private repository text to every device whether or not it is connected. Facts can always be fetched again. |
+| Synced settings | `web.connectedProjects`: project config and dismissed warning keys only | Sync v3 document, keyed maps with tombstones (the `web.dashboard` pattern) | User-owned and needed on every device. It shares one root bucket with other namespaces, so it is capped at 5 projects, 200 dismissals each and 64 KiB in total. NoteMappings travel with the promoted note's own row instead ([CONTRACTS.md](CONTRACTS.md#synced-settings-shape-slice-2-needs-sync-owner-review)). |
 | Notes | The project root and records the user promotes | Ordinary bullets and Traits | Full PKM reuse: backlinks, queries, collections, mind maps, MCP visibility. Created only by explicit action. |
 
 Facts tier, later (Slice 5): a server-side D1 projection may hold webhook-fed facts for incremental fetch. That needs separate approval because it adds tables and a Worker deployment.
@@ -61,7 +64,7 @@ Promoted notes record a `NoteMapping` with per-field hashes of what was imported
 
 ### 7. Gated, opt-in, staging-first
 
-`connectedProjectsAvailable = APP_ENV !== 'production'` follows the `canvasEnabled` and `supertagsAvailable` pattern, plus a per-account opt-in. Nothing appears until a user creates a project. No new top-level tab (spec §7). A production release needs its foundations (Dashboard, Traits views, Canvas, Sync v3) released first and explicit owner approval per AGENTS.md.
+`connectedProjectsAvailable = import.meta.env.VITE_REMO_ENV !== 'production'` follows the `supertagsAvailable` pattern, plus a per-account opt-in. Gating render alone still ships the chunk: a module-level `React.lazy(()=>import(…))`, like `CanvasStudio` at `src/main.tsx:247`, is emitted in every build. To keep the code out of production bundles, the dynamic import itself must sit inside that statically replaceable condition so Rollup removes it. Nothing appears until a user creates a project. No new top-level tab (spec §7). A production release needs its foundations (Dashboard, Traits views, Canvas, Sync v3) released first and explicit owner approval per AGENTS.md.
 
 ### 8. Live GitHub access through an owner-controlled GitHub App, server-side only
 
@@ -73,7 +76,17 @@ Parsing, warnings, counts, journals and layouts need no model. AI summaries, if 
 
 ### 10. No new synced widget kind until dashboard validation is forward-compatible
 
-`validateDashboard` in `src/dashboard.mjs:145` **throws** for any widget kind missing from its own `widgetCatalog`. The same function runs on the client (`src/data-store.ts`, `src/sync-validate.mjs`, `src/cloud-merge.mjs`) and on the server (`cloud/sync-v2.mjs`, and `cloud/sync-v3.mjs` through `checkRoot` in `src/sync-checks.mjs`). Saving a new `connectedProject` widget before the Worker knows that kind would be rejected by the server. A device running an older build that receives it would fail validation of the whole dashboard root. So Slice 1 writes nothing to `web.dashboard`. Its UI is a lazily loaded Settings panel. A dashboard widget (Slice 1b) first needs a separate, sync-owner-reviewed change: either make unknown kinds pass through untouched, or deploy the Worker with the new kind before any client can save it.
+`validateDashboard` in `src/dashboard.mjs:145` **throws** for any widget kind missing from its own `widgetCatalog`. The same function runs on the server (`cloud/sync-v2.mjs`, and `cloud/sync-v3.mjs` through `checkRoot` in `src/sync-checks.mjs`). It also runs on the client when the local workspace loads (`src/data-store.ts:241` and `:723`), on save (`:271`), in merge (`src/cloud-merge.mjs:119`), in receive validation (`src/sync-validate.mjs:81`) and in diagnostics.
+
+So the consequence is worse than a refused dashboard. An installed older build (a Tauri shell or a cached PWA) that receives an unknown kind can **fail to load or merge the whole workspace**. Deploying the Worker first protects only the server.
+
+The only safe order is:
+
+1. Ship forward-compatible validation, where unknown kinds are kept and ignored.
+2. Wait until it has reached every client in use. That may need a minimum-client-version gate the sync owner defines.
+3. Only then let any client save the new kind.
+
+Until then Slice 1 writes nothing to `web.dashboard`. Its UI is a Settings panel, and the dashboard widget is deferred to Slice 1.5 or later.
 
 ## Consequences
 

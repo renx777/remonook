@@ -6,8 +6,9 @@
 
 | Slice | Surface | Existing component | What the user sees |
 | --- | --- | --- | --- |
-| 1 | **Settings → Connected Projects (preview)**, staging and local builds only | `src/SettingsLayout.tsx` panel list; lazy panel rendered beside `SupertagConfig` in `src/main.tsx` | A "Synthetic example" project loaded from fixtures. Tabs: Overview, Attention, Inbox. A large "Synthetic data" badge. Nothing is saved |
-| 1b | Dashboard widget **Connected project** | `src/dashboard.mjs` `widgetCatalog`, `src/Dashboard.tsx` | Compact overview: open items, pending reviews, blockers, freshness. Blocked until dashboard validation is forward-compatible (ADR, decision 10) |
+| 1 | **Settings → Connected Projects (preview)**, staging and local builds only | `src/SettingsLayout.tsx` panel list (new gated row and prop); panel rendered beside `SupertagConfig` in `src/main.tsx` | A "Synthetic example" project loaded from fixtures. Tabs: Overview and Attention. A large "Synthetic data" badge. Nothing is saved |
+| 1.5 | Inbox tab, context pack | Same panel | Alias picker, filters, copy context pack |
+| After ADR decision 10 | Dashboard widget **Connected project** | `src/dashboard.mjs` `widgetCatalog`, `src/Dashboard.tsx` | Compact overview: open items, pending reviews, blockers, freshness. Blocked until dashboard validation is forward-compatible (ADR, decision 10) |
 | 2 | Settings → Connected Projects → **Connect GitHub** | Pattern from `src/GoogleTasks.tsx` | Selected-repository install, permission list, connection health, disconnect |
 | 3 | Notes: **Create project notes…** (explicit) | `src/note-templates.mjs` `instantiateNoteTemplate`; Traits; Supertags starters | A project root with the suggested sections. Records appear only when promoted |
 | 3 | Calendar milestone overlay, tracker charts, journal | `src/CalendarView.tsx`, `src/tracker-stats.mjs`, `src/weekly-review.mjs` | Read-only milestone chips. Counts show "unknown" for days that weren't fetched |
@@ -19,17 +20,17 @@
 ┌ Connected Projects (preview) ─────────────────────────────── [Synthetic data] ┐
 │ Example project · adapter REMONOOK/1 (detected 0.75) · fetched 2 min ago      │
 │ Coverage: complete for fixtures                                                │
-├ Overview ─┬ Attention (3) ─┬ Inbox ─────────────────────────────────────────────┤
-│ Open issues 4   Open PRs 2   Reviews pending 1   Blocked 1                      │
-│ Milestone "M1" 3 of 5 closed (known 5 of 5)                                     │
-│ Recent: #12 HANDOFF writer/demo → reviewer/demo · PR 13 @ 1111111 · 2h          │
-│         ↳ open source ↗   ↳ copy context pack                                   │
+├ Overview ─┬ Attention (5) ──────────────────────────────────────────────────────┤
+│ Open issues 1   Open PRs 1   Awaiting takeover 1   Flagged comments 3           │
+│ Milestone "M1" 2 of 3 closed (1.5; GitHub counters, 2 of 3 items fetched)       │
+│ Recent: #12 HANDOFF writer/demo → reviewer/demo · PR 13 @ 1111111 · 3h          │
+│         PR 13 is now at 2222222: head changed, recheck   ↳ open source ↗        │
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Attention** lists `Warning`s by severity, each with a plain explanation and evidence links. "Dismiss on this device" applies to Slice 1 only, is stored device-local, and never changes the source.
-- **Inbox** has an alias picker built from declared aliases, with filters for kind and recipient. Read state is device-local.
-- **Context pack** shows a preview of bounded Markdown (task, declared owner, constraints, exact PR head, open questions, next action, source links) with a Copy button. It never dispatches.
+- **Attention** lists `Warning`s by severity, each with a plain explanation and evidence links. A protocol conflict (for example, a competing claim) is shown separately from malformed text. "Dismiss on this device" arrives with the store in Slice 1.5, and never changes the source.
+- **Inbox** (Slice 1.5) has an alias picker built from declared aliases, with filters for kind and recipient. Read state is device-local.
+- **Context pack** (Slice 1.5) shows a preview of bounded Markdown (task, declared owner, constraints, exact PR head, open questions, next action, source links) with a Copy button. It never dispatches.
 
 ## Project notes (Slice 3)
 

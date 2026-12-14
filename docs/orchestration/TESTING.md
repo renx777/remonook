@@ -21,11 +21,11 @@ CI (`.github/workflows/ci.yml`) and `harness/START.md` use Node 24. This cloud c
 
 | Layer | New tests (Slice) | Must cover |
 | --- | --- | --- |
-| Adapter unit | `tests/connected-adapters.test.mjs` (1) | Strict envelopes. Unknown, malformed and edited events. Wrong thread. Missing or short SHA. ACK compared with TAKEOVER. Self-declared identity. Non-member author. Duplicate and reordered comments. Generic fallback. HARNESS/1 reports `unsupported` |
+| Adapter unit | `tests/connected-adapters.test.mjs` (1) | Strict envelopes. Unknown, malformed, edited and rejected (competing claim, wrong owner) events. Validity-table pin. Wrong thread. Missing or short SHA. ACK compared with TAKEOVER. Self-declared identity. Non-member author. Duplicate and reordered comments. Generic fallback. HARNESS/1 reports `unsupported` |
 | Parity with harness | same file (1) | For each `tests/agent-harness.test.mjs` scenario, normalized task state equals `assess()` output |
-| Reducer | `tests/connected-reducer.test.mjs` (1) | Deterministic replay (shuffle). Stable warning keys. Stale review on superseded head. Unknown compared with zero counts. Milestone denominators. UTC compared with local day buckets |
+| Reducer | `tests/connected-reducer.test.mjs` (1) | Deterministic replay (shuffle, and two calls in a row). Staleness recomputed from `now`. Only open PRs passed to `assess`. Stable warning keys. Stale review on superseded head. Unknown compared with zero counts. Milestone denominators. UTC compared with local day buckets |
 | Security | `tests/connected-security.test.mjs` (1) | Hostile HTML, scripts and links render inert. Link builder only emits `https://github.com/…`. Size caps. `guardPublication` over every fixture |
-| Fact store | `tests/connected-store.test.mjs` (1) | Account-scoped keys. Upsert by `sourceId` plus `revision`. Clear-on-remove. Bounded window. Uses `fake-indexeddb`, already a dev dependency |
+| Fact store | `tests/connected-store.test.mjs` (1.5) | Account-scoped keys. Upsert by `sourceId` plus `revision`. Clear-on-remove. Bounded window. Uses `fake-indexeddb`, already a dev dependency |
 | UI | `tests/connected-panel-app.test.mjs` (1) | Panel hidden in production config. Synthetic badge. Loading, empty, partial and stale states. Keyboard tab order. No writes to the workspace document (assert revision unchanged) |
 | Mock transport | `tests/connected-github.test.mjs` (2) | Pagination, partial failure, 304, 401, 403, 404, 429 and secondary limits, token expiry, rename, transfer, revoke, two-account isolation |
 | Sync | existing `tests/sync-v3.test.mjs`, `tests/sync-buckets.test.mjs`, `scripts/e2e-sync.mjs` (2+) | Only once `web.connectedProjects` is written: concurrent edits with refresh, tombstones, no resurrection, device-only isolation |
@@ -36,7 +36,7 @@ CI (`.github/workflows/ci.yml`) and `harness/START.md` use Node 24. This cloud c
 | Files touched | Suites |
 | --- | --- |
 | `src/SettingsLayout.tsx` and `src/main.tsx` (Slice 1) | `tests/app.test.mjs`, `tests/tag-settings-app.test.mjs`, `tests/typing-app.test.mjs` |
-| Dashboard (Slice 1b) | `tests/dashboard.test.mjs`, `tests/dashboard-app.test.mjs`, `tests/sync-v3.test.mjs` |
+| Dashboard widget (after ADR decision 10) | `tests/dashboard.test.mjs`, `tests/dashboard-app.test.mjs`, `tests/sync-v3.test.mjs` |
 | Promotion (Slice 3) | `tests/traits-block.test.mjs`, `tests/supertags.test.mjs`, `tests/note-metadata.test.mjs` |
 | Canvas (Slice 4) | `tests/json-canvas.test.mjs` |
 
@@ -48,24 +48,31 @@ Always run `node scripts/check-project-log.mjs origin/main`.
 
 ## Implementation order
 
-1. **Slice 1a (pure):** `src/connected/model.mjs`, `adapters/{generic,remonook1,rn2,harness1}.mjs`, `reducer.mjs`, `fixtures.mjs`, and tests. No UI and no shared files touched.
-2. **Slice 1b (panel):** lazy `src/ConnectedProjects.tsx` plus device-local store, one Settings panel entry, flag. Touches `src/SettingsLayout.tsx` and a lazy line in `src/main.tsx`, coordinated with integration.
-3. **Slice 1c (widget, optional):** only after a separately reviewed, forward-compatible `validateDashboard` change is deployed Worker-first.
+Naming matches [SLICE-1-SCOPE.md](SLICE-1-SCOPE.md).
+
+1. **Slice 1:**
+   - The pure modules (`src/connected/model.mjs`, `adapters/{generic,remonook1,harness1}.mjs`, `reducer.mjs`, `fixtures.mjs`) and their tests. These touch no shared files.
+   - The read-only Settings panel, which touches `src/SettingsLayout.tsx` and `src/main.tsx`, coordinated with integration.
+   - No RN2, no store and no widget.
+2. **Slice 1.5:** the fact store, inbox and context pack, milestones and checks, then RN2 (once F2, F4 and F5 allow).
+3. **Dashboard widget:** only after forward-compatible `validateDashboard` has reached every client (ADR decision 10).
 4. **Slices 2–6** as in spec §7, each with its own approval gate.
 
 ## Risk register
 
 | ID | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- | --- |
-| R1 | Adding a dashboard widget kind breaks dashboard validation on the server or on older clients (`validateDashboard` throws on unknown kinds) | High if attempted | High (sync rejection) | ADR decision 10. Slice 1 uses a Settings panel |
+| R1 | Adding a dashboard widget kind makes `validateDashboard` throw on the server and on installed older clients, where it runs during workspace load and merge | High if attempted | High (workspace fails to load or merge) | ADR decision 10: forward-compatible validation first, wait until it reaches every client (possibly a minimum-client gate), then add the kind. Slice 1 uses a Settings panel |
 | R2 | Fact cache in `web.*` inflates a shared root bucket | Medium | High | ADR decision 3. Facts stay device-local |
 | R3 | Sync regressions while stabilization is open | Medium | High | Slice 1 writes nothing synced. Sync tests gate Slice 2 |
 | R4 | `src/main.tsx` contention (touched by open PRs 111, 114, 140, 178 and 179) | High | Low | Two-line lazy insertion. Rebase at start. Integration coordinates |
 | R5 | HARNESS/1 semantics guessed wrong | High without source | Medium | `unsupported` until F3 |
 | R6 | Alias impersonation mistaken for identity | Medium | Medium | "Declared as" wording. `author_association`. No approvals inferred |
-| R7 | `desk.mjs` JSON import attribute (`with {type:'json'}`) not bundled by the current Vite build | Unknown | Low | Verify in Slice 1a with `npm run build`. Otherwise pass the plan explicitly from a wrapper that never imports `desk.mjs` at top level |
+| R7 | `desk.mjs` JSON import attribute (`with {type:'json'}`) not bundled by the current Vite 7 build | Low | Low | Verify when RN2 lands (Slice 1.5) with `npm run build`. A wrapper can't avoid it, because `desk` lives in `desk.mjs`. The fallback is a harness change that takes the roster as a parameter (F4) |
 | R8 | Staging-only foundations (Canvas, Supertags, Traits views, Sync v3) delay production | Certain | Medium | Production release of Connected Projects waits on those releases |
 | R9 | Misleading metrics (counts read as productivity) | Medium | Medium | Unknown compared with zero, coverage denominators, copy that says "events", not "work" |
 | R10 | Private repository text cached on shared devices | Medium | High | Consent, window, clear-on-disconnect (F6, F8) |
 | R11 | Rate limits on large repositories | Medium | Medium | Bounded backfill (30–90 days), conditional requests, manual refresh |
+| R13 | In-app RN2 read silently truncated: `readTool` puts `next_offset` only in `structured`, so `desk()`'s text guard misses it | Certain if not handled | High (missing events) | The snapshot builder pages until `structured.next_offset === null`. A test with more than 400 bullets |
+| R14 | `author_association` reported as `CONTRIBUTOR` or `NONE` for org members with private membership when read with an installation token, flagging legitimate events | Unconfirmed | Medium | Test against the pilot repository before Slice 2 goes live (SECURITY pre-live checklist) |
 | R12 | Agent desk unreadable from cloud sessions | Certain today | Medium | RN2 adapter runs in-app in the owner's account. Cloud sessions report desk status as Pending |

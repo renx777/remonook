@@ -21,7 +21,7 @@ These were checked on 2026-12-14 against `main` `d7d86c9` by calling the unmodif
 - The task-level warning `Work head changed or PR closed` appears because the handoff names head `1111…` while PR 13 is now at `2222…`.
 - `inbox(…, "reviewer/demo")` returns HANDOFF, CHECKPOINT and CLAIM. Team broadcasts count.
 
-**Generic GitHub and reducer.** PR 13's only review approved `1111…`, so the reducer must raise `stale-review`. `build-and-test` failed, giving `check-failed`, and `project-log` is still running, giving `check-unknown`. Milestone M1 reads "2 of 3 closed", with `coverage: complete`. Issue 13 is a PR duplicate and must not count as an issue.
+**Generic GitHub and reducer (milestones and checks arrive in Slice 1.5).** PR 13's only review approved `1111…`, so the reducer must raise `stale-review`. `build-and-test` failed, giving `check-failed`, and `project-log` is still running, giving `check-unknown`. Milestone M1 reads "2 of 3 closed" from GitHub's counters. Only 2 of its 3 issues are in the fixture (12 and 14), so `itemsFetched` is 2 and `coverage` is `partial`. Issue 13 is a PR duplicate and must not count as an issue.
 
 **RN2.** Call `desk(markdown, {plan, now: Date.parse("2026-01-05T13:00:00Z")})`:
 
