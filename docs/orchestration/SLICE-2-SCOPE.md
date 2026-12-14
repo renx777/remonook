@@ -50,7 +50,7 @@ This replaces the spec's original Slice 2 (read-only GitHub through a GitHub App
 
 | # | Decision | Why Slice 2 needs it | Blocking? |
 | --- | --- | --- | --- |
-| **F13 (new)** | Which environment (staging or production) holds the confirmed test account and its desk | Staging and production use separate Firebase projects and databases. If the desk lives in production, a staging-only panel can never read it, so Slice 2 would need either a production release of the gated preview (per-release approval under AGENTS.md) or moving the desk | **Yes**: decides where Slice 2 can run at all |
+| **F13** | Which environment holds the confirmed test account and its desk | **Answered 2026-12-14: staging.** Everything runs on staging for now, so the gated preview can reach the desk with no production release. Verify on a signed-in staging device that the desk is there before acceptance | No longer blocking |
 | F5 | RN2 scope: same-account only, opt-in, never mirrored | The panel only works while signed in to the desk's account. Confirm that's acceptable, or move the desk | Yes |
 | F4 | Harness owner for the `desk()` events export and the R15 fix | Inbox and Recent lists need per-event records | No: Slice 2 can ship task state only |
 | F11 | Implementer and independent reviewer | Review rule in AGENTS.md "Merging" | Yes, before merge |
@@ -73,7 +73,7 @@ This replaces the spec's original Slice 2 (read-only GitHub through a GitHub App
 
 | Risk | Mitigation |
 | --- | --- |
-| The desk lives in an environment the panel can't reach (F13) | Decide F13 first. Don't build a workaround that copies desk data between environments (AGENTS.md: parity never means copying user data) |
+| The desk lives in an environment the panel can't reach (F13) | F13 answered (staging). Confirm the desk exists in the staging test account during the first signed-in check. Don't build a workaround that copies desk data between environments (AGENTS.md: parity never means copying user data) |
 | The roster drifts from the bundled `assignments.json` | Show the roster version in use. A warning appears when the desk names a change ID missing from the roster (already "No valid assignment") |
 | Large desk slows the Settings dialog | `deskFromOutline` is one tree walk. Memoize by revision, and measure on a 5,000-event synthetic desk |
 | Private desk text shown on a shared screen | Opt-in, inside Settings only, with the same plain-text rendering as Slice 1 |
