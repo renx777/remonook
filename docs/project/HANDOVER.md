@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-14 · Connected Projects Slice 0
 
-- [Audit and design](../orchestration/README.md) and [change record](changes/2026-12-14-orchestration-slice0.md). Documentation and synthetic fixtures only. Awaiting independent review and founder decisions F1–F11. Slice 1 is not started or authorized.
+- [Audit and design](../orchestration/README.md) and [change record](changes/2026-12-14-orchestration-slice0.md). Documentation and synthetic fixtures only. Independent review addressed. F2 (RN2 first) and F12 decided on 2026-12-14. [Slice 2 proposal](../orchestration/SLICE-2-SCOPE.md) for live RN2 needs F13 (which environment holds the desk).
 - Dashboard mirror and desk entry are Pending (the cloud connector can't read bullet text). Stabilization and PR 220 keep priority.
 
 ## 2026-12-14 · Stabilization
