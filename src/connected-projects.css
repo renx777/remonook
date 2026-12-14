@@ -1,0 +1,23 @@
+.connected-projects { max-width: 640px; margin-inline: auto; }
+.connected-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; vertical-align: middle; background: var(--accent-soft, rgba(120,120,120,.15)); color: var(--text, inherit); }
+.connected-controls { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 12px; }
+.connected-controls label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.connected-controls select { min-width: 200px; }
+.connected-meta { font-size: 13px; opacity: .8; margin: 0 0 8px; }
+.connected-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border, rgba(120,120,120,.3)); margin-bottom: 12px; }
+.connected-tabs [role="tab"] { padding: 6px 12px; border: 0; background: none; border-bottom: 2px solid transparent; cursor: pointer; color: inherit; font: inherit; }
+.connected-tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--accent, currentColor); font-weight: 600; }
+.connected-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.connected-stats div { padding: 8px; border: 1px solid var(--border, rgba(120,120,120,.3)); border-radius: 8px; }
+.connected-stats dt { font-size: 12px; opacity: .75; }
+.connected-stats dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
+.connected-list { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; font-size: 13px; }
+.connected-list li { padding: 8px; border-radius: 8px; background: var(--surface-2, rgba(120,120,120,.06)); overflow-wrap: anywhere; }
+.connected-kind, .connected-severity { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.connected-warnings li[data-severity="blocker"] { border-left: 3px solid #c2410c; }
+.connected-warnings li[data-severity="attention"] { border-left: 3px solid #b45309; }
+.connected-warnings li[data-severity="info"] { border-left: 3px solid rgba(120,120,120,.5); }
+.connected-summary { margin-top: 4px; opacity: .85; }
+.connected-summary a { margin-left: 6px; }
+.connected-error { color: #b91c1c; }
+@media (max-width: 420px) { .connected-controls select { min-width: 0; width: 100%; } .connected-controls label { flex: 1 1 100%; } }

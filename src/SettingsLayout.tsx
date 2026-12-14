@@ -35,6 +35,7 @@ const sections: {name:string; panels:Panel[]}[] = [
       {label:'Game, podcast and music keys', terms:'games api rawg podcast index last.fm lastfm albums byok', selector:'[aria-label="Lookup keys"]', jump:'Games & audio'},
     ]},
     {id:'ai', label:'AI apps', icon:'globe', terms:'mcp claude chatgpt gemini access assistant'},
+    {id:'connected-projects', label:'Connected Projects', icon:'connections', terms:'github agents orchestration coordination harness desk handoff preview'},
   ]},
   {name:'Reference', panels:[
     {id:'shortcuts', label:'Keyboard shortcuts', icon:'help', terms:'hotkeys commands keys bindings'},
@@ -45,14 +46,14 @@ const sections: {name:string; panels:Panel[]}[] = [
 const normalize=(text:string)=>text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 type Props={
   panel:string; list:boolean; onPanel:(id:string)=>void; onList:(show:boolean)=>void;
-  native:boolean; mobile:boolean; supertags:boolean; children:ReactNode;
+  native:boolean; mobile:boolean; supertags:boolean; connectedProjects?:boolean; children:ReactNode;
 };
 
-export function SettingsLayout({panel,list,onPanel,onList,native,mobile,supertags,children}:Props){
+export function SettingsLayout({panel,list,onPanel,onList,native,mobile,supertags,connectedProjects=false,children}:Props){
   const [query,setQuery]=useState('');
   const search=useRef<HTMLInputElement>(null), nav=useRef<HTMLElement>(null), content=useRef<HTMLDivElement>(null);
   const groups=sections.map(section=>({...section,panels:section.panels
-    .filter(p=>(p.id!=='desktop'||native)&&(p.id!=='supertags'||supertags))
+    .filter(p=>(p.id!=='desktop'||native)&&(p.id!=='supertags'||supertags)&&(p.id!=='connected-projects'||connectedProjects))
     .map(p=>p.id==='desktop'&&mobile?{...p,label:'This device'}:p)}));
   const panels=groups.flatMap(g=>g.panels);
   const current=panels.find(p=>p.id===panel);

@@ -16,7 +16,7 @@ The PR check validates record structure and handover updates. It cannot inspect 
 
 ## Feature index
 
-[Pages](features/pages.md) · [Dashboard](features/dashboard.md) · [Commands, Settings and Help](features/commands.md) · [Supertags](features/supertags.md) · [Calendar](features/calendar.md) · [YouTube](features/youtube.md) · [Pinboard](features/pinboard.md) · [Collections](features/collections.md)
+[Pages](features/pages.md) · [Dashboard](features/dashboard.md) · [Commands, Settings and Help](features/commands.md) · [Supertags](features/supertags.md) · [Calendar](features/calendar.md) · [YouTube](features/youtube.md) · [Pinboard](features/pinboard.md) · [Collections](features/collections.md) · [Connected Projects](features/connected-projects.md)
 
 [Competitor research](research/competitor-analysis.md) · [Performance](research/performance.md) · [Ideas](research/future-features.md) · [Sync](../SYNC-V3.md) · [MCP](../MCP.md) · [AI](../AI-ASSIST.md) · [Native builds](DEPLOYMENTS.md)
 

@@ -68,11 +68,12 @@ Naming matches [SLICE-1-SCOPE.md](SLICE-1-SCOPE.md).
 | R4 | `src/main.tsx` contention (touched by open PRs 111, 114, 140, 178 and 179) | High | Low | Two-line lazy insertion. Rebase at start. Integration coordinates |
 | R5 | HARNESS/1 semantics guessed wrong | High without source | Medium | `unsupported` until F3 |
 | R6 | Alias impersonation mistaken for identity | Medium | Medium | "Declared as" wording. `author_association`. No approvals inferred |
-| R7 | `desk.mjs` JSON import attribute (`with {type:'json'}`) not bundled by the current Vite 7 build | Low | Low | Verify when RN2 lands (Slice 1.5) with `npm run build`. A wrapper can't avoid it, because `desk` lives in `desk.mjs`. The fallback is a harness change that takes the roster as a parameter (F4) |
+| R7 | `desk.mjs` JSON import attribute (`with {type:'json'}`) not bundled by Vite 7 | **Resolved** | — | Slice 1 local build bundles it (the `ConnectedProjects` chunk includes `harness/desk.mjs`) |
 | R8 | Staging-only foundations (Canvas, Supertags, Traits views, Sync v3) delay production | Certain | Medium | Production release of Connected Projects waits on those releases |
 | R9 | Misleading metrics (counts read as productivity) | Medium | Medium | Unknown compared with zero, coverage denominators, copy that says "events", not "work" |
 | R10 | Private repository text cached on shared devices | Medium | High | Consent, window, clear-on-disconnect (F6, F8) |
 | R11 | Rate limits on large repositories | Medium | Medium | Bounded backfill (30–90 days), conditional requests, manual refresh |
 | R13 | In-app RN2 read silently truncated: `readTool` puts `next_offset` only in `structured`, so `desk()`'s text guard misses it | Certain if not handled | High (missing events) | The snapshot builder pages until `structured.next_offset === null`. A test with more than 400 bullets |
 | R14 | `author_association` reported as `CONTRIBUTOR` or `NONE` for org members with private membership when read with an installation token, flagging legitimate events | Unconfirmed | Medium | Test against the pilot repository before Slice 2 goes live (SECURITY pre-live checklist) |
+| R15 | `read_page` escapes `*`, `_` and backticks inside RN2 JSON lines, so `desk()` rejects those events as invalid JSON. This also affects today's connector-based desk workflow in `harness/ADOPTION.md` | Certain for such text | Medium (events silently flagged) | In-app path reads raw outline text (`deskFromOutline`). Test in `tests/connected-reducer.test.mjs`. The connector path needs a harness fix (F4 owner) |
 | R12 | Agent desk unreadable from cloud sessions | Certain today | Medium | RN2 adapter runs in-app in the owner's account. Cloud sessions report desk status as Pending |

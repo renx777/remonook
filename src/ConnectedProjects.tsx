@@ -1,0 +1,117 @@
+// Settings → Connected Projects (preview). Staging and local builds only. Read-only: it reduces synthetic
+// examples with the real adapters and writes nothing to the workspace, storage or network.
+import {useMemo, useState, type ReactElement} from 'react';
+import {collect, reduce, detectAdapters, adapterById} from './connected/reducer.mjs';
+import {EXAMPLES} from './connected/fixtures.mjs';
+import './connected-projects.css';
+
+type Warning = {key: string; kind: string; severity: 'blocker' | 'attention' | 'info'; message: string; evidence: string[]};
+type Event = {sourceId: string; rawKind?: string; kind: string; from?: string; to?: string[]; summary: string; at: string | null; url?: string | null; pr?: number; head?: string; validity: string; diagnostics: string[]};
+type Task = {task: string; status: string; owner: string | null; handoff: {from: string; to: string; pr: number; head: string} | null; messages?: number};
+
+const SEVERITY_LABEL = {blocker: 'Blocker', attention: 'Needs attention', info: 'Information'} as const;
+const time = (at: string | null) => at ? new Date(at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'unknown time';
+const shortSha = (sha?: string) => sha ? sha.slice(0, 7) : '';
+
+function SourceLink({url, label}: {url?: string | null; label: string}) {
+  // URLs come from githubUrl(), built from IDs. Anything else is shown as text only.
+  return url && url.startsWith('https://github.com/') ? <a href={url} target="_blank" rel="noreferrer noopener">{label}</a> : null;
+}
+
+export default function ConnectedProjects(): ReactElement | null {
+  const [exampleId, setExampleId] = useState(EXAMPLES[0].id);
+  const example = EXAMPLES.find(e => e.id === exampleId) || EXAMPLES[0];
+  const detected = useMemo(() => example.raw ? detectAdapters({files: {}, sampleComments: Object.values(example.raw.comments || {}).flat() as {body: string}[]}) : [], [example]);
+  const firstChoice = detected.find(d => example.adapters.includes(d.id))?.id || example.adapters[0];
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const adapterId = chosen[example.id] || firstChoice;
+  const [tab, setTab] = useState<'overview' | 'attention'>('overview');
+
+  const state = useMemo(() => {
+    try {
+      const facts = collect(example.raw, {adapter: adapterId, observedAt: example.observedAt, access: 'synthetic', desk: example.desk || undefined});
+      return {value: reduce(facts, {now: Date.parse(example.observedAt)}), error: ''};
+    } catch (error) {
+      return {value: null, error: (error as Error).message};
+    }
+  }, [example, adapterId]);
+  const s = state.value;
+  const bySource = useMemo(() => new Map<string, Event>([...(s?.events || []), ...(s?.flagged || []), ...(s?.context || [])].map((e: Event) => [e.sourceId, e])), [s]);
+  const warnings: Warning[] = s?.warnings || [];
+
+  return <section className="connected-projects" aria-label="Connected Projects">
+    <div className="settings-section-heading">
+      <h3>Connected Projects <span className="connected-badge">Preview · Synthetic data</span></h3>
+      <p>See how RemoNook reads agent coordination from a repository or an Agent desk. This preview uses invented examples, saves nothing and connects to nothing.</p>
+    </div>
+    <div className="connected-controls">
+      <label>Example
+        <select value={example.id} onChange={e => {setExampleId(e.target.value); setTab('overview');}}>
+          {EXAMPLES.map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
+        </select>
+      </label>
+      <label>Protocol
+        <select value={adapterId} onChange={e => setChosen(c => ({...c, [example.id]: e.target.value}))}>
+          {example.adapters.map(id => {
+            const a = adapterById(id), d = detected.find(x => x.id === id);
+            return <option key={id} value={id}>{a?.label}{a?.status === 'unsupported' ? ' (not supported yet)' : ''}{d && d.confidence > 0.25 ? ' · detected' : ''}</option>;
+          })}
+        </select>
+      </label>
+    </div>
+    {state.error && <p role="alert" className="connected-error">This example could not be read: {state.error}</p>}
+    {s && <>
+      <p className="connected-meta" role="status">
+        {s.project.displayName ? <>{s.project.displayName} · </> : null}{s.adapter.label} · observed {time(s.freshness.observedAt)}
+      </p>
+      <div className="connected-tabs" role="tablist" aria-label="Connected project views">
+        <button type="button" role="tab" id="connected-tab-overview" aria-controls="connected-panel" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>Overview</button>
+        <button type="button" role="tab" id="connected-tab-attention" aria-controls="connected-panel" aria-selected={tab === 'attention'} onClick={() => setTab('attention')}>Attention ({warnings.length})</button>
+      </div>
+      <div id="connected-panel" role="tabpanel" aria-labelledby={'connected-tab-' + tab} className="connected-panel">
+        {tab === 'overview' ? <Overview state={s}/> : <Attention warnings={warnings} bySource={bySource}/>}
+      </div>
+    </>}
+  </section>;
+}
+
+function Overview({state}: {state: any}) {
+  const c = state.counts;
+  const stats: [string, number][] = state.project.displayName
+    ? [['Open issues', c.openIssues], ['Open PRs', c.openPulls], ['Awaiting takeover', c.awaitingTakeover], ['Blocked', c.blocked], ['Flagged messages', c.flagged]]
+    : [['Tasks', c.tasks], ['Awaiting takeover', c.awaitingTakeover], ['Blocked', c.blocked], ['Flagged messages', c.flagged]];
+  return <>
+    <dl className="connected-stats">{stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <h4>Tasks</h4>
+    {state.tasks.length ? <ul className="connected-list">{state.tasks.map((t: Task) => <li key={t.task}>
+      <strong>{/^\d+$/.test(t.task) ? '#' + t.task : t.task}</strong> · {t.status}
+      {t.owner && <> · owner declared as <code>{t.owner}</code></>}
+      {t.handoff && <> · handoff to <code>{t.handoff.to}</code> for PR {t.handoff.pr} @ <code>{shortSha(t.handoff.head)}</code></>}
+      {t.messages !== undefined && <> · {t.messages} desk events</>}
+    </li>)}</ul> : <p className="dialog-muted">No structured coordination found. The generic view is shown.</p>}
+    {state.events.length > 0 && <>
+      <h4>Recent coordination</h4>
+      <ul className="connected-list">{[...state.events].reverse().slice(0, 8).map((e: Event) => <li key={e.sourceId}>
+        <span className="connected-kind">{e.rawKind || e.kind}</span> <code>{e.from}</code> → <code>{(e.to || []).join(', ')}</code>
+        {e.pr ? <> · PR {e.pr}{e.head ? <> @ <code>{shortSha(e.head)}</code></> : null}</> : null} · {time(e.at)}
+        <div className="connected-summary">{e.summary}</div>
+        <SourceLink url={e.url} label="Open source"/>
+      </li>)}</ul>
+    </>}
+    {state.adapter.id === 'rn2' && <p className="dialog-muted">The desk view shows task state only. Individual desk events need a small harness update first.</p>}
+    {state.context.length > 0 && <p className="dialog-muted">{state.context.length} plain comment{state.context.length === 1 ? '' : 's'} kept as context. Repository text is shown as plain text and never followed as instructions.</p>}
+    {state.agents.length > 0 && <>
+      <h4>Agents (declared)</h4>
+      <ul className="connected-list">{state.agents.map((a: any) => <li key={a.alias}><code>{a.alias}</code> · last {a.lastKind || 'report'} {a.lastReportedAt ? time(a.lastReportedAt) : ''}</li>)}</ul>
+      <p className="dialog-muted">Agent names are what each message declares. They are not verified identities, and nothing here grants approval.</p>
+    </>}
+  </>;
+}
+
+function Attention({warnings, bySource}: {warnings: Warning[]; bySource: Map<string, Event>}) {
+  if (!warnings.length) return <p className="dialog-muted">Nothing needs attention.</p>;
+  return <ul className="connected-list connected-warnings">{warnings.map(w => <li key={w.key} data-severity={w.severity}>
+    <span className="connected-severity">{SEVERITY_LABEL[w.severity]}</span> {w.message}
+    {w.evidence.map(id => {const e = bySource.get(id); return e ? <div key={id} className="connected-summary">{e.summary} <SourceLink url={e.url} label="Open source"/></div> : null;})}
+  </li>)}</ul>;
+}

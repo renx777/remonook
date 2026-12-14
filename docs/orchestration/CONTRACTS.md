@@ -111,7 +111,7 @@ interface AgentProfile {       // derived; never authoritative
 interface Warning {
   key: string;                 // stable: kind + evidence sourceIds, sorted
   kind: 'unacknowledged' | 'unanswered-question' | 'blocked' | 'overlap' | 'stale-review'
-      | 'stale-checkpoint' | 'check-failed' | 'check-unknown' | 'closed-with-open-task'
+      | 'stale-checkpoint' | 'head-changed' | 'check-failed' | 'check-unknown' | 'closed-with-open-task'
       | 'milestone-due' | 'edited-event' | 'malformed-event' | 'unauthorized-event'
       | 'protocol-conflict' | 'partial-data';
   severity: 'info' | 'attention' | 'blocker';
@@ -210,6 +210,8 @@ Three constraints, all confirmed by the independent review:
 - **Complete snapshots only.** `readTool(doc,'read_page',{id,offset,max_bullets:400})` reports more pages in `structured.next_offset`. Its text says `…more: call read_page again with offset N.`, not `next_offset`. So `desk()`'s own `next_offset` guard (`harness/desk.mjs:42`) does **not** catch a truncated in-app read. The snapshot builder pages until `structured.next_offset === null`, strips the repeated `# …` header and `Path:` line from every page after the first, and concatenates. A test with more than 400 bullets proves no event is lost.
 - **Task state, not per-event facts.** `desk()` returns `work` rows with `messages` counts and `"<bulletId> · <reason>"` warnings. It drops the events, and `decode` is not exported. Wrapping `desk()` unchanged yields task state and warnings only. Per-event `rn2:<bulletId>` `CoordinationEvent`s (for the inbox and journal) need a small harness export, for example returning `events` from `desk()` or exporting `decode`, owned by the harness owner (F4). Until then, RN2 shows task state only.
 - **Roster source.** When the observed project is RemoNook itself, the bundled `harness/assignments.json` is that project's own roster at build time and may be used, so no network is needed. For any other project the roster must come from that repository at a pinned ref, which is a GitHub fetch (Slice 2 or later).
+
+**Read the outline, not `read_page` (found in Slice 1).** `read_page` escapes Markdown characters in bullet text (`\*`, `\_`, `` \` ``). Inside an RN2 JSON line those are invalid JSON escapes, so `desk()` reports "Invalid event JSON" for any event whose text uses them (risk R15). The in-app path therefore builds the snapshot from raw bullet text with `deskFromOutline` in `src/connected/adapters/rn2.mjs`, which also avoids paging. `readDesk` and `deskSnapshot` stay for the connector path.
 
 RN2 works in-app only while signed in to the account that holds the desk, which is the confirmed test account today (F5).
 

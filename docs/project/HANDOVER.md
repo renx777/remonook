@@ -2,6 +2,11 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-14 · Connected Projects Slice 1
+
+- [Read-only preview](changes/2026-12-14-connected-projects-slice1.md) on `claude/connected-projects-slice1`, stacked on PR 225. Staging and local builds only, with synthetic data and no writes. F2 (first live adapter) and F12 are still open. The new risk R15 (read_page escaping breaks RN2 JSON) also affects the connector-based desk workflow.
+- The dashboard mirror is Pending. Merge PR 225 first.
+
 ## 2026-12-14 · Connected Projects Slice 0
 
 - [Audit and design](../orchestration/README.md) and [change record](changes/2026-12-14-orchestration-slice0.md). Documentation and synthetic fixtures only. Awaiting independent review and founder decisions F1–F11. Slice 1 is not started or authorized.
