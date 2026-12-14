@@ -28,7 +28,7 @@ Connected Projects Slice 1, a read-only preview, on `claude/connected-projects-s
 
 ## Follow-up
 - Independent review of the PR (F11).
-- F2 (RN2 first) and F12 (accepted) were decided on 2026-12-14. [Slice 2 proposal](../../orchestration/SLICE-2-SCOPE.md) needs F13.
+- F2 (RN2 first) and F12 (accepted) were decided on 2026-12-14. [Slice 2 proposal](../../orchestration/SLICE-2-SCOPE.md) targets staging (F13 answered).
 - Slice 1.5: device-local fact store, inbox and context pack, milestones and checks. Live RN2 from the desk's own account is now Slice 2, which depends on F13, F5 and optionally F4.
 - Harness owner: fix R15 for the connector-based desk workflow, and export per-event desk records (F4).
 - Merge order: PR 225 first.

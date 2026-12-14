@@ -12,4 +12,4 @@ Observe agent coordination from a GitHub repository or the private Agent desk ne
 
 **Test** with `node --test tests/connected-*.test.mjs`. Before going further, check that refresh never overwrites personal notes, that two accounts stay isolated, and that warnings stay honest when data is partial or stale.
 
-**Owner decisions** are listed in the [Slice 0 index](../../orchestration/README.md#founder-decisions). RN2 is the first live source (F2). PKM surfaces come in a later slice (F12). [Slice 2](../../orchestration/SLICE-2-SCOPE.md), the live desk, needs F13.
+**Owner decisions** are listed in the [Slice 0 index](../../orchestration/README.md#founder-decisions). RN2 is the first live source (F2). PKM surfaces come in a later slice (F12). [Slice 2](../../orchestration/SLICE-2-SCOPE.md), the live desk, targets staging (F13).
