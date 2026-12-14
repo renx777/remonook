@@ -1,0 +1,17 @@
+{
+ "synthetic": true,
+ "note": "Synthetic RN2 desk snapshot in read_page Markdown form plus its roster.",
+ "plan": [
+  {
+   "change": "2026-01-05-demo-feature",
+   "agent": "writer/demo",
+   "branch": "feature/demo",
+   "scope": "Demo feature \u00b7 synthetic example.",
+   "paths": [
+    "src/example"
+   ],
+   "next": "Acknowledge and claim."
+  }
+ ],
+ "markdown": "# Session messages <!-- id=root v=1 -->\n- 2026-01-05-demo-feature \u00b7 Demo feature <!-- id=t1 v=1 -->\n  - RN2 {\"at\":\"2026-01-05T08:00:00Z\",\"from\":\"asta/integration\",\"to\":\"writer/demo\",\"kind\":\"ASSIGN\",\"text\":\"Synthetic assignment for the demo feature.\"} <!-- id=e1 v=1 -->\n  - RN2 {\"at\":\"2026-01-05T08:10:00Z\",\"from\":\"writer/demo\",\"to\":\"asta/integration\",\"kind\":\"ACK\",\"reply\":\"e1\",\"text\":\"Read the scope.\"} <!-- id=e2 v=1 -->\n  - RN2 {\"at\":\"2026-01-05T08:20:00Z\",\"from\":\"writer/demo\",\"to\":\"team\",\"kind\":\"CLAIM\",\"base\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"next\":\"Build the example.\",\"text\":\"Claimed on feature/demo.\"} <!-- id=e3 v=1 -->\n  - RN2 {\"at\":\"2026-01-05T12:00:00Z\",\"from\":\"writer/demo\",\"to\":\"asta/integration\",\"kind\":\"HANDOFF\",\"pr\":21,\"head\":\"3333333333333333333333333333333333333333\",\"tests\":\"Unit tests pass.\",\"risk\":\"None known.\",\"next\":\"Review PR 21.\",\"text\":\"Ready for integration.\"} <!-- id=e4 v=1 -->\n  - RN2 {\"at\":\"2026-01-05T12:30:00Z\",\"from\":\"other/demo\",\"to\":\"writer/demo\",\"kind\":\"TAKEOVER\",\"reply\":\"e4\",\"pr\":21,\"head\":\"3333333333333333333333333333333333333333\",\"text\":\"Wrong recipient attempting takeover.\"} <!-- id=e5 v=1 -->\n- Unregistered legacy note <!-- id=t2 v=1 -->\n"
+}

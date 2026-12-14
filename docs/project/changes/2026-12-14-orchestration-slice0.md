@@ -1,0 +1,45 @@
+# 2026-12-14-orchestration-slice0
+
+## Scope
+Connected Projects (GitHub-connected orchestration), Slice 0 audit and design. Documentation and synthetic fixtures only, on `claude/project-thread-em8nby` from `main` `d7d86c9613b5acc78dc68882ed43f19c593567b2`. The specification is on `docs/github-orchestration-plan` ([PR 224](https://github.com/renx777/remonook/pull/224)). The deliverables are indexed in [docs/orchestration](../../orchestration/README.md). No production implementation, credentials, Worker, schema or sync change.
+
+## Cases
+The owner wants RemoNook to observe agent coordination in GitHub and the private desk and to relate it to personal notes, while reusing existing surfaces. This record covers:
+
+- a component reuse matrix with exact paths, tests and availability;
+- an ADR;
+- normalized data and adapter contracts, plus a review of HARNESS/1, REMONOOK/1 and RN2;
+- a UX proposal;
+- a security and permissions assessment;
+- a test strategy and risk register;
+- the smallest Slice 1 scope;
+- open founder decisions;
+- synthetic fixtures with expected results.
+
+## Decision
+These are proposed, not accepted.
+
+- Observe only. Each protocol's transport stays canonical.
+- External facts stay in a device-local, account-scoped cache, never in `web.*`. `leafBucket` puts a whole `web` namespace into one of 16 shared root buckets.
+- Adapters are pure ESM. REMONOOK/1 wraps `harness/protocol.mjs` `assess` unchanged. RN2 wraps `harness/desk.mjs` over `readTool` output in the desk's own account. HARNESS/1 stays `unsupported` until its canonical source is supplied.
+- Slice 1 uses a gated Settings panel, not a dashboard widget. `validateDashboard` throws on unknown widget kinds on the Worker (`cloud/sync-v2.mjs`, and `src/sync-checks.mjs` for v3) and on clients, so a new kind needs a forward-compatible, Worker-first change first.
+- Live GitHub access, from Slice 2, uses an owner-controlled GitHub App with read-only, selected-repository permissions, server-side only, modelled on `cloud/google-tasks.mjs`.
+
+## Verification
+- `node --test tests/agent-harness.test.mjs tests/agent-desk.test.mjs tests/agent-harness-cli.test.mjs`: 16 passed (Node 22.23.5; CI uses Node 24).
+- Both fixtures replayed through the unmodified `assess`, `inbox` and `desk`. The results are recorded in [fixtures/README.md](../../orchestration/fixtures/README.md), and `guardPublication` passes on both files.
+- The live staging marker matched `main` `d7d86c9` (release 2026-11-14.1).
+- Open PRs 220, 223 and 224 were checked. Only `docs/project/HANDOVER.md` overlaps, as a separate dated section.
+- Every file path cited in the reuse matrix was checked to exist at the baseline.
+- GitHub App token facts were checked in GitHub Docs on 2026-12-14.
+- Not run: app, UI, build or device tests (no code changed).
+- The private Agent Desk could not be read: the cloud RemoNook connector returned counts only. Its contents are not described.
+
+## Follow-up
+- Independent review of Slice 0 by a different tool or person.
+- Owner decisions F1–F11 in [the index](../../orchestration/README.md#founder-decisions-still-open).
+- Slice 1 starts only after review and an explicit go, with a named implementer and reviewer.
+- Sync stabilization and PR 220 keep priority.
+
+## Dashboard
+Pending. The RemoNook connector in this cloud session returns only counts, so the Change log and Agent desk can't be read or verified. Retry from a session that can read bullet text: search the change ID, append if absent, then read back.
