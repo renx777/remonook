@@ -86,3 +86,41 @@ test('An edit saved after receiving a repair but before UI adoption survives rep
   const expected = gammaFirst.replace('three.', 'three, edited more.');
   assert.deepEqual([read(server), body(shared.doc).text], [expected, expected]);
 });
+test('concurrent permutations preserve every separate paragraph after replay', () => {
+  const permutations = a => a.length
+    ? a.flatMap(x => permutations(a.filter(y => y !== x)).map(p => [x, ...p])) : [[]];
+  const initial = ['Alpha', 'Beta', 'Gamma', 'Delta'];
+  const base = setup(initial.join('\n\n'));
+  const orders = permutations(initial);
+  const expected = [...initial].sort();
+  const failures = {spacing:0, fused:0, content:0, divergence:0};
+  const examples = {};
+  // Preserve both deterministic tie orders. No production code uses this override.
+  const descriptor = Object.getOwnPropertyDescriptor(crypto, 'randomUUID');
+  try {
+    for (const direction of [1, -1]) {
+      let id = 1000000;
+      Object.defineProperty(crypto, 'randomUUID', {configurable:true, value:() =>
+        '00000000-0000-4000-8000-' + String(id += direction).padStart(12, '0')});
+      for (const a of orders) for (const b of orders) {
+        const left = change(base, a.join('\n\n'), 92);
+        const right = change(base, b.join('\n\n'), 93);
+        const x = receive(left.states, right.updates, 92);
+        const y = receive(right.states, left.updates, 93);
+        const s = read(mergeUpdates(x.states, y.updates));
+        const t = read(mergeUpdates(y.states, x.updates));
+        const again = read(receive(mergeUpdates(x.states, y.updates), right.updates, 92).states);
+        if (s === t && s === again && s.split('\n\n').sort().join() === expected.join()) continue;
+        const kind = s !== t || s !== again ? 'divergence'
+          : initial.some(w => s.split(w).length !== 2) ? 'content'
+          : s.trim().split(/\n+/).sort().join() !== expected.join() ? 'fused' : 'spacing';
+        failures[kind]++;
+        examples[kind] ??= {direction, a, b, s, t, again};
+      }
+    }
+  } finally {
+    if (descriptor) Object.defineProperty(crypto, 'randomUUID', descriptor);
+    else delete crypto.randomUUID;
+  }
+  assert.deepEqual(failures, {spacing:0, fused:0, content:0, divergence:0}, JSON.stringify(examples));
+});

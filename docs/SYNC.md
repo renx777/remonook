@@ -66,6 +66,9 @@ concurrent edit from another device would otherwise stay with the deleted origin
 - A device receiving moves it had not seen relocates its own characters that the mover had not
   seen into the final copy (chains are followed), and repeats there any deletion of the original
   it already had. When two moves copied the same text, the smaller key wins everywhere.
+- Competing moves can fuse or double paragraph breaks. Every device repairs those boundaries
+  identically: a missing break is a CRDT item whose id and position come from its neighbours,
+  so all devices insert the same item; surplus breaks are removed only among those moves made.
 - Relocations use a one-off client id, are queued like local edits and reach the local copy on
   adoption. Edits saved before adoption are relocated when queued.
 - Older apps and the server ignore the map and keep the previous result; no text is lost.

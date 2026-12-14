@@ -24,7 +24,13 @@ function put(meta,io,kind,changed){for(const [b,s] of changed){io.put(kind,b,s);
 
 // A client id for one relocation. It never writes anything else, so it cannot collide with
 // clocks of the local copy ('L'), which does not receive relocations until adoption.
-function repairClient(meta){const d=new Y.Doc(),id=d.clientID;d.destroy();return id===sessionClient||(meta.clients||[]).includes(id)?repairClient(meta):id;}
+function repairClient(meta){
+ const d=new Y.Doc(),id=d.clientID;d.destroy();
+ if(id===sessionClient||(meta.clients||[]).includes(id))return repairClient(meta);
+ // Relocated text is still this device's text if a later move must carry it again.
+ (meta.clients||=[]).push(id);if(meta.clients.length>256)meta.clients.splice(0,meta.clients.length-256);
+ return id;
+}
 async function queue(meta,io,updates,local){
  const buckets=Object.keys(updates);if(!buckets.length)return;
  meta.pending.push({id:crypto.randomUUID(),updates});
