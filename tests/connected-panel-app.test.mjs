@@ -92,13 +92,15 @@ test('the live desk is read from this account\'s notes; only the desk choice is 
  storage.clear();
  const stored=()=>Object.keys(storage).sort();
  try{
-  // One desk bullet only ("Session messages" with no "Agent desk" parent title): chosen automatically.
-  let nodes=workspace({events:pagesEvents}).map(n=>n.id==='desk'?{...n,text:'Desk area'}:n).map(n=>Object.freeze(n));
+  // The usual layout (Agent desk → Session messages) is one desk: chosen automatically, with no picker.
+  let nodes=workspace({events:pagesEvents}).map(n=>Object.freeze(n));
   const view=await render(React.createElement(ConnectedProjects,{nodes}));
   const text=()=>view.host.textContent;
   assert.match(text(),/Preview · Read-only · Your notes/);
   assert.match(text(),/2026-12-12-pages-advanced · active · owner declared as opus\/pages/);
   assert.match(text(),/read from this device’s copy of your notes/);
+  assert.ok(!/Several desks found/.test(text()));
+  assert.equal(view.host.querySelectorAll('select').length,1,'no desk picker');
   // New events elsewhere (another device or an agent through MCP) show up without reloading.
   nodes=[...nodes,Object.freeze({...nodes.find(n=>n.id==='ev3'),id:'ev4',position:3,text:'RN2 '+JSON.stringify({at:'2026-12-12T10:00:00Z',from:'opus/pages',to:'team',kind:'BLOCKED',next:'Wait for review.',text:'Blocked on review.'})})];
   await act(async()=>view.root.render(React.createElement(ConnectedProjects,{nodes})));
@@ -106,13 +108,20 @@ test('the live desk is read from this account\'s notes; only the desk choice is 
   await view.unmount();
   assert.deepEqual(stored(),[],'nothing is stored when only one desk exists');
   // Two desk bullets: the user picks one, and only that choice is stored locally.
-  const two=await render(React.createElement(ConnectedProjects,{nodes:workspace({events:pagesEvents})}));
+  const {bullet}=await import('../src/domain.mjs');
+  const two=await render(React.createElement(ConnectedProjects,{nodes:[...workspace({events:pagesEvents}),bullet('elsewhere',{text:'Agent desk'})]}));
   assert.match(two.host.textContent,/Several desks found/);
   await choose([...two.host.querySelectorAll('select')][1],'sm');
   assert.match(two.host.textContent,/owner declared as opus\/pages/);
   assert.deepEqual(stored(),['remo-connected-desk']);
   assert.equal(storage.getItem('remo-connected-desk'),'sm');
   await two.unmount();
+  // Opened before the workspace has loaded: synthetic first, then the live desk once the notes arrive.
+  const late=await render(React.createElement(ConnectedProjects,{nodes:null}));
+  assert.match(late.host.textContent,/Preview · Synthetic data/);
+  await act(async()=>late.root.render(React.createElement(ConnectedProjects,{nodes:workspace({events:pagesEvents})})));
+  assert.match(late.host.textContent,/Preview · Read-only · Your notes/);
+  await late.unmount();
   // Without a desk the panel says so plainly, and the synthetic examples are still there.
   const none=await render(React.createElement(ConnectedProjects,{nodes:[]}));
   assert.match(none.host.textContent,/No “Session messages” or “Agent desk” bullet/);

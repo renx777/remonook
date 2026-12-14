@@ -88,5 +88,5 @@ Built on `claude/connected-projects-slice2` ([change record](../project/changes/
 
 - Done: live desk source, desk choice stored device-local, one read-only prop from `src/main.tsx`, one-minute clock, honest errors, Trash handling, a 5,000-event desk test, no network, production bundle excludes the panel.
 - Task state only: Inbox and Recent lists wait for F4.
-- Differences from the proposal: the reduce is memoized on the bullet array, which changes on every workspace update, rather than on a revision number. The freshness line shows when this device read the desk; sync status isn't shown, because it isn't exposed without new state. The two-account check moves to the signed-in staging check.
+- Differences from the proposal: instead of a revision number, the desk is replayed only when one of its own bullets changes (compared by identity), after one linear scan per workspace change. The freshness line shows when this device read the desk; sync status isn't shown, because it isn't exposed without new state. The two-account check moves to the signed-in staging check.
 - Acceptance 1, 3 and 6 still need a signed-in staging device. Acceptance 5 needs the independent review.

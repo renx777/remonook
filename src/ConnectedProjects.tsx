@@ -3,7 +3,7 @@
 import {useEffect, useMemo, useState, type ReactElement} from 'react';
 import {collect, reduce, detectAdapters, adapterById} from './connected/reducer.mjs';
 import {EXAMPLES} from './connected/fixtures.mjs';
-import {findDesks, liveDeskFacts, ROSTER_SIZE} from './connected/sources/desk-outline.mjs';
+import {createDeskReader, findDesks, scanWorkspace, ROSTER_SIZE} from './connected/sources/desk-outline.mjs';
 import {accountLocalKey} from './data';
 import './connected-projects.css';
 
@@ -27,7 +27,8 @@ function storedDesk() { try { return localStorage.getItem(DESK_KEY()) || ''; } c
 
 export default function ConnectedProjects({nodes}: Props = {}): ReactElement | null {
   const live = Array.isArray(nodes);
-  const [exampleId, setExampleId] = useState(live ? LIVE : EXAMPLES[0].id);
+  // Starts on the live desk; until the workspace has loaded, the first example stands in.
+  const [exampleId, setExampleId] = useState(LIVE);
   const isLive = live && exampleId === LIVE;
   const example = EXAMPLES.find(e => e.id === exampleId) || EXAMPLES[0];
   const detected = useMemo(() => !isLive && example.raw ? detectAdapters({files: {}, sampleComments: Object.values(example.raw.comments || {}).flat() as {body: string}[]}) : [], [example, isLive]);
@@ -37,27 +38,36 @@ export default function ConnectedProjects({nodes}: Props = {}): ReactElement | n
   const [tab, setTab] = useState<'overview' | 'attention'>('overview');
 
   // Live desk: found in this account's own notes. The choice stays on this device and is never synced.
-  const desks = useMemo(() => isLive ? findDesks(nodes!) : [], [isLive, nodes]);
+  // One linear pass per workspace change; the desk itself is replayed only when its own bullets change.
+  const scan = useMemo(() => isLive ? scanWorkspace(nodes) : null, [isLive, nodes]);
+  const desks = useMemo(() => scan ? findDesks(nodes, scan) : [], [scan, nodes]);
+  const [readDesk] = useState(createDeskReader);
   const [deskChoice, setDeskChoice] = useState(storedDesk);
   const deskId = desks.some(d => d.id === deskChoice) ? deskChoice : desks.length === 1 ? desks[0].id : '';
   const chooseDesk = (id: string) => { setDeskChoice(id); try { localStorage.setItem(DESK_KEY(), id); } catch {} };
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!isLive) return; const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, [isLive]);
 
+  // The reader returns the same result object until the desk's own bullets or the clock change,
+  // so the reduce below is skipped for edits elsewhere in the workspace.
+  const liveRead = useMemo(() => {
+    if (!isLive || !deskId) return null;
+    const observedAt = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
+    return readDesk(nodes!, deskId, {observedAt, scan: scan || undefined});
+  }, [isLive, deskId, nodes, scan, readDesk, now]);
+
   const state = useMemo(() => {
     try {
       if (isLive) {
-        if (!deskId) return {value: null, error: ''};
-        const observedAt = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
-        const {facts, error} = liveDeskFacts(nodes!, deskId, {observedAt});
-        return facts ? {value: reduce(facts, {now}), error: ''} : {value: null, error};
+        if (!liveRead) return {value: null, error: ''};
+        return liveRead.facts ? {value: reduce(liveRead.facts, {now}), error: ''} : {value: null, error: liveRead.error};
       }
       const facts = collect(example.raw, {adapter: adapterId, observedAt: example.observedAt, access: 'synthetic', desk: example.desk || undefined});
       return {value: reduce(facts, {now: Date.parse(example.observedAt)}), error: ''};
     } catch (error) {
       return {value: null, error: (error as Error).message};
     }
-  }, [example, adapterId, isLive, deskId, nodes, now]);
+  }, [example, adapterId, isLive, liveRead, now]);
   const s = state.value;
   const bySource = useMemo(() => new Map<string, Event>([...(s?.events || []), ...(s?.flagged || []), ...(s?.context || [])].map((e: Event) => [e.sourceId, e])), [s]);
   const warnings: Warning[] = s?.warnings || [];
@@ -93,10 +103,10 @@ export default function ConnectedProjects({nodes}: Props = {}): ReactElement | n
     </div>
     {isLive && !desks.length && <p className="dialog-muted" role="status">No “Session messages” or “Agent desk” bullet in this account’s notes. The desk is only visible while you are signed in to the account that holds it.</p>}
     {isLive && desks.length > 1 && !deskId && <p className="dialog-muted" role="status">Several desks found. Choose one to read.</p>}
-    {state.error && <p role="alert" className="connected-error">This example could not be read: {state.error}</p>}
+    {state.error && <p role="alert" className="connected-error">{isLive ? 'The desk could not be read' : 'This example could not be read'}: {state.error}</p>}
     {s && <>
       <p className="connected-meta" role="status">
-        {isLive ? <>{desks.find(d => d.id === deskId)?.path} · {s.adapter.label} · read from this device’s copy of your notes at {time(s.freshness.observedAt)} · roster of {ROSTER_SIZE} assignments</>
+        {isLive ? <>{desks.find(d => d.id === deskId)?.path} · {s.adapter.label} · read from this device’s copy of your notes, checked {time(s.freshness.observedAt)} · roster of {ROSTER_SIZE} assignments</>
           : <>{s.project.displayName ? <>{s.project.displayName} · </> : null}{s.adapter.label} · observed {time(s.freshness.observedAt)}</>}
       </p>
       <div className="connected-tabs" role="tablist" aria-label="Connected project views">
