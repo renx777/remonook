@@ -50,7 +50,9 @@ test('fixtures contain nothing that looks private', () => {
 });
 
 test('connected modules never reach the network, storage or the clock', () => {
- const files=['model.mjs','reducer.mjs','fixtures.mjs','adapters/generic.mjs','adapters/remonook1.mjs','adapters/rn2.mjs','adapters/harness1.mjs','adapters/claims.mjs'];
+ // Every module under src/connected/, so new files are covered without editing this list.
+ const files=readdirSync(new URL('../src/connected/',import.meta.url),{recursive:true}).filter(f=>/\.m?[jt]s$/.test(f)).map(f=>f.split('\\').join('/')).sort();
+ assert.ok(files.includes('sources/desk-outline.mjs')&&files.includes('reducer.mjs'),files.join(', '));
  for(const file of files){
   const source=readFileSync(new URL('../src/connected/'+file,import.meta.url),'utf8');
   assert.ok(!/\b(fetch|XMLHttpRequest|WebSocket|localStorage|indexedDB|sessionStorage|Date\.now|Math\.random|eval|new Function)\b/.test(source),file);

@@ -2967,7 +2967,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           </section>}
           {settingsPanel==="connections"&&<><div className="settings-section-heading"><h3>Connections</h3><p>Connect Google Tasks or add your own provider keys.</p></div><GoogleTasksConnection/><AiKeyConnections/><MovieConnections/><LookupConnections/></>}
           {settingsPanel==="ai"&&<AiApps user={cloudUser}/>}
-          {settingsPanel==="connected-projects"&&connectedProjectsAvailable()&&<React.Suspense fallback={<p role="status">Loading Connected Projects…</p>}><ConnectedProjects/></React.Suspense>}
+          {settingsPanel==="connected-projects"&&connectedProjectsAvailable()&&<React.Suspense fallback={<p role="status">Loading Connected Projects…</p>}><ConnectedProjects nodes={doc?.tables.bullets??null}/></React.Suspense>}
           {settingsPanel==="desktop"&&isDesktop()&&<DesktopSettings/>}
           {settingsPanel==="about"&&<About/>}
           {settingsPanel==="desktop"&&isMobileApp()&&<section className="ai-apps" aria-label="This device"><LocalSyncSettings/></section>}

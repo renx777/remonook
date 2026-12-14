@@ -1,6 +1,6 @@
 # Slice 2 scope proposal · live RN2 desk (read-only)
 
-**Status:** proposal for review. Docs only. Nothing here is implemented or authorized. It follows decision F2 (RN2 is the first live adapter, decided 2026-12-14) and builds on Slice 1 ([PR 226](https://github.com/renx777/remonook/pull/226)).
+**Status:** approved by the owner on 2026-12-14 and built (see [As built](#as-built)). The proposal below is unchanged. It follows decision F2 (RN2 is the first live adapter, decided 2026-12-14) and builds on Slice 1 ([PR 226](https://github.com/renx777/remonook/pull/226)).
 
 ## Goal
 
@@ -81,3 +81,12 @@ This replaces the spec's original Slice 2 (read-only GitHub through a GitHub App
 ## Estimate
 
 Planning figure only: 1–2 focused days without the harness export, plus a small harness PR for the export. No delivery date.
+
+## As built
+
+Built on `claude/connected-projects-slice2` ([change record](../project/changes/2026-12-14-connected-projects-slice2.md)).
+
+- Done: live desk source, desk choice stored device-local, one read-only prop from `src/main.tsx`, one-minute clock, honest errors, Trash handling, a 5,000-event desk test, no network, production bundle excludes the panel.
+- Task state only: Inbox and Recent lists wait for F4.
+- Differences from the proposal: instead of a revision number, the desk is replayed only when one of its own bullets changes (compared by identity), after one linear scan per workspace change. The freshness line shows when this device read the desk; sync status isn't shown, because it isn't exposed without new state. The two-account check moves to the signed-in staging check.
+- Acceptance 1, 3 and 6 still need a signed-in staging device. Acceptance 5 needs the independent review.

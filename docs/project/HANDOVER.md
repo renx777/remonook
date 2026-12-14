@@ -2,6 +2,11 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-14 · Connected Projects Slice 2
+
+- [Live Agent desk, read-only](changes/2026-12-14-connected-projects-slice2.md) on `claude/connected-projects-slice2`, stacked on Slice 1 (PR 226). Staging and local builds only. The panel replays the desk from this account's own notes; only a device-local desk choice is stored. Inbox and Recent lists wait for the harness export (F4).
+- Needs independent review and a signed-in staging check. The dashboard mirror is Pending. Merge order: 225, 226, then this.
+
 ## 2026-12-14 · Connected Projects Slice 1
 
 - [Read-only preview](changes/2026-12-14-connected-projects-slice1.md) on `claude/connected-projects-slice1`, stacked on PR 225. Staging and local builds only, with synthetic data and no writes. F2 (RN2 first) and F12 are now decided. The panel opens on the desk example. The new risk R15 (read_page escaping breaks RN2 JSON) also affects the connector-based desk workflow.
