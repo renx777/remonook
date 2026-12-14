@@ -14,7 +14,7 @@
 | 4 | UX on existing surfaces | [UX.md](UX.md) |
 | 5 | Security and permissions | [SECURITY.md](SECURITY.md) |
 | 6 | Testing and implementation strategy | [TESTING.md](TESTING.md) |
-| 7 | Smallest viable vertical slice | [SLICE-1-SCOPE.md](SLICE-1-SCOPE.md) |
+| 7 | Smallest viable vertical slice | [SLICE-1-SCOPE.md](SLICE-1-SCOPE.md) · next: [SLICE-2-SCOPE.md](SLICE-2-SCOPE.md) (live RN2, proposal) |
 | 8 | Founder decisions and dependencies | Below |
 | — | Synthetic fixtures | [fixtures/](fixtures/) |
 
@@ -39,12 +39,14 @@ The [review on PR 225](https://github.com/renx777/remonook/pull/225#issuecomment
 
 Slice 1 is pure adapters, a reducer, synthetic fixtures and a read-only Settings panel, behind a non-production flag. It needs no note materialization, Worker, schema or sync changes, and no synced writes ([scope](SLICE-1-SCOPE.md)). Sync stabilization and the Pages concurrent-edit blocker ([PR 220](https://github.com/renx777/remonook/pull/220)) keep priority. Slice 1 touches none of their paths.
 
-## Founder decisions still open
+## Founder decisions
+
+F2 and F12 are decided. The rest are open. [Slice 2 scope](SLICE-2-SCOPE.md) lists which of them it needs.
 
 | # | Decision | Recommendation | Blocks |
 | --- | --- | --- | --- |
 | F1 | Name and entry point | "Connected Projects". A Settings panel in Slice 1, then a Dashboard widget once validation is forward-compatible, then a Notes project root. No new tab | Slice 1 UI copy |
-| F2 | First structured adapter | **Open, for ren.** The review found 3 comments in total in `renx777/remonook` and **none carry a REMONOOK/1 envelope**, because `harness/PROTOCOL.md` sends internal coordination to the private desk by default. So the options are: (a) REMONOOK/1, which is the most testable and public-fixture-safe but shows nothing live in this repository today; (b) RN2 first, replayed in-app in the account that holds the desk, which is where the real traffic is, needs no network, and is task-state-only until F4; (c) HARNESS/1, which is blocked on F3. Slice 1 is built protocol-neutral so either (a) or (b) can come first without rework | Slice 1.5 first real adapter |
+| F2 | First structured adapter | **Decided 2026-12-14: RN2 is the first live adapter.** ren approved this recommendation. Reasons: the review found no REMONOOK/1 envelopes in `renx777/remonook` (internal coordination goes to the private desk by default), and RN2 can be read in-app with no network. REMONOOK/1 stays implemented offline for fixtures and later repositories. HARNESS/1 is still blocked on F3 | — |
 | F3 | HARNESS/1 canonical source | Provide the protocol document or a pinned commit and fixtures that may be published, or defer the adapter | HARNESS/1 adapter |
 | F4 | Harness refactor ownership | Let integration (`harness/` is in its roster scope) parameterize the coordinator identity and check names in `readiness.mjs`/`desk.mjs`. Until then Slice 1 imports `protocol.mjs` read-only | Slice 3 readiness reuse |
 | F5 | RN2 scope | Opt-in, same-account only, read from the local outline. Never mirrored to GitHub or another account. The desk lives in the confirmed **test** account, so in-app RN2 works only while signed in to that account. Decide whether that is acceptable or the desk should move | RN2 adapter |
@@ -54,7 +56,8 @@ Slice 1 is pure adapters, a reducer, synthetic fixtures and a read-only Settings
 | F9 | Update cadence and quotas | Manual refresh only until Slice 5. Webhooks need a separate approval because they need a public route and Worker deployment | Slice 5 |
 | F10 | AI summaries and write-back | Not planned before Slice 6. Each needs its own approval | Slice 6 |
 | F11 | Implementer and independent reviewer | Name both. AGENTS.md "Merging" says a PR "needs passing CI and a review by a different tool or person than the author where possible". Decide whether a second Claude session counts, or whether a person or Codex should also review | Slice 1 merge |
-| F12 | Accept that Slice 1 reuses none of the listed PKM surfaces | **Open, for ren** (raised by the review). Slice 1 is a Settings panel over synthetic data. The first integration with notes, Traits, Collections, Calendar or Canvas is Slice 3. That keeps sync safe, but it differs from the original "prioritize reuse" ask, so it's a product trade-off to accept or reject explicitly | Slice 1 framing |
+| F12 | Accept that Slice 1 reuses none of the listed PKM surfaces | **Decided 2026-12-14: accepted.** ren accepted that Slice 1 reuses no PKM surfaces (notes, Traits, Collections, Calendar, Canvas, mind maps). PKM integration starts in a later slice, after the live source is reliable | — |
+| F13 | Which environment holds the confirmed test account and its Agent desk | **Open, for ren** (raised by the Slice 2 proposal). Staging and production use separate Firebase projects and databases. If the desk lives in production, a staging-only panel can't read it | Slice 2 |
 
 ## Dependencies
 

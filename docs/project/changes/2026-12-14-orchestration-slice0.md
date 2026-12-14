@@ -45,9 +45,12 @@ These are proposed, not accepted.
   - separate GitHub Apps, the user-to-server binding token, and an `author_association` pre-live test.
 - F12 is added and the RN2 option is added to F2, both left for the owner.
 
+- **Owner decisions** (2026-12-14, 14:57 UTC). F2: RN2 is the first live adapter. F12: accepted that Slice 1 reuses no PKM surfaces. Both are recorded in the index and in DECISIONS.md.
+- **[Slice 2 scope](../../orchestration/SLICE-2-SCOPE.md) drafted:** live RN2, read in-app, read-only. It raises the new decision F13 (which environment holds the desk account).
+
 ## Follow-up
 - Independent review of Slice 0 by a different tool or person.
-- Owner decisions F1–F11 in [the index](../../orchestration/README.md#founder-decisions-still-open).
+- Open owner decisions in [the index](../../orchestration/README.md#founder-decisions). F13 blocks Slice 2.
 - Slice 1 starts only after review and an explicit go, with a named implementer and reviewer.
 - Sync stabilization and PR 220 keep priority.
 
