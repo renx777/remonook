@@ -5,7 +5,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 ## 2026-12-14 · Connected Projects proposal
 
 - [Detailed orchestration plan](../GITHUB-ORCHESTRATION.md) and [change record](changes/2026-12-14-github-orchestration-plan.md). Documentation only on `docs/github-orchestration-plan`; first proposed slice is synthetic-fixture audit and contract. No agent assigned or implementation/release authorized by this record.
-- Current sync stabilization retains priority. Confirm owner assignment, reconcile overlapping handover changes, and review the private desk. Dashboard mirror pending; see change record.
+- Current sync stabilization retains priority. Confirm owner assignment, reconcile overlapping handover changes, and review the private desk. Dashboard mirror verified; see change record and [draft PR 224](https://github.com/renx777/remonook/pull/224).
 
 ## 2026-12-14 · Stabilization
 
