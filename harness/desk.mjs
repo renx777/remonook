@@ -2,6 +2,13 @@
 import {applyEvent,guardPublication,identity,inbox,overlaps,validateEvent} from './protocol.mjs';
 import assignments from './assignments.json' with {type:'json'};
 
+// The RemoNook connector returns bullet text as Markdown, so literal \ * _ ` = < > ~ [ ] # |
+// can arrive backslash-escaped (see escapeText in src/ai-markdown.mjs). write_notes reads the
+// same escapes back. Undo them before parsing an event, and escape drafts so the stored bullet
+// is the literal event line rather than Markdown formatting.
+export const unescapeMarkdown=s=>s.replace(/\\([\\*_`=<>~\[\]#|])/g,'$1');
+export const escapeMarkdown=s=>s.replace(/[\\*_`=<>~\[\]#|]/g,'\\$&');
+
 export function roster(plan=assignments){
   const ids=new Set();
   const rows=plan.map(task=>{
@@ -31,9 +38,9 @@ export function deskDraft(change,payload,now=new Date()){
   const {kind,from,to}=decode({...task,plannedPaths:task.paths},event);
   if(kind==='ASSIGN'&&(from!=='asta/integration'||to!==task.agent))throw Error('Invalid assignment');
   if(kind==='CLAIM'&&from!==task.agent)throw Error('Claim must match assignment');
-  const line='- RN2 '+JSON.stringify(event);
+  const line='RN2 '+JSON.stringify(event);
   guardPublication(line);
-  return line;
+  return '- '+escapeMarkdown(line);
 }
 
 // Read one full Session messages export or the entire Agent desk. Only direct
@@ -66,7 +73,7 @@ export function desk(markdown,{plan=assignments,agent,live,now=Date.now()}={}){
     try{
       if(ids.has(id))throw Error('Duplicate event ID');
       ids.add(id);
-      const e={...decode(current,JSON.parse(body.slice(4))),id};
+      const e={...decode(current,JSON.parse(unescapeMarkdown(body.slice(4)))),id};
       const prior=current.events.find(event=>event.id===e.reply);
       applyEvent(current,e,prior);
       current.events.push(e);
