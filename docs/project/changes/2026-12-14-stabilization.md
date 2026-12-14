@@ -1,0 +1,28 @@
+# 2026-12-14-stabilization
+
+## Scope
+Integration resumed on integration/astra-dec14 after the temporary integration work on PR 219. At resumption origin/main and the staging marker agreed on 53d1e476154ad070da3e6086449f8b35e2078802. CI 49119604249 and staging 49119604263 passed there. No outstanding transfer from the temporary coordinator was found in the private handoff list.
+
+## Cases
+- Performance. Verified 80b3072839f774160de2d83e5a2fe4001a7b166b (feature/performance-baseline) within integration/performance-baseline aaef623cd7c2a1e940520c9e9de16e4d82d905dc. Kept both handovers and verified unchanged benchmark sources. Accepted the actual offer, merged PR 219 at 25aaf1d85a626ded97e045f3cc1ea7ac1060aad7 and verified PR 214 merged. No production runtime change.
+- Pages. PR 220 on claude/project-thread-8fxju1 at 0979ac9945087fd0e58dcf5dd157ee2730bd186b improves the exact 8698e4f case but fails independent safety checks. Hold it and production.
+
+## Decision
+Do not ship relocation based on client ownership alone. Two movers interpret each other's deleted source as a user deletion. The orphan traversal can include preexisting suffixes on the original author. A repair can depend on remote IDs absent from local L before adoption. Further writes can reuse clocks and disappear even though a durable batch exists. Require causal identification of edits, deterministic handling of duplicate and chained moves and correct rebasing while adoption is deferred. Keep automatic recovery, undo, outbox and version compatibility. No user conflict choices.
+
+## Verification
+- Baseline advisory report produced 36 metrics. 78 focused tests passed on the integration tree.
+- Original Pages and move suites passed 20 cases at the candidate. Copy [the independent suite](../research/pages-move-review.mjs.txt) into tests/pages-move-review.test.mjs **in a disposable worktree at the candidate**, run node scripts/prepare-tests.mjs then node tests/pages-move-review.test.mjs. Four of five failed. Concurrent identical moves lost Gamma even after replay. Idle author received a corrupted reorder. A second move misplaced punctuation. Typing between receipt and adoption vanished. Two other editors adding emoji and punctuation preserved a unique passage anchor in both orders.
+- A save/load probe using fake-indexeddb also lost a trailing exclamation mark on the received projection and server. An unexpected acknowledgement separately allowed bucket writes on main. See PR 221 for that smaller independent fix.
+- Reviewer probe alternating a 35-character Page between two orders grew its encoded bucket from 1,124 to 228,836 base64 characters over 1,000 moves. One record per move. An 8,000-character suffix took 1.09–1.59 seconds on the original author versus 5–10 ms on a neutral receiver. These are synthetic diagnostics. Bound record size and traversal cost, test compaction against offline writers and restrict move handling to intended content.
+
+## Follow-up
+- Require repeated delivery after restart, mixed-version and server writers, offline reconnect, concurrent formatting/deletion, duplicate passages and flashcard anchors. Signed-in multi-device Pages and physical tablet input, zoom, selection and screen readers remain open. Park captions, spans and multilingual counting.
+- Performance next steps in order are Notes scrolling, typing fidelity, large Pages, startup, popups, image grids, mobile keyboard and calibrated regression budgets. Pair measurements on matched sources and devices.
+- Recovery after interruption starts with a fresh complete private export and live readiness check, then verify every unmatched PR individually. The merged Pages assignment still lacks genuine adoption. Keep Phase 3 automation off.
+
+## Dashboard
+Verified the change ID, follow-up assignments and release blocker in the confirmed development outline.
+
+## Read-only adoption safeguards
+The deployed branch could be correctly detected as merged while the report gave no attention warning about missing adoption. Persist evidence of valid claims through release in the in-memory report, separate from current ownership. Include unregistered open PRs in pairwise file comparisons and label verified unmatched merges. Nine desk tests passed including invalid claims, release and three-way overlaps. This hardens the existing check only. Never use it to launch agents or authorize a release.

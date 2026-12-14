@@ -2,6 +2,18 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-14 · Stabilization
+
+- [Review and recovery](changes/2026-12-14-stabilization.md) covers merged 219, rejected 220 candidate and independent tests. Production remains blocked.
+
+## 2026-12-14 · Sync transaction safety
+
+- [Atomic receipt rollback](changes/2026-12-14-atomic-receive.md) covers rejected responses on fix/atomic-sync-receive. Review independently of PR 220.
+
+## 2026-12-14 · Notes scroll measurements
+
+- [Measured row heights](changes/2026-12-14-notes-measurements.md) on perf/notes-render-dec14. Preserve resize coverage.
+
 ## 2026-12-13 · Integration status
 
 - [2026-12-13-integration-readiness](changes/2026-12-13-integration-readiness.md) covers consolidated themes, PR evidence and the Pages concurrent-edit production blocker.

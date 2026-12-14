@@ -88,7 +88,8 @@ export function desk(markdown,{plan=assignments,agent,live,now=Date.now()}={}){
   return {
     attention:rows.filter(row=>row.warnings.length).map(row=>row.change),
     source:live?'desk and live GitHub':'desk snapshot only',
-    work:rows.map(({events,...row})=>({...row,messages:events.length})),
+    work:rows.map(({events,...row})=>({...row,messages:events.length,
+      claimed:events.some(e=>e.kind==='CLAIM'&&e.from===row.agent)})),
     ...(agent?{inbox:inbox(rows,agent)}:{}),
   };
 }

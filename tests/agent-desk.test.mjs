@@ -77,7 +77,8 @@ test('integration recognizes a delivered branch without inventing an acknowledge
   const result = readiness(row, [merged], {main:head, staging:{branch:'main', commit:head}}, now);
   assert.equal(result.tasks[0].status, 'merged');
   assert.equal(result.tasks[0].acknowledged, false);
-  assert.equal(result.attention, false);
+  assert.equal(result.attention, true);
+  assert.deepEqual(result.missingAdoption, [pages.agent]);
   assert.ok(!JSON.stringify(result).includes('ASSIGN'));
 });
 
@@ -94,4 +95,22 @@ test('readiness detects stale invitations, conflicting files, drafts and missing
     assert.ok(task.issues.includes('Draft PR.'));
     assert.match(task.issues.join(' '), /Required checks/);
   }
+});
+
+test('only an accepted claim and assignment acknowledgement survive release as adoption evidence', () => {
+  const ack = event('ack', 'ACK', pages.agent, integration.agent, {reply:'offer'});
+  const release = event('release', 'RELEASE', pages.agent, 'team');
+  const missing = lines => readiness(report(lines), [], {main:head}, now).missingAdoption;
+  assert.deepEqual(missing([ack]), [pages.agent]);
+  assert.deepEqual(missing([claim(pages), release]), [pages.agent]);
+  assert.deepEqual(missing([ack, event('fake','CLAIM',perf.agent,'team',{base:head,next:'work'})]), [pages.agent]);
+  assert.deepEqual(missing([ack, claim(pages), release]), []);
+});
+
+test('unregistered branches still participate in overlap checks and report verified delivery', () => {
+  const pulls = [1,2,3].map(number => ({number, branch:'extra/'+number, state:'open', files:['shared','shared']}));
+  pulls.push({number:4, branch:'merged', state:'closed', merged:true, base:'main', inMain:true});
+  const {warnings} = readiness(report([]), pulls, {main:head}, now);
+  assert.equal(warnings.filter(w => w.includes('both change shared')).length, 3);
+  assert.ok(warnings.includes('Unmatched PR 4 already integrated on main.'));
 });
