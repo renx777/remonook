@@ -26,3 +26,11 @@ Verified the change ID, follow-up assignments and release blocker in the confirm
 
 ## Read-only adoption safeguards
 The deployed branch could be correctly detected as merged while the report gave no attention warning about missing adoption. Persist evidence of valid claims through release in the in-memory report, separate from current ownership. Include unregistered open PRs in pairwise file comparisons and label verified unmatched merges. Nine desk tests passed including invalid claims, release and three-way overlaps. This hardens the existing check only. Never use it to launch agents or authorize a release.
+
+## Independent follow-up on PR 220
+
+At a04deab52a9cdcc757fc40e7fefaf6171063d1d2 on claude/project-thread-8fxju1 the original 27 Pages and move tests passed, including all five prior review cases. The revised algorithm records causality and limits retained move records to 64 per text. It still needs mixed-client and server-writer coverage, retention tests across long offline gaps and verification with the atomic fix in main.
+
+The [new test](../research/pages-reorder-replay.mjs.txt) runs against that candidate. In a disposable checkout install dependencies, run node scripts/prepare-tests.mjs, append the file to tests/pages-move-review.test.mjs and run node tests/pages-move-review.test.mjs. It compares 24 × 24 permutations and two deterministic tie orders. Of 1,152 combinations, 168 fused paragraphs and 268 had incorrect spacing. No divergent outputs or lost words were observed in this matrix. This is an exhaustive synthetic case count, not a user failure rate.
+
+Starting with Alpha, Beta, Gamma, Delta, one editor swaps Beta and Gamma while the other reverses all four. With ascending move keys both replicas converge on an empty leading block, BetaDelta, Gamma, Alpha. Replay keeps the fused paragraph. Treat paragraph separators as part of the move invariant and test duplicate delivery, three writers, flashcard anchors, formatting and pending adoption before merging. Keep production blocked. Never normalize arbitrary user whitespace to mask this.
