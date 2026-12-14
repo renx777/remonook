@@ -6,6 +6,7 @@
 // keeps merge behaviour identical while a save opens only the buckets it touches.
 // App, server and tests must use these functions so they agree on every key's bucket.
 import {Y,pack,unpack,documentParts,documentLeaves,rowKey,applyParts,projectParts,assembleParts} from './sync-crdt.mjs';
+import {MOVES,relocateMovedEdits} from './sync-moves.mjs';
 
 export const PROTOCOL_V3=3,ROW_BUCKETS=256,ROOT_BUCKETS=16,ASSET_BUCKET='a',TABLES_BUCKET='r0';
 /** Root maps with one entry per bullet. Their entries live with the bullet's row. */
@@ -140,6 +141,47 @@ export function mergeUpdates(states,updates){
  }
  return next;
 }
+/**
+ * Merges received per-bucket updates like mergeChanged, then relocates this device's edits that
+ * were concurrent with a block move it had not seen (src/sync-moves.mjs). `own` lists this
+ * device's client ids; relocations are written as `clientID`. Returns the changed states and the
+ * relocation updates, which must be sent like local edits.
+ */
+export function mergeChangedReceived(get,updates,{own=[],clientID}={}){
+ const changed=mergeChanged(get,updates),repairs={};
+ if(!own.length)return {changed,repairs};
+ for(const bucket of Object.keys(updates||{})){
+  const prior=get(bucket);if(!prior||!carriesMoves(updates[bucket]))continue;
+  const fix=relocateBucket(prior,changed.get(bucket),own,clientID);
+  if(fix){repairs[bucket]=fix.update;changed.set(bucket,fix.state);}
+ }
+ return {changed,repairs};
+}
+/**
+ * Relocates this device's edits in bucket state `after` for moves that `before` (this device's
+ * own knowledge) lacks. Returns the new state and the relocation's own update, or null.
+ */
+export function relocateBucket(before,after,own,clientID){
+ const b=openBucket(before),a=openBucket(after,clientID);
+ try{
+  // Send only the relocation's own changes. A full delta would also carry every deletion
+  // this device knows, including the mover's, ahead of the move itself.
+  const parts=[];a.on('update',u=>parts.push(u));
+  if(!relocateMovedEdits(b,a,own)||!parts.length)return null;
+  return {update:pack(parts.length===1?parts[0]:Y.mergeUpdates(parts)),state:pack(Y.encodeStateAsUpdate(a))};
+ }finally{b.destroy();a.destroy();}
+}
+/** mergeChangedReceived over a Map of states. Returns the new states and relocation updates. */
+export function mergeReceived(states,updates,options){
+ const {changed,repairs}=mergeChangedReceived(b=>states.get(b),updates,options),next=new Map(states);
+ for(const [b,s] of changed)next.set(b,s);
+ return {states:next,updates:repairs};
+}
+// Cheap check before opening documents: does the update write the bucket's moves map?
+const MOVES_NAME=new TextEncoder().encode(MOVES);
+function containsName(bytes){outer:for(let i=0;i+MOVES_NAME.length<=bytes.length;i++){for(let j=0;j<MOVES_NAME.length;j++)if(bytes[i+j]!==MOVES_NAME[j])continue outer;return true;}return false;}
+// The byte scan skips decoding for almost every update; only a match is decoded.
+export const carriesMoves=update=>{const bytes=unpack(update);return containsName(bytes)&&Y.decodeUpdate(bytes).structs.some(s=>s.parent===MOVES);};
 /** Per-bucket state vectors (base64), for asking the server what this device lacks. */
 export function bucketVectors(states){const out={};for(const [b,s] of states)out[b]=pack(Y.encodeStateVectorFromUpdate(unpack(s)));return out;}
 
