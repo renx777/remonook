@@ -41,7 +41,7 @@ Slice 1 is pure adapters, a reducer, synthetic fixtures and a read-only Settings
 
 ## Founder decisions
 
-F2 and F12 are decided. The rest are open. [Slice 2 scope](SLICE-2-SCOPE.md) lists which of them it needs.
+F2, F12 and F13 are decided. The rest are open. [Slice 2 scope](SLICE-2-SCOPE.md) lists which of them it needs.
 
 | # | Decision | Recommendation | Blocks |
 | --- | --- | --- | --- |
@@ -57,7 +57,7 @@ F2 and F12 are decided. The rest are open. [Slice 2 scope](SLICE-2-SCOPE.md) lis
 | F10 | AI summaries and write-back | Not planned before Slice 6. Each needs its own approval | Slice 6 |
 | F11 | Implementer and independent reviewer | Name both. AGENTS.md "Merging" says a PR "needs passing CI and a review by a different tool or person than the author where possible". Decide whether a second Claude session counts, or whether a person or Codex should also review | Slice 1 merge |
 | F12 | Accept that Slice 1 reuses none of the listed PKM surfaces | **Decided 2026-12-14: accepted.** ren accepted that Slice 1 reuses no PKM surfaces (notes, Traits, Collections, Calendar, Canvas, mind maps). PKM integration starts in a later slice, after the live source is reliable | — |
-| F13 | Which environment holds the confirmed test account and its Agent desk | **Open, for ren** (raised by the Slice 2 proposal). Staging and production use separate Firebase projects and databases. If the desk lives in production, a staging-only panel can't read it | Slice 2 |
+| F13 | Which environment holds the confirmed test account and its Agent desk | **Answered 2026-12-14: staging.** ren: "we are doing everything for staging now". Slice 2 targets staging only. Before acceptance, a signed-in staging check must confirm that the Agent desk actually exists in the staging test account. If it turns out to be in production, this decision reopens | — |
 
 ## Dependencies
 
