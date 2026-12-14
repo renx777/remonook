@@ -1,4 +1,4 @@
-import {test,before} from 'node:test';
+import {test,before,afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {build} from 'esbuild';
@@ -6,7 +6,7 @@ import {mkdir} from 'node:fs/promises';
 import React,{act} from 'react';
 
 const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost',pretendToBeVisual:true});
-for(const key of ['window','document','navigator','HTMLElement','Node','MutationObserver','getComputedStyle'])Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true,writable:true});
+for(const key of ['window','document','navigator','HTMLElement','Node','MutationObserver','getComputedStyle','localStorage'])Object.defineProperty(globalThis,key,{value:dom.window[key],configurable:true,writable:true});
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let ConnectedProjects,SettingsLayout,createRoot;
 
@@ -20,20 +20,26 @@ before(async()=>{
  ({createRoot}=await import('react-dom/client'));
 });
 
+const mounted=new Set();
 async function render(element){
  const host=document.createElement('div');document.body.append(host);
  const root=createRoot(host);
  await act(async()=>root.render(element));
- return {host,root,unmount:async()=>{await act(async()=>root.unmount());host.remove();}};
+ const view={host,root,unmount:async()=>{if(!mounted.delete(view))return;await act(async()=>root.unmount());host.remove();}};
+ mounted.add(view);
+ return view;
 }
+// A failed assertion must not leave a mounted panel (and its one-minute timer) keeping the process alive.
+afterEach(async()=>{for(const view of [...mounted])await view.unmount();});
 const click=el=>act(async()=>{assert.ok(el,'element exists');el.click();});
 const choose=(select,value)=>act(async()=>{select.value=value;select.dispatchEvent(new window.Event('change',{bubbles:true}));});
 
 test('the preview reads the synthetic examples and writes nothing', async () => {
  const writes=[],original={fetch:globalThis.fetch};
  globalThis.fetch=()=>{writes.push('fetch');throw Error('No network in the preview');};
- const storage=window.localStorage,setItem=storage.setItem.bind(storage);
- storage.setItem=(k,v)=>{writes.push('localStorage:'+k);setItem(k,v);};
+ // JSDOM's Storage does not route calls through a patched setItem, so check what is stored instead.
+ const storage=window.localStorage;
+ storage.clear();
  try{
   const view=await render(React.createElement(ConnectedProjects));
   const text=()=>view.host.textContent;
@@ -63,7 +69,8 @@ test('the preview reads the synthetic examples and writes nothing', async () => 
   assert.match(text(),/not supported yet/);
   await view.unmount();
   assert.deepEqual(writes,[]);
- }finally{globalThis.fetch=original.fetch;storage.setItem=setItem;}
+  assert.deepEqual(Object.keys(storage),[]);
+ }finally{globalThis.fetch=original.fetch;storage.clear();}
 });
 
 test('Settings lists Connected Projects only when the build allows it', async () => {
@@ -74,4 +81,44 @@ test('Settings lists Connected Projects only when the build allows it', async ()
  const on=await render(React.createElement(SettingsLayout,{...props,connectedProjects:true}));
  assert.ok(on.host.textContent.includes('Connected Projects'));
  await on.unmount();
+});
+
+test('the live desk is read from this account\'s notes; only the desk choice is kept, on this device', async () => {
+ const {workspace,pagesEvents}=await import('./fixtures/connected-desk.mjs');
+ const writes=[],original=globalThis.fetch;
+ globalThis.fetch=()=>{writes.push('fetch');throw Error('No network');};
+ // JSDOM's Storage does not reliably route calls through a patched setItem, so compare what is stored instead.
+ const storage=window.localStorage;
+ storage.clear();
+ const stored=()=>Object.keys(storage).sort();
+ try{
+  // One desk bullet only ("Session messages" with no "Agent desk" parent title): chosen automatically.
+  let nodes=workspace({events:pagesEvents}).map(n=>n.id==='desk'?{...n,text:'Desk area'}:n).map(n=>Object.freeze(n));
+  const view=await render(React.createElement(ConnectedProjects,{nodes}));
+  const text=()=>view.host.textContent;
+  assert.match(text(),/Preview · Read-only · Your notes/);
+  assert.match(text(),/2026-12-12-pages-advanced · active · owner declared as opus\/pages/);
+  assert.match(text(),/read from this device’s copy of your notes/);
+  // New events elsewhere (another device or an agent through MCP) show up without reloading.
+  nodes=[...nodes,Object.freeze({...nodes.find(n=>n.id==='ev3'),id:'ev4',position:3,text:'RN2 '+JSON.stringify({at:'2026-12-12T10:00:00Z',from:'opus/pages',to:'team',kind:'BLOCKED',next:'Wait for review.',text:'Blocked on review.'})})];
+  await act(async()=>view.root.render(React.createElement(ConnectedProjects,{nodes})));
+  assert.match(text(),/2026-12-12-pages-advanced · blocked/);
+  await view.unmount();
+  assert.deepEqual(stored(),[],'nothing is stored when only one desk exists');
+  // Two desk bullets: the user picks one, and only that choice is stored locally.
+  const two=await render(React.createElement(ConnectedProjects,{nodes:workspace({events:pagesEvents})}));
+  assert.match(two.host.textContent,/Several desks found/);
+  await choose([...two.host.querySelectorAll('select')][1],'sm');
+  assert.match(two.host.textContent,/owner declared as opus\/pages/);
+  assert.deepEqual(stored(),['remo-connected-desk']);
+  assert.equal(storage.getItem('remo-connected-desk'),'sm');
+  await two.unmount();
+  // Without a desk the panel says so plainly, and the synthetic examples are still there.
+  const none=await render(React.createElement(ConnectedProjects,{nodes:[]}));
+  assert.match(none.host.textContent,/No “Session messages” or “Agent desk” bullet/);
+  assert.ok([...none.host.querySelectorAll('option')].some(o=>/Example Agent desk \(synthetic\)/.test(o.textContent)));
+  await none.unmount();
+  assert.deepEqual(stored(),['remo-connected-desk']);
+  assert.deepEqual(writes,[]);
+ }finally{globalThis.fetch=original;storage.clear();}
 });

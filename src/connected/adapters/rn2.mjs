@@ -31,6 +31,12 @@ export function deskSnapshot(pages){
  return parts.flat().join('\n').replace(/\n{3,}/g,'\n\n');
 }
 
+/** The desk title a bullet carries, ignoring simple formatting, or null. */
+export function deskTitle(text){
+ const plain=String(text||'').replace(/<[^>]*>/g,'').replace(/[*_~`]/g,'').replace(/\s+/g,' ').trim();
+ return plain==='Session messages'||plain==='Agent desk'?plain:null;
+}
+
 /**
  * Preferred in-app source: builds the snapshot desk() expects straight from the outline, using each bullet's
  * raw text. read_page escapes Markdown characters (\* \_ \`), which turns an RN2 line that mentions them into
@@ -39,8 +45,8 @@ export function deskSnapshot(pages){
 export function deskFromOutline(nodes,rootId){
  const idx=index(nodes),root=idx.byId.get(rootId);
  if(!root)throw Error('The Agent desk is not in this workspace.');
- const title=String(root.text||'').trim();
- if(title!=='Session messages'&&title!=='Agent desk')throw Error('Choose the Session messages or Agent desk bullet.');
+ const title=deskTitle(root.text);
+ if(!title)throw Error('Choose the Session messages or Agent desk bullet.');
  const lines=['# '+title+' <!-- id='+root.id+' v=1 -->'],single=text=>String(text||'').replace(/\s*\n\s*/g,' ');
  const walk=(parent,depth)=>{for(const n of idx.children.get(parent)||[]){
   if(n.deleted)continue;

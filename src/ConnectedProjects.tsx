@@ -1,8 +1,10 @@
 // Settings → Connected Projects (preview). Staging and local builds only. Read-only: it reduces synthetic
 // examples with the real adapters and writes nothing to the workspace, storage or network.
-import {useMemo, useState, type ReactElement} from 'react';
+import {useEffect, useMemo, useState, type ReactElement} from 'react';
 import {collect, reduce, detectAdapters, adapterById} from './connected/reducer.mjs';
 import {EXAMPLES} from './connected/fixtures.mjs';
+import {findDesks, liveDeskFacts, ROSTER_SIZE} from './connected/sources/desk-outline.mjs';
+import {accountLocalKey} from './data';
 import './connected-projects.css';
 
 type Warning = {key: string; kind: string; severity: 'blocker' | 'attention' | 'info'; message: string; evidence: string[]};
@@ -18,51 +20,84 @@ function SourceLink({url, label}: {url?: string | null; label: string}) {
   return url && url.startsWith('https://github.com/') ? <a href={url} target="_blank" rel="noreferrer noopener">{label}</a> : null;
 }
 
-export default function ConnectedProjects(): ReactElement | null {
-  const [exampleId, setExampleId] = useState(EXAMPLES[0].id);
+type Props = {nodes?: any[] | null};
+const LIVE = 'live';
+const DESK_KEY = () => accountLocalKey('remo-connected-desk');
+function storedDesk() { try { return localStorage.getItem(DESK_KEY()) || ''; } catch { return ''; } }
+
+export default function ConnectedProjects({nodes}: Props = {}): ReactElement | null {
+  const live = Array.isArray(nodes);
+  const [exampleId, setExampleId] = useState(live ? LIVE : EXAMPLES[0].id);
+  const isLive = live && exampleId === LIVE;
   const example = EXAMPLES.find(e => e.id === exampleId) || EXAMPLES[0];
-  const detected = useMemo(() => example.raw ? detectAdapters({files: {}, sampleComments: Object.values(example.raw.comments || {}).flat() as {body: string}[]}) : [], [example]);
+  const detected = useMemo(() => !isLive && example.raw ? detectAdapters({files: {}, sampleComments: Object.values(example.raw.comments || {}).flat() as {body: string}[]}) : [], [example, isLive]);
   const firstChoice = detected.find(d => example.adapters.includes(d.id))?.id || example.adapters[0];
   const [chosen, setChosen] = useState<Record<string, string>>({});
-  const adapterId = chosen[example.id] || firstChoice;
+  const adapterId = isLive ? 'rn2' : chosen[example.id] || firstChoice;
   const [tab, setTab] = useState<'overview' | 'attention'>('overview');
+
+  // Live desk: found in this account's own notes. The choice stays on this device and is never synced.
+  const desks = useMemo(() => isLive ? findDesks(nodes!) : [], [isLive, nodes]);
+  const [deskChoice, setDeskChoice] = useState(storedDesk);
+  const deskId = desks.some(d => d.id === deskChoice) ? deskChoice : desks.length === 1 ? desks[0].id : '';
+  const chooseDesk = (id: string) => { setDeskChoice(id); try { localStorage.setItem(DESK_KEY(), id); } catch {} };
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (!isLive) return; const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, [isLive]);
 
   const state = useMemo(() => {
     try {
+      if (isLive) {
+        if (!deskId) return {value: null, error: ''};
+        const observedAt = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
+        const {facts, error} = liveDeskFacts(nodes!, deskId, {observedAt});
+        return facts ? {value: reduce(facts, {now}), error: ''} : {value: null, error};
+      }
       const facts = collect(example.raw, {adapter: adapterId, observedAt: example.observedAt, access: 'synthetic', desk: example.desk || undefined});
       return {value: reduce(facts, {now: Date.parse(example.observedAt)}), error: ''};
     } catch (error) {
       return {value: null, error: (error as Error).message};
     }
-  }, [example, adapterId]);
+  }, [example, adapterId, isLive, deskId, nodes, now]);
   const s = state.value;
   const bySource = useMemo(() => new Map<string, Event>([...(s?.events || []), ...(s?.flagged || []), ...(s?.context || [])].map((e: Event) => [e.sourceId, e])), [s]);
   const warnings: Warning[] = s?.warnings || [];
 
   return <section className="connected-projects" aria-label="Connected Projects">
     <div className="settings-section-heading">
-      <h3>Connected Projects <span className="connected-badge">Preview · Synthetic data</span></h3>
-      <p>See how RemoNook reads agent coordination from a repository or an Agent desk. This preview uses invented examples, saves nothing and connects to nothing.</p>
+      <h3>Connected Projects <span className="connected-badge">{isLive ? 'Preview · Read-only · Your notes' : 'Preview · Synthetic data'}</span></h3>
+      <p>{isLive
+        ? 'Reads the Agent desk in this account\'s notes and shows where each task stands. Nothing is changed, sent or connected. Your choice of desk stays on this device.'
+        : 'See how RemoNook reads agent coordination from a repository or an Agent desk. This preview uses invented examples, saves nothing and connects to nothing.'}</p>
     </div>
     <div className="connected-controls">
-      <label>Example
-        <select value={example.id} onChange={e => {setExampleId(e.target.value); setTab('overview');}}>
-          {EXAMPLES.map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
+      <label>Source
+        <select value={isLive ? LIVE : example.id} onChange={e => {setExampleId(e.target.value); setTab('overview');}}>
+          {live && <option value={LIVE}>Your Agent desk</option>}
+          {EXAMPLES.map(e => <option key={e.id} value={e.id}>{e.label} (synthetic)</option>)}
         </select>
       </label>
-      <label>Protocol
+      {isLive && desks.length > 1 && <label>Desk
+        <select value={deskId} onChange={e => chooseDesk(e.target.value)}>
+          <option value="" disabled>Choose a desk…</option>
+          {desks.map(d => <option key={d.id} value={d.id}>{d.title} · {d.path}</option>)}
+        </select>
+      </label>}
+      {!isLive && <label>Protocol
         <select value={adapterId} onChange={e => setChosen(c => ({...c, [example.id]: e.target.value}))}>
           {example.adapters.map(id => {
             const a = adapterById(id), d = detected.find(x => x.id === id);
             return <option key={id} value={id}>{a?.label}{a?.status === 'unsupported' ? ' (not supported yet)' : ''}{d && d.confidence > 0.25 ? ' · detected' : ''}</option>;
           })}
         </select>
-      </label>
+      </label>}
     </div>
+    {isLive && !desks.length && <p className="dialog-muted" role="status">No “Session messages” or “Agent desk” bullet in this account’s notes. The desk is only visible while you are signed in to the account that holds it.</p>}
+    {isLive && desks.length > 1 && !deskId && <p className="dialog-muted" role="status">Several desks found. Choose one to read.</p>}
     {state.error && <p role="alert" className="connected-error">This example could not be read: {state.error}</p>}
     {s && <>
       <p className="connected-meta" role="status">
-        {s.project.displayName ? <>{s.project.displayName} · </> : null}{s.adapter.label} · observed {time(s.freshness.observedAt)}
+        {isLive ? <>{desks.find(d => d.id === deskId)?.path} · {s.adapter.label} · read from this device’s copy of your notes at {time(s.freshness.observedAt)} · roster of {ROSTER_SIZE} assignments</>
+          : <>{s.project.displayName ? <>{s.project.displayName} · </> : null}{s.adapter.label} · observed {time(s.freshness.observedAt)}</>}
       </p>
       <div className="connected-tabs" role="tablist" aria-label="Connected project views">
         <button type="button" role="tab" id="connected-tab-overview" aria-controls="connected-panel" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>Overview</button>
