@@ -2,6 +2,26 @@
 
 ## Current state
 
+### Stabilization · 14 December 2026
+
+Web staging on main, release `2026-11-14.1`. The release string is shared across builds. Use the SHA in [staging-source.json](https://staging.remonook.com/staging-source.json) to distinguish them.
+
+- Received main `53d1e476154ad070da3e6086449f8b35e2078802` with CI 49119604249 and staging 49119604263 green. This includes PR 217 (`5c9088fe4363551d812ab79e52d866ee8bd02225`, consolidating 211, 215 and 216) and 218.
+- PR 219 including 214 · `25aaf1d85a626ded97e045f3cc1ea7ac1060aad7`. Marker, [CI](https://github.com/renx777/remonook/actions/runs/49156041091), [web staging](https://github.com/renx777/remonook/actions/runs/49156041129), [Android 57](https://github.com/renx777/remonook/actions/runs/49156097145), [desktop 45](https://github.com/renx777/remonook/actions/runs/49156102218) and [iPad 13](https://github.com/renx777/remonook/actions/runs/49156115180) passed. Superseded baseline.
+- PR 222 including 221 · `d7d86c9613b5acc78dc68882ed43f19c593567b2`. Verified the marker over normal TLS. [CI 731](https://github.com/renx777/remonook/actions/runs/49190429971) and [staging 362](https://github.com/renx777/remonook/actions/runs/49190430019) passed including signed-in sync. On each revision the local Chromium staging guest checks passed Pages writing and reliability at 1280, 390 and 320 px plus Appearance desktop and phone width. Only the guest browser used a temporary certificate exception. Signed-in cross-device Pages moves and physical-device tests remain outstanding.
+- The deployed entry index-YF5YLFl4.js selects staging, the staging API and remonook-staging Firebase. The production sync hostname appears in environment rejection checks. iPad includes the default desktop updater URL as inert configuration. The updater plugin is desktop-only. Mobile update checks use the runtime staging configuration.
+
+All four staging builds below passed on the same main SHA as PR 222's merge. Verified current channel manifests and downloaded files. SHA-256 hashes refer to direct update files. Android and iPad passed ZIP CRC checks and contained all five web entry asset names. Verified iPad bundle ID com.remonook.ipad.staging and macOS ID com.remonook.desktop.staging. Verified desktop update signatures against the configured public key on Windows x64 and both macOS architectures. These checks do not establish installation or on-device behavior.
+
+| Staging package | Workflow | SHA-256 |
+| --- | --- | --- |
+| [Android 0.1.58](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/RemoNook-staging_0.1.58_android.apk) | [58](https://github.com/renx777/remonook/actions/runs/49190442927) | `33eebb8b00b9ffc0314781a2f55a8a6c9f127b7283bce9f54e53a2c3808ad21c` |
+| [iPad 0.1.14](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/RemoNook-staging_0.1.14_ipad.ipa) · sideload | [14](https://github.com/renx777/remonook/actions/runs/49190459748) | `de42bcf36125caaa7a47574392823d7876a83b1a330e6a094d40b9a00b3f8450` |
+| [Windows 0.1.46](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/RemoNook-staging_0.1.46_x64-setup.exe) | [46](https://github.com/renx777/remonook/actions/runs/49190451259) | `58d88e79f992007031044483ca8afd026c02e8e6346af9e1125c64a76fa4fb7b` |
+| [macOS universal 0.1.46](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/RemoNook-staging_0.1.46_universal.app.tar.gz) | [46](https://github.com/renx777/remonook/actions/runs/49190451259) | `be693e37f58c94b36326f4b80fbf9df086a25f5c21c80b36293ad8432dee1468` |
+
+For staging recovery coordinate with the active tester, revert affected code via a reviewed PR and use the previous validated tree as reference. Rebuild all staging clients together with higher version numbers. Confirm markers and manifests and repeat sync and local persistence tests. Reverting the atomic fix restores partial-write risk. Never overwrite user data. [Readiness and P0 evidence](project/changes/2026-12-14-stabilization.md). Production remains blocked.
+
 ### Pages and selection formatting
 
 12 December 2026 · Web staging · main · release `2026-11-14.1`
