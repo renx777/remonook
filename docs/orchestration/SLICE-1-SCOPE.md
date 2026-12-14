@@ -1,6 +1,6 @@
 # Smallest viable vertical slice (Slice 1)
 
-**Status:** implemented on `claude/connected-projects-slice1` after ren asked to start Slice 1 (2026-12-14). F2 and F12 were still open, so the adapters are protocol-neutral: REMONOOK/1 and RN2 both run offline over synthetic fixtures, and neither is chosen as the first live adapter. See [as built](#as-built).
+**Status:** implemented on `claude/connected-projects-slice1` after ren asked to start Slice 1 (2026-12-14). F2 and F12 were still open while it was built, so the adapters are protocol-neutral: REMONOOK/1 and RN2 both run offline over synthetic fixtures. On 2026-12-14 the owner chose RN2 as the first live adapter (F2) and accepted F12. The panel now opens on the desk example, and [Slice 2](SLICE-2-SCOPE.md) proposes the live desk. See [as built](#as-built).
 
 Revised after the [independent review on PR 225](https://github.com/renx777/remonook/pull/225#issuecomment-7701553210), which cut it to the minimum that proves adapter → reducer → surface. Naming used everywhere: **Slice 1** is the pure modules plus the read-only panel. **Slice 1.5** is what was cut. **Slice 3** is the first PKM integration.
 
@@ -28,7 +28,7 @@ Show, in staging and local builds, a synthetic project parsed by the real adapte
 - The device-local fact store (IndexedDB, raw envelopes, dismiss and read state) and its `fake-indexeddb` tests.
 - Inbox tab and alias picker. Context-pack preview and copy.
 - Milestones and check runs in the generic adapter (`stale-review`, `check-failed`, milestone coverage).
-- RN2 adapter: an in-app complete-snapshot builder plus `desk()`, task state only until the harness exports events (F4, F5). This is the candidate if the owner picks RN2 for F2.
+- RN2 adapter: an in-app complete-snapshot builder plus `desk()`, task state only until the harness exports events (F4, F5). RN2 was chosen for F2. The live version is proposed in [Slice 2](SLICE-2-SCOPE.md).
 - Dashboard widget, only after forward-compatible dashboard validation has reached every client (ADR decision 10).
 
 ## Out of scope
@@ -57,8 +57,8 @@ Planning figure only: about 2 focused days for Slice 1. No delivery date.
 
 The scope above, with these differences:
 
-- **RN2 is included as an offline adapter** (`src/connected/adapters/rn2.mjs`), next to REMONOOK/1. This keeps either one ready to become the first live adapter (F2) without rework. It shows task state only. `deskFromOutline` reads raw bullet text, avoiding `read_page`'s paging (R13) and Markdown escaping (R15). `readDesk` and `deskSnapshot` handle the connector path.
+- **RN2 is included as an offline adapter** (`src/connected/adapters/rn2.mjs`), next to REMONOOK/1. This kept either one ready to become the first live adapter without rework. RN2 was then chosen (F2). It shows task state only. `deskFromOutline` reads raw bullet text, avoiding `read_page`'s paging (R13) and Markdown escaping (R15). `readDesk` and `deskSnapshot` handle the connector path.
 - **Shared mapping:** `src/connected/adapters/claims.mjs` translates harness task state to warnings for both protocols.
-- **Panel:** an Example picker (repository or desk) and a Protocol picker. The repository example defaults to the adapter that detection ranks first. It writes nothing; the app test asserts no `fetch` and no `localStorage` writes.
+- **Panel:** an Example picker (desk first, since F2 chose RN2) and a Protocol picker. The repository example defaults to the adapter that detection ranks first. It writes nothing; the app test asserts no `fetch` and no `localStorage` writes.
 - **Production bundle:** a `vite build --mode production` with placeholder public config emitted no `ConnectedProjects` chunk, and no adapter or fixture code appears in any asset. The one string left is the Settings row's label and search terms in `SettingsLayout`, which is filtered out because `connectedProjects` is false.
-- **Tests:** `tests/connected-adapters.test.mjs`, `tests/connected-reducer.test.mjs`, `tests/connected-security.test.mjs` and `tests/connected-panel-app.test.mjs` (20 tests). The panel test bundles its components with esbuild inside the test, so `scripts/prepare-tests.mjs` is unchanged.
+- **Tests:** `tests/connected-adapters.test.mjs`, `tests/connected-reducer.test.mjs`, `tests/connected-security.test.mjs` and `tests/connected-panel-app.test.mjs` (27 tests). The panel test bundles its components with esbuild inside the test, so `scripts/prepare-tests.mjs` is unchanged.

@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-14 · Connected Projects Slice 1
 
-- [Read-only preview](changes/2026-12-14-connected-projects-slice1.md) on `claude/connected-projects-slice1`, stacked on PR 225. Staging and local builds only, with synthetic data and no writes. F2 (first live adapter) and F12 are still open. The new risk R15 (read_page escaping breaks RN2 JSON) also affects the connector-based desk workflow.
+- [Read-only preview](changes/2026-12-14-connected-projects-slice1.md) on `claude/connected-projects-slice1`, stacked on PR 225. Staging and local builds only, with synthetic data and no writes. F2 (RN2 first) and F12 are now decided. The panel opens on the desk example. The new risk R15 (read_page escaping breaks RN2 JSON) also affects the connector-based desk workflow.
 - The dashboard mirror is Pending. Merge PR 225 first.
 
 ## 2026-12-14 · Connected Projects Slice 0

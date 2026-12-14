@@ -1268,7 +1268,7 @@ Changes:
 Web only.
 
 Checks, all run locally:
-- Unit tests: 820 passed.
+- Unit tests: 827 passed.
 - Browser scripts: collection scroll (230 movies, about 17 ms per frame, no frames over 50 ms), collection toolbar, Tasks, Inbox and Smart Collections passed on desktop and phone.
 
 ### Search focus and Outline toolbar on web staging — 28 November 2026
@@ -1294,7 +1294,7 @@ Changes (docs/TRAITS.md, docs/MOVIE-SEARCH.md):
 Web only: no Worker, migration, native or production change.
 
 Checks:
-- Unit tests: 820 passed locally.
+- Unit tests: 827 passed locally.
 - Run locally, desktop and phone: collection toolbar, MovieSearch (mocked TMDB), Smart Collections, link collections and views/tags browser scripts passed.
 - On deployed staging: Smart Collections passed on desktop and phone, and the key-location choice renders with no page errors.
 

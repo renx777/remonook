@@ -38,6 +38,9 @@ test('the preview reads the synthetic examples and writes nothing', async () => 
   const view=await render(React.createElement(ConnectedProjects));
   const text=()=>view.host.textContent;
   assert.match(text(),/Preview · Synthetic data/);
+  // The desk example opens first (decision F2).
+  assert.match(text(),/RN2 \(Agent desk\)/);
+  await choose(view.host.querySelectorAll('select')[0],'repository');
   assert.match(text(),/example-org\/example-repo · REMONOOK\/1/);
   assert.match(text(),/awaiting takeover/);
   assert.match(text(),/owner declared as writer\/demo/);
@@ -49,9 +52,8 @@ test('the preview reads the synthetic examples and writes nothing', async () => 
   // The hostile comment is plain text: no element, script or javascript: link was created from it.
   assert.equal(view.host.querySelector('img,script,iframe'),null);
   assert.ok([...view.host.querySelectorAll('a')].every(a=>a.href.startsWith('https://github.com/example-org/example-repo/')&&a.rel.includes('noopener')));
-  // Switch to the desk example and to the HARNESS/1 placeholder.
-  const [example,protocol]=view.host.querySelectorAll('select');
-  await choose(example,'desk');
+  // Back to the desk example, then the HARNESS/1 placeholder.
+  await choose(view.host.querySelectorAll('select')[0],'desk');
   assert.match(text(),/RN2 \(Agent desk\)/);
   assert.match(text(),/task state only/);
   await choose(view.host.querySelectorAll('select')[0],'repository');
