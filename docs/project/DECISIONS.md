@@ -20,3 +20,7 @@ Use the confirmed test account for working messages and explicitly authorized pu
 ## 2026-12-12 · Assignment and ownership
 
 Keep a versioned scope roster and a private, append-only event thread per change. Planned assignment, acknowledgement, claim and takeover are distinct. Use one transition implementation for both transports. Live checks read GitHub separately to avoid publishing private coordination. A rehearsal proves the workflow, never actual acceptance.
+
+## 2026-12-14 · Connected Projects first source
+
+RN2, the private Agent desk, is the first live source for Connected Projects. It is read in-app from the account that holds the desk, with no network. REMONOOK/1 stays implemented for fixtures and other repositories. The owner accepted that Slice 1 reuses no PKM surfaces. Notes, Traits, Collections, Calendar and Canvas come in a later slice. [Decisions F2 and F12](../orchestration/README.md#founder-decisions) · [Slice 2 proposal](../orchestration/SLICE-2-SCOPE.md).
