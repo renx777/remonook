@@ -23,6 +23,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-14 · Stabilization
 
+- [Covers delete on hover](changes/2026-12-16-covers-delete-hover.md) on `claude/project-thread-pjsgop` from `65df70a`. Covers hide the red Trash button until hover; touch shows it on tap. Staging only. Build and visual checks pending.
 - [Review and recovery](changes/2026-12-14-stabilization.md) covers merged 219, rejected 220 candidate and independent tests. Production remains blocked.
 
 ## 2026-12-14 · Sync transaction safety
