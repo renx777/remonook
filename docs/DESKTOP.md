@@ -97,6 +97,12 @@ without RemoNook cloud or any other service. Off by default.
   A computer passes on what it received, so two computers that are never on together still
   converge through a third. Every synced workspace syncs in the background, open or not; the
   open one is applied to the editor through the same path as cloud sync.
+- **Recovery:** accepted workspaces propagate to already connected devices. New peers
+  acknowledge stored update batches. Failed sends or receipts missing after 10 seconds
+  schedule another vector exchange with a per-device delay of 1 to 30 seconds.
+  The app also checks on returning to the foreground, network restoration and every
+  minute while visible. Reconnecting uses saved bucket states even after restart.
+  Older devices can still exchange vectors without receipts. Files transfer separately.
 - **Security:**
   - **Pairing:** SPAKE2 with the code, so a wrong code fails and an observer cannot guess it
     offline. Each side then proves its key.

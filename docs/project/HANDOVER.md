@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-19 · Local Wi-Fi sync
+[Phase 1 delivery recovery](changes/2026-12-19-local-sync-recovery.md) on feature/local-sync-recovery from 65df70a. Automated tests passed. Next check native devices and mixed versions. No deployment.
+
 ## 2026-12-14 · Bookmarks library
 
 [Responsive library review](changes/2026-12-14-bookmarks-library.md) on `feature/bookmarks-library-dec14` from `e4e233f`. Guest checks passed. Review the folder picker and reader return on a signed-in touch device before release. Dashboard verified. No deployment.

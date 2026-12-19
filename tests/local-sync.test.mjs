@@ -10,13 +10,18 @@ const {load,save,empty,withNodes,syncOperation}=await import('./.build/data-stor
 
 const WS='shared0001';
 /** A small network: devices deliver messages in order; `settle` waits until all are handled. */
-function network(){
+function network(intercept=()=>{}){
  const devices=new Map(),links=new Set();let inflight=0;
  const link=(a,b)=>{links.add(a+'>'+b);links.add(b+'>'+a);};
  const unlink=a=>{for(const l of [...links])if(l.includes(a))links.delete(l);};
  const add=(name,storage,{shared=true}={})=>{
   const ws=shared?[{id:WS,name:'Shared',storage}]:[];
-  const engine=new LocalSyncEngine({send:async(peer,data)=>{if(!links.has(name+'>'+peer))throw Error('offline');inflight++;setTimeout(()=>{devices.get(peer).engine.onMessage(name,data).finally(()=>inflight--);},1);}},{
+  const engine=new LocalSyncEngine({send:async(peer,data)=>{if(!links.has(name+'>'+peer))throw Error('offline');
+    const msg=JSON.parse(data);
+    if(intercept(name,peer,msg)==='drop')return;
+    data=JSON.stringify(msg);
+    inflight++;setTimeout(()=>{devices.get(peer).engine.onMessage(name,data).finally(()=>inflight--);},1);}},{
+   receiptTimeoutMs:1000,
    workspaces:()=>ws,
    addWorkspace:(id,n)=>{const w={id,name:n,storage};ws.push(w);return w;},
   });
@@ -85,7 +90,7 @@ test('local sync: attachments travel by content hash',async()=>{
 });
 
 test('local sync carries bookshelf originals separately from note attachments',async()=>{
- const {cachedBook,localBookScope,bookPath}=await import('./.build/local-books.mjs');const {digest}=await import('./.build/data-store.mjs');
+ const {cachedBook}=await import('./.build/book-cache.mjs');const {localBookScope}=await import('./.build/local-books.mjs');const {digest}=await import('./.build/data-store.mjs');
  const net=network(),a=net.add('A','remo-web-local-bookspeer01'),b=net.add('B','remo-web-local-bookspeer02');
  const original=new Blob(['%PDF-1.7\noriginal on A'],{type:'application/pdf'}),hash=await digest(await original.arrayBuffer()),id=crypto.randomUUID();
  const doc=empty();doc.web.readingBooks={[id]:{id,name:'Local.pdf',title:'Local',format:'pdf',size:original.size,hash,createdAt:1,position:0,deleted:false}};
@@ -94,4 +99,109 @@ test('local sync carries bookshelf originals separately from note attachments',a
  const received=await cachedBook(localBookScope(b.storage),id+':'+hash);assert.ok(received);assert.equal(await received.text(),await original.text());
  assert.deepEqual(await syncOperation('peer-assets',{},b.storage),[],'books do not enter the note attachment manifest');
  assert.equal((await projection(b.storage)).web.readingBooks[id].hash,hash);
+});
+
+async function seed(device){
+ const doc=empty();
+ doc.tables.bullets=[bullet('flight',{text:'Flights'})];
+ await save(null,doc,'initialize',undefined,false,[],undefined,device.storage);
+}
+
+test('a newly learned workspace reaches an already connected peer and respects declines',async()=>{
+ const net=network();
+ const a=net.add('A','remo-web-local-relaya01'),b=net.add('B','remo-web-local-relayb01',{shared:false});
+ const c=net.add('C','remo-web-local-relayc01',{shared:false}),d=net.add('D','remo-web-local-relayd01',{shared:false});
+ d.engine.deps.addWorkspace=()=>null;
+ await seed(a);
+ net.link('B','C');net.link('B','D');await net.connect();await net.settle();
+ net.link('A','B');await net.connect();await net.settle();
+ assert.deepEqual(texts(await projection(c.storage)),['Flights']);
+ assert.equal(d.ws.length,0);
+ assert.equal(await load(d.storage),null);
+ await b.engine.resyncAll();await net.settle();
+ assert.equal(c.ws.length,1);
+ assert.equal(d.ws.length,0);
+});
+
+for(const failure of ['workspaces','hello','updates']){
+ test('automatic recovery after one rejected '+failure+' without a reconnect',async()=>{
+  let failed=false;
+  const net=network((from,to,msg)=>{
+   if(from==='A'&&msg.t===failure&&!failed){failed=true;throw Error('send rejected');}
+  });
+  const a=net.add('A','remo-web-local-send'+failure+'a'),b=net.add('B','remo-web-local-send'+failure+'b',{shared:false});
+  await seed(a);
+  net.link('A','B');await net.connect();
+  await new Promise(r=>setTimeout(r,1500));await net.settle();
+  assert.equal(failed,true);
+  assert.deepEqual(texts(await projection(b.storage)),['Flights']);
+ });
+}
+
+test('lost batch and lost receipt recover automatically without duplicate notes',async()=>{
+ let armed=false,lost=false,ackLost=false,token;
+ const net=network((from,to,msg)=>{
+  if(!armed)return;
+  if(from==='A'&&msg.t==='updates'&&!lost){
+   token=msg.receipt;lost=true;return 'drop';
+  }
+  if(from==='B'&&msg.t==='ack'&&!ackLost){ackLost=true;return 'drop';}
+ });
+ const a=net.add('A','remo-web-local-losta01'),b=net.add('B','remo-web-local-lostb01');
+ await seed(a);net.link('A','B');await net.connect();await net.settle();
+ armed=true;
+ await edit(a.storage,ns=>[...ns,bullet('new',{text:'Booked'})]);
+ a.engine.changed(a.storage);await net.settle();
+ assert.ok(token);
+ await a.engine.onMessage('C',JSON.stringify({t:'ack',ws:WS,receipt:token}));
+ assert.deepEqual(texts(await projection(b.storage)),['Flights']);
+ await new Promise(r=>setTimeout(r,3200));await net.settle();
+ assert.equal(ackLost,true);
+ assert.deepEqual(texts(await projection(b.storage)),['Booked','Flights']);
+ await new Promise(r=>setTimeout(r,3200));await net.settle();
+ assert.deepEqual(texts(await projection(b.storage)),['Booked','Flights']);
+ assert.equal(a.engine.pending.size,0);
+});
+
+test('old peers still exchange updates without receipt extensions',async()=>{
+ const net=network((from,to,msg)=>{
+  if(msg.t==='hello')delete msg.receipts;
+  if(msg.t==='updates')assert.equal(msg.receipt,undefined);
+ });
+ const a=net.add('A','remo-web-local-legacya1'),b=net.add('B','remo-web-local-legacyb1');
+ await seed(a);net.link('A','B');await net.connect();await net.settle();
+ assert.deepEqual(texts(await projection(b.storage)),['Flights']);
+ assert.equal(a.engine.pending.size,0);
+});
+
+test('foreground reconciliation recovers a silent lost announcement even after engine restart',async()=>{
+ let drop=true;
+ const net=network((from,to,msg)=>{if(drop&&msg.t==='workspaces')return 'drop';});
+ const a=net.add('A','remo-web-local-resumea1'),b=net.add('B','remo-web-local-resumeb1',{shared:false});
+ await seed(a);
+ net.link('A','B');await net.connect();await net.settle();
+ assert.equal(b.ws.length,0);
+ await a.engine.setOnline([]);
+ const resumed=net.add('A',a.storage);
+ await net.connect();await net.settle();
+ assert.equal(b.ws.length,0);
+ drop=false;
+ await resumed.engine.setOnline(['B'],true);await net.settle();
+ assert.deepEqual(texts(await projection(b.storage)),['Flights']);
+});
+
+test('reconnect rebuilds an unconfirmed edit from durable state after the sender restarts',async()=>{
+ let drop=false;
+ const net=network((from,to,msg)=>{if(drop&&from==='A'&&msg.t==='updates')return 'drop';});
+ const a=net.add('A','remo-web-local-restarta1'),b=net.add('B','remo-web-local-restartb1');
+ await seed(a);net.link('A','B');await net.connect();await net.settle();
+ drop=true;
+ await edit(a.storage,ns=>ns.map(n=>({...n,text:'Flights booked'})));
+ a.engine.changed(a.storage);await net.settle();
+ assert.deepEqual(texts(await projection(b.storage)),['Flights']);
+ net.unlink('A');await net.connect();
+ assert.equal(a.engine.pending.size,0);
+ net.add('A',a.storage);drop=false;
+ net.link('A','B');await net.connect();await net.settle();
+ assert.deepEqual(texts(await projection(b.storage)),['Flights booked']);
 });
