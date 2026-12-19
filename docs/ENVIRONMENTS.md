@@ -2,6 +2,11 @@
 
 ## Current state
 
+### Web staging icons · 19 December 2026
+
+[Staging run 368](https://github.com/renx777/remonook/actions/runs/50526926220) passed on `feature/staging-icon-review`, commit `c60235d5b3a87b87900766eb34a53bd5db274f9e`, release `2026-11-14.1`. The live marker matched. [PR 232](https://github.com/renx777/remonook/pull/232) includes deployed Covers PR 231. [CI](https://github.com/renx777/remonook/actions/runs/50526963939), project log and deployed checks passed, including signed-in sync. Guest Chromium verified desktop navigation and Settings, phone More and Bookmarks. Physical devices remain unverified. [Review and rollback](project/changes/2026-12-19-web-icons.md). Web staging only.
+
+
 ### Pages and selection formatting
 
 12 December 2026 · Web staging · main · release `2026-11-14.1`
