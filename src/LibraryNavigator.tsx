@@ -28,7 +28,7 @@ export function LibraryNavigator({ doc, kind, folder, onFolder, onOpenNotes }: {
       <div className="lib-nav-row" style={{ paddingLeft: 6 + depth * 16 }} aria-current={folder === f.id ? 'true' : undefined}>
         {kids.length ? <button className="lib-nav-toggle" aria-label={(expanded ? 'Collapse ' : 'Expand ') + f.title} aria-expanded={expanded} onClick={() => toggle(f.id)}><Icon name={expanded ? 'down' : 'forward'} size={13} /></button> : <span className="lib-nav-toggle" aria-hidden="true" />}
         <button className="lib-nav-name" onClick={() => onFolder(f.id)} onDoubleClick={kind === "book" ? () => onOpenNotes(f.id) : undefined}><span>{f.title}</span><small>{f.count}</small></button>
-        {kind === "bookmark" && <button className="bl-folder-note" aria-label={"Open " + f.title + " in Notes"} title="Open in Notes" onClick={() => onOpenNotes(f.id)}>↗</button>}
+        {kind === "bookmark" && <button className="bl-folder-note" aria-label={"Open " + f.title + " in Notes"} title="Open in Notes" onClick={() => onOpenNotes(f.id)}><Icon name="openNotes" size={16}/></button>}
       </div>
       {expanded && kids.length > 0 && <ul>{kids.map((k: any) => row(k, depth + 1))}</ul>}
     </li>;

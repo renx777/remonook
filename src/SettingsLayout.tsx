@@ -6,7 +6,7 @@ type Destination = {label:string; terms:string; selector?:string; jump?:string};
 type Panel = Destination & {id:string; icon:string; topics?:Destination[]};
 const sections: {name:string; panels:Panel[]}[] = [
   {name:'Workspace', panels:[
-    {id:'appearance', label:'Appearance', icon:'format', terms:'personalize customise customize', topics:[
+    {id:'appearance', label:'Appearance', icon:'appearance', terms:'personalize customise customize', topics:[
       {label:'Theme', terms:'dark light classic white colour color system', selector:'.workspace-theme-picker', jump:'Theme'},
       {label:'Accent colour', terms:'custom color palette area colours', selector:'.workspace-accent-picker', jump:'Accent'},
       {label:'Font and reading size', terms:'text typography headings page titles serif sans font size atkinson hyperlegible next literata newsreader source serif 4 mono rounded', selector:'[data-setting="text"]', jump:'Text'},
@@ -16,14 +16,14 @@ const sections: {name:string; panels:Panel[]}[] = [
     ]},
     {id:'supertags', label:'Supertags', icon:'tags', terms:'traits fields inheritance templates child bullets'},
     {id:'study', label:'Study', icon:'study', terms:'flashcards reviews spaced repetition fsrs scheduling mcq retention'},
-    {id:'desktop', label:'Desktop', icon:'settings', terms:'device local folder sync'},
+    {id:'desktop', label:'Desktop', icon:'desktop', terms:'device local folder sync'},
   ]},
   {name:'Account & data', panels:[
     {id:'account', label:'Account and sync', icon:'people', terms:'sign in login sign out security cloud offline', topics:[
       {label:'Attachment storage', terms:'quota limits usage images files', selector:'.upload-storage-status'},
     ]},
     {id:'storage', label:'Storage', icon:'folder', terms:'books bookshelf pdf epub upload space usage'},
-    {id:'backups', label:'Backups', icon:'download', terms:'restore backup export import download zip portability', topics:[
+    {id:'backups', label:'Backups', icon:'backups', terms:'restore backup export import download zip portability', topics:[
       {label:'Recovery options', terms:'trash recover deleted android persistent storage', selector:'.settings-advanced-disclosure'},
     ]},
   ]},
@@ -34,11 +34,11 @@ const sections: {name:string; panels:Panel[]}[] = [
       {label:'Movie API keys', terms:'movies tmdb omdb poster byok', selector:'[aria-label="Movie metadata"]', jump:'Movies'},
       {label:'Game, podcast and music keys', terms:'games api rawg podcast index last.fm lastfm albums byok', selector:'[aria-label="Lookup keys"]', jump:'Games & audio'},
     ]},
-    {id:'ai', label:'AI apps', icon:'globe', terms:'mcp claude chatgpt gemini access assistant'},
-    {id:'connected-projects', label:'Connected Projects', icon:'connections', terms:'github agents orchestration coordination harness desk handoff preview'},
+    {id:'ai', label:'AI apps', icon:'ai', terms:'mcp claude chatgpt gemini access assistant'},
+    {id:'connected-projects', label:'Connected Projects', icon:'projects', terms:'github agents orchestration coordination harness desk handoff preview'},
   ]},
   {name:'Reference', panels:[
-    {id:'shortcuts', label:'Keyboard shortcuts', icon:'help', terms:'hotkeys commands keys bindings'},
+    {id:'shortcuts', label:'Keyboard shortcuts', icon:'keyboard', terms:'hotkeys commands keys bindings'},
     {id:'about', label:'About', icon:'info', terms:'version release build remonook'},
   ]},
 ];

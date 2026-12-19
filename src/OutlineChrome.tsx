@@ -131,7 +131,7 @@ export function OutlineSidebar({ nodes, scope, starred, savedSearches, search = 
             {tagSettings[tag.key]?.pinned && <span className="sidebar-tag-pin" title="Favourite tag" aria-label="Favourite tag">•</span>}
             <small>{tag.count}</small>
           </button>
-          {onEditTag && <button className="sidebar-tag-more" aria-label={`Settings for #${tag.label}`} title="Tag settings" onClick={() => onEditTag(tag.key)}>⋯</button>}
+          {onEditTag && <button className="sidebar-tag-more" aria-label={`Settings for #${tag.label}`} title="Tag settings" onClick={() => onEditTag(tag.key)}><Icon name="more" size={16}/></button>}
         </div>;
       })}
     </div>

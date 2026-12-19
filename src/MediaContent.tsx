@@ -24,7 +24,7 @@ function LocalImage({ item, blob, onRemove, onResize, onOcclude }: { item: Recor
   const [failed,setFailed]=useState(false),[full,setFull]=useState(false),[width,setWidth]=useState(Number(item.displayWidth)||100),drag=useRef<{pointer:number;x:number;width:number;container:number}|null>(null),url=useImageUrl(item,blob);
   useEffect(()=>{if(!drag.current)setWidth(Number(item.displayWidth)||100);},[item.displayWidth]);
   useEffect(()=>{setFailed(false);},[url]);
-  if((item.mimeType||'').startsWith('audio/'))return <figure className="note-image"><audio src={url||undefined} controls preload="metadata"/><figcaption>{item.credit||item.fileName}{onRemove&&<button aria-label="Remove audio" onClick={()=>onRemove(item.id)}>×</button>}</figcaption></figure>;
+  if((item.mimeType||'').startsWith('audio/'))return <figure className="note-image"><audio src={url||undefined} controls preload="metadata"/><figcaption>{item.credit||item.fileName}{onRemove&&<button aria-label="Remove audio" onClick={()=>onRemove(item.id)}><Icon name="close" size={16}/></button>}</figcaption></figure>;
   if((item.mimeType||'').startsWith('video/'))return <figure className="note-image"><video src={url||undefined} controls playsInline preload="metadata" style={{maxWidth:'100%',maxHeight:440}}/><figcaption><span>{item.credit||item.fileName}</span>{onRemove&&<button aria-label={`Remove video ${item.credit||item.fileName}`} onClick={()=>onRemove(item.id)}><Icon name="close" size={12}/></button>}</figcaption></figure>;
   const bounded=(value:number)=>Math.max(15,Math.min(100,Math.round(value)));
   // Uploaded pictures only: not drawings (they have Edit drawing) or the copies image-occlusion cards use.

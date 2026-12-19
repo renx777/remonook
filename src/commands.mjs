@@ -37,16 +37,16 @@ export const blockCommands = [
   {id:'question',label:'Turn into flashcard question',detail:'Child bullets form the answer',keys:'',terms:'question flashcard card answer',icon:'study'},
   {id:'mcq',label:'MCQ editor',detail:'Multiple choice question',keys:'Ctrl Alt M',terms:'mcq quiz multiple choice question',icon:'study'},
   {id:'link',label:'Link to a bullet',detail:'Create a backlink',keys:'[[',terms:'link backlink reference',icon:'link'},
-  {id:'mirror',label:'Mirror a bullet',detail:'Live shared branch',keys:'((',terms:'mirror synced live copy',icon:'link'},
-  {id:'backlinks',label:'View backlinks',detail:'Links and mirror locations',keys:'',terms:'backlinks references connections',icon:'link'},
+  {id:'mirror',label:'Mirror a bullet',detail:'Live shared branch',keys:'((',terms:'mirror synced live copy',icon:'mirror'},
+  {id:'backlinks',label:'View backlinks',detail:'Links and mirror locations',keys:'',terms:'backlinks references connections',icon:'backlinks'},
   {id:'plain',label:'Plain bullet',detail:'Reset block styling',keys:'',terms:'plain note reset',icon:'notes'},
-  {id:'page',label:'New child page',detail:'Create a page under this bullet',keys:'',terms:'page document',icon:'notes'},
+  {id:'page',label:'New child page',detail:'Create a page under this bullet',keys:'',terms:'page document',icon:'page'},
   {id:'media',label:'Insert media link',detail:'Embed a YouTube video or another media URL',keys:'',terms:'youtube video vimeo embed instagram url',icon:'play'},
   {id:'emoji',label:'Insert emoji',detail:'Choose an emoji',keys:'',terms:'emoji emojis emoticon',icon:'emoji'},
   {id:'reminder',label:'Add reminder',detail:'Create a calendar reminder',keys:'',terms:'reminder remind alert notification',icon:'calendar'},
-  {id:'template',label:'Use note template',detail:'Insert a saved template',keys:'',terms:'template snippet',icon:'notes'},
+  {id:'template',label:'Use note template',detail:'Insert a saved template',keys:'',terms:'template snippet',icon:'template'},
   {id:'pin',label:'Pin to Pinboard',detail:'Toggle this note on Pinboard',keys:'',terms:'pin pinboard unpin',icon:'pin'},
-  {id:'color',label:'Bullet color',detail:'Choose a bullet color',keys:'',terms:'color colour swatch palette',icon:'format'},
+  {id:'color',label:'Bullet color',detail:'Choose a bullet color',keys:'',terms:'color colour swatch palette',icon:'appearance'},
 ];
 
 const registry=new Map(blockCommands.map(item=>[item.id,item]));

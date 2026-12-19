@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-19 · Web staging icons
+
+[Icon audit and decisions](changes/2026-12-19-web-icons.md) on `feature/staging-icon-review` includes the Covers change from PR 231. Review against the deployed branch. Physical device review remains open.
+
 ## 2026-12-14 · Bookmarks library
 
 [Responsive library review](changes/2026-12-14-bookmarks-library.md) on `feature/bookmarks-library-dec14` from `e4e233f`. Guest checks passed. Review the folder picker and reader return on a signed-in touch device before release. Dashboard verified. No deployment.

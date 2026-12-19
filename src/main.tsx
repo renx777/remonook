@@ -2091,12 +2091,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               ["notes", "Notes", "notes"],
               ["pinboard", "Pinboard", "pin"],
               ["inbox", "Inbox", "inbox"],
-              ["tasks", "Tasks", "check"],
+              ["tasks", "Tasks", "tasks"],
               ["calendar", "Calendar", "calendar"],
               ["study", "Study Desk", "study"],
               ["library"],
-              ["bookshelf", "Bookshelf", "study"],
-              ["bookmarks", "Bookmarks", "link"],
+              ["bookshelf", "Bookshelf", "bookshelf"],
+              ["bookmarks", "Bookmarks", "bookmarks"],
               ["mindmap", "Mindmaps", "mindmap"],
               ...(canvasEnabled ? [["canvas", "Canvas", "canvas"]] : []),
             ] as string[][]).map(([id, label, icon]) => id === "library" ? <div key={id} className="nav-group-label">Library</div> : (
@@ -2168,7 +2168,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                 <button onClick={()=>{setOutlineScopes(value=>({...value,[tab]:null}));setEditing(null);}}><Icon name="notes" size={14}/><span>{label} outline</span></button>
                 {path.map((n,i)=><React.Fragment key={n.id}><Icon name="chevron" size={12}/><button aria-current={i===path.length-1?'page':undefined} onClick={()=>{setOutlineScopes(value=>({...value,[tab]:n.id}));setEditing(null);}}><EmojiText text={plain(n.text).slice(0,40)}/></button></React.Fragment>)}
               </>;
-            })() : tab === "pinboard" ? <button onClick={()=>setTab("pinboard")}><Icon name="pin" size={16}/>Pinboard</button> : tab === "tasks" ? <button onClick={()=>setTab("tasks")}><Icon name="check" size={16}/>Tasks</button> : tab === "inbox" ? <button onClick={()=>setTab("inbox")}><Icon name="inbox" size={16}/>Inbox</button> : tab === "canvas" && canvasEnabled ? <button onClick={()=>setTab("canvas")}><Icon name="canvas" size={16}/>Canvas</button> : tab === "bookmarks" ? <button onClick={()=>setTab("bookmarks")}><Icon name="link" size={16}/>Bookmarks</button> : tab === "bookshelf" ? <button onClick={()=>setTab('bookshelf')}><Icon name="study" size={16}/>Bookshelf</button> : tab === "dashboard" ? <button onClick={()=>setTab('dashboard')}><Icon name="dashboard" size={15}/>Dashboard</button> : tab === "study" ? <button onClick={() => setTab("study")}><Icon name="study" size={16} />Study Desk</button> : tab === "mindmap" ? <button onClick={() => setTab("mindmap")}><Icon name="mindmap" size={16}/>Mindmap</button> : tab === "calendar" ? (
+            })() : tab === "pinboard" ? <button onClick={()=>setTab("pinboard")}><Icon name="pin" size={16}/>Pinboard</button> : tab === "tasks" ? <button onClick={()=>setTab("tasks")}><Icon name="tasks" size={16}/>Tasks</button> : tab === "inbox" ? <button onClick={()=>setTab("inbox")}><Icon name="inbox" size={16}/>Inbox</button> : tab === "canvas" && canvasEnabled ? <button onClick={()=>setTab("canvas")}><Icon name="canvas" size={16}/>Canvas</button> : tab === "bookmarks" ? <button onClick={()=>setTab("bookmarks")}><Icon name="bookmarks" size={16}/>Bookmarks</button> : tab === "bookshelf" ? <button onClick={()=>setTab('bookshelf')}><Icon name="bookshelf" size={16}/>Bookshelf</button> : tab === "dashboard" ? <button onClick={()=>setTab('dashboard')}><Icon name="dashboard" size={15}/>Dashboard</button> : tab === "study" ? <button onClick={() => setTab("study")}><Icon name="study" size={16} />Study Desk</button> : tab === "mindmap" ? <button onClick={() => setTab("mindmap")}><Icon name="mindmap" size={16}/>Mindmap</button> : tab === "calendar" ? (
               <>
                 <button onClick={() => navigateTo(calendarRoot?.id || null)}>
                   <Icon name="calendar" size={14} />
@@ -2670,8 +2670,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             <button disabled={!research.state} onClick={()=>void openAi(menuNode.id)}><Icon name="star" size={16}/><span>Ask AI</span>{!cloudUser&&<kbd>Sign in to generate</kbd>}</button>
             {superEnabled&&!menuNode.codeLanguage&&!isTraitsBlock(menuNode)&&<button disabled={disabled} onClick={()=>{setMenu(null);setSuperEditor({source:menuNode.id});}}><Icon name="tags" size={16}/><span>Save as supertag…</span></button>}
             {menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&!isTraitsBlock(menuNode)&&!hasTag(String(menuNode.text||''),'views')&&<button disabled={disabled} onClick={()=>{setMenu(null);let row='';void saveTraits(d=>{const r=addTraitsBlock(d,menuNode.id);row=r.row;return r.doc;}).then(()=>{if(row)focus(row);}).catch(showError);}}><Icon name="sliders" size={16}/><span>{traitsBlocks(doc,menuNode.id).length?'Show traits':'Add traits'}</span></button>}
-            <button data-command="template" disabled={disabled} onClick={()=>openPkm('templates',menuNode.id)}><Icon name="notes" size={16}/><span>Use note template…</span></button>
-            <button disabled={disabled} onClick={()=>openPkm('save-template',menuNode.id)}><Icon name="notes" size={16}/><span>Save as note template…</span></button>
+            <button data-command="template" disabled={disabled} onClick={()=>openPkm('templates',menuNode.id)}><Icon name="template" size={16}/><span>Use note template…</span></button>
+            <button disabled={disabled} onClick={()=>openPkm('save-template',menuNode.id)}><Icon name="template" size={16}/><span>Save as note template…</span></button>
             {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button data-command="dictate" disabled={disabled} onClick={()=>{setMenu(null);command('action:dictate',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Dictate</span></button>}
             {cloudUser&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button data-command="photo" disabled={disabled} onClick={()=>{setMenu(null);command('action:photo',menuNode.id,0,0);}}><Icon name="camera" size={16}/><span>Photo to notes…</span></button>}
             {(cloudUser||geminiKeyInUse())&&menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button data-command="meeting" disabled={disabled} onClick={()=>{setMenu(null);command('action:meeting',menuNode.id,0,0);}}><Icon name="mic" size={16}/><span>Meeting notes…</span></button>}
@@ -2734,7 +2734,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
 </div></details><details data-tour="insert-category" className="bullet-action-section"><summary><Icon name="insert" size={16}/><span>Insert</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content"><button data-command="music" disabled={disabled} onClick={()=>command('action:music',menuNode.id,0,0)}><Icon name="music" size={16}/><span>{doc.web.musicNodes?.[menuNode.id]?"Turn off music gallery":"Music gallery"}</span></button><button data-command="gallery" disabled={disabled} onClick={()=>command('action:gallery',menuNode.id,0,0)}><Icon name="image" size={16}/><span>{doc.web.galleryNodes?.[menuNode.id]?"Turn off gallery":"Show as gallery"}</span></button><button data-command="table" disabled={disabled} onClick={()=>command('action:table',menuNode.id,0,0)}><Icon name="table" size={16}/><span>Insert table</span></button>            <button disabled={disabled || unsupportedFormatting(menuNode as Node)} onClick={() => insertNotation(menuNode.id, false)}><Icon name="equation" size={16}/><span>Insert LaTeX equation</span></button>
             <button data-command="diagram" disabled={disabled || unsupportedFormatting(menuNode as Node)} data-tour="create-diagram" data-keywords="diagram flowchart mindmap chart sequence" onClick={() => openDiagram({id:menuNode.id})}><Icon name="diagram" size={16}/><span>Create diagram…</span></button><button data-command="drawing" disabled={disabled} data-tour="create-drawing" data-keywords="drawing sketch excalidraw canvas whiteboard" onClick={()=>openDrawing(menuNode.id)}><Icon name="sketch" size={16}/><span>Draw with Excalidraw…</span></button>
             <button data-command="reminder" disabled={disabled} onClick={()=>command('action:reminder',menuNode.id,0,0)}><Icon name="calendar" size={16}/><span>Add reminder…</span></button>
-            {tab==='notes'&&<button data-command="page" disabled={disabled} onClick={()=>command('action:page',menuNode.id,0,0)}><Icon name="notes" size={16}/><span>New child page</span></button>}
+            {tab==='notes'&&<button data-command="page" disabled={disabled} onClick={()=>command('action:page',menuNode.id,0,0)}><Icon name="page" size={16}/><span>New child page</span></button>}
             <button data-command="image"  data-tour="insert-image" disabled={disabled} onClick={() => { mediaTarget.current = menuNode.id; imageInput.current?.click(); }}><Icon name="image" size={16} /><span>Add images…</span></button>
             <button data-command="emoji" disabled={disabled || unsupportedFormatting(menuNode as Node)} onClick={() => openEmojiPicker(menuNode.id)}><Icon name="emoji" size={16} /><span>Insert emoji…</span></button>
             <button data-command="media" disabled={disabled} onClick={()=>command('action:media',menuNode.id,0,0)}><Icon name="play" size={16} /><span>Insert media link…</span></button>
@@ -2862,7 +2862,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           <button className="menu-history" aria-label="Redo last change" disabled={!canRedo||disabled} onClick={()=>{setViewMenu(false);undo(true);}}><Icon name="redo" size={16}/><span>Redo</span></button>
           {dedicatedKind&&<button className="menu-outline-toggle" onClick={()=>{setViewMenu(false);void toggleOutlineView();}}><Icon name="notes" size={16}/><span>{dedicatedOutline?'Back to the page view':'Show as outline'}</span></button>}
           {tab==='notes'&&<button type="button" disabled={disabled} onClick={()=>{setViewMenu(false);createPage(views.activePane,scope);}}>
-            <Icon name="notes" size={16}/><span>New page</span></button>}
+            <Icon name="page" size={16}/><span>New page</span></button>}
           <button disabled={!research.state} onClick={()=>{setViewMenu(false);setResearchTarget('');}}>AI drafts</button>
           <button disabled={disabled} onClick={() => editorPrefs("showCompleted", !showCompleted)}><Icon name="check" size={16} /><span>{showCompleted ? "Hide completed" : "Show completed"}</span></button>
           {[false, true].map(collapsed => <button key={String(collapsed)} disabled={disabled} onClick={() => { mutate(ns => { const ids = new Set(rows(ns, scope, true).map((row: any) => row.bullet.id)); return ns.map(n => ids.has(n.id) ? { ...n, collapsed } : n); }); setViewMenu(false); }}><Icon name={collapsed ? "collapse" : "expand"} size={16} /><span>{collapsed ? "Collapse all" : "Expand all"}</span></button>)}
@@ -2871,7 +2871,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           {cloudUser && <button onClick={() => { setViewMenu(false); void accountAction(true); }}><Icon name="logout" size={16}/><span>Sign out</span></button>}
           <button onClick={()=>{setViewMenu(false);window.dispatchEvent(new Event("remo-open-stats"));}}><Icon name="info" size={16}/><span>Statistics</span></button>
           <button onClick={()=>{setDialog("help");setViewMenu(false);}}><Icon name="learn" size={16}/><span>Show me how</span></button>
-          <button onClick={() => { setDialog("shortcuts"); setViewMenu(false); }}><Icon name="help" size={16} /><span>Keyboard shortcuts</span></button>
+          <button onClick={() => { setDialog("shortcuts"); setViewMenu(false); }}><Icon name="keyboard" size={16} /><span>Keyboard shortcuts</span></button>
           <a className="feature-guide-link" href="/guides" target="_blank" rel="noopener noreferrer"><Icon name="learn" size={16}/><span>Guides & tutorials</span><Icon name="forward" size={12}/></a>
         </div>
       </OutlinePopover>}
@@ -2892,14 +2892,14 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       }} onChange={(update,undo=false)=>{if(failed.current)throw Error('Saving has stopped. Your existing notes are safe; reopen Account settings to retry.');const current=docRef.current!,next=update(current);if(next!==current){validateReading(next.web);commit(next.tables.bullets!==current.tables.bullets?withNodes(next,next.tables.bullets as Node[]):next,undefined,undo);}}}/></React.Suspense></ReaderBoundary>}
       <WorkspaceOverlaySurface store={overlayStore}>{({dialog,settingsPanel,settingsList})=><>
       {dialog === "jump" && <CommandPalette nodes={nodes} onClose={()=>setDialog(value=>value==='jump'?null:value)} onChoose={async id=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');navigateTo(id);}} actions={[
-        ...[['pinboard','Open Pinboard','pin'],['notes','Open notes','notes'],['inbox','Open Inbox','inbox'],['tasks','Open Tasks','check'],['dashboard','Open dashboard','dashboard'],['bookmarks','Open Bookmarks','link'],['bookshelf','Open bookshelf','study'],['study','Open Study Desk','study'],['calendar','Open calendar','calendar'],['mindmap','Open Mindmaps','mindmap']].map(([id,label,icon])=>({id,label,icon,keywords:id==='study'?['review','cards','learn']:id==='bookshelf'?['pdf','epub','reader','books']:[],run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');setEditing(null);if(id==='mindmap')setMindmapTarget(null);setTab(id);setSearch('');if(id==='notes')setScope(null);}})),
+        ...[['pinboard','Open Pinboard','pin'],['notes','Open notes','notes'],['inbox','Open Inbox','inbox'],['tasks','Open Tasks','tasks'],['dashboard','Open dashboard','dashboard'],['bookmarks','Open Bookmarks','bookmarks'],['bookshelf','Open bookshelf','bookshelf'],['study','Open Study Desk','study'],['calendar','Open calendar','calendar'],['mindmap','Open Mindmaps','mindmap']].map(([id,label,icon])=>({id,label,icon,keywords:id==='study'?['review','cards','learn']:id==='bookshelf'?['pdf','epub','reader','books']:[],run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');setEditing(null);if(id==='mindmap')setMindmapTarget(null);setTab(id);setSearch('');if(id==='notes')setScope(null);}})),
         {id:'meeting-notes',commandId:'meeting',disabledReason:!cloudUser&&!geminiKeyInUse()?'Sign in or connect Gemini':undefined,label:'Record a meeting',icon:'mic',keywords:['meeting','notes','record','transcribe','minutes','voice','summary'],disabled:disabled||(!cloudUser&&!geminiKeyInUse()),run:()=>setMeetingTarget({id:INBOX_ID,account:storageAccountKey()})},
-        {id:'note-templates',commandId:'template',label:'New note from template',icon:'notes',keywords:['template','meeting','project','daily review'],disabled,run:()=>openPkm('templates',null)},
+        {id:'note-templates',commandId:'template',label:'New note from template',icon:'template',keywords:['template','meeting','project','daily review'],disabled,run:()=>openPkm('templates',null)},
         {id:'new-note',label:'Create a new note',icon:'plus',keywords:['add','bullet'],disabled,run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before adding a note.');setTab('notes');setScope(null);setSearch('');add(null);}},
         {id:'sidebar',label:'Toggle sidebar',icon:'pane',run:toggleSidebar},
         {id:'settings',label:'Open settings & backups',icon:'settings',run:()=>setDialog('settings')},
         {id:'help',label:'Show me how',icon:'help',keywords:['help','tour','walkthrough','guide','answers'],run:()=>setDialog('help')},
-        {id:'shortcuts',label:'Keyboard shortcuts',icon:'help',run:()=>setDialog('shortcuts')},
+        {id:'shortcuts',label:'Keyboard shortcuts',icon:'keyboard',run:()=>setDialog('shortcuts')},
       ]}/>}
       {dialog === "shortcuts" && <Dialog title="Keyboard shortcuts" className="shortcuts-dialog" onClose={() => setDialog(null)}><KeyboardShortcuts/></Dialog>}
       {dialog === "settings" && (

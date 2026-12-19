@@ -1,6 +1,6 @@
 export const guideCatalog=[
  {id:'actions',title:'Explore bullet actions',detail:'Find commands, pin notes and browse tools.',terms:'slash / quick menu search',icon:'notes'},
- {id:'reading',title:'Read & annotate',detail:'Find your books, highlight ideas and keep notes beside the page.',icon:'study'},
+ {id:'reading',title:'Read & annotate',detail:'Find your books, highlight ideas and keep notes beside the page.',icon:'reading'},
  {id:'study',title:'Turn notes into study cards',detail:'Build a question and answer, then choose how to review.',icon:'learn'},
  {id:'visual',title:'Think visually',detail:'Find diagrams, editable drawings and image occlusion.',icon:'diagram'},
 ];

@@ -1,3 +1,4 @@
+import {Icon} from './icons';
 import {useEffect,useRef,useState} from 'react';
 import {isApp} from './desktop';
 import type {User} from 'firebase/auth';
@@ -34,7 +35,7 @@ export function AccountAccess({onClose,actions=accessActions}:{onClose:()=>void;
  const change=(next:typeof mode)=>{setMode(next);setPassword('');setConfirm('');setError('');setNotice('');};
  const title=mode==='signup'?'Create your account':mode==='reset'?'Reset your password':'Welcome back';
  return <dialog ref={dialog} className="account-access" aria-labelledby="access-title" onCancel={e=>{if(busy)e.preventDefault();else onClose();}}>
-  <button className="access-close" aria-label="Close sign-in" disabled={busy} onClick={onClose}>×</button>
+  <button className="access-close" aria-label="Close sign-in" disabled={busy} onClick={onClose}><Icon name="close" size={16}/></button>
   <p className="access-eyebrow">REMONOOK</p><h2 id="access-title">{title}</h2><p className="access-muted">{mode==='reset'?'We’ll send a link to help you sign in again.':'Your notes, connected across devices.'}</p>
   {mode!=='reset'&&<><button className="access-google" disabled={busy} onClick={()=>{setLink('');void run(isApp()&&actions===accessActions?()=>desktopGoogleSignIn(setLink):actions.google);}}>{isApp()?'Continue with Google (opens your browser)':'Continue with Google'}</button>
    {isApp()&&busy&&<p className="access-note" role="status">Finish signing in with Google in your browser, then come back here.</p>}
