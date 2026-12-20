@@ -5,7 +5,7 @@
 // elsewhere (a backup restored, the folder copied from another computer, a sync tool), the app
 // opens that version; the version it replaces stays in the app's recovery copy.
 import { desktopInvoke, isDesktop } from './desktop';
-import { load, save, getAssets, onWorkspaceSaved, type Workspace } from './data-store';
+import { load, save, getAssets, syncMetadata, onWorkspaceSaved, type Workspace } from './data-store';
 import { type LocalWorkspace } from './workspaces';
 import { localBookFiles, localBookManifest, restoreLocalBook, isBookPath } from './local-books';
 import { workspaceMarkdown } from './folder-markdown.mjs';
@@ -87,21 +87,26 @@ export function startFolderMirror(w: LocalWorkspace, storage: string, { flush, o
     } catch (e) { failed(e); }
     reloading = false;
   };
+  const arrivals = new Map<string, number>();
   const write = async () => {
     if (reloading) return;
     try {
       written ||= new Set(await desktopInvoke<string[]>('folder_assets', { path: folder }));
-      const [doc, assets] = await Promise.all([load(storage), getAssets(storage)]);
+      const refresh = new Map(arrivals);
+      const [doc, assets, sync] = await Promise.all([load(storage), getAssets(storage),
+        w.peerSync ? syncMetadata(undefined, undefined, storage) : null]);
       if (!doc) return;
       for(const [path,blob] of await localBookFiles(doc,storage))assets.set(path,blob);
       const saveId = crypto.randomUUID(), assetTypes: Record<string, string> = {};
       for (const [path, blob] of assets) if (blob.type) assetTypes[path] = blob.type;
       const file: FolderFile = { format: FOLDER_FORMAT, version: 1, name: w.name, saveId, savedAt: Date.now(), assetTypes, workspace: doc };
       const add: [string, string][] = [];
-      for (const [path, blob] of assets) if (!written.has(path)) add.push([path, await toBase64(blob)]);
-      const expectedBooks=new Set(localBookManifest(doc).map(b=>b.path));
-      const remove = [...written].filter(p => !assets.has(p)&&!expectedBooks.has(p));
+      for (const [path, blob] of assets) if (!written.has(path) || refresh.has(path)) add.push([path, await toBase64(blob)]);
+      const expected=new Set(localBookManifest(doc).map(b=>b.path));
+      for (const pending of sync?.peerMissing || []) expected.add(pending.path);
+      const remove = [...written].filter(p => !assets.has(p)&&!expected.has(p));
       const stamp = await desktopInvoke<string>('folder_write', { path: folder, write: { doc: JSON.stringify(file), expect: readKnown(storage).stamp, markdown: workspaceMarkdown(doc), assets: add, remove_assets: remove } });
+      for (const [path, version] of refresh) if (arrivals.get(path) === version) arrivals.delete(path);
       for (const [p] of add) written.add(p); for (const p of remove) written.delete(p);
       writeKnown(storage, { stamp, saveId, revision: doc.revision });
       onError('');
@@ -112,7 +117,11 @@ export function startFolderMirror(w: LocalWorkspace, storage: string, { flush, o
   };
   const schedule = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; chain = chain.then(write); }, 1200); };
   flushMirror = async () => { if (timer) { clearTimeout(timer); timer = null; chain = chain.then(write); } await chain; };
-  onWorkspaceSaved(account => { if (account === storage && !importing) schedule(); });
+  onWorkspaceSaved((account, paths) => {
+    if (account !== storage || importing) return;
+    for (const path of paths || []) arrivals.set(path, (arrivals.get(path) || 0) + 1);
+    schedule();
+  });
   // Write now when the folder is empty or behind the app (for example the app quit just after
   // an edit, before the folder was updated).
   void Promise.all([desktopInvoke<string | null>('folder_stamp', { path: folder }), load(storage)]).then(([stamp, doc]) => {

@@ -2,6 +2,7 @@
 
 | Scenario | Disposition | Test or action |
 | --- | --- | --- |
+| Missing attachment delays local text edits or large file exceeds transport limit | [Phase 2 transfers](changes/2026-12-20-local-sync-files.md) | Verify restart, hash and network interruption on native devices |
 | Missed workspace relay or failed local send | [Phase 1 recovery](changes/2026-12-19-local-sync-recovery.md) | Repeat three-device and restart tests on real Wi-Fi |
 | Rejected acknowledgement changed received buckets | [Atomic rollback candidate](changes/2026-12-14-atomic-receive.md) | Verify rejected and valid retry in sync-receive-atomic.test.mjs |
 | Concurrent Pages move and edit | Production blocker · [exact regression](https://github.com/renx777/remonook/commit/8698e4f94c0187dd643cca92883e426715de7b12) | An edit can land on a neighboring paragraph. Verify exact output in both delivery orders, including duplicate paragraphs and legacy clients. |

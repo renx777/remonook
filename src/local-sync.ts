@@ -1,4 +1,4 @@
-import {localBookFiles,localBookManifest,restoreLocalBook,isBookPath} from './local-books';
+import {LocalTransfers, hashOf, type Asset, type FileMessage} from './local-transfers';
 // Local sync (desktop app): workspaces marked "Sync with my devices" sync directly with this
 // person's paired devices on the same network. src-tauri/src/local_sync.rs pairs devices, finds
 // them and carries encrypted messages; this engine decides what to send.
@@ -10,40 +10,36 @@ import {localBookFiles,localBookManifest,restoreLocalBook,isBookPath} from './lo
 // Every synced workspace syncs in the background; the open one is also applied to the editor
 // (useLocalSync below), through the same path as cloud sync.
 import { useEffect, useRef } from 'react';
-import { syncOperation, load, save, empty, getAssets, putAssets, digest, type Workspace } from './data-store';
+import { syncOperation, load, save, empty, getAssets, type Workspace } from './data-store';
 import { lacks, validVectors } from './sync-peer.mjs';
-import { isBucket } from './sync-buckets.mjs';
+import { ASSET_BUCKET, leafBucket, isBucket } from './sync-buckets.mjs';
 import { activeLocalWorkspace, addPeerWorkspace, localWorkspaces, workspaceStorageName } from './workspaces';
 import { desktopInvoke, desktopListen, isApp } from './desktop';
 
 export type Transport = { send: (peer: string, data: string) => Promise<void> };
-type Asset = { path: string; hash: string; size: number; type: string };
+
 type Synced = { id: string; name: string; storage: string };
 type Msg =
   | { t: 'workspaces'; list: { id: string; name: string }[] }
   | { t: 'hello'; ws: string; vectors: Record<string, string>; receipts?: true }
   | { t: 'updates'; ws: string; updates: Record<string, string>; receipt?: string }
   | { t: 'ack'; ws: string; receipt: string }
-  | { t: 'want'; ws: string; hashes: string[] }
-  | { t: 'asset'; ws: string; hash: string; type: string; data: string };
+  | FileMessage;
 
-const WS_ID = /^[a-z0-9]{8,32}$/, HASH = /^[a-f0-9]{64}$/;
-const BATCH = 4 * 1024 * 1024, ASSET_LIMIT = 64 * 1024 * 1024;
+const WS_ID = /^[a-z0-9]{8,32}$/;
+const BOOK_BUCKET = leafBucket(JSON.stringify(['web','readingBooks']));
+const BATCH = 4 * 1024 * 1024;
 
-const hashes = new WeakMap<Blob, string>();
-async function hashOf(blob: Blob) { let h = hashes.get(blob); if (!h) { h = await digest(await blob.arrayBuffer()); hashes.set(blob, h); } return h; }
 /** The attachment list in the form sync records it. */
 export async function manifest(files: Map<string, Blob>): Promise<Asset[]> {
   const out: Asset[] = [];
   for (const [path, blob] of files) out.push({ path, hash: await hashOf(blob), size: blob.size, type: blob.type });
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
-const toBase64 = async (blob: Blob) => { const bytes = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
-const fromBase64 = (data: string, type: string) => { const bin = atob(data), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return new Blob([bytes], { type }); };
-
 export type EngineDeps = {
   /** Maximum wait for a durable batch acknowledgement. */
   receiptTimeoutMs?: number;
+  fileTimeoutMs?: number;
   /** Workspaces this device syncs. */
   workspaces: () => Synced[];
   /** Adds a workspace another device syncs; returns it, or null when this device declines. */
@@ -55,11 +51,19 @@ export type EngineDeps = {
 export class LocalSyncEngine {
   private online = new Set<string>();
   private lastSent = new Map<string, string>();
-  private waiting = new Map<string, ((blob: Blob | null) => void)[]>();
+  readonly transfers: LocalTransfers;
   private queue: Promise<unknown> = Promise.resolve();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   lastSync = new Map<string, { at: number; peer: string }>();
-  constructor(private transport: Transport, private deps: EngineDeps) {}
+  constructor(private transport: Transport, private deps: EngineDeps) {
+    this.transfers = new LocalTransfers({
+      peers: () => this.peers,
+      enabled: w => this.synced(w.id)?.storage === w.storage,
+      send: (peer, msg) => this.send(peer, msg),
+      received: storage => this.deps.received?.(storage),
+      timeout: deps.fileTimeoutMs,
+    });
+  }
 
   // Only small receipt tokens are transient. The durable bucket states remain the
   // source for retries, including after a restart or a change of connection.
@@ -90,7 +94,7 @@ export class LocalSyncEngine {
     } catch {
       // Attachments have their own request loop. Failed control messages and
       // updates need a fresh vector exchange even if the socket stays online.
-      if (msg.t !== 'asset' && msg.t !== 'want') this.retry(peer);
+      if (msg.t !== 'asset' && msg.t !== 'want' && msg.t !== 'missing') this.retry(peer);
       return false;
     }
   }
@@ -131,7 +135,9 @@ export class LocalSyncEngine {
   /** Paired devices that are connected now. New ones get the workspace list and a hello. */
   async setOnline(peers: string[], refresh = false) {
     const fresh = peers.filter(p => !this.online.has(p));
+    const changed = fresh.length > 0 || peers.length !== this.online.size;
     this.online = new Set(peers);
+    if (changed || refresh) void this.transfers.connections();
     for (const p of [...this.lastSent.keys()]) if (!this.online.has(p.split('|')[0])) this.lastSent.delete(p);
     for (const [peer, timer] of this.retries) if (!this.online.has(peer)) {
       clearTimeout(timer);
@@ -142,7 +148,7 @@ export class LocalSyncEngine {
     for (const peer of refresh ? this.online : fresh) {
       await this.reconcile(peer).catch(error => this.recover(peer, error));
     }
-    if (fresh.length) for (const w of this.deps.workspaces()) void this.prefetch(w);
+    if (fresh.length) for (const w of this.deps.workspaces()) void this.transfers.scan(w);
   }
 
   private async reconcile(peer: string) {
@@ -255,56 +261,15 @@ export class LocalSyncEngine {
       if (typeof msg.receipt === 'string' && msg.receipt.length <= 64)
         await this.send(peer, { t: 'ack', ws: w.id, receipt: msg.receipt });
       this.lastSync.set(w.id, { at: Date.now(), peer });
-      void this.prefetch(w);
+      if (updates[ASSET_BUCKET] || updates[BOOK_BUCKET]) void this.transfers.scan(w);
       this.deps.received?.(w.storage);
       this.changed(w.storage);
       return;
     }
-    if (msg.t === 'want') {
-      if (!Array.isArray(msg.hashes)) return;
-      const files = await getAssets(w.storage), wanted = new Set(msg.hashes.filter(h => HASH.test(h)).slice(0, 500)), sent = new Set<string>();
-      const bookDoc={web:{readingBooks:await op('peer-books')}};
-      for(const [path,blob]of await localBookFiles(bookDoc,w.storage))files.set(path,blob);
-      for (const [path,blob] of files) {
-        const hash = isBookPath(path)?path.slice(6,70):await hashOf(blob);
-        if (wanted.has(hash) && !sent.has(hash) && blob.size <= ASSET_LIMIT) { sent.add(hash); await this.send(peer, { t: 'asset', ws: w.id, hash, type: blob.type, data: await toBase64(blob) }); }
-      }
-      return;
-    }
-    if (msg.t === 'asset') {
-      if (!HASH.test(msg.hash) || typeof msg.data !== 'string' || msg.data.length > ASSET_LIMIT * 1.4) return;
-      const blob = fromBase64(msg.data, typeof msg.type === 'string' ? msg.type.slice(0, 100) : '');
-      if (await hashOf(blob) !== msg.hash) return;
-      const listed: Asset[] = await op('peer-assets'), files = new Map(listed.filter(a => a.hash === msg.hash).map(a => [a.path, blob] as [string, Blob]));
-      if (files.size) await putAssets(files, w.storage);
-      const bookDoc={web:{readingBooks:await op('peer-books')}};
-      for(const b of localBookManifest(bookDoc))if(b.hash===msg.hash)await restoreLocalBook(bookDoc,w.storage,b.path,blob);
-      for (const resolve of this.waiting.get(msg.hash) || []) resolve(blob);
-      this.waiting.delete(msg.hash);
-      this.deps.received?.(w.storage);
-    }
+    if (msg.t === 'want' || msg.t === 'asset' || msg.t === 'missing')
+      await this.transfers.receive(w, peer, msg);
   }
 
-  /** Fetches attachments this device's copy lists but does not hold yet. */
-  async prefetch(w: Synced) {
-    const listed: Asset[] = await syncOperation('peer-assets', {}, w.storage), files = await getAssets(w.storage);
-    const bookDoc={web:{readingBooks:await syncOperation('peer-books',{},w.storage)}};
-    listed.push(...localBookManifest(bookDoc));
-    for(const [path,blob]of await localBookFiles(bookDoc,w.storage))files.set(path,blob);
-    const missing: string[] = [];
-    for (const a of listed) { const blob = files.get(a.path); if (!blob || (isBookPath(a.path)?blob.size!==a.size:await hashOf(blob)!==a.hash)) missing.push(a.hash); }
-    if (missing.length) for (const peer of this.online) await this.send(peer, { t: 'want', ws: w.id, hashes: [...new Set(missing)] });
-  }
-
-  /** Waits for an attachment from any connected device (null after `ms`). */
-  fetchAsset(w: Synced, hash: string, ms = 20000): Promise<Blob | null> {
-    return new Promise(resolve => {
-      const done = (b: Blob | null) => { clearTimeout(timer); resolve(b); };
-      const timer = setTimeout(() => { this.waiting.set(hash, (this.waiting.get(hash) || []).filter(f => f !== done)); resolve(null); }, ms);
-      this.waiting.set(hash, [...(this.waiting.get(hash) || []), done]);
-      for (const peer of this.online) void this.send(peer, { t: 'want', ws: w.id, hashes: [hash] });
-    });
-  }
   get peers() { return [...this.online]; }
 }
 
@@ -355,6 +320,7 @@ export function startLocalSync(received: (storage: string) => void) {
 export async function announceWorkspaces() {
   if (!engine) return;
   await engine.resyncAll();
+  for (const w of syncedWorkspaces()) void engine.transfers.scan(w);
 }
 
 // ---------- the open workspace ----------
@@ -367,8 +333,53 @@ type Host = {
   canApply: () => boolean;
   selection?: () => any;
   apply: (doc: Workspace, assets: Map<string, Blob>, sync: { state: string; selection?: any }) => Promise<void>;
+  attach: (files: Map<string, Blob>) => void;
   onStatus?: (status: string) => void;
 };
+
+export async function syncOpenWorkspace(eng: LocalSyncEngine, target: Synced, h: Host, defer: () => void) {
+  const {storage} = target;
+  const op = (o: string, a: any = {}) => syncOperation(o, a, storage);
+
+  await h.flush();
+  await eng.prepare(target);
+  let local = h.get(); if (!local.doc) return;
+  const staged = await manifest(local.assets);
+  const missing: Asset[] = await op('peer-stage', { doc: local.doc, assets: staged });
+  await op('peer-settle');
+  eng.changed(storage);
+  await h.flush(); local = h.get();
+  const inspected = await op('inspect', { doc: local.doc, assets: await manifest(local.assets) });
+  if (!inspected.needsApply && !missing.length) { h.onStatus?.('Saved on this device'); return; }
+  await eng.transfers.withFiles(async () => {
+    const listed: Asset[] = inspected.needsApply ? inspected.assets : missing;
+    const stored = await getAssets(storage);
+    const files = new Map<string, Blob>();
+    for (const a of listed) {
+      const blob = local.assets.get(a.path) || stored.get(a.path);
+      if (blob && blob.size === a.size && await hashOf(blob) === a.hash) files.set(a.path, blob);
+      else {
+        const replacement = stored.get(a.path);
+        if (replacement && replacement !== blob && await hashOf(replacement) === a.hash) files.set(a.path, replacement);
+      }
+    }
+    if (!inspected.needsApply) {
+      // A late file must not replace the document, reset selection or change undo history.
+      if (files.size) {
+        if (h.get().doc !== local.doc) { defer(); return; }
+        h.attach(files);
+      }
+      return;
+    }
+    await h.flush();
+    if (!h.canApply() || h.get().doc !== local.doc) { defer(); return; }
+    const selection = await op('selection', { state: inspected.state, selection: h.selection?.() });
+    if (!(await op('current', { state: inspected.state })) || h.get().doc !== local.doc || !h.canApply()) { defer(); return; }
+    await h.apply(inspected.doc, files, { state: inspected.state, selection });
+    if (files.size < listed.length) void eng.transfers.scan(target);
+    h.onStatus?.(files.size < listed.length ? 'Waiting for attachments' : 'Saved on this device');
+  });
+}
 
 /** Keeps the open workspace in step with its sync copy: records local edits for other devices
  and applies what they sent, the same way cloud sync does. */
@@ -383,33 +394,8 @@ export function useLocalSync(host: Host) {
     if (!active || !h.ready || !eng || !w) return;
     if (busy.current) { again.current = true; return; }
     busy.current = true; again.current = false;
-    const op = (o: string, a: any = {}) => syncOperation(o, a, storage);
-    const target = { id: w.id, name: w.name, storage };
     try {
-      await h.flush();
-      await eng.prepare(target);
-      let local = h.get(); if (!local.doc) return;
-      const staged = await manifest(local.assets);
-      await op('stage', { doc: local.doc, assets: staged });
-      await op('peer-settle');
-      eng.changed(storage);
-      await h.flush(); local = h.get();
-      const inspected = await op('inspect', { doc: local.doc, assets: await manifest(local.assets) });
-      if (!inspected.needsApply) { h.onStatus?.('Saved on this device'); return; }
-      // Attachments: from this workspace's store when the hash matches, otherwise from a device.
-      const files = new Map<string, Blob>(), held = new Map<string, Blob>();
-      for (const blob of [...local.assets.values(), ...(await getAssets(storage)).values()]) held.set(await hashOf(blob), blob);
-      for (const a of inspected.assets as Asset[]) {
-        const blob = held.get(a.hash) || await eng.fetchAsset(target, a.hash);
-        if (!blob) { h.onStatus?.('Waiting for an attachment from another device'); again.current = true; return; }
-        files.set(a.path, blob);
-      }
-      await h.flush();
-      if (!h.canApply() || h.get().doc !== local.doc) { again.current = true; return; }
-      const selection = await op('selection', { state: inspected.state, selection: h.selection?.() });
-      if (!(await op('current', { state: inspected.state })) || h.get().doc !== local.doc || !h.canApply()) { again.current = true; return; }
-      await h.apply(inspected.doc, files, { state: inspected.state, selection });
-      h.onStatus?.('Saved on this device');
+      await syncOpenWorkspace(eng, {id:w.id, name:w.name, storage}, h, () => { again.current = true; });
     } catch (e: any) {
       if (!e?.deferred) console.warn('local sync', e);
       again.current = true;

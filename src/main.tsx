@@ -560,7 +560,12 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     }
   };
   const cloud = useCloudSync({...syncHost,user:cloudUser});
-  useLocalSync(syncHost);
+  useLocalSync({...syncHost, attach: files => {
+    const next = new Map(assetsRef.current);
+    for (const [path, blob] of files) if (!next.has(path)) next.set(path, blob);
+    assetsRef.current = next;
+    setAssets(next);
+  }});
   useEffect(()=>{const open=(e:Event)=>{const panel=(e as CustomEvent).detail;if(typeof panel==='string')setSettingsPanel(panel);setSettingsList(false);setDialog('settings');};window.addEventListener('remo-open-settings',open);return()=>window.removeEventListener('remo-open-settings',open);},[]);
   useEffect(()=>setAccountTransitionHandler(async()=>{await clearNativeStudyWidget();await flush();if(failed.current)throw Error('Export your unsaved changes before reloading to change accounts.');}));
   const accountAction = async(signOut=false)=>{try{await flush();if(failed.current)throw Error('Save or export your changes before changing accounts.');if(signOut)await googleSignOut();else await openAccountSignIn();}catch(e){showError(e);}};

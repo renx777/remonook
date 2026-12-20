@@ -14,14 +14,14 @@ function network(intercept=()=>{}){
  const devices=new Map(),links=new Set();let inflight=0;
  const link=(a,b)=>{links.add(a+'>'+b);links.add(b+'>'+a);};
  const unlink=a=>{for(const l of [...links])if(l.includes(a))links.delete(l);};
- const add=(name,storage,{shared=true}={})=>{
+ const add=(name,storage,{shared=true,timeout}={})=>{
   const ws=shared?[{id:WS,name:'Shared',storage}]:[];
   const engine=new LocalSyncEngine({send:async(peer,data)=>{if(!links.has(name+'>'+peer))throw Error('offline');
     const msg=JSON.parse(data);
     if(intercept(name,peer,msg)==='drop')return;
     data=JSON.stringify(msg);
     inflight++;setTimeout(()=>{devices.get(peer).engine.onMessage(name,data).finally(()=>inflight--);},1);}},{
-   receiptTimeoutMs:1000,
+   receiptTimeoutMs:1000,fileTimeoutMs:timeout,
    workspaces:()=>ws,
    addWorkspace:(id,n)=>{const w={id,name:n,storage};ws.push(w);return w;},
   });
@@ -204,4 +204,120 @@ test('reconnect rebuilds an unconfirmed edit from durable state after the sender
  net.add('A',a.storage);drop=false;
  net.link('A','B');await net.connect();await net.settle();
  assert.deepEqual(texts(await projection(b.storage)),['Flights booked']);
+});
+
+const {syncOpenWorkspace,manifest:fileManifest}=await import('./.build/local-sync.mjs');
+const {getAssets,digest}=await import('./.build/data-store.mjs');
+const path='media/lesson.png',part=512*1024;
+async function withFile(a,size){
+ const blob=new Blob([new Uint8Array(size).fill(42)],{type:'image/png'});
+ const files=new Map([[path,blob]]),doc=empty();
+ doc.tables.bullets=[bullet('lesson',{text:'Read this now'})];
+ const saved=await save(null,doc,'initialize',files,false,[],undefined,a.storage);
+ await syncOperation('initialize',{response:{revision:0,updates:{}},doc:saved,assets:await fileManifest(files)},a.storage);
+ return digest(await blob.arrayBuffer());
+}
+async function editor(b){
+ let doc=await load(b.storage),assets=await getAssets(b.storage);
+ return {
+  get:()=>({doc,assets}),ready:true,canApply:()=>true,flush:async()=>{},
+  attach:files=>{for(const [key,value] of files)assets.set(key,value);},
+  apply:async(next,files,sync)=>{
+   doc=await save(doc,next,'local sync',files,true,[],sync.state,b.storage);
+   assets=files;
+  },
+  type:async()=>{doc=await save(doc,withNodes(doc,[...doc.tables.bullets,bullet('typing',{text:'Kept typing'})]),'edit',undefined,false,[],undefined,b.storage);},
+ };
+}
+const runEditor=(b,h)=>syncOpenWorkspace(b.engine,b.ws[0],h,()=>assert.fail('unexpected deferral'));
+
+test('text applies with missing files, edits retain the manifest and a restarted receiver resumes at the saved offset',async t=>{
+ let stop=true;
+ const requests=[];
+ const net=network((from,to,msg)=>{
+  if(msg.t==='want')requests.push(msg.offset);
+  if(msg.t==='asset'){
+   assert.ok(msg.data.length<=4*Math.ceil(part/3));
+   if(stop&&msg.offset===part)return 'drop';
+  }
+ });
+ const a=net.add('A','remo-web-local-partsaa01'),b=net.add('B','remo-web-local-partsbb01');
+ t.after(async()=>{net.unlink('A');await net.connect();});
+ const expected=await withFile(a,part*2+33);
+ net.link('A','B');await net.connect();await net.settle();
+ assert.deepEqual(requests,[0,part]);
+ let h=await editor(b);
+ await runEditor(b,h);
+ assert.deepEqual(texts(h.get().doc),['Read this now']);
+ assert.equal(h.get().assets.size,0);
+ await h.type();await runEditor(b,h);
+ assert.equal((await syncOperation('peer-assets',{},b.storage))[0].hash,expected);
+ net.unlink('A');await net.connect();await net.settle();
+ const resumed=net.add('B',b.storage);
+ h=await editor(resumed);
+ await runEditor(resumed,h);
+ assert.equal((await syncOperation('peer-assets',{},b.storage))[0].hash,expected);
+ stop=false;requests.length=0;
+ net.link('A','B');await net.connect();await net.settle();
+ assert.deepEqual(requests,[part,2*part]);
+ const before=h.get().doc;
+ await runEditor(resumed,h);
+ assert.deepEqual(texts(h.get().doc),['Kept typing','Read this now']);
+ assert.equal(h.get().doc,before,'late file leaves the current editor alone');
+ assert.equal(await digest(await h.get().assets.get(path).arrayBuffer()),expected);
+});
+
+test('a corrupt final part is never published and another peer can supply the file',async t=>{
+ let corrupt=true;
+ const net=network((from,to,msg)=>{
+  if(to==='B'&&msg.t==='asset'&&corrupt&&msg.offset===part)msg.data='AQ'+msg.data.slice(2);
+ });
+ const a=net.add('A','remo-web-local-corrupta1'),b=net.add('B','remo-web-local-corruptb1'),c=net.add('C','remo-web-local-corruptc1');
+ t.after(async()=>{net.unlink('A');net.unlink('C');await net.connect();});
+ const expected=await withFile(a,part+11);
+ net.link('A','B');net.link('A','C');await net.connect();await net.settle();
+ assert.equal((await getAssets(b.storage)).size,0);
+ assert.ok((await getAssets(c.storage)).has(path));
+ corrupt=false;net.unlink('A');net.link('B','C');await net.connect();await net.settle();
+ assert.equal(await digest(await (await getAssets(b.storage)).get(path).arrayBuffer()),expected);
+});
+
+test('legacy request and whole file response interoperate with new peers',async()=>{
+ const net=network((from,to,msg)=>{
+  if(msg.t==='want'){delete msg.offset;delete msg.path;}
+  if(msg.t==='asset')assert.equal(msg.offset,undefined);
+ });
+ const a=net.add('A','remo-web-local-oldfilea1'),b=net.add('B','remo-web-local-oldfileb1');
+ const expected=await withFile(a,part+17);
+ net.link('A','B');await net.connect();await net.settle();
+ assert.equal(await digest(await (await getAssets(b.storage)).get(path).arrayBuffer()),expected);
+});
+
+test('a silent source times out and another online peer serves the same hash',async t=>{
+ const asked=[];
+ const net=network((from,to,msg)=>{
+  if(from==='B'&&msg.t==='want')asked.push(to);
+  if(from==='A'&&to==='B'&&msg.t==='asset')return 'drop';
+ });
+ const a=net.add('A','remo-web-local-fallbacka1'),c=net.add('C','remo-web-local-fallbackc1');
+ const expected=await withFile(a,part+15);
+ net.link('A','C');await net.connect();await net.settle();
+ const b=net.add('B','remo-web-local-fallbackb1',{timeout:150});
+ t.after(async()=>{net.unlink('A');net.unlink('C');await net.connect();});
+ net.link('A','B');net.link('B','C');await net.connect();await net.settle();
+ await new Promise(r=>setTimeout(r,400));await net.settle();
+ assert.deepEqual(asked,['A','C','C'],'stay with the working peer for the rest of the transfer');
+ assert.equal(await digest(await (await getAssets(b.storage)).get(path).arrayBuffer()),expected);
+});
+
+test('pending files can be explicitly purged without a later resurrection',async t=>{
+ const net=network((from,to,msg)=>msg.t==='asset'?'drop':undefined);
+ const a=net.add('A','remo-web-local-purgeaa01'),b=net.add('B','remo-web-local-purgebb01');
+ t.after(async()=>{net.unlink('A');await net.connect();});
+ await withFile(a,256);net.link('A','B');await net.connect();await net.settle();
+ const h=await editor(b);await runEditor(b,h);
+ const before=h.get().doc;
+ const doc=await save(before,before,'purge',undefined,false,[path],undefined,b.storage);
+ await syncOperation('peer-stage',{doc,assets:[]},b.storage);
+ assert.deepEqual(await syncOperation('peer-assets',{},b.storage),[]);
 });

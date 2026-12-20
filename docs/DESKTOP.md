@@ -102,7 +102,12 @@ without RemoNook cloud or any other service. Off by default.
   schedule another vector exchange with a per-device delay of 1 to 30 seconds.
   The app also checks on returning to the foreground, network restoration and every
   minute while visible. Reconnecting uses saved bucket states even after restart.
-  Older devices can still exchange vectors without receipts. Files transfer separately.
+  Older devices can still exchange vectors without receipts.
+- **Attachments:** missing files download independently while notes remain editable.
+  Updated peers exchange 512 KiB parts, up to three files at a time. A receiver can
+  resume a saved prefix from another paired source and verifies the complete file
+  before displaying it. The per-file limit remains 64 MiB. Update both devices for
+  resumable transfers. Older receivers use whole messages up to 47 MiB.
 - **Security:**
   - **Pairing:** SPAKE2 with the code, so a wrong code fails and an observer cannot guess it
     offline. Each side then proves its key.

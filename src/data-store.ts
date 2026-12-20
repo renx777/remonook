@@ -253,9 +253,9 @@ function records(doc: Workspace | null) {
       );
   return m;
 }
-let savedListener: ((account: string) => void) | null = null;
+let savedListener: ((account: string, arrivals?: string[]) => void) | null = null;
 /** Called after every committed save (the desktop app mirrors folder workspaces from it). */
-export function onWorkspaceSaved(listener: ((account: string) => void) | null) { savedListener = listener; }
+export function onWorkspaceSaved(listener: ((account: string, arrivals?: string[]) => void) | null) { savedListener = listener; }
 export async function save(
   before: Workspace | null,
   after: Workspace,
@@ -293,8 +293,16 @@ export async function save(
       const next = { ...after, revision: (before?.revision ?? 0) + 1 };
       if(syncMeta){
         const io=bucketIO(tx.objectStore('syncBuckets'));
-        if(adoptSyncState)await adopt(syncMeta,next,io);
+        if(adoptSyncState){
+          await adopt(syncMeta,next,io);
+          // Absence while downloading is not a local delete. Keep this alongside
+          // the adopted manifest so a restart cannot turn partial availability into edits.
+          if(account.startsWith('remo-web-local-') && assets)
+            syncMeta.peerMissing=syncMeta.assets.filter((a:any)=>!assets.has(a.path));
+        }
         else await recordLocal(syncMeta,next,io,before);
+        if(syncMeta.peerMissing && !adoptSyncState && (replace || removeAssets.length))
+          syncMeta.peerMissing=replace ? [] : syncMeta.peerMissing.filter((a:any)=>!removeAssets.includes(a.path));
         meta.put(syncMeta,SYNC_KEY);
       }
       if (replace && before) {
@@ -360,6 +368,30 @@ export async function save(
     db.close();
   }
 }
+// Resumable local transfers live in the workspace database, outside the
+// visible asset store, exports and CRDT. Removing a workspace removes its parts.
+export async function peerParts<T>(account:string, fn:(store:IDBObjectStore)=>Promise<T>):Promise<T>{
+  const db=await openDb(account);
+  try {
+    const tx=db.transaction('meta','readwrite'), finished=done(tx);
+    try {
+      const result=await fn(tx.objectStore('meta'));
+      await finished;
+      return result;
+    } catch(error) {
+      try { tx.abort(); } catch { /* already aborted */ }
+      await finished.catch(()=>{});
+      throw error;
+    }
+  } finally { db.close(); }
+}
+
+export async function peerAsset(account: string, path: string): Promise<Blob | undefined> {
+  const db = await openDb(account);
+  try {
+    return await request(db.transaction('assets').objectStore('assets').get(path));
+  } finally { db.close(); }
+}
 /** Adds files to a workspace's attachment store (local sync fetches them ahead of use). */
 export async function putAssets(files: Map<string, Blob>, name?: string) {
   const db = await openDb(name);
@@ -367,6 +399,7 @@ export async function putAssets(files: Map<string, Blob>, name?: string) {
     const tx = db.transaction("assets", "readwrite"), finished = done(tx);
     for (const [path, blob] of files) tx.objectStore("assets").put(blob, path);
     await finished;
+    try { savedListener?.(name ?? storageName, [...files.keys()]); } catch { /* mirror reports its own errors */ }
   } finally {
     db.close();
   }
@@ -807,7 +840,18 @@ export async function syncOperation(operation:string,args:any={},account=storage
  }
  // Every save records its edit; this catches a document saved by an older code path. The
  // revision check avoids comparing whole documents on every sync.
- if(operation==='stage'){await changeIO(async(m,io)=>{if(m.mappedRevision!==args.doc.revision&&contentKey(m.mappedDoc)!==contentKey(args.doc))await recordLocal(m,args.doc,io);else m.mappedRevision=args.doc.revision;return stageAssets(m,args.assets,io);},args.doc.revision);return;}
+ if(operation==='stage'||operation==='peer-stage'){
+  const m=await changeIO(async(m,io)=>{
+   if(m.mappedRevision!==args.doc.revision&&contentKey(m.mappedDoc)!==contentKey(args.doc))await recordLocal(m,args.doc,io);
+   else m.mappedRevision=args.doc.revision;
+   if(operation==='stage')return stageAssets(m,args.assets,io);
+   const held=new Set(args.assets.map((a:any)=>a.path));
+   m.peerMissing=(m.peerMissing||[]).filter((a:any)=>!held.has(a.path));
+   return stageAssets(m,[...args.assets,...m.peerMissing],io);
+  },args.doc.revision);
+  if(operation==='peer-stage')return m.peerMissing;
+  return;
+ }
  if(operation==='network'){
   const m=await change(claimOutbox);
   return {inflight:m.inflight,since:m.since,uploaded:m.uploaded||[],assets:m.inflight?await readIO((_m,io)=>bucketAssets(io,'L')):[]};

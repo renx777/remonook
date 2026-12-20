@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-20 · Local Wi-Fi file transfers
+[Phase 2](changes/2026-12-20-local-sync-files.md) on feature/local-sync-files includes Phase 1 at 428430f. Review both together. Physical tests and release remain pending.
+
 ## 2026-12-19 · Local Wi-Fi sync
 [Phase 1 delivery recovery](changes/2026-12-19-local-sync-recovery.md) on feature/local-sync-recovery from 65df70a. Automated tests passed. Next check native devices and mixed versions. No deployment.
 
