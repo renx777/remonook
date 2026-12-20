@@ -6,7 +6,9 @@ Open Library → Pages in the sidebar. On a phone, swipe right from the left mar
 
 The directory lists original pages in this workspace by latest title or body edit. Search titles, ancestor paths and body text, or use the star filter. A page belongs to Notes and appears here automatically. New page in the directory starts at the Notes root. Use New child page in an existing note to keep the document under that note.
 
-The file icon identifies Pages. Collection rows use a single layout shortcut in place of repeated media hints. Regular branches keep media hints so you can spot images and videos without expanding them.
+The file icon identifies Pages. Use the sort control for recent edits or alphabetical order. Search result previews include the matching text where available. Press Enter in search to open the first result.
+
+Outline titles have no gallery, video, music or collection layout indicators. Open a collection through the bullet. Expand a music gallery to play a track.
 
 Run `node scripts/e2e-page-directory.mjs` alongside the editor suites below.
 
@@ -14,7 +16,7 @@ Run `node scripts/e2e-page-directory.mjs` alongside the editor suites below.
 
 - While a page is open, Undo and Redo apply to that page’s title and body. The editor toolbar, app toolbar, menu and keyboard use the same history. Outside Pages the workspace keeps its usual chronological undo.
 - The session retains up to 30 groups of edits across pages. Consecutive changes to the same field less than 700 ms apart are grouped. A reload clears this history. An undo that would overwrite a changed or moved field clears the affected page history and shows a notice.
-- Page titles wrap. On narrow screens swipe the toolbar sideways to reach more actions.
+- Page titles wrap. On narrow screens swipe the toolbar sideways or select Show all formatting tools. Insert is beside Focus mode. Undo and Redo are beside zoom. Select text to enable the flashcard action.
 - Contents jumps leave room for the sticky toolbar. Link and flashcard forms open near the toolbar without moving the reading position.
 
 ## Text and zoom

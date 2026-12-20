@@ -3,7 +3,7 @@ import type {CSSProperties, FormEvent, ReactNode} from 'react';
 import {autoUpdate, computePosition, flip, offset, shift, size} from '@floating-ui/react-dom';
 import {PageCommands} from './PageCommands';
 import {PageSelection} from './PageSelection';
-import {Scan,Minimize} from 'lucide-react';
+import {Scan,Minimize,ChevronsDown,ChevronsUp} from 'lucide-react';
 import {Editor} from '@tiptap/core';
 import {Markdown} from '@tiptap/markdown';
 import {NodeSelection} from '@tiptap/pm/state';
@@ -59,6 +59,7 @@ export default function PageEditor(props: Props) {
   latest.current = props;
   const [editor, setEditor] = useState<Editor|null>(null);
   const [, renderSelection] = useState(0);
+  const [expandedTools,setExpandedTools]=useState(false);
   const [focusMode,setFocusMode]=useState(false);
   const [dismissed,setDismissed]=useState(false);
   const [error, setError] = useState('');
@@ -348,6 +349,10 @@ export default function PageEditor(props: Props) {
         </details>}
         {props.tools}
         <span className="page-stats">{words.toLocaleString()} {words===1?'word':'words'}{words>0&&' · '+Math.ceil(words/220)+' min read'}</span>
+        <div className="page-history-tools">
+        {action('Undo page edit', <Undo2 size={16}/>, () => props.onUndo(false), undefined, disabled||!props.canUndo)}
+        {action('Redo page edit', <Redo2 size={16}/>, () => props.onUndo(true), undefined, disabled||!props.canRedo)}
+        </div>
         <div className="page-zoom" role="group" aria-label="Page zoom">
           {action('Zoom out', <Minus size={15}/>, () => changeZoom(zoom - 10), undefined, zoom <= 80)}
           {action('Reset page zoom', <span>{zoom}%</span>, () => changeZoom(100))}
@@ -355,11 +360,18 @@ export default function PageEditor(props: Props) {
         </div>
       </header>
       <div className="page-dock" ref={dock}>
+      <div className="page-tool-strip" data-expanded={expandedTools||undefined}>
       <div className="document-page-toolbar" role="toolbar" aria-label="Page formatting">
         {action(focusMode?'Exit focus mode':'Focus mode',focusMode?<Minimize size={16}/>:<Scan size={16}/>,()=>{
-          setFocusMode(!focusMode);
+          setExpandedTools(false);setFocusMode(!focusMode);
           editor?.view.dom.focus({preventScroll:true});
         },focusMode,false)}
+        <PageCommands menu={insert} disabled={toolbarDisabled} editor={editor} link={startLink}
+          attach={()=>imageInput.current?.click()} load={()=>markdownInput.current?.click()} save={()=>{
+              if(!editor)return;
+              const name = page.text.trim().replace(/[\\/:*?"<>|]/g, '-').slice(0, 100) || 'Untitled page';
+              download(new Blob([editor?.getMarkdown() || ''], {type:'text/markdown;charset=utf-8'}), name+'.md');
+          }}/>
         <select aria-label="Paragraph style" value={heading} disabled={toolbarDisabled} onChange={event => {
           const value = event.target.value;
           if (value==='paragraph') editor?.chain().focus().setParagraph().run();
@@ -399,16 +411,15 @@ export default function PageEditor(props: Props) {
           </div>
         </details>
         {action('Link', <Link2 size={16}/>, startLink)}
-        {editor&&!editor.state.selection.empty&&!card&&
-          action('Create flashcard from selection', <BookOpen size={16}/>, startCard)}
-        <PageCommands menu={insert} disabled={toolbarDisabled} editor={editor} link={startLink}
-          attach={()=>imageInput.current?.click()} load={()=>markdownInput.current?.click()} save={()=>{
-              if(!editor)return;
-              const name = page.text.trim().replace(/[\\/:*?"<>|]/g, '-').slice(0, 100) || 'Untitled page';
-              download(new Blob([editor?.getMarkdown() || ''], {type:'text/markdown;charset=utf-8'}), name+'.md');
-          }}/>
-        {action('Undo page edit', <Undo2 size={16}/>, () => props.onUndo(false), undefined, disabled||!props.canUndo)}
-        {action('Redo page edit', <Redo2 size={16}/>, () => props.onUndo(true), undefined, disabled||!props.canRedo)}
+        {action('Create flashcard from selection', <BookOpen size={16}/>, startCard, undefined,
+          toolbarDisabled || !!card || !editor || editor.state.selection.empty)}
+      </div>
+      {!focusMode&&<button className="page-tools-expand" type="button"
+        aria-expanded={expandedTools} aria-label={expandedTools?'Collapse formatting tools':'Show all formatting tools'}
+        title={expandedTools?'Collapse formatting tools':'Show all formatting tools'}
+        onMouseDown={event=>event.preventDefault()} onClick={()=>setExpandedTools(!expandedTools)}>
+        {expandedTools?<ChevronsUp size={16}/>:<ChevronsDown size={16}/>}
+      </button>}
       </div>
       {editor&&!focusMode&&<PageContextBar editor={editor} disabled={toolbarDisabled}/>}
       {link!==null&&<form onSubmit={saveLink} className="page-link-form">

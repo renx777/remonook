@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-20 · Pages and theme polish
+[Review and decisions](changes/2026-12-20-pages-theme-polish.md) on feature/pages-theme-polish removes outline media indicators. Pending web deployment evidence and dashboard check.
+
 ## 2026-12-20 · Pages and phone navigation
 [Directory and swipe review](changes/2026-12-20-pages-navigation.md) on feature/pages-navigation-dec20. Web staging only. Web staging 370 and the dashboard entry verified. PR 235 remains open.
 

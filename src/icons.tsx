@@ -1,6 +1,5 @@
 import {memo} from 'react';
 import {
-  Grid2X2, Rows3,
   Inbox as InboxIcon,
   Shapes,
   Bold,
@@ -148,8 +147,6 @@ const lucideIcons: Record<string, LucideIcon> = {
   backups: DatabaseBackup,
   projects: FolderGit2,
   ai: Sparkles,
-  grid: Grid2X2,
-  tiers: Rows3,
   page: FileText,
   template: LayoutTemplate,
   weekly: ChartColumn,
