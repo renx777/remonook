@@ -56,6 +56,8 @@ dialog.pages-dialog { width:min(580px,94vw); padding:18px; }
 .page-directory-list strong,.page-directory-list small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .page-directory-list strong { font-size:15px; font-weight:550; }
 .page-directory-list small,.page-directory-list p { color:var(--muted); margin-top:4px; }
-.bullet-inline-media .bullet-collection-open { width:24px; height:24px; justify-content:center; padding:0; color:var(--muted); }
-.bullet-inline-media .bullet-collection-open:is(:hover,:focus-visible) { color:var(--text); background:var(--hover); }
-@media(pointer:coarse) { .bullet-inline-media .bullet-collection-open { width:32px; } }
+.page-directory-order { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--muted); font-size:13px; }
+.page-directory-order select { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:7px; padding:6px; font:inherit; }
+.page-directory-list .page-parent { font-size:12px; direction:rtl; text-align:left; unicode-bidi:plaintext; }
+.page-directory-list button + button { border-top:1px solid var(--line); }
+.page-directory-list button > svg:first-child { color:var(--accent); }

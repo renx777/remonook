@@ -61,7 +61,14 @@ try {
     await body.pressSequentially('Draft for today');
     assert.ok(await title.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
     const bar=p.locator('.document-page-toolbar');
-    if(mobile)assert.ok((await bar.boundingBox()).height<75);
+    assert.ok((await bar.boundingBox()).height<75);
+    if(mobile){
+      await button('Show all formatting tools').click();
+      assert.ok((await bar.boundingBox()).height>75);
+      assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      await button('Collapse formatting tools').click();
+      assert.ok((await bar.boundingBox()).height<75);
+    }
     await p.getByLabel('Insert',{exact:true}).click();
     const menu=bar.locator('details[open] .page-popover-menu');
     await p.waitForFunction(()=>{const el=document.querySelector('.document-page-toolbar details[open] .page-popover-menu');return el?.style.left});

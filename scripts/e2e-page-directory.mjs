@@ -50,7 +50,11 @@ try {
     await search.fill('Missing phrase');
     await page.getByText(/No matching pages/).waitFor();
     await search.fill('Rare phrase');
-    await page.locator('.page-directory-list button').filter({hasText:'Notebook draft'}).click();
+    await page.getByLabel('Sort pages').selectOption('name');
+    const result=page.locator('.page-directory-list button').filter({hasText:'Notebook draft'});
+    assert.match(await result.innerText(),/Rare phrase/);
+    if(phone) await result.click();
+    else await search.press('Enter');
     assert.equal(await title.inputValue(),'Notebook draft');
     assert.equal(await page.locator('.page-prose').innerText(),'Rare phrase');
     await page.locator('.breadcrumbs').getByRole('button',{name:/^(My )?Notes$/}).click();

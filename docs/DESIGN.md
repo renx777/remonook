@@ -33,6 +33,8 @@ The mockups and the reasoning are on the design canvas "RemoNook planning UX rev
 
 ## Theming (themes, accent and Appearance options)
 
+Follow device displays the current automatic choice. The three light and six dark previews use the current reading font, theme surfaces and the chosen accent resolved for each background. An invalid custom hex entry keeps the previous saved colour and shows guidance.
+
 **Tokens.** Each theme in `src/workspace-themes.css` sets:
 
 - `--bg` (page), `--panel` (raised: cards, pop-ups, menus, dialogs), `--sidebar`, `--text` and `--muted`;

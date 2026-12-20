@@ -14,12 +14,10 @@ import {MovieSearch} from './MovieSearch';
 import {isTraitsBlock,parseTraitRow,noteTrait,traitBulletIds,traitTextByNote} from './traits-block.mjs';
 import {droppedImage,mayDropImage} from './image-drop';
 import {BulletCollection,BulletViewSwitch} from './BulletCollection';
-import {bulletView,childCollectionView} from './bullet-views.mjs';
+import {childCollectionView} from './bullet-views.mjs';
 import {LiveTitleInput} from './LiveTitleInput';
 import {ReadingCitation} from './ReadingSources';
 import {snapshotIndex} from './outline-snapshot.mjs';
-import {branchMedia,musicItems} from './music.mjs';
-import {useMusic} from './Music';
 import {GalleryContext} from './Gallery';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { outlineClipboardHtml, type ClipboardInput } from "./clipboard";
@@ -107,9 +105,8 @@ function OutlineCanvas(p:Props){
 
   const {times}=useContext(SearchContext);
   const tagSettings=useContext(TagSettingsContext);
-  const music=useMusic(),galleryContext=useContext(GalleryContext);
+  const galleryContext=useContext(GalleryContext);
   const hiddenSuperTraits=useHiddenSuperTraits(p.nodes);
-  const badges=useMemo(()=>branchMedia(p.nodes,p.media),[p.nodes,p.media]);
   const mindmapBadges=useMemo(()=>{
     const parents=new Map(p.nodes.map(n=>[n.id,n.parentId])),result=new Map<string,[string,number]>();
     for(const root of p.nodes.filter(n=>n.mindmap)){
@@ -847,7 +844,6 @@ function OutlineCanvas(p:Props){
         )}
         {visible.map((r: any) => {
           const n = r.bullet as Node,
-            collectionLayout = galleryContext ? bulletView(galleryContext.doc,n.id) : 'outline',
             ts = n.codeLanguage ? null : bulletTagStyle(n.text, tagSettings),
             childCount = (idx.children.get(n.id) || []).filter((child:Node)=>!isPageBody(child)).length,
             selected = n.id === p.editing,
@@ -1103,16 +1099,7 @@ function OutlineCanvas(p:Props){
                   >
                     {n.text || n.blockStyle === 'divider' ? (
                       <>
-                        <span className="bullet-read-source"><RichRead node={n} search={p.search} /></span><span className="bullet-inline-media" onKeyDown={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>                {collectionLayout==='outline'&&badges.get(n.id)?.has('image')&&<span className="bullet-media-indicator" title="Images in this branch" aria-label="Images in this branch"><Icon name="image" size={14}/></span>}
-                {collectionLayout==='outline'&&badges.get(n.id)?.has('youtube')&&<span className="bullet-media-indicator youtube-indicator" title="YouTube in this branch" aria-label="YouTube in this branch"><Icon name="youtube" size={15}/></span>}
-                {collectionLayout==='outline'&&badges.get(n.id)?.has('video')&&<span className="bullet-media-indicator" title="Videos in this branch" aria-label="Videos in this branch"><Icon name="play" size={14}/></span>}
-                {mindmapBadges.get(n.id)&&<button className="bullet-mindmap-open" aria-label="Open mindmap" title="Open mindmap" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();p.onMindmap?.(mindmapBadges.get(n.id)![0]);}}><Icon name="mindmap" size={14}/></button>}
-                {collectionLayout!=='outline'&&<button type="button" className="bullet-collection-open" title={'Open '+collectionLayout+' view'}
-                  aria-label={'Open '+collectionLayout+' view for '+n.text} onClick={()=>p.onZoom(n.id)}>
-                  <Icon name={collectionLayout==='grid'?'grid':collectionLayout==='table'?'table':collectionLayout==='tier'?'tiers':'notes'} size={14}/>
-                </button>}
-                {galleryContext?.doc.web.musicNodes?.[n.mirrorSourceId||n.id]&&<button className="bullet-music-play" aria-label={`Play music in ${n.text}`} title="Play music gallery" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();music?.play(musicItems(galleryContext.doc,n.mirrorSourceId||n.id));}}><Icon name="play" size={14}/></button>}
-</span>
+                        <span className="bullet-read-source"><RichRead node={n} search={p.search} /></span>{mindmapBadges.get(n.id)&&<button className="bullet-mindmap-open" aria-label="Open mindmap" title="Open mindmap" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();p.onMindmap?.(mindmapBadges.get(n.id)![0]);}}><Icon name="mindmap" size={14}/></button>}
                         {n.taskRepeat&&n.taskRepeat!=='NONE'&&<span className="due-badge">{String(n.taskRepeat).toLowerCase()} · {String(n.scheduledDate||'')}</span>}
                         {n.dueDate && (
                           <span className="row-date-badge">
