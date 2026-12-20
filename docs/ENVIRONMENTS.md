@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Pages and theme polish · 20 December 2026
+
+[Web staging 371](https://github.com/renx777/remonook/actions/runs/50642530959) passed for feature/pages-theme-polish at `720a8eadae3bf3c1460ebb850c56a5811ca887c2`. Live staging-source matched release 2026-11-14.1. [PR 237](https://github.com/renx777/remonook/pull/237), [CI 760](https://github.com/renx777/remonook/actions/runs/50642510915) and [verification](project/changes/2026-12-20-pages-theme-polish.md). Previous web staging 370 is the rollback target. No native or production changes.
+
 ### Pages and mobile navigation · 20 December 2026
 
 [Web staging 370](https://github.com/renx777/remonook/actions/runs/50618871876) passed for feature/pages-navigation-dec20 at `979dbc3e2dfc7d47b750381bafe8badf4bcaa7ca`. The live marker confirmed release 2026-11-14.1. [PR 235](https://github.com/renx777/remonook/pull/235) and [browser verification](project/changes/2026-12-20-pages-navigation.md). Previous staging main c498a59 remains the web rollback target. Native and production unchanged.

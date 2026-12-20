@@ -4,6 +4,7 @@ Record each deployment once in [ENVIRONMENTS.md](../ENVIRONMENTS.md). Link the s
 
 | Observation | Evidence |
 | --- | --- |
+| Web staging 371 · 20 Dec 2026 | [Outline, Pages and Themes](../ENVIRONMENTS.md#pages-and-theme-polish--20-december-2026) |
 | Web staging 370 · 20 Dec 2026 | [Pages and phone navigation](../ENVIRONMENTS.md#pages-and-mobile-navigation--20-december-2026) |
 | Web 369 and native staging · 20 Dec 2026 | [Release evidence](../ENVIRONMENTS.md#consolidated-local-sync-staging--20-december-2026) · [Integration](changes/2026-12-20-staging-local-sync.md) |
 | Pages and selection formatting · 12 Dec 2026 | [Web staging record](../ENVIRONMENTS.md#pages-and-selection-formatting) · [Integration](changes/2026-12-12-integration-pages.md) |
