@@ -52,6 +52,7 @@ type Hooks = {
   send: (peer: string, msg: FileMessage) => Promise<boolean>;
   received: (storage: string) => void;
   timeout?: number;
+  changed?: () => void;
 };
 
 export class LocalTransfers {
@@ -68,8 +69,20 @@ export class LocalTransfers {
     return result;
   }
 
+  progress(ws: string) {
+    const files = {count:0, active:0, bytes:0, total:0};
+    for (const job of this.jobs.values()) if (job.w.id === ws) {
+      files.count++;
+      if (job.peer) files.active++;
+      files.bytes += job.offset;
+      files.total += job.asset.size;
+    }
+    return files;
+  }
+
   private enqueue(fn: () => Promise<void>) {
-    this.queue = this.queue.then(fn).catch(error => console.warn('Local attachment sync failed', error));
+    this.queue = this.queue.then(fn).catch(error => console.warn('Local attachment sync failed', error))
+      .finally(() => this.hooks.changed?.());
     return this.queue;
   }
 
@@ -83,7 +96,7 @@ export class LocalTransfers {
     return this.enqueue(async () => {
       this.sources.clear();
       for (const [key, job] of this.jobs) {
-        if (!this.hooks.enabled(job.w) || !this.hooks.peers().length) {
+        if (!this.hooks.enabled(job.w)) {
           this.clear(job);
           this.jobs.delete(key);
         } else if (!job.peer || !this.hooks.peers().includes(job.peer)) {
@@ -97,7 +110,7 @@ export class LocalTransfers {
 
   scan(w: Workspace) {
     return this.enqueue(async () => {
-      if (!this.hooks.enabled(w) || !this.hooks.peers().length) return;
+      if (!this.hooks.enabled(w) || !(await syncOperation('status', {}, w.storage)).initialized) return;
       const listed = await assets(w), files = await getAssets(w.storage), doc = await books(w);
       listed.push(...localBookManifest(doc));
       for (const [path, blob] of await localBookFiles(doc, w.storage)) files.set(path, blob);
@@ -134,6 +147,7 @@ export class LocalTransfers {
   }
 
   private async pump() {
+    if (!this.hooks.peers().length) return;
     let busy = 0;
     for (const job of this.jobs.values()) if (job.peer) busy++;
     for (const [key, job] of this.jobs) {

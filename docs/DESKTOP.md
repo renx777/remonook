@@ -108,6 +108,10 @@ without RemoNook cloud or any other service. Off by default.
   resume a saved prefix from another paired source and verifies the complete file
   before displaying it. The per-file limit remains 64 MiB. Update both devices for
   resumable transfers. Older receivers use whole messages up to 47 MiB.
+- **Status:** select the local sync line in the sidebar or Manage devices in the
+  profile. Expand a shared workspace to see each device’s last confirmed note
+  match, outstanding batches and downloads to this device. An offline device
+  retains its previous timestamp. Notes and file availability are tracked separately.
 - **Security:**
   - **Pairing:** SPAKE2 with the code, so a wrong code fails and an observer cannot guess it
     offline. Each side then proves its key.

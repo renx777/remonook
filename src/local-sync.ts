@@ -1,3 +1,4 @@
+import { describeSync } from './local-activity';
 import {LocalTransfers, hashOf, type Asset, type FileMessage} from './local-transfers';
 // Local sync (desktop app): workspaces marked "Sync with my devices" sync directly with this
 // person's paired devices on the same network. src-tauri/src/local_sync.rs pairs devices, finds
@@ -9,7 +10,7 @@ import {LocalTransfers, hashOf, type Asset, type FileMessage} from './local-tran
 // through any device that relays them. Attachments travel by content hash ("want" / "asset").
 // Every synced workspace syncs in the background; the open one is also applied to the editor
 // (useLocalSync below), through the same path as cloud sync.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { syncOperation, load, save, empty, getAssets, type Workspace } from './data-store';
 import { lacks, validVectors } from './sync-peer.mjs';
 import { ASSET_BUCKET, leafBucket, isBucket } from './sync-buckets.mjs';
@@ -21,7 +22,7 @@ export type Transport = { send: (peer: string, data: string) => Promise<void> };
 type Synced = { id: string; name: string; storage: string };
 type Msg =
   | { t: 'workspaces'; list: { id: string; name: string }[] }
-  | { t: 'hello'; ws: string; vectors: Record<string, string>; receipts?: true }
+  | { t: 'hello'; ws: string; vectors: Record<string, string>; receipts?: true; echo?: true }
   | { t: 'updates'; ws: string; updates: Record<string, string>; receipt?: string }
   | { t: 'ack'; ws: string; receipt: string }
   | FileMessage;
@@ -40,6 +41,7 @@ export type EngineDeps = {
   /** Maximum wait for a durable batch acknowledgement. */
   receiptTimeoutMs?: number;
   fileTimeoutMs?: number;
+  activity?: () => void;
   /** Workspaces this device syncs. */
   workspaces: () => Synced[];
   /** Adds a workspace another device syncs; returns it, or null when this device declines. */
@@ -54,7 +56,47 @@ export class LocalSyncEngine {
   readonly transfers: LocalTransfers;
   private queue: Promise<unknown> = Promise.resolve();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
-  lastSync = new Map<string, { at: number; peer: string }>();
+  private matches = new Map<string, string>();
+  private history = new Map<string, number>();
+  private scanned = new Set<string>();
+  private editing = new Set<string>();
+  private saveState = new Map<string, string>();
+  reportSave(ws: string, value: string) {
+    this.saveState.set(ws, value);
+    this.deps.activity?.();
+  }
+  saveStatus(ws: string) { return this.saveState.get(ws); }
+  markEditing(ws: string) {
+    this.editing.add(ws);
+    this.deps.activity?.();
+  }
+  private historyKey(ws: string, peer: string) {
+    return this.synced(ws)?.storage + ':notes-matched:' + peer;
+  }
+
+  progress(ws: string, peer: string) {
+    const key = peer + '|' + ws;
+    if (!this.history.has(key)) {
+      let at = 0;
+      try { at = Number(localStorage.getItem(this.historyKey(ws, peer))) || 0; } catch { /* optional history */ }
+      this.history.set(key, at);
+    }
+    let pending = 0;
+    for (const entry of this.pending.values()) if (entry.ws === ws && entry.peer === peer) pending++;
+    const retrying = this.retries.has(peer);
+    const saving = this.saveStatus(ws);
+    const confirmed = (!saving || saving === 'Saved on this device') && this.online.has(peer) && !this.editing.has(ws) && !pending && !retrying && !this.timers.has(ws) &&
+      this.matches.has(key) && this.matches.get(key) === this.lastSent.get(key);
+    return {confirmed, pending, retrying, at: this.history.get(key)!};
+  }
+
+  private matched(peer: string, ws: string, vectors: Record<string,string>) {
+    if (!this.online.has(peer) || !this.synced(ws)) return;
+    const key = peer + '|' + ws, at = Date.now();
+    this.matches.set(key, JSON.stringify(vectors));
+    this.history.set(key, at);
+    try { localStorage.setItem(this.historyKey(ws, peer), String(at)); } catch { /* optional history */ }
+  }
   constructor(private transport: Transport, private deps: EngineDeps) {
     this.transfers = new LocalTransfers({
       peers: () => this.peers,
@@ -62,6 +104,7 @@ export class LocalSyncEngine {
       send: (peer, msg) => this.send(peer, msg),
       received: storage => this.deps.received?.(storage),
       timeout: deps.fileTimeoutMs,
+      changed: deps.activity,
     });
   }
 
@@ -82,8 +125,10 @@ export class LocalSyncEngine {
     this.delays.set(peer, Math.min(delay * 2, 30000));
     this.retries.set(peer, setTimeout(() => {
       this.retries.delete(peer);
+      this.deps.activity?.();
       void this.reconcile(peer).catch(error => this.recover(peer, error));
     }, delay));
+    this.deps.activity?.();
   }
 
   private async send(peer: string, msg: Msg) {
@@ -103,6 +148,7 @@ export class LocalSyncEngine {
     const entry = this.pending.get(receipt);
     if (entry) clearTimeout(entry.timer);
     this.pending.delete(receipt);
+    this.deps.activity?.();
   }
 
   private async deliver(peer: string, ws: string, updates: Record<string, string>, receipts = false) {
@@ -113,6 +159,7 @@ export class LocalSyncEngine {
         if (this.synced(ws)) this.retry(peer);
       }, this.deps.receiptTimeoutMs ?? 10000);
       this.pending.set(receipt, { peer, ws, timer });
+      this.deps.activity?.();
     }
     const sent = await this.send(peer, { t: 'updates', ws, updates, receipt });
     if (!sent && receipt) this.forget(receipt);
@@ -137,6 +184,8 @@ export class LocalSyncEngine {
     const fresh = peers.filter(p => !this.online.has(p));
     const changed = fresh.length > 0 || peers.length !== this.online.size;
     this.online = new Set(peers);
+    for (const key of this.matches.keys()) if (!this.online.has(key.split('|')[0])) this.matches.delete(key);
+    this.deps.activity?.();
     if (changed || refresh) void this.transfers.connections();
     for (const p of [...this.lastSent.keys()]) if (!this.online.has(p.split('|')[0])) this.lastSent.delete(p);
     for (const [peer, timer] of this.retries) if (!this.online.has(peer)) {
@@ -148,7 +197,10 @@ export class LocalSyncEngine {
     for (const peer of refresh ? this.online : fresh) {
       await this.reconcile(peer).catch(error => this.recover(peer, error));
     }
-    if (fresh.length) for (const w of this.deps.workspaces()) void this.transfers.scan(w);
+    for (const w of this.deps.workspaces()) if (fresh.length || !this.scanned.has(w.id)) {
+      this.scanned.add(w.id);
+      void this.transfers.scan(w);
+    }
   }
 
   private async reconcile(peer: string) {
@@ -172,8 +224,9 @@ export class LocalSyncEngine {
   private async advertise(peer: string, ws: string, vectors: Record<string, string>, force: boolean) {
     const text = JSON.stringify(vectors), key = peer + '|' + ws;
     if (!force && this.lastSent.get(key) === text) return;
-    if (await this.send(peer, { t: 'hello', ws, vectors, receipts: true })) this.lastSent.set(key, text);
+    if (await this.send(peer, { t: 'hello', ws, vectors, receipts: true, echo: true })) this.lastSent.set(key, text);
     else this.lastSent.delete(key);
+    this.deps.activity?.();
   }
 
   /** Tells a device what this one has, so it sends what is missing (and asks for what it lacks). */
@@ -191,13 +244,20 @@ export class LocalSyncEngine {
     const prior = this.timers.get(w.id); if (prior) clearTimeout(prior);
     this.timers.set(w.id, setTimeout(() => {
       this.timers.delete(w.id);
-      for (const peer of this.online) void this.hello(peer, w).catch(error => this.recover(peer, error));
+      for (const peer of this.online) void this.hello(peer, w).catch(error => this.recover(peer, error)).finally(() => this.deps.activity?.());
     }, 250));
+    this.deps.activity?.();
+  }
+
+  staged(ws: string) {
+    this.editing.delete(ws);
+    this.deps.activity?.();
   }
 
   async onMessage(peer: string, raw: string) {
     try { await this.receive(peer, raw); }
     catch (error) { this.recover(peer, error); }
+    finally { this.deps.activity?.(); }
   }
 
   private async receive(peer: string, raw: string) {
@@ -234,6 +294,8 @@ export class LocalSyncEngine {
       await this.serial(async () => {
         await this.prepare(w);
         const updates: Record<string, string> = await op('peer-diff', { vectors: msg.vectors });
+        const key = peer + '|' + w.id;
+        if (Object.keys(updates).length) this.matches.delete(key);
         let batch: Record<string, string> = {}, size = 0;
         for (const [b, u] of Object.entries(updates)) {
           if (size && size + u.length > BATCH) {
@@ -245,7 +307,15 @@ export class LocalSyncEngine {
         if (size) await this.deliver(peer, w.id, batch, msg.receipts === true);
         // The other device has something this one lacks: answer with this device's vectors.
         const vectors = await op('peer-vectors');
-        if (lacks(vectors, msg.vectors)) await this.advertise(peer, w.id, vectors, true);
+        if (lacks(vectors, msg.vectors)) {
+          this.matches.delete(key);
+          await this.advertise(peer, w.id, vectors, true);
+        } else if (!lacks(msg.vectors, vectors)) {
+          this.matched(peer, w.id, vectors);
+          // Answer a matching probe once. The reply carries no echo request.
+          if (msg.echo === true && await this.send(peer, { t:'hello', ws:w.id, vectors, receipts:true }))
+            this.lastSent.set(key, JSON.stringify(vectors));
+        }
       });
       return;
     }
@@ -260,7 +330,7 @@ export class LocalSyncEngine {
       // Acknowledge only after the receiver has persisted the merge.
       if (typeof msg.receipt === 'string' && msg.receipt.length <= 64)
         await this.send(peer, { t: 'ack', ws: w.id, receipt: msg.receipt });
-      this.lastSync.set(w.id, { at: Date.now(), peer });
+
       if (updates[ASSET_BUCKET] || updates[BOOK_BUCKET]) void this.transfers.scan(w);
       this.deps.received?.(w.storage);
       this.changed(w.storage);
@@ -276,6 +346,27 @@ export class LocalSyncEngine {
 // ---------- the desktop app's engine ----------
 
 type Status = { enabled: boolean; deviceId: string; deviceName: string; port: number | null; address: string | null; peers: { id: string; name: string; online: boolean }[]; nearby: { id: string; name: string; address: string }[] };
+// UI listeners are separate from editor reconciliation. Rendering progress
+// must never trigger another save, status IPC call or network exchange.
+let network: Status | null = null, unavailable = false, version = 0;
+const observers = new Set<() => void>();
+const subscribe = (fn: () => void) => { observers.add(fn); return () => { observers.delete(fn); }; };
+const snapshot = () => version;
+let scheduled = false;
+function activity() {
+  if (scheduled) return;
+  scheduled = true;
+  setTimeout(() => { scheduled = false; version++; for (const fn of observers) fn(); }, 100);
+}
+export function useDeviceNetwork() {
+  useSyncExternalStore(subscribe, snapshot, snapshot);
+  return unavailable ? null : network;
+}
+export function useDeviceActivity() {
+  useSyncExternalStore(subscribe, snapshot, snapshot);
+  return (ws: string) => describeSync(ws, network, engine, unavailable);
+}
+
 let engine: LocalSyncEngine | null = null, started = false;
 const listeners = new Set<() => void>();
 export const onLocalSyncChange = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
@@ -283,18 +374,34 @@ const notify = () => { for (const fn of listeners) fn(); };
 
 const syncedWorkspaces = (): Synced[] => localWorkspaces().filter(w => w.peerSync).map(w => ({ id: w.id, name: w.name, storage: workspaceStorageName(w) }));
 export const localSyncEngine = () => engine;
-export const localSyncStatus = () => desktopInvoke<Status>('local_sync_status');
+let requestVersion = 0;
+export async function localSyncStatus() {
+  const request = ++requestVersion;
+  try {
+    const status = await desktopInvoke<Status>('local_sync_status');
+    if (request === requestVersion) { network = status; unavailable = false; }
+    return status;
+  } catch (e) { if (request === requestVersion) unavailable = true; throw e; }
+  finally { activity(); }
+}
 
 /** Starts the desktop app's engine once (it runs for every synced workspace in the background). */
 export function startLocalSync(received: (storage: string) => void) {
   if (!isApp() || started) return;
   started = true;
   engine = new LocalSyncEngine({ send: (peer, data) => desktopInvoke('local_sync_send', { peer, data }) }, {
+    activity,
     workspaces: syncedWorkspaces,
     addWorkspace: (id, name) => { const w = addPeerWorkspace(id, name); notify(); return w ? { id: w.id, name: w.name, storage: workspaceStorageName(w) } : null; },
     received: storage => { notify(); received(storage); },
   });
-  const refresh = async () => { try { const s = await localSyncStatus(); await engine!.setOnline(s.peers.filter(p => p.online).map(p => p.id)); } catch { /* local sync off */ } notify(); };
+  const refresh = async () => {
+    try {
+      const s = await localSyncStatus();
+      await engine!.setOnline(s.enabled ? s.peers.filter(p => p.online).map(p => p.id) : []);
+    } catch { /* localSyncStatus reports the failure to UI subscribers */ }
+    notify();
+  };
   void desktopListen('local-sync-status', () => void refresh());
   void desktopListen<{ peer: string; data: string }>('local-sync-message', ({ peer, data }) => void engine!.onMessage(peer, data));
   window.addEventListener('remo-workspaces', () => void refresh());
@@ -305,7 +412,7 @@ export function startLocalSync(received: (storage: string) => void) {
     checking = true;
     try {
       const status = await localSyncStatus();
-      await engine!.setOnline(status.peers.filter(p => p.online).map(p => p.id), true);
+      await engine!.setOnline(status.enabled ? status.peers.filter(p => p.online).map(p => p.id) : [], true);
     } catch (error) { console.warn('Local sync reconciliation failed', error); }
     finally { checking = false; }
   };
@@ -334,6 +441,7 @@ type Host = {
   selection?: () => any;
   apply: (doc: Workspace, assets: Map<string, Blob>, sync: { state: string; selection?: any }) => Promise<void>;
   attach: (files: Map<string, Blob>) => void;
+  saveSignal?: { get: () => string; subscribe: (fn: () => void) => () => void };
   onStatus?: (status: string) => void;
 };
 
@@ -344,10 +452,12 @@ export async function syncOpenWorkspace(eng: LocalSyncEngine, target: Synced, h:
   await h.flush();
   await eng.prepare(target);
   let local = h.get(); if (!local.doc) return;
+  const stagedDoc = local.doc;
   const staged = await manifest(local.assets);
   const missing: Asset[] = await op('peer-stage', { doc: local.doc, assets: staged });
   await op('peer-settle');
   eng.changed(storage);
+  if (h.get().doc === stagedDoc) eng.staged(target.id);
   await h.flush(); local = h.get();
   const inspected = await op('inspect', { doc: local.doc, assets: await manifest(local.assets) });
   if (!inspected.needsApply && !missing.length) { h.onStatus?.('Saved on this device'); return; }
@@ -409,5 +519,17 @@ export function useLocalSync(host: Host) {
     startLocalSync(s => { if (s === storage) void run.current(); });
     return onLocalSyncChange(() => void run.current());
   }, [active, storage]);
-  useEffect(() => { if (!active || !host.ready) return; const t = setTimeout(() => void run.current(), 400); return () => clearTimeout(t); }, [active, host.ready, host.revision]);
+  useEffect(() => {
+    const signal = host.saveSignal;
+    if (!active || !w || !signal) return;
+    const update = () => engine?.reportSave(w.id, signal.get());
+    update();
+    return signal.subscribe(update);
+  }, [active, w?.id, host.saveSignal]);
+  useEffect(() => {
+    if (!active || !host.ready || !w) return;
+    engine?.markEditing(w.id);
+    const t = setTimeout(() => void run.current(), 400);
+    return () => clearTimeout(t);
+  }, [active, host.ready, host.revision, w?.id]);
 }

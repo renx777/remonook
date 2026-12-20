@@ -560,7 +560,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     }
   };
   const cloud = useCloudSync({...syncHost,user:cloudUser});
-  useLocalSync({...syncHost, attach: files => {
+  useLocalSync({...syncHost, saveSignal:deviceStatus, attach: files => {
     const next = new Map(assetsRef.current);
     for (const [path, blob] of files) if (!next.has(path)) next.set(path, blob);
     assetsRef.current = next;

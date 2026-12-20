@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-20 · Local Wi-Fi status
+[Phase 3](changes/2026-12-20-local-sync-status.md) on feature/local-sync-status includes phases 1 and 2. TypeScript, automated sync tests and simulated settings checks passed. Native validation and review remain open. No deployment.
+
 ## 2026-12-20 · Local Wi-Fi file transfers
 [Phase 2](changes/2026-12-20-local-sync-files.md) on feature/local-sync-files includes Phase 1 at 428430f. Review both together. Physical tests and release remain pending.
 

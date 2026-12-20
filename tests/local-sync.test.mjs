@@ -246,6 +246,7 @@ test('text applies with missing files, edits retain the manifest and a restarted
  const expected=await withFile(a,part*2+33);
  net.link('A','B');await net.connect();await net.settle();
  assert.deepEqual(requests,[0,part]);
+ assert.deepEqual(b.engine.transfers.progress(WS),{count:1,active:1,bytes:part,total:part*2+33});
  let h=await editor(b);
  await runEditor(b,h);
  assert.deepEqual(texts(h.get().doc),['Read this now']);
@@ -320,4 +321,56 @@ test('pending files can be explicitly purged without a later resurrection',async
  const doc=await save(before,before,'purge',undefined,false,[path],undefined,b.storage);
  await syncOperation('peer-stage',{doc,assets:[]},b.storage);
  assert.deepEqual(await syncOperation('peer-assets',{},b.storage),[]);
+});
+
+test('note matches require peer evidence, survive restart as history only and are scoped to each workspace',async()=>{
+ let blocked=false;
+ const net=network((from,to,msg)=>blocked && msg.t==='updates'?'drop':undefined);
+ const a=net.add('A','remo-web-local-statusaa'),b=net.add('B','remo-web-local-statusbb');
+ await seed(a);
+ assert.equal(a.engine.progress(WS,'B').at,0);
+ net.link('A','B');await net.connect();await net.settle();
+ assert.equal(a.engine.progress(WS,'B').confirmed,true);
+ assert.equal(b.engine.progress(WS,'A').confirmed,true);
+ const at=a.engine.progress(WS,'B').at;
+ assert.ok(at>0);
+ assert.equal(a.engine.progress(WS,'C').at,0);
+ blocked=true;
+ a.engine.markEditing(WS);
+ assert.equal(a.engine.progress(WS,'B').confirmed,false);
+ await edit(a.storage,ns=>[...ns,bullet('later',{text:'Undelivered'})]);
+ a.engine.changed(a.storage);a.engine.staged(WS);await net.settle();
+ assert.ok(a.engine.progress(WS,'B').pending);
+ assert.equal(a.engine.progress(WS,'B').confirmed,false);
+ assert.equal(a.engine.progress(WS,'B').at,at);
+ net.unlink('A');await net.connect();
+ const restart=net.add('A',a.storage);
+ assert.equal(restart.engine.progress(WS,'B').confirmed,false);
+ assert.equal(restart.engine.progress(WS,'B').at,at);
+ assert.equal(net.add('Z','remo-web-local-statuszz').engine.progress(WS,'B').at,0);
+});
+
+test('device summary never marks disabled, offline, incomplete or unconfirmed work as synced',async()=>{
+ const {describeSync}=await import('../src/local-activity.ts');
+ const peer={name:'Laptop',id:'a',online:true},network={enabled:true,peers:[peer]};
+ const data={confirmed:true,at:100,pending:0,retrying:false};
+ const files={count:0,active:0,bytes:0,total:0};
+ const src={progress:()=>data,transfers:{progress:()=>files}};
+ const summary=()=>describeSync(WS,network,src);
+ assert.equal(summary().state,'ok');
+ src.saveStatus=()=> 'Saving…';assert.equal(summary().state,'pending');
+ src.saveStatus=()=> 'Changes not saved';assert.equal(summary().state,'error');
+ src.saveStatus=()=> 'Saved on this device';
+ assert.equal(describeSync(WS,network,src,true).state,'error');
+ network.enabled=false;assert.equal(summary().state,'local');network.enabled=true;
+ peer.online=false;assert.equal(summary().label,'Devices offline');peer.online=true;
+ network.peers.push({...peer,id:'b',online:false});assert.equal(summary().label,'1 of 2 online');network.peers.pop();
+ data.confirmed=false;assert.equal(summary().state,'pending');
+ data.pending=1;assert.equal(summary().label,'Sending changes…');
+ data.retrying=true;assert.equal(summary().label,'Retrying sync…');
+ Object.assign(data,{confirmed:true,pending:0,retrying:false});
+ Object.assign(files,{count:2,active:1,bytes:512,total:1024});
+ assert.equal(summary().percent,50);assert.equal(summary().label,'Downloading 2 files');
+ files.active=0;assert.equal(summary().label,'Waiting for 2 files');
+ network.peers=[];assert.equal(summary().label,'Pair a device');
 });
