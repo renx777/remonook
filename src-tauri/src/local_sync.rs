@@ -4,8 +4,8 @@
 //! This module is only the transport. The app window (src/local-sync.ts) decides what to send:
 //! it exchanges CRDT state vectors and updates, so edits from every device merge automatically.
 //!
-//! - **Identity:** each app has a random device id and an X25519 key pair (`local-sync.json` in
-//!   the app data folder). Paired devices are remembered by id, name and public key.
+//! - **Identity:** local-sync.json stores the random device id, public key, protected
+//!   private key reference (see local_vault on supported platforms) and paired peers.
 //! - **Pairing:** device A asks device B to pair. B shows a 6-digit code, which the person types
 //!   on A. The two run SPAKE2 with that code, so a wrong code fails and nobody watching the
 //!   network can guess it offline. Each side then proves its public key with the shared key.
@@ -54,6 +54,8 @@ struct Stored {
     device_id: String,
     name: String,
     private_key: String,
+    #[serde(skip)]
+    disk_key: Option<String>,
     public_key: String,
     #[serde(default)]
     peers: Vec<Peer>,
@@ -68,14 +70,24 @@ pub struct Nearby {
 
 struct Conn {
     writer: Mutex<TcpStream>,
+    interrupt: TcpStream,
+    preferred: bool,
     noise: Mutex<snow::TransportState>,
     closed: AtomicBool,
+}
+
+impl Conn {
+    fn close(&self) {
+        self.closed.store(true, Ordering::Release);
+        // Do not wait behind a blocked writer on exit, unpair or route change.
+        let _ = self.interrupt.shutdown(std::net::Shutdown::Both);
+    }
 }
 
 struct Running {
     port: u16,
     stop: Arc<AtomicBool>,
-    mdns: Option<mdns_sd::ServiceDaemon>,
+    monitor: std::thread::Thread,
 }
 
 struct Pending {
@@ -92,6 +104,9 @@ pub struct LocalSync {
     running: Mutex<Option<Running>>,
     pairing: Mutex<HashMap<u64, Pending>>,
     next: AtomicU64,
+    lifecycle: Mutex<()>,
+    generation: AtomicU64,
+    wake: AtomicBool,
 }
 
 fn random_hex(bytes: usize) -> Result<String, String> {
@@ -266,44 +281,93 @@ fn store_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     std::fs::create_dir_all(&dir).map_err(err)?;
     Ok(dir.join("local-sync.json"))
 }
-fn save(app: &tauri::AppHandle, s: &Stored) -> Result<(), String> {
-    let path = store_path(app)?;
-    std::fs::write(&path, serde_json::to_vec_pretty(s).map_err(err)?).map_err(err)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+fn save_to(path: &std::path::Path, s: &Stored) -> Result<(), String> {
+    let mut disk = s.clone();
+    if let Some(reference) = &s.disk_key {
+        disk.private_key = reference.clone();
     }
+    let dir = path.parent().ok_or("Invalid identity path")?;
+    // Same-directory replacement keeps the old file intact on serialization or
+    // storage failure. NamedTempFile creates the file owner-only on Unix.
+    let mut temp = tempfile::NamedTempFile::new_in(dir).map_err(err)?;
+    serde_json::to_writer_pretty(&mut temp, &disk).map_err(err)?;
+    temp.as_file().sync_all().map_err(err)?;
+    temp.persist(path).map_err(err)?;
     Ok(())
 }
+
+fn read_identity(path: &std::path::Path) -> Result<Option<Stored>, String> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("Cannot read the local sync identity: {e}")),
+    };
+    let s: Stored = serde_json::from_slice(&bytes)
+        .map_err(|_| "Local sync identity is damaged. The original file was kept.")?;
+    if s.device_id.len() != 32 || !s.device_id.bytes().all(|b| b.is_ascii_hexdigit())
+        || !B64.decode(&s.public_key).is_ok_and(|k| k.len() == 32) {
+        return Err("Invalid local sync identity. The original file was kept.".into());
+    }
+    Ok(Some(s))
+}
+
+#[cfg(any(test, windows, target_os="android", target_vendor="apple"))]
+fn unlock(s: &mut Stored, channel: &str, vault: impl Fn(&str, &[u8], bool) -> Result<Vec<u8>, String>) -> Result<bool, String> {
+    let label = format!("{channel}.local-sync.{}", s.device_id);
+    let prefix = "vault-v1:";
+    let (reference, migrate) = if let Some(value) = s.private_key.strip_prefix(prefix) {
+        (B64.decode(value).map_err(err)?, false)
+    } else {
+        let key = B64.decode(&s.private_key).map_err(err)?;
+        if key.len() != 32 { return Err("Invalid local sync key.".into()); }
+        (vault(&label, &key, true)?, true)
+    };
+    // Read back before replacing the only plaintext copy. A locked vault,
+    // corrupted payload or failed migration never generates a new identity.
+    let key = vault(&label, &reference, false)?;
+    if key.len() != 32 || (migrate && B64.encode(&key) != s.private_key) {
+        return Err("Could not verify the local sync key.".into());
+    }
+    s.private_key = B64.encode(key);
+    s.disk_key = Some(format!("{prefix}{}", B64.encode(reference)));
+    Ok(migrate)
+}
+
 fn identity(app: &tauri::AppHandle) -> Result<Stored, String> {
     let state = app.state::<LocalSync>();
     let mut slot = state.stored.lock().unwrap();
-    if let Some(s) = slot.as_ref() {
-        return Ok(s.clone());
-    }
+    if let Some(s) = slot.as_ref() { return Ok(s.clone()); }
     let path = store_path(app)?;
-    let s = match std::fs::read(&path).ok().and_then(|b| serde_json::from_slice::<Stored>(&b).ok()) {
+    let existing = read_identity(&path)?;
+    let fresh = existing.is_none();
+    #[allow(unused_mut)]
+    let mut s = match existing {
         Some(s) => s,
         None => {
             let keys = snow::Builder::new(NOISE.parse().map_err(err)?).generate_keypair().map_err(err)?;
             let name = gethostname::gethostname().to_string_lossy().trim().chars().take(60).collect::<String>();
-            // Phones report "localhost"; the person can rename the device in Settings.
             let fallback = if cfg!(target_os = "android") { "Android phone" } else if cfg!(target_os = "ios") { "iPad" } else { "This computer" };
             let name = if name.is_empty() || name == "localhost" { fallback.to_string() } else { name };
-            let s = Stored { device_id: random_hex(16)?, name, private_key: B64.encode(keys.private), public_key: B64.encode(keys.public), peers: vec![] };
-            save(app, &s)?;
-            s
+            Stored { device_id: random_hex(16)?, name, private_key: B64.encode(keys.private), disk_key: None, public_key: B64.encode(keys.public), peers: vec![] }
         }
     };
+    #[cfg(any(windows, target_os="android", target_vendor="apple"))]
+    let migrate = unlock(&mut s, &channel(app), crate::local_vault::transform)
+        .map_err(|e| format!("Unlock this device to resume local sync. Identity was not replaced. {e}"))?;
+    #[cfg(not(any(windows, target_os="android", target_vendor="apple")))]
+    let migrate = false;
+    if fresh || migrate { save_to(&path, &s)?; }
     *slot = Some(s.clone());
     Ok(s)
 }
 fn update_stored(app: &tauri::AppHandle, f: impl FnOnce(&mut Stored)) -> Result<Stored, String> {
-    let mut s = identity(app)?;
+    identity(app)?;
+    let state = app.state::<LocalSync>();
+    let mut slot = state.stored.lock().unwrap();
+    let mut s = slot.clone().ok_or("Local sync identity unavailable")?;
     f(&mut s);
-    save(app, &s)?;
-    *app.state::<LocalSync>().stored.lock().unwrap() = Some(s.clone());
+    save_to(&store_path(app)?, &s)?;
+    *slot = Some(s.clone());
     Ok(s)
 }
 /// Which release this device belongs to, so staging and production never connect. Desktop apps
@@ -327,24 +391,40 @@ fn changed(app: &tauri::AppHandle) {
 }
 
 /// Registers a live session with a paired device and reads its messages until it closes.
-fn run_session(app: &tauri::AppHandle, stream: TcpStream, noise: snow::TransportState, peer: String) {
+fn run_session(app: &tauri::AppHandle, stream: TcpStream, noise: snow::TransportState,
+               peer: String, public_key: String, outbound: bool, generation: u64) {
     let Ok(reader) = stream.try_clone() else { return };
+    let Ok(interrupt) = stream.try_clone() else { return };
     let _ = stream.set_nodelay(true);
-    let conn = Arc::new(Conn { writer: Mutex::new(stream), noise: Mutex::new(noise), closed: AtomicBool::new(false) });
-    {
-        let state = app.state::<LocalSync>();
+    if stream.set_write_timeout(Some(Duration::from_secs(12))).is_err() { return; }
+    let state = app.state::<LocalSync>();
+    let conn = {
+        // A handshake can finish after sleep, a network switch or unpair.
+        let stored = state.stored.lock().unwrap();
+        let Some(me) = stored.as_ref() else { return };
+        if !me.peers.iter().any(|p| p.id == peer && p.public_key == public_key) { return; }
         let mut conns = state.conns.lock().unwrap();
-        if conns.get(&peer).is_some_and(|c| !c.closed.load(Ordering::Relaxed)) {
-            return; // already connected (the other side connected at the same moment)
+        if state.generation.load(Ordering::Acquire) != generation { return; }
+        let preferred = (me.device_id < peer) == outbound;
+        if let Some(old) = conns.get(&peer) {
+            // Both endpoints choose the smaller ID's outbound connection if
+            // fallback and primary handshakes crossed in flight.
+            if !old.closed.load(Ordering::Acquire) && (old.preferred || !preferred) { return; }
+            old.close();
         }
+        let conn = Arc::new(Conn { writer: Mutex::new(stream), interrupt, preferred,
+            noise: Mutex::new(noise), closed: AtomicBool::new(false) });
         conns.insert(peer.clone(), conn.clone());
-    }
-    changed(app);
+        conn
+    };
+    // Force a fresh exchange even if the WebView missed the disconnect.
+    let _ = app.emit_to("main", "local-sync-status", true);
     // Keep-alive, so a vanished device is noticed.
     let ping = conn.clone();
     std::thread::spawn(move || {
         while !ping.closed.load(Ordering::Relaxed) {
             std::thread::sleep(Duration::from_secs(20));
+            if ping.closed.load(Ordering::Acquire) { break; }
             let mut w = ping.writer.lock().unwrap();
             let mut out = vec![0u8; 64];
             let n = match ping.noise.lock().unwrap().write_message(&[2], &mut out) { Ok(n) => n, Err(_) => break };
@@ -356,9 +436,10 @@ fn run_session(app: &tauri::AppHandle, stream: TcpStream, noise: snow::Transport
     });
     let mut reader = reader;
     let _ = reader.set_read_timeout(Some(Duration::from_secs(60)));
-    loop {
+    while !conn.closed.load(Ordering::Acquire) {
         match receive_message(&mut reader, &conn.noise) {
             Ok(Some(bytes)) => {
+                if conn.closed.load(Ordering::Acquire) { break; }
                 let data = String::from_utf8_lossy(&bytes).into_owned();
                 let _ = app.emit_to("main", "local-sync-message", serde_json::json!({ "peer": peer, "data": data }));
             }
@@ -366,8 +447,7 @@ fn run_session(app: &tauri::AppHandle, stream: TcpStream, noise: snow::Transport
             Err(_) => break,
         }
     }
-    conn.closed.store(true, Ordering::Relaxed);
-    let _ = conn.writer.lock().unwrap().shutdown(std::net::Shutdown::Both);
+    conn.close();
     {
         let state = app.state::<LocalSync>();
         let mut conns = state.conns.lock().unwrap();
@@ -385,11 +465,13 @@ fn hello(app: &tauri::AppHandle) -> Result<(Stored, Hello), String> {
 }
 
 /// Opens a session to a paired device.
-fn connect(app: &tauri::AppHandle, addrs: &[SocketAddr], expect: &Peer) -> Result<(), String> {
+fn connect(app: &tauri::AppHandle, addrs: &[SocketAddr], expect: &Peer, generation: u64) -> Result<(), String> {
     let mut last = String::from("not reachable");
     for addr in addrs {
+        if app.state::<LocalSync>().generation.load(Ordering::Acquire) != generation { break; }
         match TcpStream::connect_timeout(addr, Duration::from_secs(4)) {
             Ok(mut stream) => {
+                stream.set_write_timeout(Some(Duration::from_secs(12))).map_err(err)?;
                 let (s, me) = hello(app)?;
                 let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
                 stream.write_all(b"S").map_err(err)?;
@@ -398,7 +480,7 @@ fn connect(app: &tauri::AppHandle, addrs: &[SocketAddr], expect: &Peer) -> Resul
                     return Err("unexpected device".into());
                 }
                 let app = app.clone();
-                std::thread::spawn(move || run_session(&app, stream, noise, id));
+                std::thread::spawn(move || run_session(&app, stream, noise, id, B64.encode(key), true, generation));
                 return Ok(());
             }
             Err(e) => last = e.to_string(),
@@ -407,7 +489,8 @@ fn connect(app: &tauri::AppHandle, addrs: &[SocketAddr], expect: &Peer) -> Resul
     Err(last)
 }
 
-fn accept(app: &tauri::AppHandle, mut stream: TcpStream) {
+fn accept(app: &tauri::AppHandle, mut stream: TcpStream, generation: u64) {
+    if stream.set_write_timeout(Some(Duration::from_secs(12))).is_err() { return; }
     let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
     let mut mode = [0u8; 1];
     if stream.read_exact(&mut mode).is_err() {
@@ -423,9 +506,9 @@ fn accept(app: &tauri::AppHandle, mut stream: TcpStream) {
             if !s.peers.iter().any(|p| p.id == id && p.public_key == remote) {
                 return;
             }
-            run_session(app, stream, noise, id);
+            run_session(app, stream, noise, id, remote, false, generation);
         }
-        b'P' => accept_pairing(app, stream),
+        b'P' => accept_pairing(app, stream, generation),
         _ => {}
     }
 }
@@ -437,7 +520,7 @@ fn pair_hello(app: &tauri::AppHandle) -> Result<PairHello, String> {
 }
 
 /// Shown on this device: someone asked to pair. Shows a code and waits for it to be typed there.
-fn accept_pairing(app: &tauri::AppHandle, mut stream: TcpStream) {
+fn accept_pairing(app: &tauri::AppHandle, mut stream: TcpStream, generation: u64) {
     let result = (|| -> Result<Peer, String> {
         let them: PairHello = serde_json::from_slice(&read_frame(&mut stream).map_err(err)?).map_err(err)?;
         let me = pair_hello(app)?;
@@ -457,30 +540,29 @@ fn accept_pairing(app: &tauri::AppHandle, mut stream: TcpStream) {
         let address = stream.peer_addr().ok().filter(|_| them.port != 0).map(|a| SocketAddr::new(a.ip(), them.port).to_string());
         Ok(Peer { id: them.id, name: them.name, public_key: them.public_key, address })
     })();
-    finish_pairing(app, result);
+    let state = app.state::<LocalSync>();
+    let _guard = state.lifecycle.lock().unwrap();
+    if state.generation.load(Ordering::Acquire) == generation { let _ = finish_pairing(app, result); }
 }
 
-fn finish_pairing(app: &tauri::AppHandle, result: Result<Peer, String>) {
-    match result {
-        Ok(peer) => {
-            let saved = update_stored(app, |s| {
-                s.peers.retain(|p| p.id != peer.id);
-                s.peers.push(peer.clone());
-            });
-            match saved {
-                Ok(_) => {
-                    let _ = app.emit_to("main", "local-sync-paired", serde_json::json!({ "id": peer.id, "name": peer.name }));
-                }
-                Err(e) => {
-                    let _ = app.emit_to("main", "local-sync-pair-failed", serde_json::json!({ "message": e }));
-                }
-            }
+fn finish_pairing(app: &tauri::AppHandle, result: Result<Peer, String>) -> Result<(), String> {
+    let result = result.and_then(|peer| {
+        update_stored(app, |s| {
+            s.peers.retain(|p| p.id != peer.id);
+            s.peers.push(peer.clone());
+        })?;
+        // Re-pairing can change the trusted key. Reauthenticate any live session.
+        if let Some(old) = app.state::<LocalSync>().conns.lock().unwrap().remove(&peer.id) {
+            old.close();
         }
-        Err(e) => {
-            let _ = app.emit_to("main", "local-sync-pair-failed", serde_json::json!({ "message": e }));
-        }
+        let _ = app.emit_to("main", "local-sync-paired", serde_json::json!({ "id": peer.id, "name": peer.name }));
+        Ok(())
+    });
+    if let Err(e) = &result {
+        let _ = app.emit_to("main", "local-sync-pair-failed", serde_json::json!({ "message": e }));
     }
     changed(app);
+    result
 }
 
 fn desktop_show(app: &tauri::AppHandle) {
@@ -492,7 +574,7 @@ fn start(app: &tauri::AppHandle) -> Result<(), String> {
     if state.running.lock().unwrap().is_some() {
         return Ok(());
     }
-    let s = identity(app)?;
+    identity(app)?;
     // iPadOS asks "Allow RemoNook to find devices on your local network?" only when the app first
     // reaches the network, and blocks everything local until then. Reach the router once (a
     // short TCP attempt, nothing is sent) so the question appears as soon as local sync is on.
@@ -516,13 +598,25 @@ fn start(app: &tauri::AppHandle) -> Result<(), String> {
                     Ok((stream, _)) => {
                         let _ = stream.set_nonblocking(false);
                         let app = app.clone();
-                        std::thread::spawn(move || accept(&app, stream));
+                        let generation = app.state::<LocalSync>().generation.load(Ordering::Acquire);
+                        if stop.load(Ordering::Acquire) { break; }
+                        std::thread::spawn(move || accept(&app, stream, generation));
                     }
                     Err(_) => std::thread::sleep(Duration::from_millis(100)),
                 }
             }
         });
     }
+    let monitor = {
+        let (app, stop) = (app.clone(), stop.clone());
+        std::thread::spawn(move || watch_network(app, port, stop))
+    };
+    *state.running.lock().unwrap() = Some(Running { port, stop, monitor: monitor.thread().clone() });
+    changed(app);
+    Ok(())
+}
+
+fn discover(app: &tauri::AppHandle, s: &Stored, port: u16, stop: Arc<AtomicBool>) -> Option<mdns_sd::ServiceDaemon> {
     // Discovery. A failure here (no multicast) still leaves connecting by address.
     let mdns = mdns_sd::ServiceDaemon::new().ok();
     let chan = channel(app);
@@ -537,6 +631,7 @@ fn start(app: &tauri::AppHandle) -> Result<(), String> {
             std::thread::spawn(move || {
                 while !stop.load(Ordering::Relaxed) {
                     let Ok(event) = events.recv_timeout(Duration::from_millis(500)) else { continue };
+                    if stop.load(Ordering::Acquire) { break; }
                     match event {
                         mdns_sd::ServiceEvent::ServiceResolved(info) => {
                             let (Some(id), Some(chan)) = (info.get_property_val_str("id"), info.get_property_val_str("chan")) else { continue };
@@ -562,57 +657,120 @@ fn start(app: &tauri::AppHandle) -> Result<(), String> {
             });
         }
     }
-    // Connect to paired devices that are nearby. Only the device with the smaller id dials, so
-    // two devices never race to open two sessions.
-    {
-        let (app, stop) = (app.clone(), stop.clone());
-        std::thread::spawn(move || {
-            while !stop.load(Ordering::Relaxed) {
-                if let Ok(s) = identity(&app) {
-                    let state = app.state::<LocalSync>();
-                    let nearby = state.nearby.lock().unwrap().clone();
-                    for peer in &s.peers {
-                        let connected = state.conns.lock().unwrap().get(&peer.id).is_some_and(|c| !c.closed.load(Ordering::Relaxed));
-                        if connected || s.device_id >= peer.id {
-                            continue;
-                        }
-                        let mut addrs = nearby.get(&peer.id).map(|(_, a)| a.clone()).unwrap_or_default();
-                        if let Some(a) = peer.address.as_ref().and_then(|a| a.parse::<SocketAddr>().ok()) {
-                            if !addrs.contains(&a) {
-                                addrs.push(a);
-                            }
-                        }
-                        if !addrs.is_empty() {
-                            let _ = connect(&app, &addrs, peer);
-                        }
-                    }
+    mdns
+}
+
+fn route() -> Option<IpAddr> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("192.0.2.1:9").ok()?;
+    Some(socket.local_addr().ok()?.ip())
+}
+
+fn disconnect(state: &LocalSync) {
+    state.generation.fetch_add(1, Ordering::AcqRel);
+    for (_, c) in state.conns.lock().unwrap().drain() { c.close(); }
+    state.pairing.lock().unwrap().clear();
+    state.nearby.lock().unwrap().clear();
+}
+
+fn should_dial(local: &str, remote: &str, waiting: Duration) -> bool {
+    local < remote || waiting >= Duration::from_secs(10)
+}
+
+// Keep the wildcard listener (and its port) alive while refreshing discovery.
+// Socket timeouts on one device must not stall discovery or another peer.
+fn watch_network(app: tauri::AppHandle, port: u16, stop: Arc<AtomicBool>) {
+    use std::time::SystemTime;
+    let state = app.state::<LocalSync>();
+    let mut previous = route();
+    let mut last = SystemTime::now();
+    let mut cancel = Arc::new(AtomicBool::new(false));
+    let mut daemon: Option<mdns_sd::ServiceDaemon> = None;
+    let mut waiting = HashMap::<String, Instant>::new();
+    let mut attempts = HashMap::<String, std::thread::JoinHandle<()>>::new();
+    let mut announced = String::new();
+    let mut next_discovery = Instant::now();
+    while !stop.load(Ordering::Acquire) {
+        let current = route();
+        let slept = last.elapsed().map_or(true, |gap| gap > Duration::from_secs(35));
+        last = SystemTime::now();
+        let resumed = state.wake.swap(false, Ordering::AcqRel);
+        if let Ok(s) = identity(&app) {
+            let reset = current != previous || slept;
+            previous = current;
+            if reset || resumed || announced != s.name || (daemon.is_none() && Instant::now() >= next_discovery) {
+                let _guard = state.lifecycle.lock().unwrap();
+                if stop.load(Ordering::Acquire) { break; }
+                cancel.store(true, Ordering::Release);
+                if let Some(old) = daemon.take() {
+                    let _ = old.shutdown();
                 }
-                std::thread::sleep(Duration::from_secs(5));
+                state.nearby.lock().unwrap().clear();
+                if reset {
+                    disconnect(&state);
+                    waiting.clear();
+                    attempts.clear();
+                }
+                cancel = Arc::new(AtomicBool::new(false));
+                daemon = discover(&app, &s, port, cancel.clone());
+                next_discovery = Instant::now() + Duration::from_secs(30);
+                announced = s.name.clone();
+                changed(&app);
             }
-        });
+            attempts.retain(|_, task| !task.is_finished());
+            let nearby = state.nearby.lock().unwrap().clone();
+            for peer in &s.peers {
+                let generation = state.generation.load(Ordering::Acquire);
+                if stop.load(Ordering::Acquire) { break; }
+                if state.conns.lock().unwrap().contains_key(&peer.id) {
+                    waiting.remove(&peer.id);
+                    continue;
+                }
+                let elapsed = waiting.entry(peer.id.clone()).or_insert_with(Instant::now).elapsed();
+                if attempts.contains_key(&peer.id) || !should_dial(&s.device_id, &peer.id, elapsed) { continue; }
+                let mut addrs = nearby.get(&peer.id).map(|(_, a)| a.clone()).unwrap_or_default();
+                if let Some(addr) = peer.address.as_ref().and_then(|a| a.parse::<SocketAddr>().ok()) {
+                    if !addrs.contains(&addr) { addrs.push(addr); }
+                }
+                if !addrs.is_empty() {
+                    let (app, peer) = (app.clone(), peer.clone());
+                    attempts.insert(peer.id.clone(), std::thread::spawn(move || {
+                        let _ = connect(&app, &addrs, &peer, generation);
+                    }));
+                }
+            }
+        }
+        std::thread::park_timeout(Duration::from_secs(5));
     }
-    *state.running.lock().unwrap() = Some(Running { port, stop, mdns });
-    changed(app);
-    Ok(())
+    cancel.store(true, Ordering::Release);
+    if let Some(d) = daemon { let _ = d.shutdown(); }
 }
 
 fn stop(app: &tauri::AppHandle) {
     let state = app.state::<LocalSync>();
     if let Some(r) = state.running.lock().unwrap().take() {
         r.stop.store(true, Ordering::Relaxed);
-        if let Some(d) = r.mdns {
-            let _ = d.shutdown();
-        }
+        r.monitor.unpark();
     }
-    for (_, c) in state.conns.lock().unwrap().drain() {
-        c.closed.store(true, Ordering::Relaxed);
-        let _ = c.writer.lock().unwrap().shutdown(std::net::Shutdown::Both);
-    }
-    state.nearby.lock().unwrap().clear();
+    disconnect(&state);
     changed(app);
 }
 
+pub fn resume(app: &tauri::AppHandle) {
+    let state = app.state::<LocalSync>();
+    let _ = app.emit_to("main", "local-sync-resume", ());
+    if let Some(running) = state.running.lock().unwrap().as_ref() {
+        state.wake.store(true, Ordering::Release);
+        running.monitor.unpark();
+        return;
+    }
+    // A locked OS credential store at launch can become available on resume.
+    setup(app);
+}
+
 pub fn setup(app: &tauri::AppHandle) {
+    let state = app.state::<LocalSync>();
+    let _guard = state.lifecycle.lock().unwrap();
     if app.state::<crate::desktop::State>().0.lock().unwrap().local_sync {
         let _ = start(app);
     }
@@ -646,11 +804,7 @@ fn status(app: &tauri::AppHandle) -> Result<Status, String> {
     let peers = s.peers.iter().map(|p| PeerView { id: p.id.clone(), name: p.name.clone(), online: conns.get(&p.id).is_some_and(|c| !c.closed.load(Ordering::Relaxed)) }).collect();
     let nearby = state.nearby.lock().unwrap().values().filter(|(n, _)| !s.peers.iter().any(|p| p.id == n.id)).map(|(n, _)| n.clone()).collect();
     // The address the system would use to reach the network (no packet is sent).
-    let address = port.and_then(|_| {
-        let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
-        socket.connect("192.0.2.1:9").ok()?;
-        Some(socket.local_addr().ok()?.ip().to_string())
-    });
+    let address = port.and_then(|_| route()).map(|ip| ip.to_string());
     Ok(Status { enabled: port.is_some(), device_id: s.device_id, device_name: s.name, port, address, peers, nearby })
 }
 
@@ -661,6 +815,8 @@ pub fn local_sync_status(app: tauri::AppHandle) -> Result<Status, String> {
 
 #[tauri::command]
 pub fn local_sync_set(app: tauri::AppHandle, on: bool) -> Result<Status, String> {
+    let sync = app.state::<LocalSync>();
+    let _guard = sync.lifecycle.lock().unwrap();
     if on { start(&app)? } else { stop(&app) }
     {
         let state = app.state::<crate::desktop::State>();
@@ -706,8 +862,12 @@ fn why_unreachable(e: Option<&std::io::Error>) -> String {
 /// then shows a code.
 #[tauri::command]
 pub async fn local_sync_pair_start(app: tauri::AppHandle, target: String) -> Result<PairStarted, String> {
-    let addrs: Vec<SocketAddr> = match app.state::<LocalSync>().nearby.lock().unwrap().get(&target) {
-        Some((_, a)) => a.clone(),
+    let sync = app.state::<LocalSync>();
+    let generation = sync.generation.load(Ordering::Acquire);
+    if sync.running.lock().unwrap().is_none() { return Err("Turn on local sync first.".into()); }
+    let nearby = sync.nearby.lock().unwrap().get(&target).cloned();
+    let addrs: Vec<SocketAddr> = match nearby {
+        Some((_, a)) => a,
         None => {
             let t = if target.contains(':') { target.clone() } else { format!("{target}:{PREFERRED_PORT}") };
             t.to_socket_addrs().map_err(|_| "Enter an address such as 192.168.1.20".to_string())?.collect()
@@ -723,6 +883,7 @@ pub async fn local_sync_pair_start(app: tauri::AppHandle, target: String) -> Res
     }
     let (mut stream, reached) = found.ok_or_else(|| why_unreachable(failure.as_ref()))?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
+    stream.set_write_timeout(Some(Duration::from_secs(12))).map_err(err)?;
     let me = pair_hello(&app)?;
     stream.write_all(b"P").map_err(err)?;
     write_frame(&mut stream, &serde_json::to_vec(&me).map_err(err)?).map_err(err)?;
@@ -731,6 +892,8 @@ pub async fn local_sync_pair_start(app: tauri::AppHandle, target: String) -> Res
         return Err("That device runs a different RemoNook (staging and production do not sync).".into());
     }
     let state = app.state::<LocalSync>();
+    let _guard = state.lifecycle.lock().unwrap();
+    if generation != state.generation.load(Ordering::Acquire) { return Err("Network changed. Start pairing again.".into()); }
     let session = state.next.fetch_add(1, Ordering::Relaxed) + 1;
     let mut pairing = state.pairing.lock().unwrap();
     pairing.retain(|_, p| p.started.elapsed() < PAIR_TIMEOUT);
@@ -746,16 +909,17 @@ pub async fn local_sync_pair_finish(app: tauri::AppHandle, session: u64, code: S
     if code.len() != 6 {
         return Err("Enter the 6-digit code shown on the other device.".into());
     }
-    let Pending { mut stream, peer, .. } = app.state::<LocalSync>().pairing.lock().unwrap().remove(&session).ok_or("Pairing timed out. Start again.")?;
+    let state = app.state::<LocalSync>();
+    let generation = state.generation.load(Ordering::Acquire);
+    let Pending { mut stream, peer, .. } = state.pairing.lock().unwrap().remove(&session)
+        .filter(|p| p.started.elapsed() < PAIR_TIMEOUT).ok_or("Pairing timed out. Start again.")?;
     let me = pair_hello(&app)?;
     let them = PairHello { id: peer.id.clone(), name: peer.name.clone(), public_key: peer.public_key.clone(), channel: me.channel.clone(), port: 0 };
     let _ = stream.set_read_timeout(Some(Duration::from_secs(20)));
     let result = pair_initiator(&mut stream, &me, &them, &code).map(|_| peer.clone());
-    let failed = result.as_ref().err().cloned();
-    finish_pairing(&app, result);
-    if let Some(e) = failed {
-        return Err(e);
-    }
+    let _guard = state.lifecycle.lock().unwrap();
+    if generation != state.generation.load(Ordering::Acquire) { return Err("Network changed. Start pairing again.".into()); }
+    finish_pairing(&app, result)?;
     Ok(PeerView { id: peer.id, name: peer.name, online: false })
 }
 
@@ -768,10 +932,11 @@ pub fn local_sync_pair_cancel(app: tauri::AppHandle, session: u64) {
 
 #[tauri::command]
 pub fn local_sync_unpair(app: tauri::AppHandle, id: String) -> Result<Status, String> {
+    let state = app.state::<LocalSync>();
+    let _guard = state.lifecycle.lock().unwrap();
     update_stored(&app, |s| s.peers.retain(|p| p.id != id))?;
     if let Some(c) = app.state::<LocalSync>().conns.lock().unwrap().remove(&id) {
-        c.closed.store(true, Ordering::Relaxed);
-        let _ = c.writer.lock().unwrap().shutdown(std::net::Shutdown::Both);
+        c.close();
     }
     status(&app)
 }
@@ -780,10 +945,11 @@ pub fn local_sync_unpair(app: tauri::AppHandle, id: String) -> Result<Status, St
 #[tauri::command]
 pub async fn local_sync_send(app: tauri::AppHandle, peer: String, data: String) -> Result<(), String> {
     let conn = app.state::<LocalSync>().conns.lock().unwrap().get(&peer).cloned().ok_or("not connected")?;
-    let mut w = conn.writer.lock().unwrap();
-    send_message(&mut *w, &conn.noise, data.as_bytes()).inspect_err(|_| {
-        let _ = w.shutdown(std::net::Shutdown::Both);
-    })
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut w = conn.writer.lock().unwrap();
+        if conn.closed.load(Ordering::Acquire) { return Err("Connection closed".to_string()); }
+        send_message(&mut *w, &conn.noise, data.as_bytes()).inspect_err(|_| conn.close())
+    }).await.map_err(err)?
 }
 
 #[cfg(test)]
@@ -799,6 +965,70 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn fallback_dial_is_delayed_and_disconnect_invalidates_inflight_work() {
+        assert!(should_dial("a", "b", Duration::ZERO));
+        assert!(!should_dial("b", "a", Duration::from_secs(9)));
+        assert!(should_dial("b", "a", Duration::from_secs(10)));
+        let state = LocalSync::default();
+        let (stream, mut remote) = pair_of_streams();
+        state.pairing.lock().unwrap().insert(1, Pending {
+            stream, peer: Peer {id:"other".into(), name:"Test".into(), public_key:String::new(), address:None},
+            started:Instant::now(),
+        });
+        let old = state.generation.load(Ordering::Acquire);
+        disconnect(&state);
+        assert_ne!(old, state.generation.load(Ordering::Acquire));
+        assert!(state.pairing.lock().unwrap().is_empty());
+        remote.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+        assert_eq!(remote.read(&mut [0]).unwrap(), 0);
+    }
+
+    #[test]
+    fn damaged_identity_is_never_treated_as_a_first_launch() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("local-sync.json");
+        assert!(read_identity(&path).unwrap().is_none());
+        for bytes in ["{", r#"{"deviceId":"x","name":"x","privateKey":"x","publicKey":"x"}"#] {
+            std::fs::write(&path, bytes).unwrap();
+            assert!(read_identity(&path).is_err());
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), bytes);
+        }
+        assert!(read_identity(dir.path()).is_err());
+    }
+
+    #[test]
+    fn legacy_migration_preserves_pairing_and_never_saves_a_failed_readback() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("local-sync.json");
+        let pair = keypair();
+        let mut s = Stored {device_id:random_hex(16).unwrap(), name:"My laptop".into(),
+            private_key:B64.encode(&pair.private), public_key:B64.encode(&pair.public), disk_key:None,
+            peers:vec![Peer {id:"other".into(), name:"Test".into(), public_key:B64.encode(keypair().public), address:None}]};
+        save_to(&path, &s).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        assert!(unlock(&mut s, "test", |_,_,_|Err("locked".into())).is_err());
+        assert!(unlock(&mut s, "test", |_,_,_|Ok(vec![0;32])).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        let mock = |label:&str, _: &[u8], store:bool| {
+            assert!(label.starts_with("test.local-sync."));
+            Ok(if store { b"reference".to_vec() } else { pair.private.clone() })
+        };
+        assert!(unlock(&mut s, "test", mock).unwrap());
+        save_to(&path, &s).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains(&s.private_key));
+        let mut restored = read_identity(&path).unwrap().unwrap();
+        assert!(unlock(&mut restored,"test",|_,_,_|Err("locked".into())).is_err());
+        assert!(!unlock(&mut restored,"test",mock).unwrap());
+        assert_eq!(restored.device_id,s.device_id);
+        assert_eq!(restored.private_key,s.private_key);
+        assert_eq!(restored.peers[0].public_key,s.peers[0].public_key);
+        #[cfg(unix)] {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(path.metadata().unwrap().permissions().mode() & 0o077, 0);
+        }
+    }
 
     fn keypair() -> snow::Keypair {
         snow::Builder::new(NOISE.parse().unwrap()).generate_keypair().unwrap()

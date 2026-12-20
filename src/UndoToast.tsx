@@ -9,5 +9,5 @@ export function UndoToast({toast,onUndo,onClose}:{toast:Toast;onUndo:()=>void;on
   window.addEventListener('keydown',key);return ()=>{clearTimeout(timer);window.removeEventListener('keydown',key);};
  },[toast?.id]);
  if(!toast)return null;
- return <div className="rn-toast" role="status" aria-live="polite"><span className="rn-toast-mark" aria-hidden="true"><Icon name="check" size={11}/></span><span className="rn-toast-text">{toast.text}</span>{toast.undo&&<button onClick={onUndo}>Undo<kbd>Z</kbd></button>}<button className="rn-toast-close" aria-label="Dismiss" onClick={onClose}>×</button></div>;
+ return <div className="rn-toast" role="status" aria-live="polite"><span className="rn-toast-mark" aria-hidden="true"><Icon name="check" size={11}/></span><span className="rn-toast-text">{toast.text}</span>{toast.undo&&<button onClick={onUndo}>Undo<kbd>Z</kbd></button>}<button className="rn-toast-close" aria-label="Dismiss" onClick={onClose}><Icon name="close" size={16}/></button></div>;
 }

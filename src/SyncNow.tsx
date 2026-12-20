@@ -1,10 +1,8 @@
-// "Sync now": when this device last synced, and a button to sync right away. For an account it
-// runs the cloud sync; for a device-only workspace synced with your devices it asks every
-// connected paired device to exchange what is missing. Shown at the foot of the sidebar and in
-// the account menu (the phone's way in).
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Icon } from './icons';
-import { localSyncEngine } from './local-sync';
+import { useDeviceActivity } from './local-sync';
+import { activeLocalWorkspace } from './workspaces';
+import type { describeSync } from './local-activity';
 import './sync-now.css';
 
 type Signal = { get: () => { status: string; error: string; at?: number }; subscribe: (fn: () => void) => () => void };
@@ -33,19 +31,28 @@ export function CloudSyncNow({ signal, onSync, compact = false }: { signal: Sign
   </div>;
 }
 
-/** Local sync for a device-only workspace shared with paired devices. */
-export function DeviceSyncNow({ compact = false }: { compact?: boolean }) {
-  const [busy, setBusy] = useState(false), [note, setNote] = useState(''), [at, setAt] = useState(0);
-  const run = async () => {
-    const engine = localSyncEngine(); if (!engine) { setNote('Turn on local sync in Settings first.'); return; }
-    setBusy(true); setNote('');
-    try { const n = await engine.resyncAll(); setAt(Date.now()); setNote(n ? `Asked ${n} device${n === 1 ? '' : 's'} for changes.` : 'No paired device is reachable right now.'); }
-    catch (e) { setNote(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(false); }
-  };
-  return <div className={`sync-now${compact ? ' is-compact' : ''}`} data-state="ok">
-    <div className="sync-now-line"><Icon name="refresh" size={14} /><span>Your devices</span><small>{at ? ago(at) : ''}</small></div>
-    {note && <p className="sync-now-note">{note}</p>}
-    <button type="button" disabled={busy} onClick={() => void run()}><Icon name="refresh" size={14} />{busy ? 'Syncing…' : 'Sync now'}</button>
+export const openDevices = () => window.dispatchEvent(new CustomEvent('remo-open-settings', {detail:'desktop'}));
+
+export function FileProgress({status}: {status: ReturnType<typeof describeSync>}) {
+  const {files, percent, fileLabel} = status;
+  if (!files.count) return null;
+  return <div className="peer-files">
+    <span>{fileLabel}</span><small>{percent}% of pending files by size</small>
+    <progress aria-label="Saved portions of pending files" max={100} value={percent}/>
+  </div>;
+}
+
+export function DeviceSyncNow({onManage = openDevices}: {onManage?: () => void}) {
+  const activity = useDeviceActivity();
+  const workspace = activeLocalWorkspace();
+  if (!workspace?.peerSync) return null;
+  const status = activity(workspace.id);
+  return <div className="sync-now" data-state={status.state}>
+    <div className="sync-now-line"><Icon name={status.state === 'ok' ? 'check' : 'refresh'} size={14}/>
+      <span>{status.files.count && status.label === status.fileLabel ? 'Local sync' : status.label}</span>
+      {!!status.peers.length && <small>{status.online}/{status.peers.length} online</small>}
+    </div>
+    <FileProgress status={status}/>
+    <button type="button" onClick={onManage}>Manage devices</button>
   </div>;
 }
