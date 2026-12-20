@@ -15,7 +15,7 @@ import { syncOperation, load, save, empty, getAssets, type Workspace } from './d
 import { lacks, validVectors } from './sync-peer.mjs';
 import { ASSET_BUCKET, leafBucket, isBucket } from './sync-buckets.mjs';
 import { activeLocalWorkspace, addPeerWorkspace, localWorkspaces, workspaceStorageName } from './workspaces';
-import { desktopInvoke, desktopListen, isApp } from './desktop';
+import { desktopInvoke, desktopListen, isApp, isDesktop } from './desktop';
 
 export type Transport = { send: (peer: string, data: string) => Promise<void> };
 
@@ -385,6 +385,25 @@ export async function localSyncStatus() {
   finally { activity(); }
 }
 
+// Serialize native snapshots. A wake during an exchange needs a trailing
+// forced reconciliation, even when the peer IDs stayed the same.
+export function recoveryQueue(run: (force: boolean) => Promise<void>) {
+  let active: Promise<void> | undefined, pending = false, force = false;
+  return (wake = false) => {
+    pending = true;
+    force ||= wake;
+    return active ??= Promise.resolve().then(async () => {
+      try {
+        while (pending) {
+          const next = force;
+          pending = force = false;
+          await run(next);
+        }
+      } finally { active = undefined; }
+    });
+  };
+}
+
 /** Starts the desktop app's engine once (it runs for every synced workspace in the background). */
 export function startLocalSync(received: (storage: string) => void) {
   if (!isApp() || started) return;
@@ -395,27 +414,21 @@ export function startLocalSync(received: (storage: string) => void) {
     addWorkspace: (id, name) => { const w = addPeerWorkspace(id, name); notify(); return w ? { id: w.id, name: w.name, storage: workspaceStorageName(w) } : null; },
     received: storage => { notify(); received(storage); },
   });
-  const refresh = async () => {
+  const refresh = recoveryQueue(async force => {
     try {
       const s = await localSyncStatus();
-      await engine!.setOnline(s.enabled ? s.peers.filter(p => p.online).map(p => p.id) : []);
+      await engine!.setOnline(s.enabled ? s.peers.filter(p => p.online).map(p => p.id) : [], force);
     } catch { /* localSyncStatus reports the failure to UI subscribers */ }
     notify();
+  });
+  const check = () => {
+    if (!document.hidden || isDesktop()) void refresh(true);
   };
-  void desktopListen('local-sync-status', () => void refresh());
+  void desktopListen<boolean | null>('local-sync-status', connected => void refresh(connected === true));
+  void desktopListen('local-sync-resume', check);
   void desktopListen<{ peer: string; data: string }>('local-sync-message', ({ peer, data }) => void engine!.onMessage(peer, data));
   window.addEventListener('remo-workspaces', () => void refresh());
-  // A suspended WebView may miss status events or silently lose a message.
-  let checking = false;
-  const check = async () => {
-    if (checking || document.hidden) return;
-    checking = true;
-    try {
-      const status = await localSyncStatus();
-      await engine!.setOnline(status.enabled ? status.peers.filter(p => p.online).map(p => p.id) : [], true);
-    } catch (error) { console.warn('Local sync reconciliation failed', error); }
-    finally { checking = false; }
-  };
+  // Suspended mobile WebViews catch up when visible again.
   document.addEventListener('visibilitychange', check);
   window.addEventListener('online', check);
   window.addEventListener('pageshow', check);

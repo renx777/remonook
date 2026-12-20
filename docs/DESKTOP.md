@@ -101,7 +101,11 @@ without RemoNook cloud or any other service. Off by default.
   acknowledge stored update batches. Failed sends or receipts missing after 10 seconds
   schedule another vector exchange with a per-device delay of 1 to 30 seconds.
   The app also checks on returning to the foreground, network restoration and every
-  minute while visible. Reconnecting uses saved bucket states even after restart.
+  minute while visible or running in the desktop tray. A suspended mobile app catches
+  up on return. Reconnecting uses saved bucket states even after restart.
+  The native monitor refreshes discovery on wake and resets sessions on IPv4
+  address changes or long sleeps. Either device can reconnect after a 10-second
+  grace period. A network reset cancels pending pairing attempts.
   Older devices can still exchange vectors without receipts.
 - **Attachments:** missing files download independently while notes remain editable.
   Updated peers exchange 512 KiB parts, up to three files at a time. A receiver can
@@ -118,8 +122,11 @@ without RemoNook cloud or any other service. Off by default.
   - **Sessions:** Noise XX (25519, ChaChaPoly, BLAKE2s). They are refused unless the other key
     belongs to a paired device.
   - **Separation:** staging and production apps never connect.
-  - **Storage:** keys and paired devices are in `local-sync.json` (owner-only on macOS and
-    Linux).
+  - **Storage:** paired device metadata remains in `local-sync.json`. The private key uses
+    Apple Keychain, Windows user DPAPI or Android Keystore wrapping. On first
+    access, migration verifies the protected key before replacing the file.
+    Linux retains an owner-only file. Older binaries cannot read migrated keys.
+    Use a vault-aware build for rollback and keep the OS credential store intact.
 - **Network:**
   - **Discovery:** mDNS `_remonook._tcp`, with the address used at pairing as a fallback.
   - **Port:** sync listens on TCP 47914, or a free port.

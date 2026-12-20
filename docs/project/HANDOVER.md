@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-20 · Local Wi-Fi resilience
+[Phase 4](changes/2026-12-20-local-sync-resilience.md) on feature/local-sync-resilience includes phases 1–3. Automated and isolated native checks passed. Validate native upgrades, sleep and network changes before release. Rollback must preserve vault support. No deployment.
+
 ## 2026-12-20 · Local Wi-Fi status
 [Phase 3](changes/2026-12-20-local-sync-status.md) on feature/local-sync-status includes phases 1 and 2. TypeScript, automated sync tests and simulated settings checks passed. Native validation and review remain open. No deployment.
 

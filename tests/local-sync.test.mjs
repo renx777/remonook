@@ -5,7 +5,7 @@ import {bullet} from '../src/domain.mjs';
 
 globalThis.localStorage ??= (()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};})();
 globalThis.window ??= {addEventListener(){},removeEventListener(){},dispatchEvent(){}};
-const {LocalSyncEngine}=await import('./.build/local-sync.mjs');
+const {LocalSyncEngine,recoveryQueue}=await import('./.build/local-sync.mjs');
 const {load,save,empty,withNodes,syncOperation}=await import('./.build/data-store.mjs');
 
 const WS='shared0001';
@@ -373,4 +373,24 @@ test('device summary never marks disabled, offline, incomplete or unconfirmed wo
  assert.equal(summary().percent,50);assert.equal(summary().label,'Downloading 2 files');
  files.active=0;assert.equal(summary().label,'Waiting for 2 files');
  network.peers=[];assert.equal(summary().label,'Pair a device');
+});
+
+test('a wake burst during a status read forces exactly one follow-up exchange', async () => {
+  const calls = [];
+  const gate = Promise.withResolvers();
+  const refresh = recoveryQueue(async force => {
+    calls.push(force);
+    await gate.promise;
+  });
+  const done = refresh();
+  await Promise.resolve();
+  refresh(true);
+  refresh(true);
+  refresh();
+  assert.deepEqual(calls, [false]);
+  gate.resolve();
+  await done;
+  assert.deepEqual(calls, [false, true]);
+  await refresh();
+  assert.deepEqual(calls, [false, true, false]);
 });

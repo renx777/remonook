@@ -3408,8 +3408,11 @@ dependencies = [
  "chacha20poly1305",
  "gethostname 0.5.0",
  "getrandom 0.3.4",
+ "jni 0.21.1",
  "mdns-sd",
+ "ndk-context",
  "reqwest",
+ "security-framework",
  "serde",
  "serde_json",
  "snow",
@@ -3423,9 +3426,11 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "tempfile",
  "url",
  "webview2-com",
  "windows",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
