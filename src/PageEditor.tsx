@@ -10,7 +10,7 @@ import {NodeSelection} from '@tiptap/pm/state';
 import {Bold, Italic, Underline, List, ListOrdered, ListTodo, Link2, Plus, Redo2, Undo2, BookOpen, Minus, Strikethrough, Code2, EyeOff, RemoveFormatting,
   TextAlignStart, TextAlignCenter, TextAlignEnd, ListIndentIncrease, ListIndentDecrease, ArrowUp, ArrowDown} from 'lucide-react';
 import {accountLocalKey, download, type Node} from './data';
-import {pageFontSizes} from './pages.mjs';
+import {pageBlockWords,pageFontSizes} from './pages.mjs';
 import {FormattingPalette} from './FormattingPalette';
 import {RoughAnnotationPicker} from './RoughAnnotationPicker';
 import {pageContentExtensions, MAX_INDENT} from './page-blocks';
@@ -297,7 +297,7 @@ export default function PageEditor(props: Props) {
     doc?.descendants((node,position)=>{
       if(!node.isTextblock)return;
       const text=node.textBetween(0,node.content.size,' ',' ');
-      words+=text.match(/\S+/gu)?.length??0;
+      words+=pageBlockWords(node,text);
       if(node.type.name==='heading'&&text.trim())headings.push({text,level:node.attrs.level,position});
       return false;
     });

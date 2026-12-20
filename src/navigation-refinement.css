@@ -41,3 +41,21 @@
 @media(max-width:640px){.settings-dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;border:0}.settings-content{padding:20px}.settings-navigation{background:var(--bg)}.settings-navigation button{min-height:48px;font-size:15px}.settings-content input:not([type=checkbox]):not([type=radio]):not([type=range]),.settings-content select,.settings-content textarea{font-size:16px}.settings-dialog .settings-backup-actions button{font-size:14px}}
 
 .cal2 .cal2-aside-toggle{width:auto;gap:6px;padding:0 9px;font-size:12px}.cal2-aside-toggle svg{transform:scaleX(-1)}
+
+dialog.pages-dialog { width:min(580px,94vw); padding:18px; }
+.pages-dialog[open] { display:flex; flex-direction:column; max-height: min(76dvh,680px); overflow:hidden; }
+.page-directory { display:flex; flex-direction:column; min-height:0; gap:12px; }
+.page-directory-tools { display:flex; align-items:center; gap:6px; }
+.page-directory-tools input { min-width:0; flex:1; padding:9px; font-size:16px; }
+.page-directory-tools button { min-height:38px; padding:0 10px; white-space:nowrap; }
+.page-directory-tools button[aria-pressed=true] svg { fill:currentColor; }
+.page-directory-list { overflow:auto; overscroll-behavior:contain; }
+.page-directory-list button { display:flex; align-items:center; gap:12px; width:100%; padding:12px 8px; border:0; background:transparent; text-align:left; }
+.page-directory-list button:is(:hover,:focus-visible) { background:var(--hover); }
+.page-directory-list span { min-width:0; flex:1; }
+.page-directory-list strong,.page-directory-list small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.page-directory-list strong { font-size:15px; font-weight:550; }
+.page-directory-list small,.page-directory-list p { color:var(--muted); margin-top:4px; }
+.bullet-inline-media .bullet-collection-open { width:24px; height:24px; justify-content:center; padding:0; color:var(--muted); }
+.bullet-inline-media .bullet-collection-open:is(:hover,:focus-visible) { color:var(--text); background:var(--hover); }
+@media(pointer:coarse) { .bullet-inline-media .bullet-collection-open { width:32px; } }
