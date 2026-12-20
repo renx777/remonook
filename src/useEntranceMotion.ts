@@ -2,6 +2,7 @@ import { useEffect, type RefObject } from "react";
 import { animate } from "motion/mini";
 
 const entrances = {
+  drawer: { opacity: [0.92, 1], transform: ["translateX(-100%)", "none"] },
   content: { opacity: [0.75, 1], transform: ["translateY(4px)", "none"] },
   reveal: { opacity: [0.6, 1], transform: ["translateY(6px)", "none"] },
   popover: { opacity: [0.6, 1], transform: ["translateY(-4px)", "none"] },
