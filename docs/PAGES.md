@@ -1,5 +1,15 @@
 # Pages editor
 
+## Finding a page
+
+Open Library → Pages in the sidebar. On a phone, swipe right from the left margin to open navigation or tap the sidebar button. Swipe left in the drawer to dismiss it. The gesture leaves editable text, horizontally scrolling content and two-finger view switching alone.
+
+The directory lists original pages in this workspace by latest title or body edit. Search titles, ancestor paths and body text, or use the star filter. A page belongs to Notes and appears here automatically. New page in the directory starts at the Notes root. Use New child page in an existing note to keep the document under that note.
+
+The file icon identifies Pages. Collection rows use a single layout shortcut in place of repeated media hints. Regular branches keep media hints so you can spot images and videos without expanding them.
+
+Run `node scripts/e2e-page-directory.mjs` alongside the editor suites below.
+
 ## Writing and navigation
 
 - While a page is open, Undo and Redo apply to that page’s title and body. The editor toolbar, app toolbar, menu and keyboard use the same history. Outside Pages the workspace keeps its usual chronological undo.
@@ -20,7 +30,7 @@ Run `node --test tests/page-history.test.mjs`. With a local server at http://loc
 - Type `/` in an empty paragraph or choose Insert. Search by name or keyword, move through results with the arrow keys, then press Enter. Escape returns to the document. Type `//` for a literal slash. Slashes within a sentence remain ordinary text.
 - Select a passage for quick access to bold, italic, underline, links and flashcards. Saving a flashcard places the caret after the selected text.
 - Focus mode hides the header tools and formatting controls while keeping Insert and Exit focus mode. The toolbar returns when you exit. This choice lasts for the open editor.
-- The word count uses whitespace-separated words in the page body, including headings. Estimated reading time assumes 220 words per minute. Languages without spaces can be undercounted.
+- The word count includes headings and uses the browser’s word segmentation where available. Older browsers use a whitespace estimate that may undercount languages without spaces. Estimated reading time assumes 220 words per minute.
 
 Run `node scripts/e2e-pages-writing.mjs` using the same local setup as the reliability suite. Use PAGES_TEST_FLASHCARDS=true with scripts/e2e-pages.mjs to exercise the return from Study Desk.
 

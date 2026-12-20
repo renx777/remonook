@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Pages and mobile navigation · 20 December 2026
+
+[Web staging 370](https://github.com/renx777/remonook/actions/runs/50618871876) passed for feature/pages-navigation-dec20 at `979dbc3e2dfc7d47b750381bafe8badf4bcaa7ca`. The live marker confirmed release 2026-11-14.1. [PR 235](https://github.com/renx777/remonook/pull/235) and [browser verification](project/changes/2026-12-20-pages-navigation.md). Previous staging main c498a59 remains the web rollback target. Native and production unchanged.
+
 ### Consolidated local sync staging · 20 December 2026
 
 [PR 234](https://github.com/renx777/remonook/pull/234) brought web staging 368 and all four Wi-Fi sync phases into main at `c498a59cbad70ffed3ebedb874df162bb537998d`. The tested PR head `45b1c98bd68ea9a03a85d752393753bb8a39a491` has the same tree. [CI 757](https://github.com/renx777/remonook/actions/runs/50560385971) and [web staging 369](https://github.com/renx777/remonook/actions/runs/50560385981) passed including deployed browser sync. The live staging-source marker matched main and release 2026-11-14.1. The combined checkout passed TypeScript and 20 local sync tests.
