@@ -26,6 +26,8 @@ mod google;
 #[cfg(desktop)]
 mod local_mcp;
 mod local_sync;
+#[cfg(any(windows, target_os="android", target_vendor="apple"))]
+mod local_vault;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -51,6 +53,7 @@ pub fn run() {
         .build(context)
         .expect("error while starting RemoNook")
         .run(|_app, _event| {
+            if matches!(&_event, tauri::RunEvent::Resumed) { local_sync::resume(_app); }
             // macOS: clicking the Dock icon brings back a window hidden to the tray.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = _event {

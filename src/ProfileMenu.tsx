@@ -40,7 +40,7 @@ export function ProfileMenu({
   user: User | null;
   environment: string;
   signal: Signal;
-  onSettings: (panel: "account" | "backups" | "appearance") => void;
+  onSettings: (panel: "account" | "backups" | "appearance" | "desktop") => void;
   onSignIn: () => void;
   onSignOut: () => void;
   onSync?: () => Promise<unknown> | void;
@@ -70,7 +70,7 @@ export function ProfileMenu({
                   <small>Signed in with {provider(user)}</small>
                 </>
               ) : (
-                <span>Notes stay on this device only</span>
+                <span>{activeLocalWorkspace()?.peerSync ? 'Local workspace' : 'Notes stay on this device only'}</span>
               )}
             </div>
           </div>
@@ -83,7 +83,7 @@ export function ProfileMenu({
             )}
           </dl>
           {user && !activeLocalWorkspace() && onSync && <CloudSyncNow signal={signal} onSync={onSync} />}
-          {activeLocalWorkspace()?.peerSync && <DeviceSyncNow />}
+          {activeLocalWorkspace()?.peerSync && <DeviceSyncNow onManage={act(() => onSettings("desktop"))} />}
           <div className="profile-actions">
             {user ? (
               <>
@@ -95,7 +95,7 @@ export function ProfileMenu({
             ) : (
               <>
                 {activeLocalWorkspace()
-                  ? <p className="profile-note">This is a device-only workspace. Your account and sync are in “Notes” (switch at the top of the sidebar).</p>
+                  ? <p className="profile-note">Switch to “Notes” in the sidebar to access your cloud account.</p>
                   : <button className="profile-signin" onClick={act(onSignIn)}>Sign in or create account</button>}
                 <button onClick={act(() => onSettings("backups"))}><Icon name="download" size={16} />Backups</button>
                 <button onClick={act(() => onSettings("appearance"))}><Icon name="settings" size={16} />Settings</button>

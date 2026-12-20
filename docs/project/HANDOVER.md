@@ -2,9 +2,24 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-20 · Consolidated staging
+[Web and native staging](changes/2026-12-20-staging-local-sync.md) combines staging 368 with local sync phases 1–4. Verify the release marker and updater manifests before reporting availability.
+
 ## 2026-12-19 · Web staging icons
 
 [Icon audit and decisions](changes/2026-12-19-web-icons.md) on `feature/staging-icon-review` includes the Covers change from PR 231. Review against the deployed branch. Physical device review remains open.
+
+## 2026-12-20 · Local Wi-Fi resilience
+[Phase 4](changes/2026-12-20-local-sync-resilience.md) on feature/local-sync-resilience includes phases 1–3. Automated and isolated native checks passed. Validate native upgrades, sleep and network changes before release. Rollback must preserve vault support. No deployment.
+
+## 2026-12-20 · Local Wi-Fi status
+[Phase 3](changes/2026-12-20-local-sync-status.md) on feature/local-sync-status includes phases 1 and 2. TypeScript, automated sync tests and simulated settings checks passed. Native validation and review remain open. No deployment.
+
+## 2026-12-20 · Local Wi-Fi file transfers
+[Phase 2](changes/2026-12-20-local-sync-files.md) on feature/local-sync-files includes Phase 1 at 428430f. Review both together. Physical tests and release remain pending.
+
+## 2026-12-19 · Local Wi-Fi sync
+[Phase 1 delivery recovery](changes/2026-12-19-local-sync-recovery.md) on feature/local-sync-recovery from 65df70a. Automated tests passed. Next check native devices and mixed versions. No deployment.
 
 ## 2026-12-14 · Bookmarks library
 

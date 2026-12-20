@@ -16,3 +16,25 @@ test('folder copy includes local originals and reopening the folder restores the
   const restored=await m.cachedBook(m.localBookScope(other),id+':'+hash);assert.equal(await restored.text(),await blob.text());assert.equal((await m.load(other)).web.readingBooks[id].hash,hash);assert.equal((await m.getAssets(other)).size,0);
  }finally{stop();}
 });
+
+test('folder mirror keeps pending files and refreshes the same path after a verified arrival',async()=>{
+ const storage='remo-web-local-wififolder01',path='media/slides.png',blob=new Blob(['slides']);
+ const doc=await m.save(null,m.empty(),'seed',undefined,false,[],undefined,storage);
+ await m.syncOperation('initialize',{response:{revision:0,updates:{}},doc,assets:[]},storage);
+ await m.syncMetadata(meta=>({...meta,peerMissing:[{path}]}),undefined,storage);
+ let written;
+ globalThis.folderNative=async(command,args)=>{
+  if(command==='folder_stamp')return null;
+  if(command==='folder_assets')return [path];
+  if(command==='folder_write'){written=args.write;return 'stamp-1';}
+  throw Error(command);
+ };
+ const stop=m.startFolderMirror({id:'wififolder01',name:'Folder',folder:'/chosen',peerSync:true},storage,
+  {flush:async()=>{},onError:message=>{if(message)assert.fail(message);}});
+ try{
+  await new Promise(r=>setTimeout(r,40));await m.flushFolder();
+  assert.deepEqual(written.remove_assets,[]);
+  await m.putAssets(new Map([[path,blob]]),storage);await m.flushFolder();
+  assert.deepEqual(written.assets,[[path,Buffer.from('slides').toString('base64')]]);
+ }finally{stop();}
+});
