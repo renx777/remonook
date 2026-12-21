@@ -24,3 +24,7 @@ Merge order stays: PR 240's stack, then PR 241. Physical devices and signed-in t
 
 ## Dashboard
 Pending: the confirmed test account was not verified from this session. Mirror this summary with the same ID once it is.
+
+## Update: tabs refinements
+Same day, `claude/project-thread-znywlo` at `3ae00a0` (tabs refinements) merged into this branch and redeployed with the
+same workflow. Rollback unchanged. Run and marker are recorded in the commit that follows the deploy.
