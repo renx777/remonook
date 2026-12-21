@@ -2,6 +2,12 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-21 · Dashboard Phase 5 widgets
+[Countdowns, Inbox triage, Live query, Mini calendar](changes/2026-12-21-dashboard-phase5-widgets.md) on `feature/pkm-fonts-themes` adds four backward-compatible `agenda` variant widgets reusing Calendar, Inbox, `#query` search, and monthly activity data. Combined with `feature/pages-theme-polish` on `integration/pages-theme-fonts-widgets`. Dashboard mirror is Pending.
+
+## 2026-12-21 · PKM fonts and themes
+[Expanded fonts and themes](changes/2026-12-21-pkm-fonts-themes.md) on `feature/pkm-fonts-themes` from `c498a59` adds eight bundled OFL reading fonts (including Carlito) grouped in Appearance and six themes (Sepia Paper, Solarized Light, Frost, Solarized Dark, Tokyo Night, Ink Black OLED). Combined with `feature/pages-theme-polish` on `integration/pages-theme-fonts-widgets`. Dashboard mirror is Pending (no test-account connector here).
+
 ## 2026-12-20 · Pages and theme polish
 [Review and decisions](changes/2026-12-20-pages-theme-polish.md) on feature/pages-theme-polish removes outline media indicators. Pending web deployment evidence and dashboard check.
 
