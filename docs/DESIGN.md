@@ -21,7 +21,7 @@ The mockups and the reasoning are on the design canvas "RemoNook planning UX rev
 - **Surface hierarchy** distinguishes navigation, canvas and raised cards. Notes and Dashboard use the workspace background. Dashboard widgets use the panel surface and a single thin border. Calendar separates the agenda rail, Study Desk draws attention to the review area, and Bookshelf gives prominence to covers. Editorial headings and card shapes vary across themes while the user's reading font and size stay independent.
 - **Section accents** distinguish writing, planning, recall and library actions. Use the current section accent for selection and focus. Use the semantic tokens below for status.
 - **Meaning-only colour:** amber `--deadline*` for overdue and deadlines, violet `--reminder*` for reminders, green `--done` only for completion. Each also differs in lightness, so they stay distinct without colour vision. Dark themes get their own values for these tokens.
-- **Type:** page titles use Newsreader (bundled, works offline) through `--title-font`; the interface uses its own sans stack. Notes, Pages and study text use the reading font chosen in Appearance. Atkinson Hyperlegible Next emphasizes distinct letterforms, Literata and Source Serif 4 suit longer passages, and Newsreader is also available for body text. The reading preview uses the selected size. Rows are 14–15 px, meta 12 px.
+- **Type:** page titles use Newsreader (bundled, works offline) through `--title-font`; the interface uses its own sans stack (with bundled Inter Variable for Sans headings). Notes, Pages and study text use the reading font chosen in Appearance, grouped into Sans-serif (Sans, Rounded, Carlito, Inter, IBM Plex Sans, Source Sans 3, Atkinson Hyperlegible Next), Serif (Serif, Literata, Newsreader, Source Serif 4, EB Garamond, Lora), and Writing & Mono (iA Writer Quattro, JetBrains Mono, Mono). The reading preview uses the selected size. Rows are 14–15 px, meta 12 px.
 - **Shape:** 4 px grid; radii 8 (controls), 12 (panels), 20 (sheets); hairlines, with shadows only on floating things; 44 px touch targets.
 - **Motion:** hover/focus 120 ms; popovers 180 ms; completing a task checks, fades and slides away in about 450 ms; the toast stays 6 s. `prefers-reduced-motion` uses fades only.
 
@@ -65,7 +65,7 @@ ignore unknown ones.
 
 | Option | Key | Effect |
 | --- | --- | --- |
-| Theme | `theme` | Nine themes, or follow the device. |
+| Theme | `theme` | Fifteen themes (6 light, 9 dark), or follow the device. |
 | Accent | `accent`, `accentCustom` | Six presets, Theme default or **Custom**. A custom colour is stepped darker on light pages and lighter on dark pages until it reaches 4.5:1 (`src/color-contrast.ts`); "Adjusted for readability" says so. |
 | Area colours | `areaColors` (`on`/`off`) | With Theme default, each area keeps its colour, or one colour is used everywhere. |
 | Font, reading size | `font`, `size` | The reading face and size. |
@@ -74,7 +74,7 @@ ignore unknown ones.
 | Main buttons | `buttons` (`accent`/`ink`) | Sets `--action-bg`. |
 | Contrast | `contrast` (`standard`/`high`) | Secondary text reaches at least 4.5:1, lines are stronger and focus rings wider. |
 
-**Checks:** `tests/appearance.test.mjs` (contrast maths, 200 random colours across all nine themes) and
+**Checks:** `tests/appearance.test.mjs` (contrast maths, 200 random colours across all fifteen themes, ID uniqueness, font resolution) and
 `scripts/e2e-appearance.mjs` (every option, light and dark, persists across a reload).
 
 ## Where it is applied (web)

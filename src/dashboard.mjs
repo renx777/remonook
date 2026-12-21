@@ -8,7 +8,17 @@ export const knowledgeWidgets=[
  {kind:'rediscover',title:'Rediscover',icon:'refresh',description:'Older notes and reading highlights.',w:4,h:7},
  {kind:'anniversary',title:'On this day',icon:'anniversary',description:'Memories from this date in earlier years.',w:4,h:7},
 ];
+export const phase5Widgets=[
+ {kind:'countdowns',title:'Countdowns',icon:'anniversary',description:'Upcoming targets, exams and milestones.',w:4,h:7},
+ {kind:'inbox',title:'Inbox triage',icon:'inbox',description:'Process captures into tasks, dates or notes.',w:4,h:7},
+ {kind:'query',title:'Live query',icon:'search',description:'Pin any #query or #tag search. Add multiple.',w:4,h:7},
+ {kind:'month',title:'Mini calendar',icon:'calendar',description:'Month overview with activity dots and day preview.',w:4,h:9},
+];
+export function widgetVariant(widget){
+ return widget?.settings?.knowledge||(widget?.settings?.weekly&&'weekly')||(widget?.settings?.workdays?'workdays':undefined)||widget?.settings?.variant||widget?.kind;
+}
 export const widgetCatalog=[
+ ...phase5Widgets,
  ...knowledgeWidgets,
  {kind:'weekly',title:'Weekly activity',icon:'weekly',description:'Focus minutes, reviews, reading and habit check-ins.',w:4,h:7},
  {kind:'clock',title:'Clock',icon:'clock',description:'Local time or another time zone.',w:4,h:4},
@@ -67,14 +77,15 @@ export function addWidget(doc,kind,uuid=()=>crypto.randomUUID(),tabId='today'){
   if(visibleWidgets(value,tabId).length>=WIDGET_LIMIT)throw Error('Your dashboard can hold up to 16 widgets per tab.');
   const id=uuid(),order=Math.max(-1,...Object.values(value.widgets).map(w=>w.order))+1;
   // An agenda variant keeps saved layouts readable on older clients.
-  const weekly=kind==='weekly',workdays=kind==='workdays',knowledge=knowledgeWidgets.some(w=>w.kind===kind);
-  return {...value,widgets:{...value.widgets,[id]:{id,kind:weekly||workdays||knowledge?'agenda':kind,title:item.title,order,removed:false,tabId,settings:weekly?{weekly:true}:knowledge?{knowledge:kind}:workdays?{workdays:true}:defaultSettings(kind)}}};
+  const weekly=kind==='weekly',workdays=kind==='workdays',knowledge=knowledgeWidgets.some(w=>w.kind===kind),phase5=phase5Widgets.some(w=>w.kind===kind);
+  const settings=weekly?{weekly:true}:knowledge?{knowledge:kind}:workdays?{workdays:true}:phase5?{variant:kind,...(kind==='query'?{query:'',queryLimit:10}:{})}:defaultSettings(kind);
+  return {...value,widgets:{...value.widgets,[id]:{id,kind:weekly||workdays||knowledge||phase5?'agenda':kind,title:item.title,order,removed:false,tabId,settings}}};
  });
 }
 export function widgetLayout(widgets,bp){
  const cols=dashboardCols[bp]||12;let x=0,y=0,rowHeight=0;
  return widgets.map(widget=>{
-  const item=widgetCatalog.find(w=>w.kind===widget.kind),saved=widget.layouts?.[bp];
+  const item=widgetCatalog.find(w=>w.kind===widgetVariant(widget))||widgetCatalog.find(w=>w.kind===widget.kind),saved=widget.layouts?.[bp];
   const w=bp==='sm'?cols:Math.min(item.w,cols),h=item.h;
   if(x+w>cols){x=0;y+=rowHeight;rowHeight=0;}
   const fallback={x,y,w,h};x+=w;rowHeight=Math.max(rowHeight,h);
@@ -96,7 +107,7 @@ export function saveDashboardLayout(doc,bp,layout){
 export function packWidgets(widgets,bp,sizes={}){
  const cols=dashboardCols[bp];let x=0,y=0,rowHeight=0;
  return widgets.map(widget=>{
-  const item=widgetCatalog.find(w=>w.kind===widget.kind),size=sizes[widget.id]||widget.layouts?.[bp]||{w:bp==='sm'?cols:Math.min(item.w,cols),h:item.h};
+  const item=widgetCatalog.find(w=>w.kind===widgetVariant(widget))||widgetCatalog.find(w=>w.kind===widget.kind),size=sizes[widget.id]||widget.layouts?.[bp]||{w:bp==='sm'?cols:Math.min(item.w,cols),h:item.h};
   const w=Math.min(cols,size.w),h=size.h;
   if(x+w>cols){x=0;y+=rowHeight;rowHeight=0;}
   const result={i:widget.id,x,y,w,h};x+=w;rowHeight=Math.max(rowHeight,h);return result;
@@ -156,6 +167,9 @@ export function validateDashboard(value){
   for(const [bp,l]of Object.entries(w.layouts||{}))if(!dashboardCols[bp]||!plain(l)||!integer(l.x,0,dashboardCols[bp]-1)||!integer(l.y,0,10000)||!integer(l.w,3,dashboardCols[bp])||!integer(l.h,3,10)||l.x+l.w>dashboardCols[bp])throw Error('Invalid widget layout.');
   if(w.settings.weekly!==undefined&&(w.kind!=='agenda'||typeof w.settings.weekly!=='boolean'))throw Error('Invalid weekly widget.');
   if(w.settings.knowledge!==undefined&&(w.kind!=='agenda'||!knowledgeWidgets.some(item=>item.kind===w.settings.knowledge)))throw Error('Invalid dashboard shortcut.');
+  if(w.settings.variant!==undefined&&(w.kind!=='agenda'||!phase5Widgets.some(item=>item.kind===w.settings.variant)))throw Error('Invalid dashboard widget variant.');
+  if(w.settings.query!==undefined&&(w.kind!=='agenda'||typeof w.settings.query!=='string'||w.settings.query.length>500))throw Error('Invalid live query.');
+  if(w.settings.queryLimit!==undefined&&(w.kind!=='agenda'||!integer(w.settings.queryLimit,3,50)))throw Error('Invalid live query limit.');
   if(w.settings.workdays!==undefined&&typeof w.settings.workdays!=='boolean')throw Error('Invalid Workdays widget.');
   for(const id of [w.settings.taskId,w.timer?.taskId])if(id!==undefined&&(typeof id!=='string'||id.length>1024))throw Error('Invalid focus task.');
   const t=w.timer;if(t&&(!plain(t)||!['focus','short','long'].includes(t.mode)||typeof t.running!=='boolean'||!Number.isFinite(t.endsAt)||t.endsAt<0||!Number.isFinite(t.remaining)||t.remaining<0||t.remaining>7200||!Number.isFinite(t.duration)||t.duration<=0||t.duration>7200||!safeId(t.cycle)))throw Error('Invalid focus timer.');

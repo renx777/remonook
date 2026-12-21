@@ -4,9 +4,9 @@ import {dashboard,shiftDay,saveDashboardTab,addWidget,visibleWidgets,updateWidge
 
 export const starters=[
  {name:'Blank',kinds:[]},
- {name:'Work',kinds:['agenda','workdays','focus','capture','shortcuts','pins']},
+ {name:'Work',kinds:['agenda','inbox','countdowns','workdays','focus','capture','shortcuts','pins']},
  {name:'Learning',kinds:['continue','study','reading','rediscover','capture']},
- {name:'Weekly review',kinds:['weekly','habits','anniversary','study','agenda']}
+ {name:'Weekly review',kinds:['weekly','month','query','habits','anniversary','study','agenda']}
 ];
 
 export function createTab(doc,id,title,starter,uuid=()=>crypto.randomUUID()){

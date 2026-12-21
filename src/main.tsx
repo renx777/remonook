@@ -2925,7 +2925,11 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             Reading font
             <select value={resolveReadingFont(ap.font).name} disabled={disabled}
               onChange={event => prefs("font", event.target.value)}>
-              {readingFonts.map(({name}) => <option key={name} value={name}>{name}</option>)}
+              {(['Sans-serif', 'Serif', 'Writing & Mono'] as const).map(group =>
+                <optgroup key={group} label={group}>
+                  {readingFonts.filter(font => font.group === group).map(({name}) => <option key={name} value={name}>{name}</option>)}
+                </optgroup>
+              )}
             </select>
           </label>
           <p className="reading-font-sample" aria-hidden="true">
