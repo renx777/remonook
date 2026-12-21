@@ -318,3 +318,11 @@
   .document-page-heading .page-history-tools button { min-width:32px; }
   .document-page-heading .page-zoom { gap:0; }
 }
+/* The page title draws its emoji over the textarea while it isn't being edited. */
+.document-page-title-wrap { display: grid; flex: 1 0 100%; min-width: 0; }
+.document-page-title-wrap > * { grid-area: 1 / 1; }
+.app .document-page .document-page-title-display {
+  pointer-events: none; overflow-wrap: anywhere; white-space: pre-wrap; margin: 0 0 .75rem; color: var(--text);
+  font: 650 calc(clamp(27px, 3.6vw, 42px) * var(--page-zoom, 1))/1.18 var(--reading-font, inherit);
+}
+.document-page-title-display .animated-emoji { height: 1em; width: auto; vertical-align: -0.12em; }

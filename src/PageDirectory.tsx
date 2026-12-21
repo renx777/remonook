@@ -1,5 +1,6 @@
 import {useMemo, useState} from 'react';
 import {Icon} from './icons';
+import {EmojiText} from './AnimatedEmoji';
 import {pageDirectory} from './pages.mjs';
 import {snapshotIndex} from './outline-snapshot.mjs';
 import type {Workspace} from './data-store';
@@ -42,7 +43,7 @@ export function PageDirectory({doc, open, create, disabled}:{
       {!results.length && <p role="status">{!pages.length?'Create a page here or inside any note. It will stay in Notes and appear here.':'No matching pages. Try another search or clear the star filter.'}</p>}
       {results.slice(0,limit).map(row=><button key={row.id} onClick={()=>open(row.id)}>
         <Icon name="page" size={18}/>
-        <span><strong>{row.title}</strong>{row.body.trim()&&<small>{preview(row.body)}</small>}<small className="page-parent">{row.path}</small></span>
+        <span><strong><EmojiText text={row.title}/></strong>{row.body.trim()&&<small>{preview(row.body)}</small>}<small className="page-parent"><EmojiText text={row.path}/></small></span>
         {stars.has(row.id)&&<Icon name="star" size={14}/>}
       </button>)}
       {results.length>limit && <button onClick={()=>setLimit(limit+60)}>Show more pages</button>}

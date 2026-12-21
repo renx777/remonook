@@ -12,6 +12,8 @@ import {Bold, Italic, Underline, List, ListOrdered, ListTodo, Link2, Plus, Redo2
 import {accountLocalKey, download, type Node} from './data';
 import {pageBlockWords,pageFontSizes} from './pages.mjs';
 import {FormattingPalette} from './FormattingPalette';
+import {EmojiText,useEmojiLibrary} from './AnimatedEmoji';
+import {hasEmojiToken} from './emoji-kind.mjs';
 import {RoughAnnotationPicker} from './RoughAnnotationPicker';
 import {pageContentExtensions, MAX_INDENT} from './page-blocks';
 import {safeLink} from './media.mjs';
@@ -60,6 +62,9 @@ export default function PageEditor(props: Props) {
   const [editor, setEditor] = useState<Editor|null>(null);
   const [, renderSelection] = useState(0);
   const [expandedTools,setExpandedTools]=useState(false);
+  const [titleFocused,setTitleFocused]=useState(false);
+  const {matcher:emojiMatcher}=useEmojiLibrary();
+  const titleEmoji=!titleFocused&&hasEmojiToken(page.text,emojiMatcher);
   const [focusMode,setFocusMode]=useState(false);
   const [dismissed,setDismissed]=useState(false);
   const [error, setError] = useState('');
@@ -328,8 +333,11 @@ export default function PageEditor(props: Props) {
   }} aria-label="Page" style={{'--page-zoom': zoom / 100, '--page-font-size': `${props.fontSize}px`} as CSSProperties}>
     <div className="document-page-sheet">
       <header className="document-page-heading">
+        <div className="document-page-title-wrap">
         <textarea rows={1} className="document-page-title" aria-label="Page title" ref={title}
           placeholder="Untitled page" value={page.text} readOnly={disabled}
+          style={titleEmoji?{color:'transparent',caretColor:'var(--text)'}:undefined}
+          onFocus={()=>setTitleFocused(true)} onBlur={()=>setTitleFocused(false)}
           onChange={event => props.onTitle(event.target.value.replace(/[\r\n]+/g,' '))}
           onKeyDown={event => {
             if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='z'&&!event.nativeEvent.isComposing){
@@ -338,6 +346,9 @@ export default function PageEditor(props: Props) {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {event.preventDefault();editor?.commands.focus('start');}}}
           onCompositionStart={event => {event.currentTarget.dataset.composing = 'true';}}
           onCompositionEnd={event => {delete event.currentTarget.dataset.composing;}}/>
+        {/* Emoji tokens can't render inside a textarea, so the drawn title sits over it until it's edited. */}
+        {titleEmoji&&<div className="document-page-title-display" aria-hidden="true"><EmojiText text={page.text}/></div>}
+        </div>
         {headings.length>0&&<details className="page-popover"><summary>Contents</summary>
           <div className="page-popover-menu">{headings.map(item =>
             <button type="button" key={item.position} style={{paddingInlineStart: 12 + (item.level - 1) * 12}}

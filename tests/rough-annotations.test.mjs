@@ -33,7 +33,8 @@ test('partial annotations preserve rendered equations and emoji source tokens as
  const math=bullet('math',{text:'Before $x^2$ after',formatting:'9:10:ROUGH_CIRCLE_AUTO'});
  const markup=renderToStaticMarkup(React.createElement(RichRead,{node:math}));assert.match(markup,/data-selection-source="\$x\^2\$"/);assert.match(markup,/data-remo-rough="circle"/);
  const emoji=bullet('emoji',{text:'Nice :fluent_1f600:!',formatting:'7:10:ROUGH_UNDERLINE_AUTO'});
- assert.match(renderToStaticMarkup(React.createElement(RichRead,{node:emoji})),/:fluent_1f600:/);
+ // With no emoji record on this device, the catalog token still reads as its emoji, kept whole inside the mark.
+ assert.match(renderToStaticMarkup(React.createElement(RichRead,{node:emoji})),/class="rough-content"><span>😀<\/span>/);
 });
 
 test('concurrent annotations and text edits converge through the existing rich-text CRDT',()=>{
