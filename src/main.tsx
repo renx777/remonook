@@ -225,7 +225,7 @@ import "./design-tokens.css";
 import "./workspace-themes.css";
 import "./appearance-options.css";
 import {SettingsLayout} from "./SettingsLayout";
-import { AppearanceChoice, WorkspaceAccentPicker, WorkspaceThemePicker, useSystemDark } from "./WorkspaceThemePicker";
+import { AppearanceChoice, WorkspaceAccentPicker, WorkspaceThemePicker, useSystemDark, useThemeChrome } from "./WorkspaceThemePicker";
 import { readingFonts, resolveReadingFont, resolveWorkspaceAccent, resolveWorkspaceTheme, workspaceThemes } from "./workspace-themes";
 import { MovieConnections, LookupConnections, AiKeyConnections } from "./MovieConnections";
 import { syncListProgress } from "./lookup-progress.mjs";
@@ -1963,6 +1963,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     ...Object.fromEntries(Object.entries(doc.web.readingNoteRoots||{}).filter(([hash])=>readingBook(doc,hash)).map(([hash,root]:[string,any])=>[root,{hash,unit:readingPosition(doc,readingBook(doc,hash)),id:"",label:"Book",chip:true}]))}:{},[doc?.web.readingHighlights,doc?.tables.media,doc?.web.bookmarkSources,doc?.web.bookmarkNoteRoots,doc?.web.readingNoteRoots,doc?.web.bookmarks,doc?.web.readingBooks,doc?.web.readingProgress]);
   // Every bookmark and book gets its bullet (new ones under Library).
   const readingSourceValue=React.useMemo(()=>({sources:readingSourceMap,open:openReader,openWeb:(id:string,highlight:string,snapshotHash?:string)=>{setEditing(null);setBookmarkTarget({id,highlight,snapshotHash});setTab("bookmarks");}}),[readingSourceMap,openReader]);
+  const loadedAppearance = doc?.preferences.appearance;
+  useThemeChrome(loadedAppearance ? resolveWorkspaceTheme(loadedAppearance.theme as string|undefined, systemDark, loadedAppearance.themeLight as string|undefined, loadedAppearance.themeDark as string|undefined) : null);
   if (!doc)
     return (
       <div className="startup">
@@ -2041,7 +2043,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     }
   };
   const menuCollection = menuNode ? childCollectionView(doc,menuNode.id) : null;
-  const theme = resolveWorkspaceTheme(ap.theme, systemDark);
+  const theme = resolveWorkspaceTheme(ap.theme, systemDark, ap.themeLight as string|undefined, ap.themeDark as string|undefined);
   const style: React.CSSProperties = {
     "--workspace-accent": resolveWorkspaceAccent(ap.accent, theme, ap.accentCustom as string|undefined),
     "--reading-size": `${ap.size || 16}px`,
@@ -2929,7 +2931,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
           {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Appearance</h3><p>Choose how your workspace looks and reads.</p></div>
           <fieldset className="appearance-group"><legend>Colour</legend>
-          <WorkspaceThemePicker accent={ap.accent} custom={ap.accentCustom as string|undefined} value={ap.theme} systemDark={systemDark} disabled={disabled} onChange={value => prefs("theme", value)} />
+          <WorkspaceThemePicker accent={ap.accent} custom={ap.accentCustom as string|undefined} value={ap.theme} systemDark={systemDark} disabled={disabled} onChange={value => prefs("theme", value)}
+            lightTheme={ap.themeLight as string|undefined} darkTheme={ap.themeDark as string|undefined} onDeviceTheme={(mode, id) => prefs(mode === "light" ? "themeLight" : "themeDark", id)} />
           <WorkspaceAccentPicker value={ap.accent} theme={theme} custom={ap.accentCustom as string|undefined} disabled={disabled} onChange={value=>prefs("accent", value)} onCustom={hex=>prefs("accentCustom", hex)} />
           <AppearanceChoice name="area-colors" label="Area colours" hint="With Theme default: Notes, Calendar and Tasks, Study and Library each keep their own colour." value={ap.areaColors==="off"?"off":"on"} options={[["on","Per area"],["off","One colour"]]} disabled={disabled} onChange={value=>prefs("areaColors", value)}/>
           </fieldset>

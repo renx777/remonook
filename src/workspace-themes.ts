@@ -18,9 +18,19 @@ export const workspaceThemes = [
   { id: 'OLED', name: 'Ink Black', mode: 'dark', bg: '#09090b' },
 ] as const;
 
-export function resolveWorkspaceTheme(value: string | null | undefined, systemDark: boolean) {
-  return workspaceThemes.find(theme => theme.id === value)?.id ?? (systemDark ? 'Dark' : 'Light');
+/**
+ * The theme to draw. A stored theme ID wins; anything else ("System", missing, or an ID this client does not know)
+ * follows the device, using the owner's chosen light and dark themes when they are valid for that mode.
+ */
+export function resolveWorkspaceTheme(value: string | null | undefined, systemDark: boolean, lightTheme?: string | null, darkTheme?: string | null) {
+  const fixed = workspaceThemes.find(theme => theme.id === value);
+  if (fixed) return fixed.id;
+  const mode = systemDark ? 'dark' : 'light', wanted = systemDark ? darkTheme : lightTheme;
+  return workspaceThemes.find(theme => theme.id === wanted && theme.mode === mode)?.id ?? (systemDark ? 'Dark' : 'Light');
 }
+
+/** The page colour for a theme ID, used for the browser bar and the page edge outside the app. */
+export const themeBackground = (theme: string) => workspaceThemes.find(option => option.id === theme)?.bg ?? '#faf8f2';
 
 export const workspaceAccents = [
   {id: 'neutral', name: 'Neutral', light: '#505050', dark: '#d2d2d2'},
@@ -40,7 +50,7 @@ export const themeMode = (theme: string) => workspaceThemes.find(option => optio
 export function resolveWorkspaceAccent(value: string | null | undefined, theme: string, custom?: string | null) {
   const mode = themeMode(theme);
   if (value === 'custom' && isHex(custom)) {
-    const bg = workspaceThemes.find(option => option.id === theme)?.bg ?? (mode === 'dark' ? '#17191d' : '#faf8f2');
+    const bg = workspaceThemes.some(option => option.id === theme) ? themeBackground(theme) : mode === 'dark' ? '#17191d' : '#faf8f2';
     return readableAccent(custom, bg, mode).color;
   }
   const choice = workspaceAccents.find(accent => accent.id === value);

@@ -45,3 +45,15 @@ test('workspace themes and reading fonts keep existing IDs unique and include PK
  assert.equal(resolveReadingFont('Carlito').family.includes('"Carlito"'),true);
  assert.equal(resolveReadingFont('Unknown Font').name,'Sans');
 });
+
+test('Follow device uses the chosen light and dark themes, and falls back safely',async()=>{
+ const {resolveWorkspaceTheme,themeBackground}=await import('./.build/workspace-themes.mjs');
+ assert.equal(resolveWorkspaceTheme('System',false),'Light');assert.equal(resolveWorkspaceTheme(undefined,true),'Dark');
+ assert.equal(resolveWorkspaceTheme('System',false,'Sepia','Tokyo Night'),'Sepia');
+ assert.equal(resolveWorkspaceTheme('System',true,'Sepia','Tokyo Night'),'Tokyo Night');
+ // A fixed theme wins over the pair; a pair entry from the wrong mode or an unknown ID is ignored.
+ assert.equal(resolveWorkspaceTheme('Frost',true,'Sepia','Tokyo Night'),'Frost');
+ assert.equal(resolveWorkspaceTheme('System',true,'Sepia','Sepia'),'Dark');
+ assert.equal(resolveWorkspaceTheme('System',false,'Gone theme','OLED'),'Light');
+ assert.equal(themeBackground('OLED'),'#09090b');assert.equal(themeBackground('Nope'),'#faf8f2');
+});

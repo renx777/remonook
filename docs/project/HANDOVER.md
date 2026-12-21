@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-21 · Theme review
+[Theme review fixes](changes/2026-12-21-theme-review.md) on `claude/project-thread-50ibgm`, built on `integration/pages-theme-fonts-widgets` (PR 240): readable Study grades in every theme, Sepia status inks, browser bar and page edge follow the theme without a white flash, and Follow device can pair any light and dark theme. Dashboard mirror is Pending.
+
 ## 2026-12-21 · Dashboard Phase 5 widgets
 [Countdowns, Inbox triage, Live query, Mini calendar](changes/2026-12-21-dashboard-phase5-widgets.md) on `feature/pkm-fonts-themes` adds four backward-compatible `agenda` variant widgets reusing Calendar, Inbox, `#query` search, and monthly activity data. Combined with `feature/pages-theme-polish` on `integration/pages-theme-fonts-widgets`. Dashboard mirror is Pending.
 

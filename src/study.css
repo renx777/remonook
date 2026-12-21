@@ -158,14 +158,15 @@
 .study-grades span { display: flex; align-items: center; gap: 9px; }
 .study-grades kbd { opacity: 0.6; color: inherit; font-size: 10px; }
 .study-grades small { font-size: 10px; color: var(--muted); }
-.grade-again { color: #cf7971; }
-.grade-hard { color: #b89a5b; }
-.grade-good { color: #68a187; }
+/* Grade colours sit on --panel; every step keeps 4.5:1 on every theme's panel and page (tests/workspace-theme-contrast). */
+.grade-again { color: #d78e88; }
+.grade-hard { color: #bb9e62; }
+.grade-good { color: #7aac95; }
 .grade-easy { color: #6da8cc; }
-.app[data-theme="Light"] .grade-again, .app[data-theme="Catppuccin Latte"] .grade-again { color: #a8453a; }
-.app[data-theme="Light"] .grade-hard, .app[data-theme="Catppuccin Latte"] .grade-hard { color: #84631b; }
-.app[data-theme="Light"] .grade-good, .app[data-theme="Catppuccin Latte"] .grade-good { color: #34734f; }
-.app[data-theme="Light"] .grade-easy, .app[data-theme="Catppuccin Latte"] .grade-easy { color: #276c97; }
+.app[data-mode="light"] .grade-again { color: #a8453a; }
+.app[data-mode="light"] .grade-hard { color: #84631b; }
+.app[data-mode="light"] .grade-good { color: #34734f; }
+.app[data-mode="light"] .grade-easy { color: #276c97; }
 .cram-actions { display: flex; justify-content: space-between; align-items: center; margin: 25px 0; gap: 15px; }
 .cram-actions p { color: var(--muted); font-size: 12px; }
 .card-secondary { display: flex; justify-content: center; gap: 20px; }

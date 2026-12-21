@@ -103,7 +103,26 @@ try{for(const mobile of [false,true]){
    });
    assert.ok(surfaces, theme + ' dashboard uses workspace and panel surfaces');
  }
+ // The browser bar and the page edge follow the theme.
+ const chrome = () => page.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, getComputedStyle(document.documentElement).backgroundColor, document.documentElement.style.colorScheme]);
+ assert.deepEqual(await chrome(), ['#09090b', 'rgb(9, 9, 11)', 'dark'], 'Ink Black paints the browser bar and page edge');
+ // Follow device with a chosen pair: Sepia Paper by day, Tokyo Night by night.
+ await s.locator('input[name="workspace-theme"][value="System"]').check();
+ await s.getByRole('combobox', {name: 'When light'}).selectOption('Sepia');
+ await s.getByRole('combobox', {name: 'When dark'}).selectOption('Tokyo Night');
+ const paired = mobile ? 'Tokyo Night' : 'Sepia';
+ await page.locator('.app[data-theme="' + paired + '"]').waitFor();
+ assert.equal(await s.locator('.theme-choice[data-following="now"] input').getAttribute('value'), paired, 'The theme in use is marked');
+ assert.equal(await s.locator('.theme-choice[data-following="paired"]').count(), 1, 'The other half of the pair is marked');
+ await s.locator('.theme-device-pair').scrollIntoViewIfNeeded();
+ await shot('follow-device');
  await page.keyboard.press('Escape');
+ await page.waitForTimeout(700); await page.reload();
+ // index.html paints the saved theme colour before the app loads, then the pair still resolves after reload.
+ assert.equal(await page.evaluate(() => document.documentElement.style.background !== ''), true, 'Saved theme colour painted early');
+ await page.locator('.app[data-theme="' + paired + '"]').waitFor();
+ assert.equal((await chrome())[0], mobile ? '#1a1b26' : '#f4ebd9', 'Browser bar follows the paired theme');
+ await go('Dashboard'); await page.locator('.dash-widget').first().waitFor();
  await shot('dashboard');
  assert.deepEqual(errors,[]);console.log(`Appearance ${mobile?'phone dark':'desktop light'}: custom accent readability, area colours, density, ink buttons, sans titles, high contrast and reload passed`);await context.close();
 }}finally{await browser.close();}
