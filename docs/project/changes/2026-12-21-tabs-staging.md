@@ -27,4 +27,4 @@ Pending: the confirmed test account was not verified from this session. Mirror t
 
 ## Update: tabs refinements
 Same day, `claude/project-thread-znywlo` at `3ae00a0` (tabs refinements) merged into this branch and redeployed with the
-same workflow. Rollback unchanged. Run and marker are recorded in the commit that follows the deploy.
+same workflow. Rollback unchanged. Staging run 50884349326 passed; live marker shows `95461b5`. Guest checks at 1280 px light and dark with 10 tabs, the tab menu and Find a tab: no page errors.
