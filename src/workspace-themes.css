@@ -76,6 +76,72 @@
   --recall: #c1b4e8;
   --archive: #d3c791;
 }
+:is(.app, .theme-sample)[data-theme="Sepia"] {
+  --bg: #f4ebd9;
+  --panel: #fcf6eb;
+  --sidebar: #e8dac3;
+  --text: #3b2f23;
+  --muted: #635241;
+  --writing: #265f56;
+  --planning: #8c471f;
+  --recall: #5e447f;
+  --archive: #6d5321;
+}
+:is(.app, .theme-sample)[data-theme="Solarized Light"] {
+  --bg: #fdf6e3;
+  --panel: #fffbf0;
+  --sidebar: #eee8d5;
+  --text: #2f434a;
+  --muted: #52656b;
+  --writing: #1c6e68;
+  --planning: #9a4d0e;
+  --recall: #51579a;
+  --archive: #755f00;
+}
+:is(.app, .theme-sample)[data-theme="Frost"] {
+  --bg: #f2f6fa;
+  --panel: #fcfdff;
+  --sidebar: #e4ecf4;
+  --text: #233040;
+  --muted: #4f5f73;
+  --writing: #2b5f87;
+  --planning: #8c4c2f;
+  --recall: #534f8c;
+  --archive: #2f6359;
+}
+:is(.app, .theme-sample)[data-theme="Solarized Dark"] {
+  --bg: #002b36;
+  --panel: #073642;
+  --sidebar: #00212b;
+  --text: #e0e7e4;
+  --muted: #93a8ab;
+  --writing: #5cc7bf;
+  --planning: #ea9b62;
+  --recall: #9cb3f5;
+  --archive: #d4bd65;
+}
+:is(.app, .theme-sample)[data-theme="Tokyo Night"] {
+  --bg: #1a1b26;
+  --panel: #24283b;
+  --sidebar: #14151e;
+  --text: #dce3f9;
+  --muted: #9aa5ce;
+  --writing: #7aa2f7;
+  --planning: #ff9e64;
+  --recall: #bb9af7;
+  --archive: #73daca;
+}
+:is(.app, .theme-sample)[data-theme="OLED"] {
+  --bg: #09090b;
+  --panel: #141418;
+  --sidebar: #000000;
+  --text: #ececf0;
+  --muted: #a1a1aa;
+  --writing: #78c6b8;
+  --planning: #f0ad75;
+  --recall: #b4a7f5;
+  --archive: #d8be7e;
+}
 
 .app[data-theme], .theme-sample {
   --accent: var(--workspace-accent, var(--writing));
@@ -123,10 +189,12 @@
 .theme-caption small { font-size: 11px; color: var(--muted); text-transform: capitalize; }
 
 /* Page furniture follows the theme. Reading and editor typography remain personal. */
-.app[data-theme="Nord"], .app[data-theme="Dark"] {
-  --title-font: system-ui, sans-serif;
+.app[data-theme="Nord"], .app[data-theme="Dark"], .app[data-theme="Tokyo Night"] {
+  --title-font: "Inter Variable", Inter, system-ui, sans-serif;
   --card-radius: 6px;
 }
+.app[data-theme="Frost"], .app[data-theme="OLED"] { --card-radius: 8px; }
+.app[data-theme="Solarized Light"], .app[data-theme="Solarized Dark"] { --card-radius: 6px; }
 .app[data-theme="Gruvbox"] { --card-radius: 3px; }
 .app[data-theme="Catppuccin Latte"], .app[data-theme="Catppuccin Mocha"] { --card-radius: 16px; }
 .app .flashcard, .app .dash-widget { border-radius: var(--card-radius, 10px); }

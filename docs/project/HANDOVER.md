@@ -2,6 +2,12 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-21 · Dashboard Phase 5 widgets
+[Countdowns, Inbox triage, Live query, Mini calendar](changes/2026-12-21-dashboard-phase5-widgets.md) on `feature/pkm-fonts-themes` adds four backward-compatible `agenda` variant widgets reusing Calendar, Inbox, `#query` search, and monthly activity data. Dashboard mirror is Pending. No deployment.
+
+## 2026-12-21 · PKM fonts and themes
+[Expanded fonts and themes](changes/2026-12-21-pkm-fonts-themes.md) on `feature/pkm-fonts-themes` from `c498a59` adds eight bundled OFL reading fonts (including Carlito) grouped in Appearance and six themes (Sepia Paper, Solarized Light, Frost, Solarized Dark, Tokyo Night, Ink Black OLED). Dashboard mirror is Pending (no test-account connector here). No deployment.
+
 ## 2026-12-20 · Consolidated staging
 [Web and native staging](changes/2026-12-20-staging-local-sync.md) combines staging 368 with local sync phases 1–4. Verify the release marker and updater manifests before reporting availability.
 

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {contrast,readableAccent,isHex,luminance} from './.build/color-contrast.mjs';
-import {resolveWorkspaceAccent,customAccentAdjusted,workspaceThemes,workspaceAccents,themeMode} from './.build/workspace-themes.mjs';
+import {resolveWorkspaceAccent,customAccentAdjusted,workspaceThemes,workspaceAccents,themeMode,readingFonts,resolveReadingFont} from './.build/workspace-themes.mjs';
 
 // Hue of saturated colours only (below 15% saturation the hue is too ill-defined to compare after rounding).
 const hue=hex=>{const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(!d||d/mx<0.15)return null;
@@ -33,4 +33,15 @@ test('resolveWorkspaceAccent handles presets, theme default and custom colours',
  assert.equal(resolveWorkspaceAccent('custom','Dark','#ffd400'),'#ffd400');
  assert.equal(themeMode('Classic Dark'),'dark');assert.equal(themeMode('Nope'),'light');
  for(const a of workspaceAccents)for(const t of workspaceThemes)assert.ok(contrast(a[t.mode],t.bg)>=3,`preset ${a.id} on ${t.id}`);
+});
+
+test('workspace themes and reading fonts keep existing IDs unique and include PKM additions',()=>{
+ const themeIds=workspaceThemes.map(t=>t.id);
+ assert.equal(new Set(themeIds).size,themeIds.length,'unique theme IDs');
+ for(const id of ['Light','Catppuccin Latte','Classic Light','Sepia','Solarized Light','Frost','Dark','Nord','Gruvbox','Dracula','Catppuccin Mocha','Classic Dark','Solarized Dark','Tokyo Night','OLED'])assert.ok(themeIds.includes(id),`missing theme ${id}`);
+ const fontNames=readingFonts.map(f=>f.name);
+ assert.equal(new Set(fontNames).size,fontNames.length,'unique font IDs');
+ for(const name of ['Sans','Rounded','Carlito','Inter','IBM Plex Sans','Source Sans 3','Atkinson Hyperlegible Next','Serif','Literata','Newsreader','Source Serif 4','EB Garamond','Lora','iA Writer Quattro','JetBrains Mono','Mono'])assert.ok(fontNames.includes(name),`missing font ${name}`);
+ assert.equal(resolveReadingFont('Carlito').family.includes('"Carlito"'),true);
+ assert.equal(resolveReadingFont('Unknown Font').name,'Sans');
 });
