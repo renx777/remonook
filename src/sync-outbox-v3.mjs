@@ -9,7 +9,7 @@
 //   io.load(kind, buckets) → Promise<Map bucket → state>   (kind 'L' or 'R')
 //   io.put(kind, bucket, state)
 import {Y,pack,unpack,projectParts} from './sync-crdt.mjs';
-import {planDocument,writePlan,mergeChanged,projectVersions,openBucket,bulletBucket,ASSET_BUCKET} from './sync-buckets.mjs';
+import {planDocument,writePlan,mergeChanged,mergeChangedReceived,relocateBucket,carriesMoves,projectVersions,openBucket,bulletBucket,ASSET_BUCKET} from './sync-buckets.mjs';
 import {cloudDocument} from './cloud-model.mjs';
 import {catalogAssetPaths} from './emoji-kind.mjs';
 import {repairDocument} from './sync-checks.mjs';
@@ -17,12 +17,31 @@ import {repairDocument} from './sync-checks.mjs';
 const actor=new Y.Doc(),sessionClient=actor.clientID;actor.destroy();
 const BATCH_BYTES=3*1024*1024;
 const bump=(meta,kind,bucket)=>{meta.ver[kind][bucket]=(meta.ver[kind][bucket]||0)+1;};
+// Client ids this device has written with, so it can later recognise its own concurrent
+// edits after a block move arrives (src/sync-moves.mjs). Bounded; oldest are dropped.
+function own(meta){meta.clients||=[];if(!meta.clients.includes(sessionClient)){meta.clients.push(sessionClient);if(meta.clients.length>256)meta.clients.splice(0,meta.clients.length-256);}return sessionClient;}
 function put(meta,io,kind,changed){for(const [b,s] of changed){io.put(kind,b,s);bump(meta,kind,b);}}
 
-async function queue(meta,io,updates){
+// A client id for one relocation. It never writes anything else, so it cannot collide with
+// clocks of the local copy ('L'), which does not receive relocations until adoption.
+function repairClient(meta){
+ const d=new Y.Doc(),id=d.clientID;d.destroy();
+ if(id===sessionClient||(meta.clients||[]).includes(id))return repairClient(meta);
+ // Relocated text is still this device's text if a later move must carry it again.
+ (meta.clients||=[]).push(id);if(meta.clients.length>256)meta.clients.splice(0,meta.clients.length-256);
+ return id;
+}
+async function queue(meta,io,updates,local){
  const buckets=Object.keys(updates);if(!buckets.length)return;
  meta.pending.push({id:crypto.randomUUID(),updates});
- const received=await io.load('R',buckets);put(meta,io,'R',mergeChanged(b=>received.get(b),updates));
+ const received=await io.load('R',buckets),changed=mergeChanged(b=>received.get(b),updates),repairs={};
+ // Received moves not adopted yet: this edit was made without them, so relocate it now.
+ for(const b of buckets)if(meta.moveBuckets?.[b]&&local?.get(b)){
+  const fix=relocateBucket(local.get(b),changed.get(b),meta.clients||[],repairClient(meta));
+  if(fix){repairs[b]=fix.update;changed.set(b,fix.state);meta.unsynced[b]=true;meta.dirty=true;}
+ }
+ put(meta,io,'R',changed);
+ if(Object.keys(repairs).length)meta.pending.push({id:crypto.randomUUID(),updates:repairs});
  meta.receivedVersion=(meta.receivedVersion||0)+1;
 }
 const caches=new Map();
@@ -47,8 +66,8 @@ export async function initializeOutbox(server,doc,assets,pushDevice,io){
  meta.mappedDoc=cloudDocument(doc);meta.mappedRevision=doc.revision;meta.dirty=true;
  // A device with notes and an empty account uploads its notes; otherwise it adopts the account.
  if(pushDevice){
-  const plan=planDocument(null,doc,{assetsBefore:[],assetsAfter:assets}),{changed,updates}=writePlan(plan,b=>states.get(b),{clientID:sessionClient});
-  put(meta,io,'L',changed);meta.mappedDoc=cloudDocument(doc);meta.mappedRevision=doc.revision;meta.assets=assets;await queue(meta,io,updates);
+  const plan=planDocument(null,doc,{assetsBefore:[],assetsAfter:assets}),{changed,updates}=writePlan(plan,b=>states.get(b),{clientID:own(meta)});
+  put(meta,io,'L',changed);meta.mappedDoc=cloudDocument(doc);meta.mappedRevision=doc.revision;meta.assets=assets;await queue(meta,io,updates,changed);
  }
  return meta;
 }
@@ -60,8 +79,8 @@ export async function recordLocal(meta,doc,io,previous){
  const plan=planDocument(base,doc,{assetsBefore:meta.assets,assetsAfter:meta.assets});
  meta.mappedDoc=cloudDocument(doc);meta.mappedRevision=doc.revision;
  if(!plan.touched.size)return meta;
- const local=await io.load('L',[...plan.touched]),{changed,updates}=writePlan(plan,b=>local.get(b),{clientID:sessionClient});
- put(meta,io,'L',changed);await queue(meta,io,updates);
+ const local=await io.load('L',[...plan.touched]),{changed,updates}=writePlan(plan,b=>local.get(b),{clientID:own(meta)});
+ put(meta,io,'L',changed);await queue(meta,io,updates,changed);
  return meta;
 }
 export async function stageAssets(meta,assets,io){
@@ -72,7 +91,7 @@ export async function stageAssets(meta,assets,io){
  const effective=[...next.values()].sort((a,b)=>a.path.localeCompare(b.path)),before=[...prior.values()].sort((a,b)=>a.path.localeCompare(b.path));
  if(JSON.stringify(effective)!==JSON.stringify(before)){
   const plan=planDocument(meta.mappedDoc,meta.mappedDoc,{assetsBefore:before,assetsAfter:effective}),local=await io.load('L',[...plan.touched]);
-  const {changed,updates}=writePlan(plan,b=>local.get(b),{clientID:sessionClient});put(meta,io,'L',changed);await queue(meta,io,updates);
+  const {changed,updates}=writePlan(plan,b=>local.get(b),{clientID:own(meta)});put(meta,io,'L',changed);await queue(meta,io,updates,changed);
  }
  meta.assets=effective;return meta;
 }
@@ -87,7 +106,16 @@ export function claimOutbox(meta){
 export async function receiveOutbox(meta,response,io){
  if(response.protocol!==3||!Number.isSafeInteger(response.revision)||response.revision<0)throw Error('Invalid sync response');
  const buckets=Object.keys(response.updates||{});
- if(buckets.length){const received=await io.load('R',buckets);put(meta,io,'R',mergeChanged(b=>received.get(b),response.updates));for(const b of buckets)meta.unsynced[b]=true;meta.receivedVersion=(meta.receivedVersion||0)+1;meta.dirty=true;}
+ if(buckets.length){
+  const received=await io.load('R',buckets),{changed,repairs}=mergeChangedReceived(b=>received.get(b),response.updates,{own:meta.clients||[],clientID:repairClient(meta)});
+  put(meta,io,'R',changed);for(const b of buckets)meta.unsynced[b]=true;meta.receivedVersion=(meta.receivedVersion||0)+1;meta.dirty=true;
+  // Until adoption, local edits are written without these moves and are relocated on save.
+  for(const b of buckets)if(carriesMoves(response.updates[b]))(meta.moveBuckets||={})[b]=true;
+  // This device's edits that were concurrent with a received block move, relocated into the
+  // moved copy. They travel like local edits, after anything already pending. The local copy
+  // gets them on adoption, with everything else received.
+  if(Object.keys(repairs).length)meta.pending.push({id:crypto.randomUUID(),updates:repairs});
+ }
  meta.since=Math.max(meta.since,response.revision);
  if(response.acked){if(response.acked!==meta.inflight?.operationId)throw Error('Unexpected sync acknowledgement');const ids=new Set(meta.inflight.ids);meta.pending=meta.pending.filter(x=>!ids.has(x.id));meta.inflight=null;const live=new Set(meta.pending.map(e=>e.id));for(const mode of Object.keys(meta.quotaDone||{}))meta.quotaDone[mode]=meta.quotaDone[mode].filter(t=>live.has(t.slice(0,t.lastIndexOf(':'))));for(const [mode,p] of Object.entries(meta.quotaProgress||{}))if(p.tokens.every(t=>!live.has(t.slice(0,t.lastIndexOf(':')))))delete meta.quotaProgress[mode];}
  return meta;
@@ -96,7 +124,7 @@ export async function receiveOutbox(meta,response,io){
 export async function adopt(meta,doc,io){
  // Buckets that received content this device has not adopted yet; local edits reach both copies.
  const stale=Object.keys(meta.unsynced),received=await io.load('R',stale);
- for(const b of stale){io.put('L',b,received.get(b));bump(meta,'L',b);}
+ for(const b of stale){io.put('L',b,received.get(b));bump(meta,'L',b);if(meta.moveBuckets)delete meta.moveBuckets[b];}
  meta.unsynced={};
  meta.dirty=false;meta.mappedDoc=cloudDocument(doc);meta.mappedRevision=doc.revision;meta.assets=await bucketAssets(io,'R');return meta;
 }
@@ -118,7 +146,7 @@ export async function recoverRefused(meta,io,account=''){
  const shared=await receivedProjection(meta,io,account),fix=repairDocument(shared.doc,shared.assets);
  if(!fix)return null;
  const plan=planDocument(shared.doc,fix.doc,{assetsBefore:shared.assets,assetsAfter:fix.assets}),buckets=[...plan.touched];
- const received=await io.load('R',buckets),{changed,updates}=writePlan(plan,b=>received.get(b),{clientID:sessionClient});
+ const received=await io.load('R',buckets),{changed,updates}=writePlan(plan,b=>received.get(b),{clientID:own(meta)});
  put(meta,io,'R',changed);
  const local=await io.load('L',Object.keys(updates));put(meta,io,'L',mergeChanged(b=>local.get(b),updates));
  meta.pending.push({id:crypto.randomUUID(),updates});

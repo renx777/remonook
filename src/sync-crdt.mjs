@@ -4,6 +4,7 @@ import * as Y from 'yjs';
 import {diffChars} from 'diff';
 import {marks,encode,validate,bullet} from './domain.mjs';
 import {cloudDocument} from './cloud-model.mjs';
+import {applyBlockMoves} from './sync-moves.mjs';
 import schema from './android-schema.json' with {type:'json'};
 export {Y};
 export const PROTOCOL=2;
@@ -47,7 +48,7 @@ function changes(before,after){
 function baselineMap(base,current){const map=new Map();let b=0,c=0;for(const p of changes(base,current)){if(p.added)c+=p.value.length;else if(p.removed)b+=p.value.length;else{for(let i=0;i<p.value.length;i++)map.set(b+i,c+i);b+=p.value.length;c+=p.value.length;}}map.set(base.length,current.length);return map;}
 function editText(type,before,after,rebase){
  const old=before?.text||'',next=after.text||'';
- if(!rebase||type.toString()===old){let pos=0;for(const p of changes(old,next)){if(p.added){type.insert(pos,p.value,{});pos+=p.value.length;}else if(p.removed)type.delete(pos,p.value.length);else pos+=p.value.length;}}
+ if(!rebase||type.toString()===old){const from=applyBlockMoves(type,old,next)?type.toString():old;let pos=0;if(from!==next)for(const p of changes(from,next)){if(p.added){type.insert(pos,p.value,{});pos+=p.value.length;}else if(p.removed)type.delete(pos,p.value.length);else pos+=p.value.length;}}
  else{
   const mapping=baselineMap(old,type.toString()),ops=[];let pos=0;
   for(const p of changes(old,next)){

@@ -53,6 +53,10 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 - [Measured row heights](changes/2026-12-14-notes-measurements.md) on perf/notes-render-dec14. Preserve resize coverage.
 
+## 2026-12-13 · Pages concurrent-move fix
+
+- [2026-12-13-pages-move-relocation](changes/2026-12-13-pages-move-relocation.md) fixes the Pages concurrent-edit production blocker: moves are recorded and the editing device relocates its own concurrent edit. Second owner review (paragraph fusion under competing moves) addressed on the same branch. Not deployed. Needs staging verification on two signed-in devices.
+
 ## 2026-12-13 · Integration status
 
 - [2026-12-13-integration-readiness](changes/2026-12-13-integration-readiness.md) covers consolidated themes, PR evidence and the Pages concurrent-edit production blocker.
@@ -70,6 +74,10 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 - [2026-12-12-integration-pages](changes/2026-12-12-integration-pages.md) records the merge of PRs 212 and 213 at 3387b6e. The feature sections below describe the pre-merge state. See the [deployment ledger](../ENVIRONMENTS.md#pages-and-selection-formatting) for verification.
 - PR 214 tracks the performance benchmark. Check its current review and handoff status before resuming work.
+
+## 2026-12-13 · Concurrent Pages move investigation
+
+- [2026-12-13-pages-concurrent-move](changes/2026-12-13-pages-concurrent-move.md) reproduces an edit attaching to the wrong paragraph. Isolated failing test. Dashboard mirror pending integration review.
 
 ## 2026-12-12 · Pages Phase 3 (2026-12-12-pages-advanced)
 

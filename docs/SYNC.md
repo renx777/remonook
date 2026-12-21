@@ -54,6 +54,25 @@ that edit removes it normally. Concurrent attachment/deck references recover the
 retained source note. Invalid shared data and quota failures are rejected without
 acknowledging the pending batch.
 
+## Moved blocks
+
+A Page body is one rich-text CRDT, so moving a paragraph deletes it and inserts a copy. A
+concurrent edit from another device would otherwise stay with the deleted original
+(`src/sync-moves.mjs`):
+
+- A save that only reorders blank-line separated blocks is written as explicit moves, each
+  recorded in the bucket's `moves` map with the ids of the original and copied characters and
+  what the mover had seen. Each text keeps its newest 64 records.
+- A device receiving moves it had not seen relocates its own characters that the mover had not
+  seen into the final copy (chains are followed), and repeats there any deletion of the original
+  it already had. When two moves copied the same text, the smaller key wins everywhere.
+- Competing moves can fuse or double paragraph breaks. Every device repairs those boundaries
+  identically: a missing break is a CRDT item whose id and position come from its neighbours,
+  so all devices insert the same item; surplus breaks are removed only among those moves made.
+- Relocations use a one-off client id, are queued like local edits and reach the local copy on
+  adoption. Edits saved before adoption are relocated when queued.
+- Older apps and the server ignore the map and keep the previous result; no text is lost.
+
 ## Recurring task initialization
 
 Recurring task successors use deterministic row IDs and version-one immutable
