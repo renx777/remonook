@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-21 · Horizontal tabs
+[Tabs slice 1](changes/2026-12-21-horizontal-tabs.md) on claude/project-thread-znywlo from c498a59: tabs across the top of Notes, device-local, with pins, keys, Undo, reopen and Find a tab. Build and tests passed. Needs independent review; pins sync and Trash state are follow-ups. No deployment.
+
 ## 2026-12-20 · Consolidated staging
 [Web and native staging](changes/2026-12-20-staging-local-sync.md) combines staging 368 with local sync phases 1–4. Verify the release marker and updater manifests before reporting availability.
 
