@@ -3,6 +3,8 @@
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
 ## 2026-12-21 · Tabs on web staging
+[Emoji codes fix](changes/2026-12-21-emoji-tokens-as-codes.md) on claude/project-thread-th6g3t, PR into `integration/tabs-staging-dec21`: emoji show as artwork, not `:noto_…:` codes, in tabs, Find a tab, Jump to, the Pages list and page titles. Build passed; needs review. No deployment.
+
 [Integration](changes/2026-12-21-tabs-staging.md) `integration/tabs-staging-dec21` = staging's PR 240 branch plus tabs PR 241. Web staging only. Roll back by redeploying `integration/pages-theme-fonts-widgets` at d942e4b.
 
 ## 2026-12-21 · Horizontal tabs

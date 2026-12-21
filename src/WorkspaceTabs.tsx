@@ -6,6 +6,8 @@ import {Icon} from './icons';
 import {UndoToast, type Toast} from './UndoToast';
 import {shortcutAllowed} from './workspace-shortcuts';
 import type {WorkspaceTab} from './WorkspacePanes';
+import {EmojiText, useEmojiLibrary} from './AnimatedEmoji';
+import {emojiPlainText} from './emoji-kind.mjs';
 import './workspace-tabs.css';
 
 export type TabLabel = {title: string; icon: string; detail: string};
@@ -32,8 +34,11 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
   const [query, setQuery] = useState('');
   const [drag, setDrag] = useState<string | null>(null);
   const strip = useRef<HTMLDivElement>(null);
-  const api = useRef({tabs, label, beforeSwitch, onShowNotes, onNewTab, visible});
-  api.current = {tabs, label, beforeSwitch, onShowNotes, onNewTab, visible};
+  const {emojis} = useEmojiLibrary();
+  // Titles keep their emoji tokens for display; labels, tooltips, toasts and search use plain text.
+  const plain = (tab: WorkspaceTab) => { const l = label(tab); return {...l, text: emojiPlainText(l.title, emojis), detail: emojiPlainText(l.detail, emojis)}; };
+  const api = useRef({tabs, label: plain, beforeSwitch, onShowNotes, onNewTab, visible});
+  api.current = {tabs, label: plain, beforeSwitch, onShowNotes, onNewTab, visible};
   const say = (text: string, undo = false) => setToast({id: Date.now(), text, undo});
   useEffect(() => { if (notice) setToast(notice); }, [notice?.id]);
 
@@ -42,7 +47,7 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
   const closeTab = (id: string) => {
     const tab = api.current.tabs.list.find(t => t.id === id);
     if (!tab || tab.pinned) { if (tab) say('Unpin this tab to close it'); return; }
-    void go(() => { api.current.tabs.close(id); say(`Closed “${api.current.label(tab).title}”`, true); });
+    void go(() => { api.current.tabs.close(id); say(`Closed “${api.current.label(tab).text}”`, true); });
   };
   const newTab = () => void go(() => { api.current.onShowNotes(); api.current.tabs.open(null); api.current.onNewTab(); });
   const reopen = () => { if (!api.current.tabs.canReopen) return; void go(() => { api.current.onShowNotes(); api.current.tabs.reopen(); setToast(null); }); };
@@ -86,8 +91,8 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
       event.preventDefault(); const r = (event.currentTarget as HTMLElement).getBoundingClientRect(); setMenu({id: tab.id, x: r.left, y: r.bottom});
     }
   };
-  const labels = useMemo(() => new Map(tabs.list.map(t => [t.id, label(t)])), [tabs.list, label]);
-  const found = tabs.list.filter(t => { const l = labels.get(t.id)!; return (l.title + ' ' + l.detail).toLowerCase().includes(query.trim().toLowerCase()); });
+  const labels = useMemo(() => new Map(tabs.list.map(t => [t.id, plain(t)])), [tabs.list, label, emojis]);
+  const found = tabs.list.filter(t => { const l = labels.get(t.id)!; return (l.text + ' ' + l.detail).toLowerCase().includes(query.trim().toLowerCase()); });
   const menuTab = menu && tabs.list.find(t => t.id === menu.id);
 
   return <>
@@ -99,16 +104,16 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
             draggable onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', tab.id); } catch {} setDrag(tab.id); }}
             onDragOver={e => { if (drag) e.preventDefault(); }} onDrop={e => { e.preventDefault(); if (drag) tabs.move(drag, at); setDrag(null); }}>
             <button role="tab" type="button" data-tab-id={tab.id} aria-selected={selected} tabIndex={selected ? 0 : -1}
-              aria-label={`${l.title}${tab.pinned ? ', pinned' : ''}, tab ${at + 1} of ${tabs.list.length}`} title={`${l.title}\n${l.detail}`}
+              aria-label={`${l.text}${tab.pinned ? ', pinned' : ''}, tab ${at + 1} of ${tabs.list.length}`} title={`${l.text}\n${l.detail}`}
               onClick={() => void go(() => tabs.select(tab.id))}
               onAuxClick={e => { if (e.button === 1) { e.preventDefault(); closeTab(tab.id); } }}
               onMouseDown={e => { if (e.button === 1) e.preventDefault(); }}
               onContextMenu={e => { e.preventDefault(); setMenu({id: tab.id, x: e.clientX, y: e.clientY}); }}
               onKeyDown={e => onKey(e, tab, at)}>
-              <Icon name={l.icon} size={15}/>{!tab.pinned && <span className="workspace-tab-title">{l.title}</span>}
+              <Icon name={l.icon} size={15}/>{!tab.pinned && <span className="workspace-tab-title"><EmojiText text={l.title}/></span>}
               {!tab.pinned && tab.panes.length > 1 && <Icon name="pane" size={13}/>}
             </button>
-            {!tab.pinned && <button type="button" className="workspace-tab-close" tabIndex={-1} aria-label={`Close ${l.title}`} title="Close tab · Alt+Shift+W" onClick={() => closeTab(tab.id)}><Icon name="close" size={12}/></button>}
+            {!tab.pinned && <button type="button" className="workspace-tab-close" tabIndex={-1} aria-label={`Close ${l.text}`} title="Close tab · Alt+Shift+W" onClick={() => closeTab(tab.id)}><Icon name="close" size={12}/></button>}
           </div>;
         })}
       </div>
@@ -123,7 +128,7 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
         onKeyDown={e => { if (e.key === 'Enter' && found[0]) { const id = found[0].id; setFinder(false); void go(() => tabs.select(id)); } }}/>
       <div className="tabs-finder-list">
         {found.map(t => { const l = labels.get(t.id)!; return <button type="button" key={t.id} className={t.id === tabs.active ? 'is-active' : ''} onClick={() => { setFinder(false); void go(() => tabs.select(t.id)); }}>
-          <Icon name={l.icon} size={15}/><span>{l.title}</span><small>{t.pinned ? 'Pinned' : l.detail}</small></button>; })}
+          <Icon name={l.icon} size={15}/><span><EmojiText text={l.title}/></span><small>{t.pinned ? 'Pinned' : l.detail}</small></button>; })}
         {!found.length && <p>No open tab matches.</p>}
       </div>
       <div className="tabs-finder-actions">

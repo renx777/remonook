@@ -8,6 +8,7 @@ import './command-palette.css';
 import {snapshotIndex} from './outline-snapshot.mjs';
 import {usePaletteSearch} from './usePaletteSearch';
 import {paletteLabel} from './palette-search.mjs';
+import {EmojiText} from './AnimatedEmoji';
 // Link the combobox to the rendered option, including cmdk's initial selection.
 function SelectionAnnouncement({input,list}:{input:RefObject<HTMLInputElement|null>;list:RefObject<HTMLDivElement|null>}) {
   useEffect(()=>{
@@ -50,7 +51,7 @@ export function CommandPalette({nodes,actions,onChoose,onClose,container}:{nodes
           {!pending&&!commands.length&&!notes.length&&<div className="command-empty" role="status">No matches. Try a different word.</div>}
           {!!commands.length&&<Command.Group heading="Actions">{commands.map(action=><Command.Item key={action.id} value={'action:'+action.id} disabled={busy||action.disabled} onSelect={()=>void select(action.run)}><Icon name={action.icon||'chevron'} size={17}/><span>{action.label}{action.disabled&&action.disabledReason&&<small>{action.disabledReason}</small>}</span></Command.Item>)}</Command.Group>}
           {pending&&<div className="command-empty" role="status">{blank?"Loading notes…":"Searching notes…"}</div>}
-          {!!notes.length&&<Command.Group heading={query.trim()?'Matching notes':'Your notes'}>{notes.map(node=><Command.Item key={node.id} value={'note:'+node.id} disabled={busy} onSelect={()=>void select(()=>onChoose(node.id))}><Icon name="notes" size={17}/><span><strong>{paletteLabel(node.text)}</strong><small>{paletteLabel(index.get(node.parentId||'')?.text||'Home')}</small></span><Icon name="chevron" size={13}/></Command.Item>)}</Command.Group>}
+          {!!notes.length&&<Command.Group heading={query.trim()?'Matching notes':'Your notes'}>{notes.map(node=><Command.Item key={node.id} value={'note:'+node.id} disabled={busy} onSelect={()=>void select(()=>onChoose(node.id))}><Icon name="notes" size={17}/><span><strong><EmojiText text={paletteLabel(node.text)}/></strong><small><EmojiText text={paletteLabel(index.get(node.parentId||'')?.text||'Home')}/></small></span><Icon name="chevron" size={13}/></Command.Item>)}</Command.Group>}
         </Command.List><footer className="command-footer"><span>↑ ↓ Navigate · Enter Open</span><span>{busy?'Opening…':pending?(blank?'Loading…':'Searching…'):total?`${Math.min(total,40)}${total>40?' of '+total:''} notes`:'Esc Close'}</span></footer>
         <SelectionAnnouncement input={input} list={list}/>
       </Command>

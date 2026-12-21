@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { AnimationItem } from 'lottie-web';
 import type { RecordData } from './data';
 import { decodeAnimation, emojiMatcher, emojiParts } from './emoji.mjs';
-import {isCatalogEmoji, isStaticEmoji, isFluentEmoji, catalogPosterPath, catalogFallback} from './emoji-kind.mjs';
+import {isCatalogEmoji, isStaticEmoji, isFluentEmoji, catalogPosterPath, catalogFallback, catalogTokensAsText} from './emoji-kind.mjs';
 
 
 const cache = new WeakMap<Blob, Promise<any>>();
@@ -163,5 +163,6 @@ function LottieEmoji({ item, blob, data, preview = false, playRequest = 0 }: Emo
 }
 export function EmojiText({ text }: { text: string }) {
   const { matcher, emojis, assets } = useContext(EmojiContext);
-  return <>{emojiParts(text, matcher).map((part, i) => part.token ? <AnimatedEmoji key={i} item={emojis.get(part.token)!} blob={assets.get('emoji/' + emojis.get(part.token)!.fileName)} /> : part.text)}</>;
+  // A catalog token whose record hasn't reached this device still shows as its emoji, never as code.
+  return <>{emojiParts(text, matcher).map((part, i) => part.token ? <AnimatedEmoji key={i} item={emojis.get(part.token)!} blob={assets.get('emoji/' + emojis.get(part.token)!.fileName)} /> : catalogTokensAsText(part.text))}</>;
 }
