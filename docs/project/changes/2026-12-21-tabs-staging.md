@@ -1,0 +1,24 @@
+# 2026-12-21-tabs-staging
+
+## Scope
+Web staging integration `integration/tabs-staging-dec21`: the branch staging served (`integration/pages-theme-fonts-widgets`
+at `d942e4b`, PR 240) plus horizontal tabs from PR 241 at `1c538ec`. Web staging only; no main merge, backend or
+production change.
+
+## Cases
+The owner asked to combine the tabs work with the code on staging so tabs can be tried there with the Pages, theme,
+font and Dashboard widget work.
+
+## Decision
+Merged PR 241 into a new branch from the staging head. The only conflict was HANDOVER.md (both entries kept). Rollback:
+re-run the staging workflow on `integration/pages-theme-fonts-widgets` at `d942e4b`.
+
+## Verification
+`npm run build` and `npm test` (1,152 of 1,152) passed on the merge. Staging run, live marker and guest checks are
+recorded in the PR and ENVIRONMENTS.md.
+
+## Follow-up
+Merge order stays: PR 240's stack, then PR 241. Physical devices and signed-in tabs on staging are unchecked.
+
+## Dashboard
+Pending: the confirmed test account was not verified from this session. Mirror this summary with the same ID once it is.
