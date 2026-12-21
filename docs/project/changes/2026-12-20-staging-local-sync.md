@@ -13,7 +13,7 @@ Preserve both handovers. Target web staging and Android, Windows, universal macO
 Verified the pre-merge staging-source marker and Git ancestry. See the individual phase records for isolated tests. Require green CI before merging and check the staging source and updater manifests after publishing.
 
 ## Follow-up
-Record actual workflow results and URLs in the deployment ledger. Test physical upgrade, sleep, reconnect and locked storage. Any native rollback needs vault-aware binaries.
+See [staging evidence](../../ENVIRONMENTS.md#consolidated-local-sync-staging--20-december-2026). Test physical upgrade, sleep, reconnect and locked storage. Any native rollback needs vault-aware binaries.
 
 ## Dashboard
-Pending release verification. Search for this ID under RemoNook Development and append the staging evidence after checking the manifests.
+Verified the matching ID in RemoNook Development → Change log after all staging feeds were published.

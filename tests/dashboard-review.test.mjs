@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 import {empty} from './.build/data.mjs';
-import {dashboard,visibleWidgets,updateWidget,addWidget,defaultDashboard} from '../src/dashboard.mjs';
+import {dashboard,visibleWidgets,updateWidget,addWidget,defaultDashboard,widgetVariant} from '../src/dashboard.mjs';
 import {createTab,moveToTab,weeklyActivity,findWidgets,starters} from '../src/dashboard-review.mjs';
 
 test('every starter preserves Today and creates independent widgets',()=>{
@@ -11,7 +11,7 @@ test('every starter preserves Today and creates independent widgets',()=>{
   const next=createTab(doc,'new-tab','New',starter.name);
   assert.deepEqual(visibleWidgets(dashboard(next),'today'),visibleWidgets(defaultDashboard(),'today'));
   const added=visibleWidgets(dashboard(next),'new-tab');
-  assert.deepEqual(added.map(w=>w.settings.knowledge||(w.settings.weekly&&'weekly')||(w.settings.workdays?'workdays':w.kind)),starter.kinds);
+  assert.deepEqual(added.map(w=>widgetVariant(w)),starter.kinds);
   assert.equal(doc.web.dashboard,undefined);
   assert.throws(()=>createTab(next,'new-tab','Other',starter.name));
  }

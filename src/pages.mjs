@@ -41,3 +41,33 @@ export function pageFlashcard(nodes, index, pageId, id, question, passage) {
     id, pageId, (index.children.get(pageId) || []).length);
   return [...next, bullet(uuid(), {parentId: id, text: source.exact})];
 }
+
+// The library is a projection of live notes. No separately persisted copies.
+export function pageDirectory(nodes, index, times = {}) {
+  const rows = [];
+  for (const page of nodes) {
+    if (!isPage(page) || page.mirrorSourceId) continue;
+    const body = index.children.get(page.id)?.find(isPageBody);
+    if (!body) continue;
+    const seen = new Set([page.id]), path = [];
+    for (let p = index.byId.get(page.parentId); p && !seen.has(p.id); p = index.byId.get(p.parentId)) {
+      seen.add(p.id);
+      if (p.text && !isPageBody(p)) path.push(p.text.split('\n')[0].slice(0,100));
+    }
+    rows.push({id:page.id, title:page.text.trim() || 'Untitled page', path:path.reverse().join(' › ') || 'Notes',
+      body:body.text, updated:Math.max(times[page.id]?.updatedAt || 0,times[body.id]?.updatedAt || 0)});
+  }
+  return rows.sort((a,b)=>b.updated-a.updated || a.title.localeCompare(b.title));
+}
+
+const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined,{granularity:'word'}) : null;
+const blockWords = new WeakMap();
+export function pageBlockWords(block, text) {
+  if (blockWords.has(block)) return blockWords.get(block);
+  let count = 0;
+  if (segmenter) {
+    for (const part of segmenter.segment(text)) if (part.isWordLike) count++;
+  } else count = text.match(/\S+/gu)?.length ?? 0;
+  blockWords.set(block,count);
+  return count;
+}

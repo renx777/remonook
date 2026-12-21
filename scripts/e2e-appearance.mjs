@@ -23,14 +23,29 @@ try{for(const mobile of [false,true]){
  const theme=mobile?'Dark':'Light';let s=await openSettings();await s.locator(`input[value="${theme}"]`).check();await page.locator(`.app[data-theme="${theme}"]`).waitFor();
 
  // Verify real font loads in the preview and the persisted reading preference.
+ assert.equal(await s.locator('.theme-group').count(),2);
+ assert.equal(await s.locator('.theme-sample').count(),15);
  const readingFont = s.getByRole('combobox', {name: 'Reading font'});
- for (const name of ['Atkinson Hyperlegible Next', 'Source Serif 4', 'Newsreader', 'Literata']) {
+ for (const [name, face] of [
+   ['Carlito', 'Carlito'],
+   ['Inter', 'Inter Variable'],
+   ['IBM Plex Sans', 'IBM Plex Sans Variable'],
+   ['Source Sans 3', 'Source Sans 3 Variable'],
+   ['Atkinson Hyperlegible Next', 'Atkinson Hyperlegible Next Variable'],
+   ['Source Serif 4', 'Source Serif 4 Variable'],
+   ['Newsreader', 'Newsreader Variable'],
+   ['EB Garamond', 'EB Garamond Variable'],
+   ['Lora', 'Lora Variable'],
+   ['iA Writer Quattro', 'iA Writer Quattro'],
+   ['JetBrains Mono', 'JetBrains Mono Variable'],
+   ['Literata', 'Literata Variable'],
+ ]) {
    await readingFont.selectOption(name);
    await page.waitForFunction(font => getComputedStyle(document.querySelector('.reading-font-sample')).fontFamily.includes(font), name);
-   const faces = await page.evaluate(async font => {
-     const loaded = await document.fonts.load('16px "' + font + ' Variable"', 'Field notes');
+   const faces = await page.evaluate(async family => {
+     const loaded = await document.fonts.load('16px "' + family + '"', 'Field notes');
      return loaded.length;
-   }, name);
+   }, face);
    assert.ok(faces > 0, name + ' loads from the app bundle');
  }
  await s.locator('.reading-font-sample').scrollIntoViewIfNeeded();
@@ -38,6 +53,7 @@ try{for(const mobile of [false,true]){
 
  // Custom accent: a bright yellow is darkened on a light page, kept on a dark one; either way it reads at 4.5:1.
  await s.getByText('Custom',{exact:true}).click();await s.getByLabel('Custom accent hex',{exact:true}).fill('#ffd400');
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('.theme-sample[data-theme="Dark"]')).getPropertyValue('--sample-accent').trim()==='#ffd400');
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.app')).getPropertyValue('--workspace-accent').trim()!=='');
  const accent=await cssVar('--accent');
  if(mobile)assert.equal(accent,'#ffd400','A readable custom colour is used as chosen');else{assert.notEqual(accent,'#ffd400','Adjusted on a light page');await s.getByText('Adjusted for readability in this theme.').waitFor();}
@@ -56,7 +72,7 @@ try{for(const mobile of [false,true]){
  assert.ok(parseFloat(await cssVar('--outline-line-height'))<lineBefore,'Compact rows are shorter');
  await choose(s,'buttons','ink');await page.locator('.app[data-buttons="ink"]').waitFor();
  assert.equal(await ratio('var(--action-bg)','var(--text)'),1,'Ink buttons use the text colour');
- await choose(s,'headings','sans');await page.locator('.app[data-headings="sans"]').waitFor();assert.match(await cssVar('--title-font'),/^Inter/);
+ await choose(s,'headings','sans');await page.locator('.app[data-headings="sans"]').waitFor();assert.match(await cssVar('--title-font'),/^"?Inter/);
  await choose(s,'contrast','high');await page.locator('.app[data-contrast="high"]').waitFor();
  assert.ok(await ratio('var(--muted)','var(--bg)')>=4.5,'High contrast: secondary text reads at 4.5:1');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No horizontal overflow');await shot('options');
@@ -71,7 +87,7 @@ try{for(const mobile of [false,true]){
  await go('Dashboard');
  await page.locator('.dash-widget').first().waitFor();
  s = await openSettings();
- for (const theme of ['Light', 'Dark', 'Nord', 'Gruvbox', 'Dracula', 'Catppuccin Latte', 'Catppuccin Mocha', 'Classic Light', 'Classic Dark']) {
+ for (const theme of ['Light', 'Catppuccin Latte', 'Classic Light', 'Sepia', 'Solarized Light', 'Frost', 'Dark', 'Nord', 'Gruvbox', 'Dracula', 'Catppuccin Mocha', 'Classic Dark', 'Solarized Dark', 'Tokyo Night', 'OLED']) {
    await s.locator('input[value="' + theme + '"]').check();
    await page.locator('.app[data-theme="' + theme + '"]').waitFor();
    const surfaces = await app.evaluate(root => {

@@ -292,3 +292,20 @@ test('Table column alignment and image alt text are stored as plain Markdown', a
   assert.equal(roundTrip(img.getMarkdown().trim()),img.getMarkdown().trim());
   img.destroy();
 });
+
+test('page directory follows nested titles and last body edit without duplicating mirrors', async () => {
+  const {pageDirectory}=await import('../src/pages.mjs');
+  const nodes=fixture().tables.bullets;
+  const rows=pageDirectory(nodes,snapshotIndex(nodes),{body:{updatedAt:32},page:{updatedAt:10}});
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].path,'Projects');
+  assert.equal(rows[0].updated,32);
+  assert.match(rows[0].body,/A paragraph/);
+  assert.equal(pageDirectory(nodes.filter(n=>n.id!=='body'),snapshotIndex(nodes.filter(n=>n.id!=='body'))).length,0);
+});
+
+test('page word count handles unspaced text and excludes punctuation', async () => {
+  const {pageBlockWords}=await import('../src/pages.mjs');
+  assert.ok(pageBlockWords({},'今天天气很好')>1);
+  assert.equal(pageBlockWords({},'One, two ... three!'),3);
+});
