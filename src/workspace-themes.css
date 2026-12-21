@@ -87,6 +87,12 @@
   --recall: #5e447f;
   --archive: #6d5321;
 }
+/* Sepia's warm page is darker than the other papers, so the shared status inks take one step darker here. */
+.app[data-theme="Sepia"] {
+  --deadline: #9b4708;
+  --done: #276942;
+  --reminder: #684db4;
+}
 :is(.app, .theme-sample)[data-theme="Solarized Light"] {
   --bg: #fdf6e3;
   --panel: #fffbf0;
@@ -172,6 +178,12 @@
 .theme-automatic { display:flex; gap:9px; align-items:center; cursor:pointer; min-height:36px; font-size:14px; }
 .theme-automatic input { margin:0; accent-color:var(--accent); }
 .theme-automatic small { color:var(--muted); margin-inline-start:auto; }
+.theme-device-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:4px 0 2px 23px; }
+.theme-device-pair label { display:grid; gap:4px; font-size:12px; color:var(--muted); min-width:0; }
+.theme-device-pair select { min-height:36px; min-width:0; padding:0 8px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); font-size:13px; }
+.theme-choice[data-following] { border-style:dashed; border-color:var(--muted); }
+.theme-choice[data-following="now"] { border-style:solid; border-color:var(--accent); }
+.theme-caption small { margin-inline-start:auto; padding-inline-start:6px; font-size:11px; color:var(--muted); white-space:nowrap; }
 .theme-group-title { font-size:12px; color:var(--muted); margin:12px 0 7px; }
 .theme-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .theme-choice { position:relative; cursor:pointer; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
@@ -190,6 +202,7 @@
 @container (max-width:440px) {
   .theme-choices { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .sample-sheet { margin-inline:7px; }
+  .theme-device-pair { margin-inline-start:0; }
 }
 /* Page furniture follows the theme. Reading and editor typography remain personal. */
 .app[data-theme="Nord"], .app[data-theme="Dark"], .app[data-theme="Tokyo Night"] {
@@ -257,4 +270,5 @@
 
 @media (pointer: coarse) {
   .accent-choice { min-height: 44px; }
+  .theme-device-pair select { min-height: 44px; }
 }

@@ -4,6 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="theme-color" content="#fafaf8">
+  <script>
+    // Paint the last workspace theme's page colour before the app loads (set by useThemeChrome), so dark themes open without a white flash.
+    try {
+      var paint = JSON.parse(localStorage.getItem("remonook-theme-paint") || "null");
+      if (paint && /^#[0-9a-f]{6}$/i.test(paint.bg) && (paint.mode === "light" || paint.mode === "dark")) {
+        document.documentElement.style.background = paint.bg;
+        document.documentElement.style.colorScheme = paint.mode;
+        document.querySelector('meta[name="theme-color"]').content = paint.bg;
+      }
+    } catch (e) {}
+  </script>
   <title>RemoNook | Nested Notes, Flashcards & Spaced Repetition</title>
   <meta name="description" content="RemoNook is an independent, outline-first note-taking and flashcard application with nested notes, knowledge organization, and spaced repetition learning.">
   <link rel="canonical" href="https://remonook.com/">

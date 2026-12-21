@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { resolveWorkspaceTheme, workspaceThemes, workspaceAccents, resolveWorkspaceAccent, customAccentAdjusted } from './workspace-themes';
+import { resolveWorkspaceTheme, workspaceThemes, workspaceAccents, resolveWorkspaceAccent, customAccentAdjusted, themeBackground, themeMode } from './workspace-themes';
 import { isHex } from './color-contrast';
 
 const query = '(prefers-color-scheme: dark)';
@@ -12,28 +12,57 @@ export function useSystemDark() {
   return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false);
 }
 
-export function WorkspaceThemePicker({ value, systemDark, disabled, onChange, accent, custom }: {
+const paintKey = 'remonook-theme-paint';
+/**
+ * Lets the page around the app follow the theme: the browser or PWA title bar (theme-color), the overscroll edge
+ * and native scrollbars. index.html reads the saved hint before the app loads, so a dark theme opens without a white flash.
+ */
+export function useThemeChrome(theme: string | null) {
+  useEffect(() => {
+    if (!theme) return; // Still loading: keep the colour index.html painted from the saved hint.
+    const bg = themeBackground(theme), mode = themeMode(theme), root = document.documentElement;
+    root.style.background = bg;
+    root.style.colorScheme = mode;
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.append(meta); }
+    meta.content = bg;
+    try { localStorage.setItem(paintKey, JSON.stringify({bg, mode})); } catch { /* private mode: the hint is optional */ }
+  }, [theme]);
+}
+
+export function WorkspaceThemePicker({ value, systemDark, disabled, onChange, accent, custom, lightTheme, darkTheme, onDeviceTheme }: {
   value?: string; systemDark: boolean; disabled: boolean; onChange: (value: string) => void;
   accent?:string; custom?:string;
+  /** Themes used by Follow device; stored as themeLight / themeDark. Older clients ignore them and use Daybook / Night Desk. */
+  lightTheme?: string; darkTheme?: string; onDeviceTheme?: (mode: 'light' | 'dark', id: string) => void;
 }) {
   const selected = workspaceThemes.some(option => option.id === value) ? value : 'System';
-  const automatic = workspaceThemes.find(t=>t.id===resolveWorkspaceTheme('System',systemDark))!;
+  const pair = {light: resolveWorkspaceTheme('System', false, lightTheme, darkTheme), dark: resolveWorkspaceTheme('System', true, lightTheme, darkTheme)};
+  const automatic = workspaceThemes.find(t=>t.id===(systemDark ? pair.dark : pair.light))!;
+  const following = selected === 'System';
   return <fieldset className="workspace-theme-picker" disabled={disabled}>
     <legend>Workspace theme</legend>
     <label className="theme-automatic">
-      <input type="radio" name="workspace-theme" value="System" checked={selected==='System'} onChange={()=>onChange('System')}/>
+      <input type="radio" name="workspace-theme" value="System" checked={following} onChange={()=>onChange('System')}/>
       Follow device <small>Now · {automatic.name}</small>
     </label>
+    {following && onDeviceTheme && <div className="theme-device-pair">{(['light','dark'] as const).map(mode =>
+      <label key={mode}>
+        <span>{mode === 'light' ? 'When light' : 'When dark'}</span>
+        <select value={pair[mode]} onChange={event => onDeviceTheme(mode, event.target.value)}>
+          {workspaceThemes.filter(t => t.mode === mode).map(({id, name}) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>)}</div>}
     {(['light','dark'] as const).map(mode=><div key={mode} className="theme-group">
       <div className="theme-group-title">{mode==='light'?'Light':'Dark'}</div>
       <div className="theme-choices">{workspaceThemes.filter(t=>t.mode===mode).map(({id,name})=>
-        <label key={id} className="theme-choice">
+        <label key={id} className="theme-choice" data-following={following && pair[mode] === id ? (automatic.id === id ? 'now' : 'paired') : undefined}>
           <input type="radio" name="workspace-theme" value={id} checked={selected === id} onChange={() => onChange(id)} />
           <span className="theme-sample" data-theme={id} aria-hidden="true"
             style={{'--sample-accent':resolveWorkspaceAccent(accent,id,custom)||'var(--writing)'} as React.CSSProperties}>
             <i className="sample-nav" /><span className="sample-sheet">Aa<i/></span>
           </span>
-          <span className="theme-caption"><strong>{name}</strong></span>
+          <span className="theme-caption"><strong>{name}</strong>{following && pair[mode] === id && <small>{automatic.id === id ? 'In use' : 'Paired'}</small>}</span>
         </label>
       )}</div>
     </div>)}
