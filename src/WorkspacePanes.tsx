@@ -1,6 +1,6 @@
 import {accountLocalKey} from './data';
 import {useEffect,useRef,useState,type PointerEvent} from 'react';import type {Node} from './data';
-import {loadTabs,activeTab,updateActive,openTab,closeTab,closeOthers,reopenTab,togglePin,moveTab,stepTab,selectIndex,selectTab,findTab,freshPane,tabsForStorage} from './workspace-tabs.mjs';
+import {loadTabs,activeTab,updateActive,openTab,closeTab,closeOthers,closeToRight,duplicateTab,reopenTab,togglePin,moveTab,stepTab,selectIndex,selectTab,findTab,freshPane,tabsForStorage} from './workspace-tabs.mjs';
 export type PaneView={id:string;scope:string|null;search:string;global:boolean;width:number;back:(string|null)[];forward:(string|null)[];collapsed:Record<string,boolean>;completed?:boolean};
 export type WorkspaceTab={id:string;panes:PaneView[];activePane:string;pinned?:boolean};
 type TabsState={tabs:WorkspaceTab[];active:string;closed:WorkspaceTab[][]};
@@ -31,6 +31,8 @@ export function useWorkspacePanes(){
   close:(id:string)=>apply(s=>closeTab(s,id,tabId) as TabsState),
   discard:(id:string)=>apply(s=>closeTab(s,id,tabId,false) as TabsState),
   closeOthers:()=>apply(s=>closeOthers(s) as TabsState),
+  closeToRight:(id:string)=>apply(s=>closeToRight(s,id) as TabsState),
+  duplicate:(id:string)=>apply(s=>duplicateTab(s,id,tabId()) as TabsState),
   reopen:()=>apply(s=>reopenTab(s) as TabsState),
   togglePin:(id:string)=>apply(s=>togglePin(s,id) as TabsState),
   move:(id:string,index:number)=>apply(s=>moveTab(s,id,index) as TabsState),
