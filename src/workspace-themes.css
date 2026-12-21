@@ -103,25 +103,28 @@
 
 .workspace-theme-picker { border: 0; margin: 20px 0; padding: 0; min-width: 0; }
 .workspace-theme-picker legend { padding: 0; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
-.theme-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 8px; }
-.theme-choice {
-  position: relative; min-width: 0; cursor: pointer; overflow: hidden;
-  border: 1px solid var(--line); border-radius: 9px; background: var(--panel);
+.theme-automatic { display:flex; gap:9px; align-items:center; cursor:pointer; min-height:36px; font-size:14px; }
+.theme-automatic input { margin:0; accent-color:var(--accent); }
+.theme-automatic small { color:var(--muted); margin-inline-start:auto; }
+.theme-group-title { font-size:12px; color:var(--muted); margin:12px 0 7px; }
+.theme-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.theme-choice { position:relative; cursor:pointer; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.theme-choice:hover { border-color:var(--muted); }
+.theme-choice:has(:checked) { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); background:var(--soft); }
+.theme-choice:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:3px; }
+.theme-choice input { position:absolute; bottom:10px; right:8px; width:14px; height:14px; margin:0; accent-color:var(--accent); }
+.theme-sample { display:grid; grid-template-columns:22% 1fr; height:56px; background:var(--bg); }
+.sample-nav { background:var(--sidebar); border-right:1px solid var(--line); padding:12px 5px; }
+.sample-nav::before { content:''; display:block; border-radius:2px; height:4px; background:var(--sample-accent); box-shadow:0 10px var(--line),0 20px var(--line); }
+.sample-sheet { display:flex; align-items:center; gap:10px; margin:6px 10px; color:var(--text); font:550 22px/1 var(--reading-font,system-ui); }
+.sample-sheet i { height:3px; flex:1; border-radius:3px; background:var(--muted); box-shadow:0 -8px var(--sample-accent),0 8px var(--line); }
+.theme-caption { display:flex; align-items:center; padding:4px 26px 4px 8px; min-height:34px; border-top:1px solid var(--line); }
+.theme-caption strong { font-size:12px; font-weight:550; overflow-wrap:anywhere; }
+.workspace-theme-picker { container-type:inline-size; }
+@container (max-width:440px) {
+  .theme-choices { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .sample-sheet { margin-inline:7px; }
 }
-.theme-choice:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.theme-choice:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.theme-choice input { position: absolute; z-index: 1; right: 7px; top: 7px; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
-.theme-sample { display: grid; grid-template-columns: 26% 1fr; height: 48px; background: var(--bg); }
-.sample-nav { background: var(--sidebar); border-right: 1px solid var(--line); padding: 10px 4px; }
-.sample-nav::before, .sample-sheet::before, .sample-sheet::after { content: ''; display: block; border-radius: 2px; }
-.sample-nav::before { width: 75%; height: 3px; background: var(--writing); box-shadow: 0 7px var(--line), 0 14px var(--line); }
-.sample-sheet { margin: 9px 23px 7px 9px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; }
-.sample-sheet::before { width: 60%; height: 3px; background: var(--text); }
-.sample-sheet::after { width: 35%; height: 4px; margin-top: 7px; background: var(--planning); box-shadow: 8px 0 var(--recall); }
-.theme-caption { display: grid; gap: 2px; padding: 6px 9px 8px; }
-.theme-caption strong { font-size: 12px; font-weight: 600; }
-.theme-caption small { font-size: 11px; color: var(--muted); text-transform: capitalize; }
-
 /* Page furniture follows the theme. Reading and editor typography remain personal. */
 .app[data-theme="Nord"], .app[data-theme="Dark"] {
   --title-font: system-ui, sans-serif;
@@ -150,11 +153,11 @@
 :is(.app, .theme-sample)[data-theme="Classic Dark"] {
   --bg: #141414;
   --panel: #1a1a1a;
-  --sidebar: #2b2b2b;
+  --sidebar: #191919;
   --text: #dcdbdb;
   --muted: #999999;
   --writing: #d2d2d2;
-  --hover: #363636;
+  --hover: #272727;
   --line: #303030;
   --planning: #d2d2d2;
   --recall: #d2d2d2;

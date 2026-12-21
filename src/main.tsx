@@ -141,7 +141,8 @@ import { ProfileMenu } from "./ProfileMenu";
 import { TablePicker } from "./TablePicker";
 import {validateCanvases} from './json-canvas.mjs';
 import { APP_ENV } from "./cloud-config";
-import { useViewSwipe, SWIPE_VIEWS, SWIPE_LABELS, type SwipeView } from "./view-swipe";
+import {PageDirectory} from "./PageDirectory";
+import { useNavigationSwipe, useViewSwipe, SWIPE_VIEWS, SWIPE_LABELS, type SwipeView } from "./view-swipe";
 import { MCQEditor } from "./MCQEditor";
 import { BulkMCQEditor } from "./BulkMCQEditor";
 import {retireLegacyFolderSync} from './retire-folder-sync.mjs';
@@ -288,7 +289,7 @@ function Dialog({
     el.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     return () => { if (previous?.isConnected) previous.focus(); };
   }, []);
-  useEntranceMotion(ref, true, { kind: "dialog", active:className!=="shortcuts-dialog" });
+  useEntranceMotion(ref, true, { kind: className==="mobile-sidebar-dialog"?"drawer":"dialog", active:className!=="shortcuts-dialog" });
   return (
     <dialog
       ref={ref}
@@ -480,6 +481,11 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const showError = (e: unknown) =>
     setError(e instanceof Error ? e.message : String(e));
   const [mobileSidebar,setMobileSidebar]=useState(false);
+  const [pagesOpen,setPagesOpen]=useState(false);
+  useNavigationSwipe(mobileSidebar,show=>{
+    if(show)setEditing(null);
+    setMobileSidebar(show);
+  });
   useEffect(()=>{const media=window.matchMedia("(max-width:760px)");const changed=()=>{if(!media.matches)setMobileSidebar(false);};media.addEventListener?.("change",changed);return()=>media.removeEventListener?.("change",changed);},[]);
   const toggleOutlineView=async()=>{await flush();if(failed.current)return;setEditing(null);setSearch('');if(!viewOutlines[tab])setOutlineScopes(value=>({...value,[tab]:null}));setViewOutlines(value=>({...value,[tab]:!value[tab]}));};
   const toggleSidebar = () => {
@@ -2100,6 +2106,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               ["calendar", "Calendar", "calendar"],
               ["study", "Study Desk", "study"],
               ["library"],
+              ["pages", "Pages", "page"],
               ["bookshelf", "Bookshelf", "bookshelf"],
               ["bookmarks", "Bookmarks", "bookmarks"],
               ["mindmap", "Mindmaps", "mindmap"],
@@ -2110,6 +2117,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
                 className={tab === id ? "nav-active" : ""}
                 aria-current={tab === id ? "page" : undefined}
                 onClick={() => {
+                  if(id==='pages'){setPagesOpen(true);return;}
                   if(id==='mindmap')setMindmapTarget(null);
                   if(id==='notes'&&tab==='notes'){setScope(null);setSearch('');}
                   if(id==='calendar'||id==='dashboard')startTransition(()=>{setTab(id);setEditing(null);});else{setTab(id);setEditing(null);}
@@ -2140,6 +2148,11 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     }}>
     <div className="app" data-theme={theme} data-mode={workspaceThemes.find(option=>option.id===theme)?.mode||"light"} data-area-colors={ap.areaColors==="off"?"off":"on"} data-density={ap.density==="compact"?"compact":"comfortable"} data-buttons={ap.buttons==="ink"?"ink":"accent"} data-headings={ap.headings==="sans"?"sans":"serif"} data-contrast={ap.contrast==="high"?"high":"standard"} data-page={tab} data-outline={dedicatedOutline} data-editing={!!selected && (tab==='notes'||tab==='calendar'||tab==='pinboard'||dedicatedOutline)} style={style}>
       {renderSidebar()}
+      {pagesOpen&&<Dialog title="Pages" className="pages-dialog" onClose={()=>setPagesOpen(false)}>
+        <PageDirectory doc={doc} disabled={disabled||failed.current}
+          open={id=>{setPagesOpen(false);setTab('notes');setEditing(null);setSearch('');views.navigate(views.activePane,id);}}
+          create={()=>{setPagesOpen(false);setTab('notes');createPage(views.activePane,null);}}/>
+      </Dialog>}
       {mobileSidebar&&<Dialog title="Navigation" className="mobile-sidebar-dialog" onClose={()=>setMobileSidebar(false)}><div onClick={event=>{if((event.target as HTMLElement).closest('.sidebar-nav button,.outline-sidebar>button,.outline-sidebar .sidebar-tag,.outline-sidebar .sidebar-tag-more,.sidebar-footer [aria-label="Settings"],.sidebar-footer [aria-label^="Trash"],.sidebar-help-menu [role="menuitem"]'))setMobileSidebar(false);}}>{renderSidebar(true)}</div></Dialog>}
 
       {isDesktop()&&<DesktopUpdate flush={flush}/>}
@@ -2916,7 +2929,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
           {settingsPanel==="appearance" && <section aria-label="Appearance"><div className="settings-section-heading"><h3>Appearance</h3><p>Choose how your workspace looks and reads.</p></div>
           <fieldset className="appearance-group"><legend>Colour</legend>
-          <WorkspaceThemePicker value={ap.theme} systemDark={systemDark} disabled={disabled} onChange={value => prefs("theme", value)} />
+          <WorkspaceThemePicker accent={ap.accent} custom={ap.accentCustom as string|undefined} value={ap.theme} systemDark={systemDark} disabled={disabled} onChange={value => prefs("theme", value)} />
           <WorkspaceAccentPicker value={ap.accent} theme={theme} custom={ap.accentCustom as string|undefined} disabled={disabled} onChange={value=>prefs("accent", value)} onCustom={hex=>prefs("accentCustom", hex)} />
           <AppearanceChoice name="area-colors" label="Area colours" hint="With Theme default: Notes, Calendar and Tasks, Study and Library each keep their own colour." value={ap.areaColors==="off"?"off":"on"} options={[["on","Per area"],["off","One colour"]]} disabled={disabled} onChange={value=>prefs("areaColors", value)}/>
           </fieldset>

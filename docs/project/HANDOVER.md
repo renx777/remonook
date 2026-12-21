@@ -2,8 +2,14 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-20 · Pages and theme polish
+[Review and decisions](changes/2026-12-20-pages-theme-polish.md) on feature/pages-theme-polish removes outline media indicators. Pending web deployment evidence and dashboard check.
+
+## 2026-12-20 · Pages and phone navigation
+[Directory and swipe review](changes/2026-12-20-pages-navigation.md) on feature/pages-navigation-dec20. Web staging only. Web staging 370 and the dashboard entry verified. PR 235 remains open.
+
 ## 2026-12-20 · Consolidated staging
-[Web and native staging](changes/2026-12-20-staging-local-sync.md) combines staging 368 with local sync phases 1–4. Verify the release marker and updater manifests before reporting availability.
+[Web and native staging](changes/2026-12-20-staging-local-sync.md) combines staging 368 with local sync phases 1–4. [Published from main c498a59](../ENVIRONMENTS.md#consolidated-local-sync-staging--20-december-2026). All four native feeds and the web marker verified.
 
 ## 2026-12-19 · Web staging icons
 

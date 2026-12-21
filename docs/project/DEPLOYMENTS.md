@@ -4,6 +4,8 @@ Record each deployment once in [ENVIRONMENTS.md](../ENVIRONMENTS.md). Link the s
 
 | Observation | Evidence |
 | --- | --- |
+| Web staging 370 · 20 Dec 2026 | [Pages and phone navigation](../ENVIRONMENTS.md#pages-and-mobile-navigation--20-december-2026) |
+| Web 369 and native staging · 20 Dec 2026 | [Release evidence](../ENVIRONMENTS.md#consolidated-local-sync-staging--20-december-2026) · [Integration](changes/2026-12-20-staging-local-sync.md) |
 | Pages and selection formatting · 12 Dec 2026 | [Web staging record](../ENVIRONMENTS.md#pages-and-selection-formatting) · [Integration](changes/2026-12-12-integration-pages.md) |
 | Agent harness on main · 12 Dec 2026 | [Marker verification](../ENVIRONMENTS.md#agent-harness-adoption--12-december-2026) · [Staging run](https://github.com/renx777/remonook/actions/runs/48969947762) |
 | Consolidated main verified 12 Dec 2026 | [Release record](../ENVIRONMENTS.md) · [PR 208](https://github.com/renx777/remonook/pull/208) · [Web staging](https://staging.remonook.com/) |

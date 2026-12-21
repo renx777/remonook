@@ -2,6 +2,20 @@
 
 ## Current state
 
+### Pages and mobile navigation · 20 December 2026
+
+[Web staging 370](https://github.com/renx777/remonook/actions/runs/50618871876) passed for feature/pages-navigation-dec20 at `979dbc3e2dfc7d47b750381bafe8badf4bcaa7ca`. The live marker confirmed release 2026-11-14.1. [PR 235](https://github.com/renx777/remonook/pull/235) and [browser verification](project/changes/2026-12-20-pages-navigation.md). Previous staging main c498a59 remains the web rollback target. Native and production unchanged.
+
+### Consolidated local sync staging · 20 December 2026
+
+[PR 234](https://github.com/renx777/remonook/pull/234) brought web staging 368 and all four Wi-Fi sync phases into main at `c498a59cbad70ffed3ebedb874df162bb537998d`. The tested PR head `45b1c98bd68ea9a03a85d752393753bb8a39a491` has the same tree. [CI 757](https://github.com/renx777/remonook/actions/runs/50560385971) and [web staging 369](https://github.com/renx777/remonook/actions/runs/50560385981) passed including deployed browser sync. The live staging-source marker matched main and release 2026-11-14.1. The combined checkout passed TypeScript and 20 local sync tests.
+
+[Android 0.1.59](https://github.com/renx777/remonook/actions/runs/50560391592) and [iPad 0.1.15](https://github.com/renx777/remonook/actions/runs/50560394641) published to staging. Verified both mobile manifests, downloaded archives, ZIP integrity and the matching staging entry asset index-BdibMWkF.js. The IPA is unsigned. Mobile uses the staging web configuration and mobile manifests. The desktop updater URL in the mobile binary is inactive because the updater plugin is desktop-only.
+
+[Desktop 0.1.47](https://github.com/renx777/remonook/actions/runs/50560388509) published Windows x64 and universal macOS. The live staging feed listed 0.1.47 and both package URLs returned HTTP 200.
+
+No production changes. Physical installs, credential migration, mixed versions, sleep and roaming remain unverified. For a web regression the prior staging source was c60235d. Native recovery must keep vault support and ship with higher build numbers. Do not downgrade migrated identities to desktop 0.1.46, Android 0.1.58 or iPad 0.1.14.
+
 ### Web staging icons · 19 December 2026
 
 [Staging run 368](https://github.com/renx777/remonook/actions/runs/50526926220) passed on `feature/staging-icon-review`, commit `c60235d5b3a87b87900766eb34a53bd5db274f9e`, release `2026-11-14.1`. The live marker matched. [PR 232](https://github.com/renx777/remonook/pull/232) includes deployed Covers PR 231. [CI](https://github.com/renx777/remonook/actions/runs/50526963939), project log and deployed checks passed, including signed-in sync. Guest Chromium verified desktop navigation and Settings, phone More and Bookmarks. Physical devices remain unverified. [Review and rollback](project/changes/2026-12-19-web-icons.md). Web staging only.

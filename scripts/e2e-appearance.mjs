@@ -23,6 +23,8 @@ try{for(const mobile of [false,true]){
  const theme=mobile?'Dark':'Light';let s=await openSettings();await s.locator(`input[value="${theme}"]`).check();await page.locator(`.app[data-theme="${theme}"]`).waitFor();
 
  // Verify real font loads in the preview and the persisted reading preference.
+ assert.equal(await s.locator('.theme-group').count(),2);
+ assert.equal(await s.locator('.theme-sample').count(),9);
  const readingFont = s.getByRole('combobox', {name: 'Reading font'});
  for (const name of ['Atkinson Hyperlegible Next', 'Source Serif 4', 'Newsreader', 'Literata']) {
    await readingFont.selectOption(name);
@@ -38,6 +40,7 @@ try{for(const mobile of [false,true]){
 
  // Custom accent: a bright yellow is darkened on a light page, kept on a dark one; either way it reads at 4.5:1.
  await s.getByText('Custom',{exact:true}).click();await s.getByLabel('Custom accent hex',{exact:true}).fill('#ffd400');
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('.theme-sample[data-theme="Dark"]')).getPropertyValue('--sample-accent').trim()==='#ffd400');
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.app')).getPropertyValue('--workspace-accent').trim()!=='');
  const accent=await cssVar('--accent');
  if(mobile)assert.equal(accent,'#ffd400','A readable custom colour is used as chosen');else{assert.notEqual(accent,'#ffd400','Adjusted on a light page');await s.getByText('Adjusted for readability in this theme.').waitFor();}
