@@ -14,8 +14,10 @@ Merged PR 241 into a new branch from the staging head. The only conflict was HAN
 re-run the staging workflow on `integration/pages-theme-fonts-widgets` at `d942e4b`.
 
 ## Verification
-`npm run build` and `npm test` (1,152 of 1,152) passed on the merge. Staging run, live marker and guest checks are
-recorded in the PR and ENVIRONMENTS.md.
+`npm run build` and `npm test` (1,152 of 1,152) passed on the merge. [Staging run 50868172709](https://github.com/renx777/remonook/actions/runs/50868172709)
+passed; the live marker served `integration/tabs-staging-dec21` at `45e602522ba7e1fe7a1dea84119ac818d14d0304`. Guest
+Chromium on staging at 1280 px (light, dark) and 390 px: tabs open, switch, pin and close with Undo; no page errors or
+overflow; the strip is hidden on the phone.
 
 ## Follow-up
 Merge order stays: PR 240's stack, then PR 241. Physical devices and signed-in tabs on staging are unchecked.
