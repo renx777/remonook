@@ -45,6 +45,28 @@
   height: 34px;
 }
 .workspace-tab.is-dragging { opacity: .45; }
+/* Where a dragged tab will land. */
+.workspace-tab.drop-before::before, .workspace-tab.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent, var(--focus-ring));
+  pointer-events: none;
+}
+.workspace-tab.drop-before::before { left: -2px; }
+.workspace-tab.drop-after::after { right: -2px; }
+/* Narrow tabs keep their title: only the tab in front and the hovered tab show ×. */
+.workspace-tab:not(.is-pinned) { container-type: inline-size; }
+@container (max-width: 120px) {
+  .workspace-tab:not(.is-active):not(:hover) .workspace-tab-close { display: none; }
+}
+/* More tabs out of view: fade the edge they are hiding behind. */
+.workspace-tabs-list.fade-left { mask-image: linear-gradient(to right, transparent, #000 28px); }
+.workspace-tabs-list.fade-right { mask-image: linear-gradient(to left, transparent, #000 28px); }
+.workspace-tabs-list.fade-left.fade-right { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .workspace-tab > [role="tab"] {
   flex: 1;
   min-width: 0;
@@ -145,15 +167,36 @@
   text-align: left;
   justify-content: flex-start;
 }
+.tabs-finder-row { position: relative; display: flex; align-items: center; border-radius: 8px; }
+.tabs-finder-row > [role="option"] { flex: 1; min-width: 0; padding-right: 34px; }
+.tabs-finder-row.is-active { background: var(--soft); }
+.tabs-finder-row.is-picked { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.tabs-finder-row.is-picked > [role="option"],
+.tabs-finder-list .tabs-finder-row button:hover { background: none; }
+.tabs-finder-list .tabs-finder-close {
+  position: absolute;
+  right: 6px;
+  width: 24px;
+  min-height: 24px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+  color: var(--muted);
+  opacity: 0;
+}
+.tabs-finder-row:hover .tabs-finder-close, .tabs-finder-row.is-picked .tabs-finder-close { opacity: 1; }
+.tabs-finder-list .tabs-finder-close:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.tabs-finder-close svg { display: block; }
 .tabs-finder-list button span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tabs-finder-list small { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.tabs-finder-list button.is-active { background: var(--soft); }
 .tabs-finder-list button:hover,
 .tabs-finder-actions button:hover:not(:disabled),
 .tabs-menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .tabs-finder-list p { margin: 6px 10px; color: var(--muted); font-size: 13px; }
 .tabs-finder-actions { border-top: 1px solid var(--line); padding-top: 4px; }
-.tabs-finder-actions kbd { margin-left: auto; font-size: 11px; color: var(--muted); }
+.tabs-finder-actions kbd, .tabs-menu kbd { margin-left: auto; padding-left: 16px; font: inherit; font-size: 11px; color: var(--muted); }
+.tabs-menu hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--line); }
+.tabs-menu button:focus-visible, .tabs-finder button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .tabs-finder button:disabled, .tabs-menu button:disabled { color: var(--muted); opacity: .6; }
 .tabs-menu {
   position: fixed;

@@ -60,6 +60,22 @@ test('tabs keep separate places, switch with keys, close with Undo, pin, persist
  assert.deepEqual(titles(),['Alpha','Gamma']);assert.equal(activeTitle(),'Gamma');assert.match(document.querySelector('.rn-toast').textContent,/Closed “Beta”/);
  await click([...document.querySelectorAll('.rn-toast button')].find(b=>b.textContent.startsWith('Undo')));await wait(()=>tabs().length===3);
  assert.equal(activeTitle(),'Beta');assert.ok(document.querySelector('[data-node-id="b1"]'),'reopened with its place');
+ assert.deepEqual(titles(),['Alpha','Beta','Gamma'],'Undo puts the tab back where it was');
+ const menuOn=async at=>act(async()=>tabs()[at].querySelector('[role="tab"]').dispatchEvent(new window.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:10,clientY:10})));
+ const menuItem=text=>[...document.querySelectorAll('.tabs-menu [role="menuitem"]')].find(b=>b.textContent.startsWith(text));
+ await menuOn(1);await click(menuItem('Duplicate tab'));await wait(()=>tabs().length===4);
+ assert.deepEqual(titles(),['Alpha','Beta','Beta','Gamma']);assert.equal(document.querySelectorAll('.workspace-tab')[2].classList.contains('is-active'),true,'the copy opens in front');
+ await menuOn(1);await act(async()=>document.querySelector('.tabs-menu').dispatchEvent(new window.KeyboardEvent('keydown',{key:'End',bubbles:true})));
+ await click(menuItem('Close tabs to the right'));await wait(()=>tabs().length===2);
+ assert.deepEqual(titles(),['Alpha','Beta']);assert.equal(activeTitle(),'Beta');assert.match(document.querySelector('.rn-toast').textContent,/Closed tabs to the right/);
+ await click([...document.querySelectorAll('.rn-toast button')].find(b=>b.textContent.startsWith('Undo')));await wait(()=>tabs().length===4);
+ assert.deepEqual(titles(),['Alpha','Beta','Beta','Gamma']);
+ await act(async()=>tabs()[2].querySelector('[role="tab"]').dispatchEvent(new window.KeyboardEvent('keydown',{key:'Delete',bubbles:true,cancelable:true})));await wait(()=>tabs().length===3);
+ assert.deepEqual(titles(),['Alpha','Beta','Gamma']);
+ await act(async()=>tabs()[1].querySelector('[role="tab"]').dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowRight',altKey:true,shiftKey:true,bubbles:true,cancelable:true})));
+ assert.deepEqual(titles(),['Alpha','Gamma','Beta'],'Alt+Shift+Right moves the focused tab');
+ await act(async()=>tabs()[2].querySelector('[role="tab"]').dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowLeft',altKey:true,shiftKey:true,bubbles:true,cancelable:true})));
+ assert.deepEqual(titles(),['Alpha','Beta','Gamma']);
  await act(async()=>tabs()[2].querySelector('[role="tab"]').dispatchEvent(new window.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:10,clientY:10})));
  await click([...document.querySelectorAll('.tabs-menu button')].find(b=>b.textContent==='Pin tab'));
  assert.ok(tabs()[0].classList.contains('is-pinned'));assert.equal(tabs()[0].querySelector('.workspace-tab-close'),null);
@@ -69,7 +85,7 @@ test('tabs keep separate places, switch with keys, close with Undo, pin, persist
  await click(starred('Gamma'));await wait(()=>activeTitle()==='Gamma');assert.equal(tabs().length,3);
  await keydown({key:'A',code:'KeyA',altKey:true,shiftKey:true});assert.ok(document.querySelector('.tabs-finder'));
  const find=document.querySelector('.tabs-finder input');await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(find,'alp');find.dispatchEvent(new window.Event('input',{bubbles:true}));});
- assert.equal(document.querySelectorAll('.tabs-finder-list button').length,1);
+ assert.equal(document.querySelectorAll('.tabs-finder-list [role="option"]').length,1);
  await act(async()=>find.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Enter',bubbles:true})));await wait(()=>activeTitle()==='Alpha');assert.equal(document.querySelector('.tabs-finder'),null);
  const stored=saved();assert.equal(stored.tabs.length,3);assert.equal(stored.tabs[0].pinned,true);
  }finally{if(app)await act(async()=>app.appRoot.unmount());dom.window.close();}

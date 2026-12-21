@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {loadTabs, openTab, closeTab, closeOthers, reopenTab, togglePin, moveTab, stepTab, selectIndex, findTab, activeTab, updateActive, freshPane, tabsForStorage, CLOSED_LIMIT} from '../src/workspace-tabs.mjs';
+import {loadTabs, openTab, closeTab, closeOthers, closeToRight, duplicateTab, reopenTab, togglePin, moveTab, stepTab, selectIndex, findTab, activeTab, updateActive, freshPane, tabsForStorage, CLOSED_LIMIT} from '../src/workspace-tabs.mjs';
 
 const ids = () => { let n = 0; return () => 'tab-' + (++n); };
 const start = () => loadTabs(null, null, () => 'home');
@@ -91,7 +91,45 @@ test('close other tabs keeps pinned and active tabs and undoes as one batch', ()
   state = closeOthers(state);
   assert.deepEqual(state.tabs.map(t => t.id), ['a', 'c']);
   state = reopenTab(state);
-  assert.deepEqual(state.tabs.map(t => t.id).sort(), ['a', 'b', 'c', 'home']);
+  assert.deepEqual(state.tabs.map(t => t.id), ['a', 'home', 'b', 'c'], 'each tab goes back to its place');
+});
+
+test('a reopened tab returns to its place, and survives a reload with it', () => {
+  let state = start();
+  for (const id of ['a', 'b', 'c']) state = openTab(state, id, {id});
+  state = closeTab(state, 'a', ids());
+  state = loadTabs(JSON.parse(JSON.stringify(tabsForStorage(state))), null);
+  state = togglePin(state, 'c');
+  state = reopenTab(state);
+  assert.deepEqual(state.tabs.map(t => t.id), ['c', 'a', 'home', 'b'], 'never among pinned tabs');
+  assert.equal(state.active, 'a');
+  assert.equal('at' in activeTab(state), false, 'the place is not kept on an open tab');
+});
+
+test('close tabs to the right skips pinned tabs, keeps focus sensible and undoes as one batch', () => {
+  let state = start();
+  for (const id of ['a', 'b', 'c']) state = openTab(state, id, {id});
+  assert.deepEqual(state.tabs.map(t => t.id), ['home', 'a', 'b', 'c']);
+  state = closeToRight(state, 'a');
+  assert.deepEqual(state.tabs.map(t => t.id), ['home', 'a']);
+  assert.equal(state.active, 'a', 'the active tab closed, so focus moves to the tab kept');
+  assert.equal(closeToRight(state, 'a'), state, 'nothing to the right');
+  state = reopenTab(state);
+  assert.deepEqual(state.tabs.map(t => t.id), ['home', 'a', 'b', 'c']);
+});
+
+test('duplicate opens an unpinned copy with the same place and history right after it', () => {
+  let state = openTab(start(), 'alpha', {id: 'a'});
+  state = updateActive(state, t => ({...t, panes: [{...t.panes[0], back: [null], collapsed: {x: true}}]}));
+  state = togglePin(state, 'a');
+  state = duplicateTab(state, 'a', 'copy');
+  assert.deepEqual(state.tabs.map(t => t.id), ['a', 'copy', 'home']);
+  assert.equal(state.active, 'copy');
+  const copy = activeTab(state);
+  assert.equal(copy.pinned, undefined);
+  assert.deepEqual(copy.panes[0].back, [null]);
+  copy.panes[0].collapsed.x = false;
+  assert.equal(state.tabs[0].panes[0].collapsed.x, true, 'the copy shares nothing with the original');
 });
 
 test('the closed list keeps the last ten actions', () => {

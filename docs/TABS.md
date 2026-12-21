@@ -12,17 +12,26 @@ panes (Alt+R): scope, search, back and forward history, widths and collapsed bra
   pinned note in the sidebar opens it in a new background tab. A note that is already open in another tab jumps to that
   tab; an untouched new tab is dropped when that happens. A pinned tab never navigates away: choosing another note from
   it opens a new tab.
-- **New tab** (+ or Alt+T) opens Notes home and Jump to.
+- **New tab** (+, Alt+T, or a double-click on the empty part of the strip) opens Notes home and Jump to.
 - **Closing** (×, middle-click, Delete on a focused tab, Alt+Shift+W) shows Undo for six seconds. Pinned tabs must be
   unpinned first. Closing the last tab leaves a Notes tab, never an empty strip.
 - **Reopen closed tab** (Alt+Shift+T, the tab menu or Find a tab) brings back the last closed tab with its panes and
-  history. The last 10 close actions are kept; "Close other tabs" is one action.
-- **Pinning** (right-click or the context-menu key on a tab): pinned tabs show only their icon and sit first.
-- **Reorder** by dragging a tab within its group (pinned or not).
-- **Find a tab** (Alt+Shift+A or the "N tabs" button) filters open tabs by title and place; Enter opens the first match.
+  history, in the place it had in the strip. The last 10 close actions are kept; "Close other tabs" and "Close tabs to
+  the right" are one action each.
+- **Tab menu** (right-click, the context-menu key or Shift+F10 on a tab): Duplicate tab, Pin or Unpin, Close tab, Close
+  other tabs, Close tabs to the right, Reopen closed tab. Arrow keys, Home and End move through it; Escape returns to
+  the tab. Duplicate copies the tab's panes and history into a new unpinned tab right after it.
+- **Pinning:** pinned tabs show only their icon and sit first.
+- **Reorder** by dragging a tab within its group (pinned or not); a line shows where it will land, and dropping on the
+  empty end of the strip moves it last. From the keyboard, Alt+Shift+Left or Right moves the focused tab.
+- **Many tabs:** tabs shrink to 96 px, then the strip scrolls sideways (the mouse wheel scrolls it too) and fades the
+  edge that hides more tabs. Narrow tabs show × only on the tab in front and the hovered tab.
+- **Find a tab** (Alt+Shift+A or the "N tabs" button) filters open tabs by title and place. Up and Down pick a result,
+  Enter opens it, and each unpinned result has its own ×.
 - **Keys:** Alt+T, Alt+Shift+W, Alt+] and Alt+[, Alt+1–8 and Alt+9 for the last tab, Alt+Shift+T, Alt+Shift+A. Mac also
   accepts Control in place of Alt. Browsers reserve Ctrl+T and Ctrl+W, so the web app does not use them. In the strip,
-  arrow keys, Home and End move between tabs (one tab stop).
+  arrow keys, Home and End move between tabs (one tab stop). Closing a tab with Delete moves focus to the tab that
+  takes its place.
 - **Removed notes:** a tab whose note was deleted shows "Removed note"; opening it returns that tab to Notes home, as
   panes already do.
 

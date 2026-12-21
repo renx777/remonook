@@ -3,7 +3,10 @@
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
 ## 2026-12-21 · Tabs on web staging
-[Integration](changes/2026-12-21-tabs-staging.md) `integration/tabs-staging-dec21` = staging's PR 240 branch plus tabs PR 241. Web staging only. Roll back by redeploying `integration/pages-theme-fonts-widgets` at d942e4b.
+[Integration](changes/2026-12-21-tabs-staging.md) `integration/tabs-staging-dec21` = staging's PR 240 branch plus tabs PR 241. Web staging only. Roll back by redeploying `integration/pages-theme-fonts-widgets` at d942e4b. Updated the same day with the tabs refinements.
+
+## 2026-12-21 · Tabs refinements
+[Tabs refinements](changes/2026-12-21-tabs-refinements.md) on claude/project-thread-znywlo: reopen in place, Duplicate, Close tabs to the right, keyboard menu, finder and reorder, drop line, overflow fades. Tests passed. Same review as slice 1. No deployment.
 
 ## 2026-12-21 · Horizontal tabs
 [Tabs slice 1](changes/2026-12-21-horizontal-tabs.md) on claude/project-thread-znywlo from c498a59: tabs across the top of Notes, device-local, with pins, keys, Undo, reopen and Find a tab. Build and tests passed. Needs independent review; pins sync and Trash state are follow-ups. No deployment.

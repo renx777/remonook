@@ -4,7 +4,8 @@
 // State: {tabs:Tab[], active:string, closed:Tab[][]}
 // Tab:   {id:string, panes:PaneView[], activePane:string, pinned?:boolean}
 // Pinned tabs always come first. Closed tabs are kept in batches (one batch per close action)
-// so "Close other tabs" is a single undo.
+// so "Close other tabs" is a single undo. A closed tab also keeps `at`, the place it had in the
+// strip, so reopening puts it back where it was.
 
 export const CLOSED_LIMIT = 10;
 
@@ -48,7 +49,8 @@ export function loadTabs(saved, legacyPanes, makeId = () => 'tab-1') {
     const ids = new Set();
     const unique = tabs.filter(t => !ids.has(t.id) && ids.add(t.id));
     if (unique.length) {
-      const closed = Array.isArray(saved.closed) ? saved.closed.filter(Array.isArray).map(batch => batch.filter(validTab).map(cleanTab)).filter(batch => batch.length).slice(-CLOSED_LIMIT) : [];
+      const place = t => ({...cleanTab(t), ...(Number.isInteger(t.at) && t.at >= 0 ? {at: t.at} : {})});
+      const closed = Array.isArray(saved.closed) ? saved.closed.filter(Array.isArray).map(batch => batch.filter(validTab).map(place)).filter(batch => batch.length).slice(-CLOSED_LIMIT) : [];
       return {tabs: unique, active: unique.some(t => t.id === saved.active) ? saved.active : unique[0].id, closed};
     }
   }
@@ -106,6 +108,8 @@ export function selectIndex(state, n) {
 }
 
 const keep = (closed, batch) => batch.length ? [...closed, batch].slice(-CLOSED_LIMIT) : closed;
+/** The tabs leaving `tabs`, each with the place it had, for Reopen. */
+const leaving = (tabs, gone) => tabs.flatMap((t, at) => gone(t, at) ? [{...t, at}] : []);
 
 /**
  * Closes a tab. Pinned tabs must be unpinned first. Focus moves to the tab on the right, or the
@@ -122,23 +126,51 @@ export function closeTab(state, id, makeId, remember = true) {
     tabs = [fresh];
     active = fresh.id;
   } else if (active === id) active = (tabs[at] || tabs[at - 1]).id;
-  return {tabs, active, closed: remember ? keep(state.closed, [tab]) : state.closed};
+  return {tabs, active, closed: remember ? keep(state.closed, [{...tab, at}]) : state.closed};
 }
 
 /** Closes every tab except the pinned ones and the active one, as one undoable batch. */
 export function closeOthers(state) {
   const stays = t => t.pinned || t.id === state.active;
-  const gone = state.tabs.filter(t => !stays(t));
+  const gone = leaving(state.tabs, t => !stays(t));
   return gone.length ? {...state, tabs: state.tabs.filter(stays), closed: keep(state.closed, gone)} : state;
 }
 
-/** Reopens the last closed batch, with its panes and history, and shows its first tab. */
+/** Closes the unpinned tabs to the right of `id`, as one undoable batch. Focus stays or moves to `id`. */
+export function closeToRight(state, id) {
+  const at = state.tabs.findIndex(t => t.id === id);
+  if (at < 0) return state;
+  const gone = leaving(state.tabs, (t, i) => i > at && !t.pinned);
+  if (!gone.length) return state;
+  const ids = new Set(gone.map(t => t.id));
+  return {tabs: state.tabs.filter(t => !ids.has(t.id)), active: ids.has(state.active) ? id : state.active, closed: keep(state.closed, gone)};
+}
+
+/** Opens a copy of a tab right after it, with the same panes and history, and shows it. */
+export function duplicateTab(state, id, newId) {
+  const at = state.tabs.findIndex(t => t.id === id);
+  if (at < 0) return state;
+  const {pinned, ...copy} = structuredClone(state.tabs[at]);
+  const tabs = [...state.tabs];
+  tabs.splice(Math.max(at + 1, tabs.filter(t => t.pinned).length), 0, {...copy, id: newId});
+  return {...state, tabs, active: newId};
+}
+
+/**
+ * Reopens the last closed batch, with its panes and history, each tab back in the place it had
+ * (never among pinned tabs), and shows its first tab.
+ */
 export function reopenTab(state) {
   const batch = state.closed.at(-1);
   if (!batch) return state;
   const open = new Set(state.tabs.map(t => t.id));
-  const back = batch.filter(t => !open.has(t.id)).map(({pinned, ...rest}) => rest);
-  return {tabs: [...state.tabs, ...back], active: back[0]?.id || state.active, closed: state.closed.slice(0, -1)};
+  const back = batch.filter(t => !open.has(t.id));
+  const tabs = [...state.tabs];
+  for (const {pinned, at, ...tab} of [...back].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))) {
+    const firstFree = tabs.filter(t => t.pinned).length;
+    tabs.splice(Math.max(firstFree, Math.min(tabs.length, at ?? tabs.length)), 0, tab);
+  }
+  return {tabs, active: back[0]?.id || state.active, closed: state.closed.slice(0, -1)};
 }
 
 /** Pins or unpins a tab. Pinned tabs sit at the start and cannot be closed by accident. */
