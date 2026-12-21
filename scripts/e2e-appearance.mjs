@@ -24,7 +24,7 @@ try{for(const mobile of [false,true]){
 
  // Verify real font loads in the preview and the persisted reading preference.
  assert.equal(await s.locator('.theme-group').count(),2);
- assert.equal(await s.locator('.theme-sample').count(),9);
+ assert.equal(await s.locator('.theme-sample').count(),15);
  const readingFont = s.getByRole('combobox', {name: 'Reading font'});
  for (const [name, face] of [
    ['Carlito', 'Carlito'],
