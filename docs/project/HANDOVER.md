@@ -2,6 +2,8 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-21 · Horizontal tabs
+[Tabs slice 1](changes/2026-12-21-horizontal-tabs.md) on claude/project-thread-znywlo from c498a59: tabs across the top of Notes, device-local, with pins, keys, Undo, reopen and Find a tab. Build and tests passed. Needs independent review; pins sync and Trash state are follow-ups. No deployment.
 ## 2026-12-21 · Dashboard Phase 5 widgets
 [Countdowns, Inbox triage, Live query, Mini calendar](changes/2026-12-21-dashboard-phase5-widgets.md) on `feature/pkm-fonts-themes` adds four backward-compatible `agenda` variant widgets reusing Calendar, Inbox, `#query` search, and monthly activity data. Combined with `feature/pages-theme-polish` on `integration/pages-theme-fonts-widgets`. Dashboard mirror is Pending.
 

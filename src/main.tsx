@@ -105,7 +105,9 @@ import {GalleryContext} from './Gallery';
 import {TableContext} from './NoteTable';
 import {tableText} from './table.mjs';
 import {SearchBox,SearchContext} from "./SearchBox";
-import {useWorkspacePanes,PaneDivider} from "./WorkspacePanes";
+import {useWorkspacePanes,PaneDivider,type WorkspaceTab} from "./WorkspacePanes";
+import {WorkspaceTabs} from "./WorkspaceTabs";
+import type {Toast} from "./UndoToast";
 import {PaneSearchBar} from "./PaneSearchBar";
 import {ConnectionContext,ConnectionChooser,ConnectionPanel,SystemTagToggle} from "./Connections";
 import {createMirror,detachMirror,internalLink,sourceId} from "./relations.mjs";
@@ -337,6 +339,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const openReader=React.useCallback((hash:string,unit?:number,id?:string)=>readerOpenHandler.current(hash,unit,id),[]);
   const views=useWorkspacePanes();
   const {scope,setScope,search,setSearch}=views;
+  // Ctrl/Cmd-click or middle-click in the sidebar opens a note in a new background tab (docs/TABS.md).
+  const newTabClick=useRef(0),[tabNotice,setTabNotice]=useState<Toast>(null);
   const [occlusionImage,setOcclusionImage]=useState<string|null>(null);
   const [diagramTarget,setDiagramTarget]=useState<DiagramTarget|null>(null),[drawingTarget,setDrawingTarget]=useState<{id:string;mediaId?:string;account:string}|null>(null);
   useEffect(()=>{setDiagramTarget(null);setDrawingTarget(null);},[cloudUser?.uid]);
@@ -1994,6 +1998,18 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     showCompleted = doc.preferences.editor_tools?.showCompleted !== false,
     disabled = working || failed.current;
   const activePage=tab==='notes'&&!views.active.search?idx.byId.get(pageScope(idx,views.active.scope)):null;
+  const tabLabel=(t:WorkspaceTab)=>{
+    const pane=t.panes.find(p=>p.id===t.activePane)||t.panes[0],node=pane.scope?idx.byId.get(pane.scope):null;
+    const extra=t.panes.length>1?` · ${t.panes.length} panes`:'';
+    if(pane.search)return {title:`Search “${pane.search}”`,icon:'search',detail:'Search'+extra};
+    if(!pane.scope)return {title:'Notes',icon:'home',detail:'Notes home'+extra};
+    if(!node)return {title:'Removed note',icon:'trash',detail:'This note was deleted. Open the tab to return to Notes.'};
+    const title=String(node.text||'').replace(/<[^>]*>/g,'').trim()||'Untitled';
+    const path:string[]=[];let at=node.parentId?idx.byId.get(node.parentId):undefined;const seen=new Set<string>();
+    while(at&&!seen.has(at.id)&&path.length<3){seen.add(at.id);path.unshift(String(at.text||'').replace(/<[^>]*>/g,'').trim()||'Untitled');at=at.parentId?idx.byId.get(at.parentId):undefined;}
+    return {title,icon:isPage(node)?'page':'notes',detail:(path.length?path.join(' › '):'Notes')+extra};
+  };
+  const tabSwitch=async()=>{try{await flush();if(failed.current)throw Error('Saving needs attention before changing tabs.');}catch(e){showError(e);return false;}setEditing(null);return true;};
   const canUndo=isPage(activePage)?pageHistory.can(activePage.id):history.current.undo.length>0;
   const canRedo=isPage(activePage)?pageHistory.can(activePage.id,true):history.current.redo.length>0;
   const paneCompleted = tab === "notes" && views.panes.length > 1 ? (views.active.completed ?? showCompleted) : showCompleted;
@@ -2026,6 +2042,19 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     const current=docRef.current!;
     if (id) id=pageScope(snapshotIndex(current.tables.bullets),id);
     const destination=id?outlineDestination(current,id):'notes';
+    if(destination==='notes'&&id){
+      const background=Date.now()-newTabClick.current<1000;newTabClick.current=0;
+      const title=String(snapshotIndex(current.tables.bullets).byId.get(id)?.text||'').replace(/<[^>]*>/g,'').trim()||'Untitled';
+      if(background){views.tabs.open(id,true);setTabNotice({id:Date.now(),text:`Opened “${title}” in a new tab`});setDialog(null);return;}
+      const open=views.tabs.find(id),here=views.tab;
+      if(open&&open.id!==here.id){
+        // A note that is already open jumps to its tab; an untouched new tab is not kept.
+        const blank=!here.pinned&&here.panes.length===1&&here.panes[0].scope===null&&!here.panes[0].search&&!here.panes[0].back.length;
+        views.tabs.select(open.id);if(blank)views.tabs.discard(here.id);
+        setTab('notes');setEditing(null);setDialog(null);return;
+      }
+      if(here.pinned&&scope!==id){views.tabs.open(id);setTab('notes');setEditing(null);setDialog(null);return;}
+    }
     setTab(destination);
     if(destination==='notes')setScope(id);
     else{setViewOutlines(value=>({...value,[destination]:true}));setOutlineScopes(value=>({...value,[destination]:id}));}
@@ -2081,6 +2110,9 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const renderSidebar=(mobile=false)=>(
       <aside
         className={`sidebar ${mobile ? "mobile-sidebar-content" : sidebarShown ? "" : "collapsed"}`}
+        onClickCapture={e=>{newTabClick.current=!mobile&&(e.ctrlKey||e.metaKey)?Date.now():0;}}
+        onMouseDown={e=>{if(e.button===1&&(e.target as HTMLElement).closest('button,a'))e.preventDefault();}}
+        onAuxClick={e=>{const el=(e.target as HTMLElement).closest<HTMLElement>('button,a');if(mobile||e.button!==1||!el)return;e.preventDefault();el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,ctrlKey:true}));}}
         aria-hidden={!mobile&&!sidebarShown}
         inert={!mobile&&!sidebarShown}
       >
@@ -2160,6 +2192,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       {doc&&<BreakOverlay doc={doc} storageKey={storageAccountKey()} disabled={disabled} onChange={update=>{const current=docRef.current!,next=update(current);if(next!==current)commit(next,undefined,false);}}/>}
       {isApp()&&<LocalSyncPairing/>}
       <main ref={sidebarMotion.mainRef}>
+        <WorkspaceTabs tabs={views.tabs} label={tabLabel} visible={tab==='notes'} beforeSwitch={tabSwitch} notice={tabNotice}
+          onShowNotes={()=>{setTab('notes');setMenu(null);setDialog(null);}} onNewTab={()=>setDialog('jump')}/>
         <header className={`topbar${scope ? " has-scope" : ""}`}>
 <button className="icon-button mobile-sidebar-trigger" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={mobileSidebar} onClick={()=>{setEditing(null);setMobileSidebar(true);}}><Icon name="sidebar" size={18}/></button>
           <button
