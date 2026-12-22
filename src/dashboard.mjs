@@ -155,7 +155,13 @@ export function validateDashboard(value){
  for(const [id,w]of Object.entries(value.widgets)){
   if(!safeId(id)||!plain(w)||w.id!==id||!widgetCatalog.some(item=>item.kind===w.kind)||typeof w.title!=='string'||w.title.length>80||!Number.isFinite(w.order)||typeof w.removed!=='boolean'||!plain(w.settings))throw Error('Invalid dashboard widget.');
   if(w.tabId!==undefined&&(!safeId(w.tabId)||value.tabs&&!value.tabs[w.tabId]||!value.tabs&&w.tabId!=='today'))throw Error('Invalid widget tab.');
-  if(w.kind==='reading'&&(typeof w.settings.bookHash!=='string'||w.settings.bookHash!==''&&!/^[a-f0-9]{64}$/.test(w.settings.bookHash)))throw Error('Invalid reading widget.');
+  if(w.kind==='reading'){
+   if(typeof w.settings.bookHash!=='string'||w.settings.bookHash!==''&&!/^[a-f0-9]{64}$/.test(w.settings.bookHash))throw Error('Invalid reading widget.');
+   if(w.settings.onePagePerDay!==undefined&&typeof w.settings.onePagePerDay!=='boolean')throw Error('Invalid reading widget.');
+   if(w.settings.autoSkipFrontMatter!==undefined&&typeof w.settings.autoSkipFrontMatter!=='boolean')throw Error('Invalid reading widget.');
+   if(w.settings.startUnits!==undefined){if(!plain(w.settings.startUnits)||Object.keys(w.settings.startUnits).length>100)throw Error('Invalid reading widget.');for(const [k,v]of Object.entries(w.settings.startUnits))if(!/^[a-f0-9]{64}$/.test(k)||!integer(v,0,9999))throw Error('Invalid reading start page.');}
+   if(w.settings.startLabels!==undefined){if(!plain(w.settings.startLabels)||Object.keys(w.settings.startLabels).length>100)throw Error('Invalid reading widget.');for(const [k,v]of Object.entries(w.settings.startLabels))if(!/^[a-f0-9]{64}$/.test(k)||typeof v!=='string'||v.length>80)throw Error('Invalid reading start label.');}
+  }
   if(w.settings.mobileOrder!==undefined&&(!integer(w.settings.mobileOrder,0,499)))throw Error('Invalid phone widget order.');
   if(w.settings.mobileExpanded!==undefined&&typeof w.settings.mobileExpanded!=='boolean')throw Error('Invalid phone widget size.');
   if(w.kind==='clock'&&(!['digital','analog','split'].includes(w.settings.style)||typeof w.settings.timezone!=='string'||w.settings.timezone.length>100||typeof w.settings.hour12!=='boolean'||typeof w.settings.seconds!=='boolean'))throw Error('Invalid clock settings.');

@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-22 · Daily reading one-page mode
+[One page a day & PDF front-matter skipping](changes/2026-12-22-daily-read-one-page.md) on `feature/daily-read-one-page` (from `integration/pinboard-staging-dec22` `76f6f94`) extends the existing `Daily reading` widget with optional one-page-per-day pacing, automatic PDF outline/text front-matter skipping with inline override, and locked single-page `BookReader` mode preserving all formatting, highlighting, text colour, notes, zoom and screenshot tools. Dashboard mirror is Pending.
+
 ## 2026-12-22 · Pinboard polish
 [Review fixes and UX polish](changes/2026-12-22-pinboard-polish.md) on `fix/pinboard-polish` (merged with `feature/tabs-polish-dec22` `a6e092e` on `integration/pinboard-staging-dec22`) fixes body-bullet `#tag` chips/filtering, drawing dialog layering and theme matching, disabled bulk colour trigger, popover viewport padding, dark-theme toast styling/icons, sticky tools bar, Archive count badge, search `Escape`, mobile card toolbar wrapping, and singular Trash aria-label. Dashboard mirror is Pending.
 

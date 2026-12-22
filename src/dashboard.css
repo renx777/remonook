@@ -588,3 +588,14 @@
 .dash-week-days b {display:block;width:100%;border-radius:5px;background:color-mix(in srgb,var(--widget-accent) 62%,transparent)}
 .dash-week-days [aria-current] b {background:var(--widget-accent)}
 .dashboard .dash-week-days [aria-current] {color:var(--widget-accent);font-weight:600}
+
+/* Daily reading one-page-a-day & front-matter start override */
+.dk-book.is-daily-mode .reading-daily-status{font-weight:500;color:var(--text)}
+.reading-start-row{margin-top:2px}
+.reading-start-hint{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.reading-start-change{border:0;background:none;padding:0;color:var(--accent);font:inherit;font-size:11px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.reading-start-form{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:2px}
+.reading-start-form label{display:inline-flex;align-items:center;gap:4px}
+.reading-start-form input{width:62px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font:inherit}
+.reading-start-form button{border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--text);font:inherit;font-size:11px;padding:2px 8px;cursor:pointer}
+.reading-start-form button[type=submit]{border-color:var(--accent);color:var(--accent);font-weight:600}
