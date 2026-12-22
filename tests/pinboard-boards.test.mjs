@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {empty,withNodes} from './.build/data.mjs';
 import {bullet} from '../src/domain.mjs';
-import {pinnedNotes,pinPresentation,setPinned,cardLabels,cardBoard,pinBoards,setBoard,dateChip,foldChecked,moveToEdge,bulkPins,cardPosition,pinBranch,patchPin} from '../src/pinboard.mjs';
+import {pinnedNotes,pinPresentation,setPinned,cardLabels,cardTagKeys,cardBoard,pinBoards,setBoard,dateChip,foldChecked,moveToEdge,bulkPins,cardPosition,pinBranch,patchPin} from '../src/pinboard.mjs';
 
 const board=()=>withNodes(empty(),[
  bullet('a',{text:'Groceries #pin/Home #todo #errands',position:0}),bullet('a1',{parentId:'a',text:'Milk',taskState:'DONE'}),bullet('a1x',{parentId:'a1',text:'Oat'}),bullet('a2',{parentId:'a',position:1,text:'Bread',taskState:'TODO'}),
@@ -16,6 +16,20 @@ test('chips hide #pin, boards and system tags', ()=>{
  assert.deepEqual(cardLabels(n('a')).map(t=>t.key),['errands']);
  assert.deepEqual(cardLabels(n('b')).map(t=>t.key),[]);
  assert.equal(cardBoard(n('a')),'home');assert.equal(cardBoard(n('d')),'');
+});
+
+test('cardLabels and cardTagKeys include body bullet tags and skip code blocks', ()=>{
+ const doc=withNodes(empty(),[
+  bullet('p',{text:'Quick note #pin #todo #alpha',position:0}),
+  bullet('p1',{parentId:'p',text:'Body #alpha #beta #pin/Work #views',position:0}),
+  bullet('p2',{parentId:'p',text:'Code #ignored',codeLanguage:'js',position:1}),
+  bullet('p3',{parentId:'p',text:'#gamma #delta #epsilon #zeta',position:2}),
+ ]);
+ const n=doc.tables.bullets.find(x=>x.id==='p'),rows=pinBranch(doc,'p');
+ assert.deepEqual(cardLabels(n,rows).map(t=>t.key),['alpha','beta','gamma','delta']);
+ assert.deepEqual(cardTagKeys(n,rows),['alpha','beta','gamma','delta','epsilon','zeta']);
+ assert.deepEqual(cardLabels(n).map(t=>t.key),['alpha']);
+ assert.deepEqual(cardTagKeys(n),['alpha']);
 });
 
 test('boards: listed with counts; moving rewrites the pin tag only', ()=>{

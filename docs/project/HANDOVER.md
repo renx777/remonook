@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-22 · Pinboard polish
+[Review fixes and UX polish](changes/2026-12-22-pinboard-polish.md) on `fix/pinboard-polish` (from `integration/pages-theme-fonts-widgets` `d942e4b`) fixes body-bullet `#tag` chips/filtering, drawing dialog layering and theme matching, disabled bulk colour trigger, popover viewport padding, dark-theme toast styling/icons, sticky tools bar, Archive count badge, search `Escape`, mobile card toolbar wrapping, and singular Trash aria-label. Local only; Dashboard mirror is Pending.
+
 ## 2026-12-21 · Dashboard Phase 5 widgets
 [Countdowns, Inbox triage, Live query, Mini calendar](changes/2026-12-21-dashboard-phase5-widgets.md) on `feature/pkm-fonts-themes` adds four backward-compatible `agenda` variant widgets reusing Calendar, Inbox, `#query` search, and monthly activity data. Combined with `feature/pages-theme-polish` on `integration/pages-theme-fonts-widgets`. Dashboard mirror is Pending.
 

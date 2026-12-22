@@ -42,7 +42,7 @@ export function SidebarFooter({ signal, signedIn, failed, trashCount, onSync, on
   const pick = (fn: () => void) => () => { setHelp(false); fn(); };
   return <div className="sidebar-bottom sidebar-footer">
     <SyncLine signal={signal} signedIn={signedIn} failed={failed} onSync={onSync} />
-    <button type="button" className="sidebar-footer-icon" aria-label={trashCount ? `Trash, ${trashCount} items` : 'Trash'} title="Trash" onClick={onTrash}><Icon name="trash" size={16} />{trashCount > 0 && <span className="sidebar-footer-badge" aria-hidden="true">{trashCount > 99 ? '99+' : trashCount}</span>}</button>
+    <button type="button" className="sidebar-footer-icon" aria-label={trashCount ? `Trash, ${trashCount} ${trashCount === 1 ? 'item' : 'items'}` : 'Trash'} title="Trash" onClick={onTrash}><Icon name="trash" size={16} />{trashCount > 0 && <span className="sidebar-footer-badge" aria-hidden="true">{trashCount > 99 ? '99+' : trashCount}</span>}</button>
     <button type="button" className="sidebar-footer-icon" aria-label="Settings" title="Settings and backups" onClick={onSettings}><Icon name="settings" size={16} /></button>
     <div className="sidebar-help" ref={box}>
       <button type="button" className="sidebar-footer-icon" aria-label="Help" title="Help" aria-expanded={help} onClick={() => setHelp(v => !v)}><Icon name="help" size={16} /></button>

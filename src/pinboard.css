@@ -173,3 +173,19 @@
   color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
+
+/* ---- Pinboard polish (December 2026): sticky tools, disabled colour trigger, toast tokens, mobile toolbar wrap ---- */
+.pinboard-sticky{position:sticky;top:-28px;z-index:10;background:var(--bg);padding:12px 0 6px;margin:0 auto 12px;max-width:1640px;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+.pinboard-sticky .pinboard-tools{margin-bottom:8px}
+.pinboard-sticky .pin-boards{margin:0 0 6px}
+.pin-colours.is-disabled>summary,.pin-colours summary[aria-disabled="true"]{opacity:.35;cursor:default;pointer-events:none}
+.pin-move>div{box-sizing:border-box}
+.pin-toast{background:var(--panel);color:var(--text);border:1px solid var(--line);box-shadow:var(--toast-shadow,0 10px 28px rgba(0,0,0,.18))}
+.pin-toast button:hover{background:var(--hover)}
+.app:has(.pin-toast) .toast{bottom:78px;z-index:60}
+@media(max-width:760px){
+ .pinboard-sticky{top:-20px;padding-top:10px;margin-bottom:10px}
+ .pin-note-toolbar .pin-toolbar-actions{flex-wrap:wrap;overflow-x:visible;justify-content:space-between;gap:2px}
+ .pin-note-toolbar button:not(.pin-close-action),.pin-note-toolbar summary,.pin-image-action{width:38px;min-height:42px}
+ .app:has(.pin-toast) .toast{bottom:144px}
+}
