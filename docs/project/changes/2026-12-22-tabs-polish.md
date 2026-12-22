@@ -14,6 +14,8 @@ TypeScript and seven focused suites passed (workspace-tabs, tabs-app, sidebar, e
 
 The first CI and staging runs caught a source token expectation in rough annotations before publication. Scoped the pre-sync fallback to tabs and finder. All eight focused suites passed including rough annotations and a mixed synced and pending emoji tab.
 
+[CI 773](https://github.com/renx777/remonook/actions/runs/51077591036) passed 1,156 tests. [Staging 379](../../ENVIRONMENTS.md#horizontal-tabs--22-december-2026) passed. Guest Chromium verified Movies with a clapperboard and two hidden tags in normal and pinned tabs and the finder, plus the 16-tab exercise.
+
 ## Follow-up
 Check physical touch and signed-in use. Reconcile #242 on integration. Rollback by staging the previous branch claude/project-thread-0lg9cb at 8bb9492.
 
