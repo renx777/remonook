@@ -3,13 +3,13 @@
 // - callouts use GitHub alerts (> [!NOTE]);
 // - alignment and indentation use a <div align> wrapper, which GitHub also renders;
 // - sized images use <img width>.
-import {Extension, Node, mergeAttributes, type Editor, type JSONContent} from '@tiptap/core';
+import {Extension, InputRule, Node, mergeAttributes, type Editor, type JSONContent} from '@tiptap/core';
 import {TextSelection} from '@tiptap/pm/state';
 import {isInTable, selectedRect} from '@tiptap/pm/tables';
 import StarterKit from '@tiptap/starter-kit';
 import Paragraph from '@tiptap/extension-paragraph';
 import Heading from '@tiptap/extension-heading';
-import Image from '@tiptap/extension-image';
+import Image, {inputRegex as imageInput} from '@tiptap/extension-image';
 import {TaskList, TaskItem} from '@tiptap/extension-list';
 import {TableKit} from '@tiptap/extension-table';
 import {pageFormatMarks} from './page-format-marks';
@@ -254,6 +254,19 @@ export const PageImage = Image.extend({
       align: {default: null, parseHTML: el => imageAlign(el.getAttribute('data-align')),
         renderHTML: attrs => imageAlign(attrs.align) ? {'data-align': attrs.align} : {}},
     };
+  },
+  // The stock rule leaves the typed ")" behind when the image replaces a paragraph's text.
+  addInputRules() {
+    return [new InputRule({find: imageInput, handler: ({state, range, match}) => {
+      const [, syntax, alt, src, title] = match;
+      if (!safeLink(src)) return null;
+      const from = range.to - syntax.length, $from = state.doc.resolve(from);
+      if ($from.parent.type.spec.code) return null;
+      const node = this.type.create({src, alt: alt || null, title: title || null});
+      const whole = from === $from.start() && range.to === $from.end() && $from.depth > 0;
+      if (whole) state.tr.replaceWith($from.before(), $from.after(), node);
+      else state.tr.replaceRangeWith(from, range.to, node);
+    }})];
   },
   renderMarkdown(node, helpers, ctx) {
     const width = imageWidth(node.attrs?.width), place = imageAlign(node.attrs?.align);

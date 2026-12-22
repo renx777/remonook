@@ -4,7 +4,7 @@ import {autoUpdate, computePosition, flip, offset, shift, size} from '@floating-
 import {PageCommands} from './PageCommands';
 import {PageSelection} from './PageSelection';
 import {Scan,Minimize,ChevronsDown,ChevronsUp} from 'lucide-react';
-import {Editor} from '@tiptap/core';
+import {Editor, type JSONContent} from '@tiptap/core';
 import {Markdown} from '@tiptap/markdown';
 import {NodeSelection} from '@tiptap/pm/state';
 import {Bold, Italic, Underline, List, ListOrdered, ListTodo, Link2, Plus, Redo2, Undo2, BookOpen, Minus, Strikethrough, Code2, EyeOff, RemoveFormatting,
@@ -14,6 +14,8 @@ import {pageBlockWords,pageFontSizes} from './pages.mjs';
 import {FormattingPalette} from './FormattingPalette';
 import {RoughAnnotationPicker} from './RoughAnnotationPicker';
 import {pageContentExtensions, MAX_INDENT} from './page-blocks';
+import {PageMarkdownInput} from './page-markdown-input';
+import {pastePlan} from './page-markdown.mjs';
 import {safeLink} from './media.mjs';
 import {PageContextBar, PageBlockHandle} from './PageBlockTools';
 import {findPagePassage, pagePassage, MAX_PAGE_PASSAGE} from './page-passages.mjs';
@@ -65,6 +67,7 @@ export default function PageEditor(props: Props) {
   const [error, setError] = useState('');
   const [link, setLink] = useState<string|null>(null);
   const linkSelection = useRef<{from:number;to:number}|null>(null);
+  const plainPaste = useRef(false);
   const [card, setCard] = useState<{id:string; question:string; passage:Passage}|null>(null);
   const [savingCard, setSavingCard] = useState(false);
   const [sourceNotice, setSourceNotice] = useState('');
@@ -131,11 +134,12 @@ export default function PageEditor(props: Props) {
 
   useLayoutEffect(() => {
     if (!host.current) return;
-    const instance = new Editor({
+    const instance: Editor = new Editor({
       element: host.current,
       extensions: [
         ...pageContentExtensions(),
         Markdown.configure({markedOptions: {gfm: true}}),
+        PageMarkdownInput,
         PagePassageDecoration,
       ],
       content: latest.current.body.text,
@@ -148,6 +152,8 @@ export default function PageEditor(props: Props) {
             if(!view.state.selection.empty){setDismissed(true);return true;}
             setFocusMode(false);
           }
+          // Ctrl/⌘+Shift+V pastes Markdown source literally.
+          plainPaste.current = !event.isComposing && event.shiftKey && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v';
           const {empty, $from} = view.state.selection;
           if (!event.isComposing && event.key === '/' && empty && !$from.parent.content.size && $from.parent.type.name==='paragraph' && insert.current) {
             insert.current.open = true;
@@ -159,11 +165,37 @@ export default function PageEditor(props: Props) {
           latest.current.onUndo(event.shiftKey);
           return true;
         },
-        handlePaste: (_view, event) => {
-          const imageFiles = Array.from(event.clipboardData?.files || []).filter(file => file.type.startsWith('image/'));
-          if (!imageFiles.length || latest.current.disabled) return false;
-          latest.current.onImages(imageFiles);
-          return true;
+        handlePaste: (view, event): boolean => {
+          const plain = plainPaste.current;
+          plainPaste.current = false;
+          if (latest.current.disabled) return false;
+          const data = event.clipboardData;
+          const imageFiles = Array.from(data?.files || []).filter(file => file.type.startsWith('image/'));
+          if (imageFiles.length) {
+            latest.current.onImages(imageFiles);
+            return true;
+          }
+          const {$from} = view.state.selection;
+          const plan = pastePlan({text: data?.getData('text/plain') || '', html: data?.getData('text/html') || '', plain,
+            inCode: Boolean($from.parent.type.spec.code) || $from.marks().some(mark => mark.type.name === 'code')});
+          if (plan.kind === 'default' || !instance.markdown) return false;
+          event.preventDefault();
+          // Text typed after the paste keeps the formatting it had before, not the pasted text's last mark.
+          const marks = view.state.storedMarks || $from.marks();
+          const inline = (content: JSONContent[]) => {
+            if (!instance.commands.insertContent(content)) return false;
+            instance.view.dispatch(instance.state.tr.setStoredMarks(marks));
+            return true;
+          };
+          if (plan.kind === 'literal') {
+            // Inserted as content, so the editor's own **bold**-style paste rules don't run.
+            const lines = plan.text.split('\n');
+            return inline(lines.length === 1 ? [{type: 'text', text: plan.text}]
+              : lines.map((line: string) => ({type: 'paragraph', content: line ? [{type: 'text', text: line}] : []})));
+          }
+          // One pasted line joins the current paragraph instead of splitting it.
+          const blocks = instance.markdown.parse(plan.markdown).content || [];
+          return inline(blocks.length === 1 && blocks[0].type === 'paragraph' ? blocks[0].content || [] : blocks);
         },
         handleDrop: (_view, event) => {
           const imageFiles = Array.from(event.dataTransfer?.files || []).filter(file => file.type.startsWith('image/'));
