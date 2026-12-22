@@ -14,6 +14,9 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 ## 2026-12-20 · Pages and phone navigation
 [Directory and swipe review](changes/2026-12-20-pages-navigation.md) on feature/pages-navigation-dec20. Web staging only. Web staging 370 and the dashboard entry verified. PR 235 remains open.
 
+## 2026-12-22 · Pages Markdown syntax
+[Typed and pasted Markdown](changes/2026-12-22-pages-markdown.md) on claude/project-thread-kzyk27, based on PR 240. Unit and Pages browser suites passed locally. Check touch keyboards before release. No deployment.
+
 ## 2026-12-20 · Consolidated staging
 [Web and native staging](changes/2026-12-20-staging-local-sync.md) combines staging 368 with local sync phases 1–4. [Published from main c498a59](../ENVIRONMENTS.md#consolidated-local-sync-staging--20-december-2026). All four native feeds and the web marker verified.
 

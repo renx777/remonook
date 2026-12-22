@@ -108,8 +108,8 @@
 .page-prose img { display: block; max-width: 100%; height: auto; margin-block: 1em; border-radius: 7px; }
 .page-prose :is(ul,ol) { padding-inline-start: 1.5em; }
 .page-prose ul[data-type="taskList"] { list-style: none; padding-inline-start: 0; }
-.page-prose li[data-type="taskItem"] { display: flex; gap: .55em; align-items: baseline; }
-.page-prose li[data-type="taskItem"] > div { min-width: 0; flex: 1; }
+.page-prose ul[data-type="taskList"] > li { display: flex; gap: .55em; align-items: baseline; }
+.page-prose ul[data-type="taskList"] > li > div { min-width: 0; flex: 1; }
 .page-prose li p { margin-block-end: .25em; }
 .page-prose blockquote { margin-inline: 0; padding-inline-start: .9em; border-inline-start: 3px solid var(--accent); color: var(--muted); }
 .page-prose pre { overflow: auto; padding: .8em; border-radius: 7px; background: var(--soft); }

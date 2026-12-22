@@ -71,3 +71,38 @@ change that text, so cards still open their source.
 - `node scripts/e2e-pages.mjs` covers the Phase 3 steps on desktop and on a 390 px touch phone: callouts, alignment,
   indent, the move button, keys and handle, a mouse drag (desktop) and a touch drag (phone), one undo per move, the
   table bar with column alignment, image layout and alt text, and reload.
+
+## Markdown syntax
+
+Pages store Markdown, and you can now write it directly. Typing or pasting Markdown gives the same formatting as the
+toolbar, menus and shortcuts, which all still work. Backspace straight after a conversion turns it back into the
+characters you typed.
+
+| Type | You get |
+| --- | --- |
+| `#` to `######` then space | Heading 1–6 (the Paragraph style menu offers 1–3) |
+| `**bold**`, `*italic*` or `_italic_`, `~~strike~~`, `` `code` `` | Bold, italic, strikethrough, inline code |
+| `==text==` | Highlight in the default yellow. Stored as `<mark data-remo-highlight="FFE082">`, as the highlight button writes. |
+| `++text++` | Underline. Stored as `++text++`. |
+| `[label](https://…)` | A link. Only http and https addresses convert, anything else stays text. |
+| `![alt](https://…)` | An image. The typed `)` no longer stays behind. |
+| `-`, `*`, `1.`, `[ ]`, `>` then space | Bulleted, numbered or task list, quote |
+| `> [!NOTE]` (or TIP, IMPORTANT, WARNING, CAUTION) then space or Enter | A callout. Also works on the first line of an existing quote. |
+| `| Task | Due |` then Enter | A table with that header row and one empty row, the caret in its first cell. Top-level lines only. |
+| ```` ``` ```` with an optional language, `---` | Code block, divider |
+
+**Paste:**
+- Plain-text Markdown, for example from a code editor, a terminal or a `.md` file, is formatted. A single pasted line
+  joins the current paragraph. Text typed after the paste keeps the formatting it had before.
+- Rich content from a web page or a document still pastes with its own formatting.
+- Text that doesn't look like Markdown pastes exactly as written. `2 * 3 * 4` no longer turns italic on paste.
+- Ctrl/⌘+Shift+V pastes the Markdown characters literally. Inside code, paste is always literal.
+- `==highlight==` in pasted Markdown becomes a highlight, except in code.
+
+The shortcuts sheet (Help → Keyboard shortcuts) lists these under **Markdown in Pages**.
+
+**Code:** `src/page-markdown.mjs` (paste decision, table header, typed link), `src/page-markdown-input.ts` (input
+rules and Enter), the image rule in `src/page-blocks.ts`, and paste in `src/PageEditor.tsx`.
+
+**Tests:** `node --test tests/page-markdown.test.mjs` and, with the local server, `node scripts/e2e-pages-markdown.mjs`
+at 1280 and 390 px. It checks typed and pasted Markdown, the unchanged rich and literal paste, and the stored Markdown.
