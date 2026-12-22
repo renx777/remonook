@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Horizontal tabs · 22 December 2026
+
+[Web staging 379](https://github.com/renx777/remonook/actions/runs/51077572754) passed on `feature/tabs-polish-dec22` at `a6e092e1fa29adb3ed617ffea0f637672f3e136c`, release `2026-11-14.1`. Verified the live marker, guest tab titles, pins, finder and overflow. [PR 246](https://github.com/renx777/remonook/pull/246) follows #244. No native or production deployment.
+
 ### Pages and mobile navigation · 20 December 2026
 
 [Web staging 370](https://github.com/renx777/remonook/actions/runs/50618871876) passed for feature/pages-navigation-dec20 at `979dbc3e2dfc7d47b750381bafe8badf4bcaa7ca`. The live marker confirmed release 2026-11-14.1. [PR 235](https://github.com/renx777/remonook/pull/235) and [browser verification](project/changes/2026-12-20-pages-navigation.md). Previous staging main c498a59 remains the web rollback target. Native and production unchanged.
