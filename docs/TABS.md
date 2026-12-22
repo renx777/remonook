@@ -21,7 +21,9 @@ panes (Alt+R): scope, search, back and forward history, widths and collapsed bra
 - **Tab menu** (right-click, the context-menu key or Shift+F10 on a tab): Duplicate tab, Pin or Unpin, Close tab, Close
   other tabs, Close tabs to the right, Reopen closed tab. Arrow keys, Home and End move through it; Escape returns to
   the tab. Duplicate copies the tab's panes and history into a new unpinned tab right after it.
-- **Pinning:** pinned tabs show only their icon and sit first.
+- **Pinning:** pinned tabs sit first and keep a short title beside the pin.
+- **Labels** hide node tags and render saved emoji. Search tabs retain the literal query. Hover for the full title and path.
+- **Overflow** scrolls with the wheel. Find a tab opens on the current tab and Escape returns focus to the tab count.
 - **Reorder** by dragging a tab within its group (pinned or not); a line shows where it will land, and dropping on the
   empty end of the strip moves it last. From the keyboard, Alt+Shift+Left or Right moves the focused tab.
 - **Many tabs:** tabs shrink to 96 px, then the strip scrolls sideways (the mouse wheel scrolls it too) and fades the

@@ -6,6 +6,8 @@ import {Icon} from './icons';
 import {UndoToast, type Toast} from './UndoToast';
 import {shortcutAllowed} from './workspace-shortcuts';
 import type {WorkspaceTab} from './WorkspacePanes';
+import {EmojiText, useEmojiLibrary} from './AnimatedEmoji';
+import {emojiPlainText, hasEmojiToken} from './emoji-kind.mjs';
 import './workspace-tabs.css';
 
 export type TabLabel = {title: string; icon: string; detail: string};
@@ -44,8 +46,12 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
   const menuRef = useRef<HTMLDivElement>(null);
   // Set when a tab closes from the keyboard, so focus lands on the tab that takes its place.
   const refocus = useRef(false);
-  const api = useRef({tabs, label, beforeSwitch, onShowNotes, onNewTab, visible});
-  api.current = {tabs, label, beforeSwitch, onShowNotes, onNewTab, visible};
+  const finderButton = useRef<HTMLButtonElement>(null);
+  const {emojis, matcher} = useEmojiLibrary();
+  // Titles keep their emoji tokens for display; labels, tooltips, toasts and search use plain text.
+  const plain = (tab: WorkspaceTab) => { const l = label(tab); return {...l, text: emojiPlainText(l.title, emojis), detail: emojiPlainText(l.detail, emojis)}; };
+  const api = useRef({tabs, label: plain, beforeSwitch, onShowNotes, onNewTab, visible});
+  api.current = {tabs, label: plain, beforeSwitch, onShowNotes, onNewTab, visible};
   const say = (text: string, undo = false) => setToast({id: Date.now(), text, undo});
   useEffect(() => { if (notice) setToast(notice); }, [notice?.id]);
 
@@ -54,9 +60,16 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
   const closeTab = (id: string, fromKeys = false) => {
     const tab = api.current.tabs.list.find(t => t.id === id);
     if (!tab || tab.pinned) { if (tab) say('Unpin this tab to close it'); return; }
-    void go(() => { refocus.current = fromKeys; api.current.tabs.close(id); say(`Closed “${api.current.label(tab).title}”`, true); });
+    void go(() => { refocus.current = fromKeys; api.current.tabs.close(id); say(`Closed “${api.current.label(tab).text}”`, true); });
   };
-  const openFinder = () => { setQuery(''); setPick(0); setFinder(true); };
+  const openFinder = () => {
+    const {list, active} = api.current.tabs;
+    setMenu(null); setQuery(''); setPick(Math.max(0, list.findIndex(t => t.id === active))); setFinder(true);
+  };
+  useEffect(() => {
+    if (!visible) { setFinder(false); setMenu(null); }
+    else if (finder) document.querySelector('.tabs-finder-row.is-picked')?.scrollIntoView?.({block: 'nearest'});
+  }, [visible, finder]);
   const newTab = () => void go(() => { api.current.onShowNotes(); api.current.tabs.open(null); api.current.onNewTab(); });
   const reopen = () => { if (!api.current.tabs.canReopen) return; void go(() => { api.current.onShowNotes(); api.current.tabs.reopen(); setToast(null); }); };
 
@@ -80,11 +93,12 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
 
   // Keep the tab in front visible when the strip scrolls sideways, and show faded edges while
   // more tabs sit out of view.
+  const order = tabs.list.map(t => (t.pinned ? '+' : '-') + t.id).join('|');
   useEffect(() => {
     const el = strip.current, tab = el?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (el && tab) reveal(el, tab.parentElement as HTMLElement);
     if (refocus.current) { refocus.current = false; tab?.focus(); }
-  }, [tabs.active, tabs.list.length, visible]);
+  }, [tabs.active, order, visible]);
   const measure = () => {
     const el = strip.current;
     if (!el) return;
@@ -93,11 +107,23 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
   };
   useEffect(() => {
     const el = strip.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const watch = new ResizeObserver(measure); watch.observe(el);
-    return () => watch.disconnect();
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const before = el.scrollLeft;
+      el.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientWidth : 1);
+      if (el.scrollLeft !== before) e.preventDefault();
+    };
+    el.addEventListener('wheel', wheel, {passive: false});
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      const current = el.querySelector<HTMLElement>('.is-active');
+      if (current) reveal(el, current);
+      measure();
+    });
+    watch?.observe(el);
+    return () => { watch?.disconnect(); el.removeEventListener('wheel', wheel); };
   }, [visible]);
-  useEffect(measure, [tabs.list.length]);
+  useEffect(measure, [order, visible, tabs.active]);
   useEffect(() => {
     if (!menu) return;
     const close = (e: Event) => { if (!(e.target as HTMLElement)?.closest?.('.tabs-menu')) setMenu(null); };
@@ -121,8 +147,8 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
       event.preventDefault(); const r = (event.currentTarget as HTMLElement).getBoundingClientRect(); setMenu({id: tab.id, x: r.left, y: r.bottom});
     }
   };
-  const labels = useMemo(() => new Map(tabs.list.map(t => [t.id, label(t)])), [tabs.list, label]);
-  const found = tabs.list.filter(t => { const l = labels.get(t.id)!; return (l.title + ' ' + l.detail).toLowerCase().includes(query.trim().toLowerCase()); });
+  const labels = useMemo(() => new Map(tabs.list.map(t => [t.id, plain(t)])), [tabs.list, label, emojis]);
+  const found = tabs.list.filter(t => { const l = labels.get(t.id)!; return (l.text + ' ' + l.detail).toLowerCase().includes(query.trim().toLowerCase()); });
   const picked = Math.min(pick, Math.max(0, found.length - 1));
   const choose = (id: string) => { setFinder(false); void go(() => tabs.select(id)); };
   const menuTab = menu && tabs.list.find(t => t.id === menu.id);
@@ -146,7 +172,6 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
     {visible && <div className="workspace-tabs" onDragEnd={endDrag}>
       <div className={`workspace-tabs-list${edges.left ? ' fade-left' : ''}${edges.right ? ' fade-right' : ''}`} role="tablist" aria-label="Open tabs" ref={strip}
         onScroll={measure}
-        onWheel={e => { const el = e.currentTarget; if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) el.scrollLeft += e.deltaY; }}
         onDoubleClick={e => { if (e.target === e.currentTarget) newTab(); }}
         onDragOver={e => { if (drag && e.target === e.currentTarget) { e.preventDefault(); const last = tabs.list.at(-1); if (last) setDrop({id: last.id, after: true}); } }}
         onDrop={e => { if (drag && e.target === e.currentTarget) { e.preventDefault(); tabs.move(drag, tabs.list.length - 1); endDrag(); } }}>
@@ -162,38 +187,40 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
             }}
             onDrop={e => { e.preventDefault(); if (drag) { const from = tabs.list.findIndex(t => t.id === drag); tabs.move(drag, dropIndex(from, at, !!drop?.after)); } endDrag(); }}>
             <button role="tab" type="button" data-tab-id={tab.id} aria-selected={selected} tabIndex={selected ? 0 : -1}
-              aria-label={`${l.title}${tab.pinned ? ', pinned' : ''}, tab ${at + 1} of ${tabs.list.length}`} title={`${l.title}\n${l.detail}`}
+              aria-label={`${l.text}${tab.pinned ? ', pinned' : ''}, tab ${at + 1} of ${tabs.list.length}`} title={`${l.text}\n${l.detail}`}
               onClick={() => void go(() => tabs.select(tab.id))}
               onAuxClick={e => { if (e.button === 1) { e.preventDefault(); closeTab(tab.id); } }}
               onMouseDown={e => { if (e.button === 1) e.preventDefault(); }}
               onContextMenu={e => { e.preventDefault(); setMenu({id: tab.id, x: e.clientX, y: e.clientY}); }}
               onKeyDown={e => onKey(e, tab, at)}>
-              <Icon name={l.icon} size={15}/>{!tab.pinned && <span className="workspace-tab-title">{l.title}</span>}
+              {tab.pinned ? <Icon name="pin" size={13}/> : !(l.title.includes(':') && hasEmojiToken(l.title, matcher)) && <Icon name={l.icon} size={15}/>}
+              <span className="workspace-tab-title"><EmojiText catalogFallback text={l.title}/></span>
               {!tab.pinned && tab.panes.length > 1 && <Icon name="pane" size={13}/>}
             </button>
-            {!tab.pinned && <button type="button" className="workspace-tab-close" tabIndex={-1} aria-label={`Close ${l.title}`} title="Close tab · Alt+Shift+W" onClick={() => closeTab(tab.id)}><Icon name="close" size={12}/></button>}
+            {!tab.pinned && <button type="button" className="workspace-tab-close" tabIndex={-1} aria-label={`Close ${l.text}`} title="Close tab · Alt+Shift+W" onClick={() => closeTab(tab.id)}><Icon name="close" size={12}/></button>}
           </div>;
         })}
       </div>
       <button type="button" className="icon-button workspace-tabs-new" aria-label="New tab" title="New tab · Alt+T" onClick={newTab}><Icon name="plus" size={16}/></button>
-      <button type="button" className="workspace-tabs-count" aria-haspopup="dialog" aria-expanded={finder} title="Find a tab · Alt+Shift+A" onClick={() => finder ? setFinder(false) : openFinder()}>
+      <button ref={finderButton} type="button" className="workspace-tabs-count" aria-haspopup="dialog" aria-expanded={finder} title="Find a tab · Alt+Shift+A" onClick={() => finder ? setFinder(false) : openFinder()}>
         {tabs.list.length} {tabs.list.length === 1 ? 'tab' : 'tabs'}<Icon name="chevron" size={12}/>
       </button>
     </div>}
 
-    {finder && visible && <div className="tabs-finder" role="dialog" aria-label="Find a tab" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setFinder(false); } }}>
+    {finder && visible && <div className="tabs-finder" role="dialog" aria-label="Find a tab" onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.stopPropagation(); setFinder(false); finderButton.current?.focus(); } }}>
       <input autoFocus type="search" role="combobox" aria-label="Find a tab" placeholder="Find a tab" value={query}
         aria-controls="tabs-finder-list" aria-expanded aria-activedescendant={found[picked] ? `tabs-finder-${found[picked].id}` : undefined}
         onChange={e => { setQuery(e.target.value); setPick(0); }}
         onKeyDown={e => {
+          if (e.nativeEvent.isComposing) return;
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (found.length) setPick((picked + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length); requestAnimationFrame(() => document.querySelector('.tabs-finder-row.is-picked')?.scrollIntoView?.({block: 'nearest'})); }
           if (e.key === 'Enter' && found[picked]) choose(found[picked].id);
         }}/>
       <div className="tabs-finder-list" id="tabs-finder-list" role="listbox" aria-label="Open tabs">
         {found.map((t, i) => { const l = labels.get(t.id)!; return <div key={t.id} className={`tabs-finder-row${i === picked ? ' is-picked' : ''}${t.id === tabs.active ? ' is-active' : ''}`} onPointerMove={() => i !== picked && setPick(i)}>
-          <button type="button" role="option" id={`tabs-finder-${t.id}`} aria-selected={i === picked} tabIndex={-1} onClick={() => choose(t.id)}>
-            <Icon name={l.icon} size={15}/><span>{l.title}</span><small>{t.pinned ? 'Pinned' : t.id === tabs.active ? 'Open now' : l.detail}</small></button>
-          {!t.pinned && <button type="button" className="tabs-finder-close" tabIndex={-1} aria-label={`Close ${l.title}`} title="Close tab" onClick={() => closeTab(t.id)}><Icon name="close" size={12}/></button>}
+          <button type="button" role="option" title={l.text + "\n" + l.detail} id={`tabs-finder-${t.id}`} aria-selected={i === picked} tabIndex={-1} onClick={() => choose(t.id)}>
+            <Icon name={l.icon} size={15}/><span><EmojiText catalogFallback text={l.title}/></span><small>{t.pinned ? 'Pinned' : t.id === tabs.active ? 'Open now' : l.detail}</small></button>
+          {!t.pinned && <button type="button" className="tabs-finder-close" tabIndex={-1} aria-label={`Close ${l.text}`} title="Close tab" onClick={() => closeTab(t.id)}><Icon name="close" size={12}/></button>}
         </div>; })}
         {!found.length && <p>No open tab matches.</p>}
       </div>

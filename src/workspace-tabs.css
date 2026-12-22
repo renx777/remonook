@@ -22,7 +22,7 @@
 .workspace-tab {
   position: relative;
   flex: 0 1 200px;
-  min-width: 96px;
+  min-width: 132px;
   height: 33px;
   box-sizing: border-box;
   display: flex;
@@ -35,12 +35,13 @@
   color: var(--muted);
   transition: background-color 120ms, color 120ms;
 }
-.workspace-tab.is-pinned { flex: none; min-width: 0; width: 42px; padding: 0; }
+.workspace-tab.is-pinned { flex: none; min-width: 0; max-width: 142px; padding-right: 6px; }
 .workspace-tab:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
 .workspace-tab.is-active {
   background: var(--bg);
   border-color: var(--line);
   color: var(--text);
+  box-shadow: inset 0 2px var(--accent, var(--focus-ring));
   margin-bottom: -1px;
   height: 34px;
 }
@@ -58,10 +59,9 @@
 }
 .workspace-tab.drop-before::before { left: -2px; }
 .workspace-tab.drop-after::after { right: -2px; }
-/* Narrow tabs keep their title: only the tab in front and the hovered tab show ×. */
-.workspace-tab:not(.is-pinned) { container-type: inline-size; }
-@container (max-width: 120px) {
-  .workspace-tab:not(.is-active):not(:hover) .workspace-tab-close { display: none; }
+.workspace-tab.is-active:not(.is-pinned) { min-width: 168px; }
+@media (hover: hover) {
+  .workspace-tab:not(.is-active):not(:hover):not(:focus-within) .workspace-tab-close { display: none; }
 }
 /* More tabs out of view: fade the edge they are hiding behind. */
 .workspace-tabs-list.fade-left { mask-image: linear-gradient(to right, transparent, #000 28px); }
@@ -83,8 +83,8 @@
   text-align: left;
   cursor: default;
 }
-.workspace-tab.is-pinned > [role="tab"] { justify-content: center; padding: 0; }
-.workspace-tab.is-active > [role="tab"] { font-weight: 500; }
+.workspace-tab.is-pinned > [role="tab"] { padding-left: 10px; }
+.workspace-tab.is-active > [role="tab"] { font-weight: 600; }
 .workspace-tab > [role="tab"] svg { flex: none; }
 .workspace-tab > [role="tab"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 8px; }
 .workspace-tab-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -99,10 +99,12 @@
   background: none;
   color: var(--muted);
   opacity: 0;
+  pointer-events: none;
 }
 .workspace-tab:hover .workspace-tab-close,
 .workspace-tab.is-active .workspace-tab-close,
-.workspace-tab-close:focus-visible { opacity: 1; }
+.workspace-tab-close:focus-visible { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .workspace-tab-close { opacity: 1; pointer-events: auto; } }
 .workspace-tab-close:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 .workspace-tabs-new { flex: none; margin-bottom: 4px; }
 .workspace-tabs-count {
@@ -149,7 +151,7 @@
   color: var(--text);
   font: inherit;
 }
-.tabs-finder-list { max-height: 320px; overflow: auto; display: flex; flex-direction: column; }
+.tabs-finder-list { max-height: min(320px, 50dvh); overflow: auto; display: flex; flex-direction: column; }
 .tabs-finder-list button,
 .tabs-finder-actions button,
 .tabs-menu button {
@@ -187,8 +189,8 @@
 .tabs-finder-row:hover .tabs-finder-close, .tabs-finder-row.is-picked .tabs-finder-close { opacity: 1; }
 .tabs-finder-list .tabs-finder-close:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 .tabs-finder-close svg { display: block; }
-.tabs-finder-list button span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tabs-finder-list small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tabs-finder-list button > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabs-finder-list small { max-width: 42%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .tabs-finder-list button:hover,
 .tabs-finder-actions button:hover:not(:disabled),
 .tabs-menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 6%, transparent); }
