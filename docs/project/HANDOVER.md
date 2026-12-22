@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-22 · 2027 landing page
+[Landing redesign](changes/2026-12-22-landing-2027.md) on claude/project-thread-0lg9cb from staging's `integration/tabs-staging-dec21`: dark aurora homepage, tilting interactive preview, feature bento, reduced-motion safe. Tests passed. Web staging only; roll back by redeploying `integration/tabs-staging-dec21`.
+
 ## 2026-12-21 · Tabs on web staging
 [Integration](changes/2026-12-21-tabs-staging.md) `integration/tabs-staging-dec21` = staging's PR 240 branch plus tabs PR 241. Web staging only. Roll back by redeploying `integration/pages-theme-fonts-widgets` at d942e4b. Updated the same day with the tabs refinements.
 
