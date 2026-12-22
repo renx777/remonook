@@ -14,3 +14,15 @@ test('saved artwork identity, posters and Unicode fallback match every supported
     assert.equal(isCatalogEmoji(item), false);
   }
 });
+
+test('catalog tokens read as emoji in plain text and before their record syncs', async () => {
+  const {catalogTokensAsText, emojiPlainText, hasEmojiToken} = await import('../src/emoji-kind.mjs');
+  assert.equal(catalogTokensAsText('Ideas :noto_1f680: and :fluent_1f525:'), 'Ideas 🚀 and 🔥');
+  assert.equal(catalogTokensAsText('Flag :twemoji_1f1ee_1f1f3: ok'), 'Flag 🇮🇳 ok');
+  assert.equal(catalogTokensAsText('time 10:30: :not_an_emoji:'), 'time 10:30: :not_an_emoji:');
+  const custom = new Map([[':party:', {token: ':party:', fileName: 'party.json', fallback: '🎉'}]]);
+  assert.equal(emojiPlainText('Launch :party: :noto_1f680:', custom), 'Launch 🎉 🚀');
+  assert.equal(hasEmojiToken('plain title', null), false);
+  assert.equal(hasEmojiToken('Trip :noto_1f680:', null), true);
+  assert.equal(hasEmojiToken('Launch :party:', /:party:/g), true);
+});

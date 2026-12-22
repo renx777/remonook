@@ -192,7 +192,7 @@ import {createPageHistory} from "./page-history.mjs";
 import { pageFontSizes, isPage, isPageBody, makePage, pageFlashcard, pageScope, resolvePageFontSize } from './pages.mjs';
 import { readPageCardSource } from './page-passages.mjs';
 import './page-editor.css';
-import { OutlinePopover, OutlineSidebar } from "./OutlineChrome";
+import { navigationTitle, OutlinePopover, OutlineSidebar } from "./OutlineChrome";
 import { StudyDesk } from "./StudyDesk";
 import { imageType, mediaLink, mediaLinks } from "./media.mjs";
 import { EmojiProvider , EmojiText} from './AnimatedEmoji';
@@ -204,7 +204,7 @@ import {WorkdayMarker,WorkMode} from './WorkMode';
 import {workdaysV2} from './workdays-v2.mjs';
 import {workdays,validateWorkdays} from './workdays.mjs';
 import { decodeAnimation, insertEmoji } from './emoji.mjs';
-import {isCatalogEmoji,catalogAssetPaths} from './emoji-kind.mjs';
+import {emojiPlainText,isCatalogEmoji,catalogAssetPaths} from './emoji-kind.mjs';
 import {cachedEmojiPreview} from './emoji-preview-cache.mjs';
 import './emoji.css';
 import {
@@ -2004,9 +2004,9 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     if(pane.search)return {title:`Search “${pane.search}”`,icon:'search',detail:'Search'+extra};
     if(!pane.scope)return {title:'Notes',icon:'home',detail:'Notes home'+extra};
     if(!node)return {title:'Removed note',icon:'trash',detail:'This note was deleted. Open the tab to return to Notes.'};
-    const title=String(node.text||'').replace(/<[^>]*>/g,'').trim()||'Untitled';
+    const title=navigationTitle(node.text||'');
     const path:string[]=[];let at=node.parentId?idx.byId.get(node.parentId):undefined;const seen=new Set<string>();
-    while(at&&!seen.has(at.id)&&path.length<3){seen.add(at.id);path.unshift(String(at.text||'').replace(/<[^>]*>/g,'').trim()||'Untitled');at=at.parentId?idx.byId.get(at.parentId):undefined;}
+    while(at&&!seen.has(at.id)&&path.length<3){seen.add(at.id);path.unshift(navigationTitle(at.text||''));at=at.parentId?idx.byId.get(at.parentId):undefined;}
     return {title,icon:isPage(node)?'page':'notes',detail:(path.length?path.join(' › '):'Notes')+extra};
   };
   const tabSwitch=async()=>{try{await flush();if(failed.current)throw Error('Saving needs attention before changing tabs.');}catch(e){showError(e);return false;}setEditing(null);return true;};
@@ -2044,8 +2044,11 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     const destination=id?outlineDestination(current,id):'notes';
     if(destination==='notes'&&id){
       const background=Date.now()-newTabClick.current<1000;newTabClick.current=0;
-      const title=String(snapshotIndex(current.tables.bullets).byId.get(id)?.text||'').replace(/<[^>]*>/g,'').trim()||'Untitled';
-      if(background){views.tabs.open(id,true);setTabNotice({id:Date.now(),text:`Opened “${title}” in a new tab`});setDialog(null);return;}
+      if(background){
+        const title=navigationTitle(snapshotIndex(current.tables.bullets).byId.get(id)?.text||'');
+        const text=emojiPlainText(title,new Map(current.tables.emojis.map(e=>[e.token,e])));
+        views.tabs.open(id,true);setTabNotice({id:Date.now(),text:`Opened “${text}” in a new tab`});setDialog(null);return;
+      }
       const open=views.tabs.find(id),here=views.tab;
       if(open&&open.id!==here.id){
         // A note that is already open jumps to its tab; an untouched new tab is not kept.

@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-22 · Horizontal tabs
+[Tab polish](changes/2026-12-22-tabs-polish.md) on `feature/tabs-polish-dec22` follows the landing page staging branch. Includes the tab portion of #242. Reconcile shared emoji helpers when integrating #242.
+
 ## 2026-12-22 · 2027 landing page
 [Landing redesign](changes/2026-12-22-landing-2027.md) on claude/project-thread-0lg9cb from staging's `integration/tabs-staging-dec21`: dark aurora homepage, tilting interactive preview, feature bento, reduced-motion safe. Tests passed. Web staging only; roll back by redeploying `integration/tabs-staging-dec21`.
 
