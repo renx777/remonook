@@ -194,7 +194,7 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
               onContextMenu={e => { e.preventDefault(); setMenu({id: tab.id, x: e.clientX, y: e.clientY}); }}
               onKeyDown={e => onKey(e, tab, at)}>
               {tab.pinned ? <Icon name="pin" size={13}/> : !(l.title.includes(':') && hasEmojiToken(l.title, matcher)) && <Icon name={l.icon} size={15}/>}
-              <span className="workspace-tab-title"><EmojiText text={l.title}/></span>
+              <span className="workspace-tab-title"><EmojiText catalogFallback text={l.title}/></span>
               {!tab.pinned && tab.panes.length > 1 && <Icon name="pane" size={13}/>}
             </button>
             {!tab.pinned && <button type="button" className="workspace-tab-close" tabIndex={-1} aria-label={`Close ${l.text}`} title="Close tab · Alt+Shift+W" onClick={() => closeTab(tab.id)}><Icon name="close" size={12}/></button>}
@@ -219,7 +219,7 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
       <div className="tabs-finder-list" id="tabs-finder-list" role="listbox" aria-label="Open tabs">
         {found.map((t, i) => { const l = labels.get(t.id)!; return <div key={t.id} className={`tabs-finder-row${i === picked ? ' is-picked' : ''}${t.id === tabs.active ? ' is-active' : ''}`} onPointerMove={() => i !== picked && setPick(i)}>
           <button type="button" role="option" title={l.text + "\n" + l.detail} id={`tabs-finder-${t.id}`} aria-selected={i === picked} tabIndex={-1} onClick={() => choose(t.id)}>
-            <Icon name={l.icon} size={15}/><span><EmojiText text={l.title}/></span><small>{t.pinned ? 'Pinned' : t.id === tabs.active ? 'Open now' : l.detail}</small></button>
+            <Icon name={l.icon} size={15}/><span><EmojiText catalogFallback text={l.title}/></span><small>{t.pinned ? 'Pinned' : t.id === tabs.active ? 'Open now' : l.detail}</small></button>
           {!t.pinned && <button type="button" className="tabs-finder-close" tabIndex={-1} aria-label={`Close ${l.text}`} title="Close tab" onClick={() => closeTab(t.id)}><Icon name="close" size={12}/></button>}
         </div>; })}
         {!found.length && <p>No open tab matches.</p>}

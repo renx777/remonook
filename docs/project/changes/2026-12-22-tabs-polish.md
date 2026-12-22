@@ -12,6 +12,8 @@ Share the starred navigation label formatter for note names and ancestors. Keep 
 ## Verification
 TypeScript and seven focused suites passed (workspace-tabs, tabs-app, sidebar, emoji-kind, animated-emoji-runtime, inline-emoji-app and workspace-shortcuts). Guest Chromium checked 16 tabs, resize from 1280 to 900, wheel scroll, finder focus and the hidden strip at 390 px.
 
+The first CI and staging runs caught a source token expectation in rough annotations before publication. Scoped the pre-sync fallback to tabs and finder. All eight focused suites passed including rough annotations and a mixed synced and pending emoji tab.
+
 ## Follow-up
 Check physical touch and signed-in use. Reconcile #242 on integration. Rollback by staging the previous branch claude/project-thread-0lg9cb at 8bb9492.
 

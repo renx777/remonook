@@ -161,8 +161,8 @@ function LottieEmoji({ item, blob, data, preview = false, playRequest = 0 }: Emo
     <span className="emoji-fallback" aria-hidden="true">{item.fallback || '◈'}</span><span ref={host} className="emoji-animation" aria-hidden="true" />
   </span>;
 }
-export function EmojiText({ text }: { text: string }) {
+export function EmojiText({ text, catalogFallback = false }: { text: string; catalogFallback?: boolean }) {
   const { matcher, emojis, assets } = useContext(EmojiContext);
-  // A catalog token whose record hasn't reached this device still shows as its emoji, never as code.
-  return <>{emojiParts(text, matcher).map((part, i) => part.token ? <AnimatedEmoji key={i} item={emojis.get(part.token)!} blob={assets.get('emoji/' + emojis.get(part.token)!.fileName)} /> : catalogTokensAsText(part.text))}</>;
+  // Navigation can opt into Unicode before sync. Document selections rely on source offsets.
+  return <>{emojiParts(text, matcher).map((part, i) => part.token ? <AnimatedEmoji key={i} item={emojis.get(part.token)!} blob={assets.get('emoji/' + emojis.get(part.token)!.fileName)} /> : catalogFallback ? catalogTokensAsText(part.text) : part.text)}</>;
 }

@@ -29,7 +29,7 @@ const key = async value => act(async () => document.querySelector('.tiptap').dis
 
 
 test('tabs keep separate places, switch with keys, close with Undo, pin, persist and jump to open notes',async()=>{
- const doc=withNodes(empty(),[bullet('alpha',{text:'Alpha #learning #research'}),bullet('a1',{parentId:'alpha',text:'Films :noto_1f3ac: #views #movie'}),bullet('beta',{position:1,text:'Beta'}),bullet('b1',{parentId:'beta',text:'Beta child'}),bullet('gamma',{position:2,text:'Gamma #views'})]);
+ const doc=withNodes(empty(),[bullet('alpha',{text:'Alpha #learning #research'}),bullet('a1',{parentId:'alpha',text:'Films :noto_1f3ac: :fluent_1f600: #views #movie'}),bullet('beta',{position:1,text:'Beta'}),bullet('b1',{parentId:'beta',text:'Beta child'}),bullet('gamma',{position:2,text:'Gamma #views'})]);
  doc.tables.emojis=[{id:'clapper',token:':noto_1f3ac:',fileName:'noto_1f3ac.webp',label:'Clapper'}];
  doc.web={...doc.web,starredNodes:['alpha','beta','gamma']};
  await save(null,doc);let app;
@@ -89,11 +89,12 @@ test('tabs keep separate places, switch with keys, close with Undo, pin, persist
  assert.equal(document.querySelectorAll('.tabs-finder-list [role="option"]').length,1);
  await act(async()=>find.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Enter',bubbles:true})));await wait(()=>activeTitle()==='Alpha');assert.equal(document.querySelector('.tabs-finder'),null);
  await click('[data-node-id="a1"] .bullet-dot-btn');
- await wait(()=>activeTitle()==='Films 🎬');
+ await wait(()=>activeTitle()==='Films 🎬 😀');
  const film=document.querySelector('.workspace-tab.is-active');
- assert.equal(film.querySelector('[role="tab"]').title,'Films 🎬\nAlpha');
+ assert.equal(film.querySelector('[role="tab"]').title,'Films 🎬 😀\nAlpha');
+ assert.match(film.querySelector('.workspace-tab-title').textContent,/😀/);
  assert.ok(film.querySelector('.workspace-tab-title .animated-emoji'));
- assert.equal(film.querySelector('.workspace-tab-close').getAttribute('aria-label'),'Close Films 🎬');
+ assert.equal(film.querySelector('.workspace-tab-close').getAttribute('aria-label'),'Close Films 🎬 😀');
  await click('.workspace-tabs-count');
  assert.ok(document.querySelector('.tabs-finder-row.is-picked.is-active .animated-emoji'));
  assert.doesNotMatch(document.querySelector('.tabs-finder').textContent, /#views|#movie|:noto_/i);
