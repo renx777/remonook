@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-22 · Pinboard polish
+[Review fixes and UX polish](changes/2026-12-22-pinboard-polish.md) on `fix/pinboard-polish` (merged with `feature/tabs-polish-dec22` `a6e092e` on `integration/pinboard-staging-dec22`) fixes body-bullet `#tag` chips/filtering, drawing dialog layering and theme matching, disabled bulk colour trigger, popover viewport padding, dark-theme toast styling/icons, sticky tools bar, Archive count badge, search `Escape`, mobile card toolbar wrapping, and singular Trash aria-label. Dashboard mirror is Pending.
+
 ## 2026-12-22 · Horizontal tabs
 [Tab polish](changes/2026-12-22-tabs-polish.md) on `feature/tabs-polish-dec22` follows the landing page staging branch. Includes the tab portion of #242. Reconcile shared emoji helpers when integrating #242.
 
@@ -16,6 +19,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-21 · Horizontal tabs
 [Tabs slice 1](changes/2026-12-21-horizontal-tabs.md) on claude/project-thread-znywlo from c498a59: tabs across the top of Notes, device-local, with pins, keys, Undo, reopen and Find a tab. Build and tests passed. Needs independent review; pins sync and Trash state are follow-ups. No deployment.
+
 ## 2026-12-21 · Dashboard Phase 5 widgets
 [Countdowns, Inbox triage, Live query, Mini calendar](changes/2026-12-21-dashboard-phase5-widgets.md) on `feature/pkm-fonts-themes` adds four backward-compatible `agenda` variant widgets reusing Calendar, Inbox, `#query` search, and monthly activity data. Combined with `feature/pages-theme-polish` on `integration/pages-theme-fonts-widgets`. Dashboard mirror is Pending.
 

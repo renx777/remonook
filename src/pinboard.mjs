@@ -108,8 +108,29 @@ export function togglePinCheck(doc,id){
 
 // ---- Boards, labels, dates and bulk actions (December 2026) ----
 const SYSTEM_KEYS=new Set(SYSTEM_TAGS.map(t=>t.key));
-/** Tags shown as chips on a card: never #pin/#pin/<board> or system tags such as #views and #todo. */
-export const cardLabels=node=>tagsInText(node.text).filter(t=>!pinTag(t)&&!SYSTEM_KEYS.has(t.key)).slice(0,4);
+/** Tags shown as chips on a card: never #pin/#pin/<board> or system tags such as #views and #todo.
+ *  Pass `rows` (from pinBranch) to include body/child bullet tags as well as the title. */
+export function cardLabels(node,rows=[]){
+ const seen=new Set(),out=[];
+ for(const source of [node,...rows.map(r=>r.node||r)]){
+  if(!source||source.codeLanguage)continue;
+  for(const t of tagsInText(source.text)){
+   if(pinTag(t)||SYSTEM_KEYS.has(t.key)||seen.has(t.key))continue;
+   seen.add(t.key);out.push(t);
+   if(out.length>=4)return out;
+  }
+ }
+ return out;
+}
+/** All unique non-system, non-pin tag keys across a card's title and child bullets (for filtering). */
+export function cardTagKeys(node,rows=[]){
+ const keys=new Set();
+ for(const source of [node,...rows.map(r=>r.node||r)]){
+  if(!source||source.codeLanguage)continue;
+  for(const t of tagsInText(source.text))if(!pinTag(t)&&!SYSTEM_KEYS.has(t.key))keys.add(String(t.key));
+ }
+ return [...keys];
+}
 /** The board of a card: the first #pin/<name>, or '' for the main board. */
 export function cardBoard(node){const t=tagsInText(node.text).find(t=>t.key.startsWith('pin/'));return t?t.key.slice(4):'';}
 /** Named boards in use, with their display labels and card counts (archived cards excluded). */
