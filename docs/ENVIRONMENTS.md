@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Feeds · 24 December 2026
+
+[Web staging 383](https://github.com/renx777/remonook/actions/runs/51565987846) passed on `feature/feeds-dec24` at `0ab226c73d52d2a0973634b7d2a33f40550c3a7f`, release `2026-11-14.1`. The marker, Hacker News, OPML round trip and retained bookmark passed on the live site. No production or native change. [PR 248](https://github.com/renx777/remonook/pull/248).
+
 ### Pages and mobile navigation · 20 December 2026
 
 [Web staging 370](https://github.com/renx777/remonook/actions/runs/50618871876) passed for feature/pages-navigation-dec20 at `979dbc3e2dfc7d47b750381bafe8badf4bcaa7ca`. The live marker confirmed release 2026-11-14.1. [PR 235](https://github.com/renx777/remonook/pull/235) and [browser verification](project/changes/2026-12-20-pages-navigation.md). Previous staging main c498a59 remains the web rollback target. Native and production unchanged.

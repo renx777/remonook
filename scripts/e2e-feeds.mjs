@@ -54,6 +54,10 @@ try {
       await p.locator('.feeds-summary').first().waitFor();
       if (process.env.FEED_SHOTS) await p.screenshot({ path: '/tmp/feeds-' + mobile + '.png' });
       assert.equal(await p.locator('.rn-feeds').evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+      const search = p.getByRole('searchbox', { name: 'Search articles' });
+      await search.fill('BLUE moon');
+      assert.equal(await p.locator('.feeds-summary').count(), 1);
+      await search.fill('');
       await btn('Save to Bookmarks').click();
       await btn('Saved').click();
       assert.equal(await p.locator('.feeds-summary').count(), 1);

@@ -24,7 +24,7 @@ import './feeds.css';
 
 const suggestions = [
   ['Hacker News', 'https://news.ycombinator.com/rss'],
-  ['NASA', 'https://www.nasa.gov/feed/'],
+  ['BBC Science', 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml'],
   ['The Verge', 'https://www.theverge.com/rss/index.xml'],
 ];
 const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -63,17 +63,24 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
   const all = useMemo(
     () =>
       sources
-        .flatMap((source) => source.entries.map((item) => ({ item, source })))
+        .flatMap((source) =>
+          source.entries.map((item) => ({
+            item,
+            source,
+            bookmarkKey: bookmarkUrl(item.url),
+            searchText: (item.title + ' ' + item.summary + ' ' + source.title).toLowerCase(),
+          })),
+        )
         .sort((a, b) => b.item.date - a.item.date),
     [sources],
   );
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return all.filter(
-      ({ item, source }) =>
+      ({ item, source, bookmarkKey, searchText }) =>
         (!active || source.url === active) &&
-        (filter === 'All' || (filter === 'Unread' ? !item.read : saved.has(bookmarkUrl(item.url)))) &&
-        (!needle || (item.title + ' ' + item.summary + ' ' + source.title).toLowerCase().includes(needle)),
+        (filter === 'All' || (filter === 'Unread' ? !item.read : saved.has(bookmarkKey))) &&
+        (!needle || searchText.includes(needle)),
     );
   }, [all, query, filter, saved, active]);
   function select(url: string) {
@@ -493,10 +500,10 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
                           : 'No recent articles in this feed.'}
                   </p>
                 )}
-                {results.slice(0, limit).map(({ source, item }) => {
+                {results.slice(0, limit).map(({ source, item, bookmarkKey }) => {
                   const key = source.url + ' ' + item.url,
                     open = expanded === key,
-                    id = saved.get(bookmarkUrl(item.url));
+                    id = saved.get(bookmarkKey);
                   const action = id ? 'Open in Bookmarks' : 'Save to Bookmarks',
                     status = item.read ? 'Mark unread' : 'Mark read';
                   return (

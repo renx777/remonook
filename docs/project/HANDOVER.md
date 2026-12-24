@@ -3,7 +3,7 @@
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
 ## 2026-12-24 · Feeds
-[Feeds](changes/2026-12-24-feeds.md) on `feature/feeds-dec24` builds on daily reading staging 1c81b4d. Local subscription cache and OPML, ordinary Bookmarks for durable saves. See [operating notes](../FEEDS.md).
+[Feeds](changes/2026-12-24-feeds.md) on `feature/feeds-dec24` builds on daily reading staging 1c81b4d. Local subscription cache and OPML, ordinary Bookmarks for durable saves. [PR 248](https://github.com/renx777/remonook/pull/248) passed staging 383 at 0ab226c. See [operating notes](../FEEDS.md).
 
 ## 2026-12-22 · Daily reading one-page mode
 [One page a day & PDF front-matter skipping](changes/2026-12-22-daily-read-one-page.md) on `feature/daily-read-one-page` (from `integration/pinboard-staging-dec22` `76f6f94`) extends the existing `Daily reading` widget with optional one-page-per-day pacing, automatic PDF outline/text front-matter skipping with inline override, and locked single-page `BookReader` mode preserving all formatting, highlighting, text colour, notes, zoom and screenshot tools. Dashboard mirror is Pending.
