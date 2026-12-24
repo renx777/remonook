@@ -1,0 +1,19 @@
+# Feeds
+
+Web staging and local web development. Open Library → Feeds, More → Feeds on phones, or Jump to → Open Feeds. Paste a public HTTPS RSS or Atom URL. A site homepage that advertises its feed via a standard alternate link can work too. A YouTube /channel/UC… address uses the public channel feed. Private feeds, login-protected sites and paid content are unsupported.
+
+A subscription retrieves up to 40 entries. Expand a headline for the publisher’s plain-text excerpt. Open the original to mark it read, or use the dot/check control. Search matches titles, excerpts and source names within the current filter. The bulk action marks all matching unread items, including matches below Show more. Saved shows recent entries with corresponding bookmarks. Save creates a normal link in Bookmarks, where the existing reader can obtain a snapshot if available. Saving never replaces a bookmark’s custom title or notes.
+
+## Local state
+
+Each workspace database holds up to 40 subscriptions under separate feeds-v1: keys in meta. Subscription and read history stay on this device outside the CRDT, outbox and backups. Export OPML before clearing storage. Add feed → Import OPML previews the new subscriptions before fetching them. Only subscription addresses and names travel in the export. Folder hierarchy, article copies and read state are excluded.
+
+An online visit refreshes subscriptions older than 30 minutes. The refresh button checks the selected source or all sources. Failed checks retain the previous cache. The latest transaction combines fresh entries with older cached entries by normalized URL and preserves read state for up to 80 items per source. Unsubscribing removes the cache and keeps saved bookmarks. Offline access covers cached excerpts when the app is available. Full articles require a separate saved copy.
+
+## Web staging endpoint
+
+The staging frontend Worker handles GET /api/feeds with the X-Remo-Feeds header. Only public URLs are supported. The endpoint receives the URL, which must not contain private data. No browser credentials are forwarded. The endpoint uses the existing rate limiter and public DNS checks before each fetch, a five-request cap, a 12-second abort and a 1.5 MB response bound. It rejects DTDs and entity declarations and returns normalized JSON, never raw feed markup. The feed list does not load publisher images or scripts. No production or native route is enabled.
+
+## Checks
+
+Run node tests/feeds.test.mjs for parsing and endpoint boundaries. Run scripts/e2e-feeds.mjs with FEEDS_URL pointing to localhost or staging and CHROMIUM_PATH if needed. Browser fixtures intercept the feed request. Check live publisher access separately.

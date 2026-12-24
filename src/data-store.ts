@@ -368,9 +368,10 @@ export async function save(
     db.close();
   }
 }
-// Resumable local transfers live in the workspace database, outside the
-// visible asset store, exports and CRDT. Removing a workspace removes its parts.
-export async function peerParts<T>(account:string, fn:(store:IDBObjectStore)=>Promise<T>):Promise<T>{
+// Device-only records in the workspace database, outside exports and the CRDT.
+// Removing a workspace also removes its transfer parts and cached subscriptions.
+export const peerParts = localMeta;
+export async function localMeta<T>(account:string, fn:(store:IDBObjectStore)=>Promise<T>):Promise<T>{
   const db=await openDb(account);
   try {
     const tx=db.transaction('meta','readwrite'), finished=done(tx);
