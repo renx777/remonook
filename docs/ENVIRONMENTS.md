@@ -4,6 +4,8 @@
 
 ### Feeds · 24 December 2026
 
+[Web staging 384](https://github.com/renx777/remonook/actions/runs/51568838945) passed on `feature/feeds-dec24` at `f607ae1ec43f8f27ae6b3d6c014e9509f8c5eb48`, release `2026-11-14.1`. Verified the marker, subscribing to BBC Science, OPML export and reimport, bookmark retention and fixture-based guest desktop and mobile checks. No production or native deployment.
+
 [Web staging 383](https://github.com/renx777/remonook/actions/runs/51565987846) passed on `feature/feeds-dec24` at `0ab226c73d52d2a0973634b7d2a33f40550c3a7f`, release `2026-11-14.1`. The marker, Hacker News, OPML round trip and retained bookmark passed on the live site. No production or native change. [PR 248](https://github.com/renx777/remonook/pull/248).
 
 ### Pages and mobile navigation · 20 December 2026
