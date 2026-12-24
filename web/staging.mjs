@@ -1,8 +1,9 @@
+import {handleFeed} from "./feeds.mjs";
 import {linkPreview,previewUrl} from './link-preview.mjs';
 import {socialPost} from '../src/social-posts.mjs';
 import {redditPreview} from './reddit-preview.mjs';
 export default {async fetch(request,env,ctx){
- const url=new URL(request.url);if(url.pathname==='/api/link-preview')return handleLinkPreview(request,env,ctx);if(url.pathname!=='/api/reddit-preview')return env.ASSETS.fetch(request);
+ const url=new URL(request.url);if(url.pathname==='/api/feeds')return handleFeed(request,env);if(url.pathname==='/api/link-preview')return handleLinkPreview(request,env,ctx);if(url.pathname!=='/api/reddit-preview')return env.ASSETS.fetch(request);
  const json=(body,status,ttl=0)=>Response.json(body,{status,headers:{'Cache-Control':ttl?'public, max-age='+ttl:'no-store','X-Content-Type-Options':'nosniff'}});
  if(request.method!=='GET')return json({error:'Method not allowed'},405);
  const origin=request.headers.get('Origin');if(origin&&origin!==url.origin)return json({error:'Same-origin requests only'},403);

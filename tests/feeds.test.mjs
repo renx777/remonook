@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+import { parseFeed, fetchFeed, handleFeed } from '../web/feeds.mjs';
+import { mergeEntries, opmlAddresses, subscriptionsXml, feedUrl } from '../src/feeds.mjs';
+const url = 'https://news.example.org/feed';
+const rss =
+  '<rss><channel><title>News &amp; events</title><item><title>Story</title><link>/story?a=1&amp;b=2</link><description><![CDATA[<b>Good</b> day <img src="x">]]></description></item><item><link>/story?a=1&amp;b=2</link></item><item><link>javascript:alert(1)</link></item></channel></rss>';
+test('RSS renders text, de-duplicates safe URLs, preserves read state across refresh', () => {
+  const data = parseFeed(rss, url);
+  assert.equal(data.title, 'News & events');
+  assert.equal(data.entries.length, 1);
+  assert.equal(data.entries[0].summary, 'Good day');
+  assert.equal(data.entries[0].url, 'https://news.example.org/story?a=1&b=2');
+  const [story] = data.entries;
+  const updated = mergeEntries([{ ...story, read: true }], [{ ...story, title: 'Correction' }]);
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].read, true);
+  assert.equal(updated[0].title, 'Correction');
+  assert.throws(() => parseFeed('<!DOCTYPE foo>' + rss, url));
+  assert.throws(() => parseFeed('<rss><channel>', url));
+});
+test('Atom and YouTube feeds choose alternate links and support channel IDs', () => {
+  const result = parseFeed(
+    '<feed xmlns="http://www.w3.org/2005/Atom"><title>Videos</title><entry><title>A</title><link rel="self" href="/meta"/><link href="/watch" rel="alternate"/><published>2026-12-24T00:00:00Z</published></entry></feed>',
+    url,
+  );
+  assert.equal(result.entries[0].url, 'https://news.example.org/watch');
+  assert.ok(result.entries[0].date);
+  assert.equal(
+    feedUrl('https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv'),
+    'https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv',
+  );
+});
+test('website discovery and redirects are bounded and checked at every host', async () => {
+  const seen = [],
+    resolveHost = async (host) => seen.push(host);
+  const feed = await fetchFeed(url, {
+    resolveHost,
+    fetcher: async (target) =>
+      target === url
+        ? new Response(
+            '<!DOCTYPE html><link href="https://rss.example.org/latest" type="application/rss+xml" rel="alternate">',
+          )
+        : new Response(rss),
+  });
+  assert.equal(feed.entries.length, 1);
+  assert.deepEqual(seen, ['news.example.org', 'rss.example.org']);
+  for (const unsafe of [
+    'https://localhost/x',
+    'https://127.0.0.1/x',
+    'http://example.org/',
+    'https://user:pass@example.org/',
+    'https://example.org/?token=secret',
+  ]) {
+    assert.throws(() => feedUrl(unsafe));
+    await assert.rejects(fetchFeed(url, { resolveHost, fetcher: async () => Response.redirect(unsafe) }));
+  }
+  await assert.rejects(
+    fetchFeed(url, { resolveHost, fetcher: async () => new Response('x'.repeat(1500001)) }),
+    /Too large/,
+  );
+});
+test('route rejects cross-site and over-limit requests', async () => {
+  const endpoint = 'https://staging.remonook.com/api/feeds?url=' + url;
+  const headers = { 'X-Remo-Feeds': '1' };
+  assert.equal((await handleFeed(new Request(endpoint), {})).status, 403);
+  assert.equal(
+    (
+      await handleFeed(
+        new Request(endpoint, { headers: { ...headers, origin: 'https://bad.example.org' } }),
+        {},
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await handleFeed(new Request(endpoint, { headers }), {
+        LINK_PREVIEW_LIMITER: { limit: async () => ({ success: false }) },
+      })
+    ).status,
+    429,
+  );
+});
+test('OPML escapes names, exports subscriptions only, ignores unsafe addresses', () => {
+  const xml = subscriptionsXml([
+    { title: '<one> & "two"', url, entries: [{ title: 'private' }] },
+    { title: 'Again', url },
+    { title: 'Unsafe', url: 'http://localhost/foo' },
+  ]);
+  assert.ok(!xml.includes('private'));
+  const dom = new JSDOM(xml, { contentType: 'text/xml' });
+  assert.deepEqual(opmlAddresses(dom.window.document), { urls: [url], skipped: 1 });
+  dom.window.close();
+});

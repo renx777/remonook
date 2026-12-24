@@ -8,6 +8,7 @@
     "not_found_handling": "single-page-application",
     "binding": "ASSETS",
     "run_worker_first": [
+      "/api/feeds",
       "/api/reddit-preview",
       "/api/link-preview"
     ]

@@ -1,0 +1,317 @@
+.rn-feeds {
+  height: 100%;
+  width: 100%;
+  overflow: auto;
+  container-type: inline-size;
+  color: var(--text);
+  background: var(--bg);
+}
+.feeds-shell {
+  max-width: 1090px;
+  margin: auto;
+  padding: clamp(20px, 4cqw, 52px) clamp(16px, 4cqw, 44px) 100px;
+  font-size: 14px;
+}
+.feeds-shell header,
+.feeds-tools,
+.feeds-actions,
+.feeds-meta,
+.feeds-add form,
+.feeds-shell button,
+.feeds-tools label,
+.feeds-detail a,
+.feeds-shell [role='alert'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.feeds-shell header,
+.feeds-tools,
+.feeds-meta,
+.feeds-shell [role='alert'] {
+  justify-content: space-between;
+}
+.feeds-shell h1 {
+  font: 600 36px/1.2 var(--title-font, Georgia, serif);
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.feeds-shell p,
+.feeds-shell [role='status'],
+.feeds-meta,
+.feeds-shell h2,
+.feeds-summary span {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.feeds-shell header p {
+  margin: 5px 0 0;
+}
+.feeds-actions,
+.feeds-tools,
+.feeds-meta {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.feeds-shell button,
+.feeds-shell input,
+.feeds-shell select {
+  background: none;
+  color: inherit;
+  border: none;
+  font: inherit;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 8px;
+}
+.feeds-shell button {
+  cursor: pointer;
+  min-height: 34px;
+  justify-content: center;
+}
+.feeds-shell button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.feeds-shell button:not(:disabled):hover,
+.feeds-shell button[aria-pressed='true'] {
+  background: var(--hover);
+}
+.feeds-shell button.feeds-primary {
+  background: var(--text);
+  color: var(--bg);
+  padding: 9px 14px;
+  font-weight: 550;
+}
+.feeds-shell button.feeds-primary:not(:disabled):hover {
+  background: var(--text);
+  opacity: 0.88;
+}
+.feeds-add {
+  margin: 24px 0;
+  padding: clamp(16px, 3cqw, 30px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.feeds-add label {
+  font-weight: 600;
+  font-size: 16px;
+}
+.feeds-add form {
+  margin-top: 14px;
+}
+.feeds-add p,
+.feeds-shell [role='status'],
+.feeds-shell [role='alert'] {
+  font-size: 13px;
+}
+.feeds-add .feeds-actions {
+  margin: 14px 0;
+  gap: 8px;
+}
+.feeds-add .feeds-actions button {
+  border: 1px solid var(--line);
+}
+.feeds-add p:last-child {
+  margin-bottom: 0;
+}
+.feeds-add form input,
+.feeds-tools label,
+.feeds-shell select {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px;
+  flex: 1;
+}
+.feeds-shell [role='status']:not(:empty),
+.feeds-shell [role='alert'] {
+  margin-top: 14px;
+}
+.feeds-tools {
+  margin: 28px 0 16px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  gap: 10px;
+}
+.feeds-tools label {
+  max-width: 250px;
+  color: var(--muted);
+}
+.feeds-tools input {
+  width: 100%;
+  padding: 0;
+  color: var(--text);
+}
+.feeds-tools button {
+  padding: 7px 14px;
+}
+.feeds-body {
+  display: grid;
+  grid-template-columns: minmax(160px, 22%) minmax(0, 1fr);
+  gap: 4%;
+}
+.feeds-body aside {
+  position: sticky;
+  top: 12px;
+  align-self: start;
+  max-height: 80vh;
+  overflow: auto;
+}
+.feeds-body aside button {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  padding: 10px;
+}
+.feeds-body aside button span,
+.feeds-excerpt {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.feeds-body aside small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.feeds-shell h2 {
+  font-weight: 550;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  margin: 10px;
+}
+.feeds-results select {
+  display: none;
+  width: 100%;
+}
+.feeds-meta {
+  font-size: 12px;
+  min-height: 36px;
+}
+.feeds-meta span {
+  margin-right: auto;
+}
+.feeds-results article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  border-bottom: 1px solid var(--line);
+  padding: 18px 0;
+  gap: 10px;
+}
+.feeds-results article .feeds-actions {
+  flex-wrap: nowrap;
+}
+.feeds-results article .feeds-actions button {
+  min-width: 34px;
+  color: var(--accent, var(--text));
+}
+.feeds-results .feeds-summary {
+  display: block;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 0;
+  border-radius: 2px;
+}
+.feeds-results .feeds-summary:not(:disabled):hover {
+  background: none;
+}
+.feeds-summary strong {
+  display: block;
+  font-size: 17px;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  margin: 4px 0;
+  font-weight: 600;
+}
+.feeds-summary:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.feeds-summary[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.feeds-summary span {
+  font-size: 12px;
+  display: block;
+}
+.feeds-summary .feeds-excerpt {
+  font-size: 14px;
+}
+.is-read .feeds-summary strong {
+  color: var(--muted);
+  font-weight: 450;
+}
+.feeds-detail {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+}
+.feeds-detail p {
+  margin: 0 0 16px;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.7;
+  max-width: 70ch;
+}
+.feeds-detail a {
+  color: var(--accent, var(--text));
+  width: fit-content;
+  text-underline-offset: 3px;
+}
+@container (max-width:710px) {
+  .feeds-body {
+    display: block;
+  }
+  .feeds-body aside {
+    display: none;
+  }
+  .feeds-results select {
+    display: block;
+    margin-bottom: 10px;
+  }
+  .feeds-shell h1 {
+    font-size: 28px;
+  }
+  .feeds-tools label {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .feeds-shell input,
+  .feeds-shell select {
+    font-size: 16px;
+  }
+  .feeds-add form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .feeds-results article .feeds-actions {
+    flex-direction: column;
+  }
+  .feeds-results article .feeds-actions button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .feeds-shell .feeds-primary {
+    padding: 9px;
+  }
+}
+.feeds-meta > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.feeds-meta {
+  flex-wrap: nowrap;
+}
+.feeds-shell [role='alert'],
+.feeds-add {
+  overflow-wrap: anywhere;
+}
+.feeds-shell header .feeds-actions {
+  flex-wrap: nowrap;
+  flex: none;
+}
