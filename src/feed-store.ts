@@ -1,7 +1,14 @@
 import { localMeta } from './data-store';
 import { MAX_FEEDS, mergeEntries } from './feeds.mjs';
 
-export type Entry = { title: string; url: string; summary: string; date: number; read: boolean };
+export type Entry = {
+  thumbnail?: string;
+  title: string;
+  url: string;
+  summary: string;
+  date: number;
+  read: boolean;
+};
 export type Source = { title: string; url: string; updated: number; entries: Entry[] };
 const prefix = 'feeds-v1:';
 const range = () => IDBKeyRange.bound(prefix, prefix + '\uffff');

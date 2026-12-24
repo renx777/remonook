@@ -94,3 +94,24 @@ test('OPML escapes names, exports subscriptions only, ignores unsafe addresses',
   assert.deepEqual(opmlAddresses(dom.window.document), { urls: [url], skipped: 1 });
   dom.window.close();
 });
+
+test('reader requests only public HTML and returns inert text, with publisher thumbnails on feeds', async () => {
+  const resolveHost = async () => {};
+  const html =
+    '<html><body><article><h2>Welcome</h2><p>' +
+    'A forest that shelters many species. '.repeat(10) +
+    '</p><script>danger()</script><iframe src="https://example.org"></iframe></article></body></html>';
+  const result = await fetchFeed(url, {
+    article: true,
+    resolveHost,
+    fetcher: async () => new Response(html, { headers: { 'content-type': 'text/html' } }),
+  });
+  assert.match(result.blocks.map((b) => b.text).join(' '), /forest/);
+  assert.doesNotMatch(JSON.stringify(result), /danger|iframe|<p>/);
+  await assert.rejects(
+    fetchFeed(url, { article: true, resolveHost, fetcher: async () => new Response(html) }),
+  );
+  const item = parseFeed(rss.replace('<item>', '<item><media:thumbnail url="/cover.jpg"/>'), url)
+    .entries[0];
+  assert.equal(item.thumbnail, 'https://news.example.org/cover.jpg');
+});

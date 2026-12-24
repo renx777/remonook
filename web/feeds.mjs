@@ -1,3 +1,4 @@
+import { articleText } from './feed-article.mjs';
 import { XMLParser } from 'fast-xml-parser';
 import { decode } from 'html-entities';
 import { feedUrl } from '../src/feeds.mjs';
@@ -48,7 +49,21 @@ export function parseFeed(xml, url) {
         item['media:group']?.['media:description'],
       650,
     );
+    const media = [
+      item['media:thumbnail'],
+      item['media:group']?.['media:thumbnail'],
+      item['media:content'],
+      item.enclosure,
+    ]
+      .flat()
+      .find((m) => m?.['@_url'] && (!m['@_type'] || m['@_type'].startsWith('image/')));
+    let thumbnail;
+    if (media)
+      try {
+        thumbnail = feedUrl(new URL(decode(media['@_url']), href).href);
+      } catch {}
     items.set(href, {
+      thumbnail,
       url: href,
       title: plain(item.title, 240) || summary.slice(0, 100) || new URL(href).hostname,
       summary,
@@ -96,7 +111,10 @@ function discover(html, base) {
   throw Error('No feed advertised');
 }
 
-export async function fetchFeed(value, { fetcher = fetch, resolveHost = checkPublicHost } = {}) {
+export async function fetchFeed(
+  value,
+  { fetcher = fetch, resolveHost = checkPublicHost, article = false } = {},
+) {
   let url = feedUrl(value),
     discovered = false;
   const controller = new AbortController(),
@@ -108,7 +126,9 @@ export async function fetchFeed(value, { fetcher = fetch, resolveHost = checkPub
         redirect: 'manual',
         signal: controller.signal,
         headers: {
-          Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.5',
+          Accept: article
+            ? 'text/html'
+            : 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.5',
           'User-Agent': 'RemoNookFeedReader/1.0 (+https://remonook.com)',
         },
       });
@@ -119,7 +139,12 @@ export async function fetchFeed(value, { fetcher = fetch, resolveHost = checkPub
         url = feedUrl(new URL(location, url).href);
         continue;
       }
+      if (article && !/^text\/html\b/i.test(r.headers.get('content-type') || '')) {
+        await r.body?.cancel();
+        throw Error('HTML only');
+      }
       const text = await body(r);
+      if (article) return articleText(text);
       if (!discovered && /^\s*(?:<!doctype html|<html[\s>])/i.test(text)) {
         url = discover(text, url);
         discovered = true;
@@ -162,7 +187,7 @@ export async function handleFeed(request, env) {
     return json({}, 400);
   }
   try {
-    return json(await fetchFeed(target), 200);
+    return json(await fetchFeed(target, { article: url.searchParams.get('article') === '1' }), 200);
   } catch {
     return json({}, 422);
   }
