@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Feed reader · 24 December 2026
+
+[Web staging 385](https://github.com/renx777/remonook/actions/runs/51625895962) passed on `feature/feed-reader-dec24` at `f2f7929bf2d2de344888ea366a7e94fc03456579`, release `2026-11-14.1`. Verified the marker after completion. [PR 250](https://github.com/renx777/remonook/pull/250) and [test evidence](project/changes/2026-12-24-feed-reader.md). Staging 384 is the rollback target. No production or native change.
+
 ### Feeds · 24 December 2026
 
 [Web staging 384](https://github.com/renx777/remonook/actions/runs/51568838945) passed on `feature/feeds-dec24` at `f607ae1ec43f8f27ae6b3d6c014e9509f8c5eb48`, release `2026-11-14.1`. Verified the marker, subscribing to BBC Science, OPML export and reimport, bookmark retention and fixture-based guest desktop and mobile checks. No production or native deployment.
