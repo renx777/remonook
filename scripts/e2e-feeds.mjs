@@ -20,6 +20,18 @@ try {
     let offline = false;
     await p.route('**/api/feeds?*', (route) => {
       assert.equal(route.request().headers()['x-remo-feeds'], '1');
+      if (!offline && route.request().url().includes('article=1'))
+        return route.fulfill({
+          json: {
+            minutes: 4,
+            blocks: Array.from({ length: 36 }, (_, i) => ({
+              text:
+                'The forest canopy shelters a remarkable variety of life. Read about the plants, insects and birds in section ' +
+                i +
+                '.',
+            })),
+          },
+        });
       return route.fulfill(
         offline
           ? { status: 422, json: {} }
@@ -58,7 +70,37 @@ try {
       await search.fill('BLUE moon');
       assert.equal(await p.locator('.feeds-summary').count(), 1);
       await search.fill('');
-      await btn('Save to Bookmarks').click();
+      for (const mode of ['Compact', 'Magazine', 'Grid', 'List']) await btn(mode + ' layout').click();
+      await p.locator('.feeds-summary').first().click();
+      await p.locator('.fr-paper p').last().waitFor();
+      const scroll = p.locator('.fr-scroll');
+      await scroll.evaluate((el) => {
+        el.scrollTop = 500;
+      });
+      await p.waitForFunction(() => parseFloat(document.querySelector('.fr-progress i')?.style.width) > 0);
+      if (process.env.FEED_SHOTS) await p.screenshot({ path: '/tmp/read-' + mobile + '.png' });
+      await p.keyboard.press('m');
+      await p.locator('.fr-bar [aria-label="Mark unread"]').waitFor();
+      await p.keyboard.press('m');
+      await p.locator('.fr-bar [aria-label="Mark read"]').waitFor();
+      if (mobile) {
+        await scroll.dispatchEvent('touchstart', {
+          touches: [{ identifier: 1, clientX: 300, clientY: 150 }],
+        });
+        await scroll.dispatchEvent('touchend', {
+          changedTouches: [{ identifier: 1, clientX: 130, clientY: 150 }],
+        });
+      } else await p.keyboard.press('j');
+      await p.locator('.fr-paper h2').filter({ hasText: 'blue moon' }).waitFor();
+      await p.keyboard.press('k');
+      await p.waitForFunction(() => document.querySelector('.fr-scroll')?.scrollTop > 300);
+      await btn('Focus reading').click();
+      await btn('Exit focus').click();
+      await btn('Reading settings').click();
+      await btn('Larger text').click();
+      await p.keyboard.press('s');
+      await p.locator('.fr-bar [aria-label="Open in Bookmarks"]').waitFor();
+      await btn('Back to articles').click();
       await btn('Saved').click();
       assert.equal(await p.locator('.feeds-summary').count(), 1);
       await btn('Mark read').click();
@@ -75,7 +117,9 @@ try {
       await p.locator('.rn-feeds [role=alert]').waitFor();
       assert.equal(await p.locator('.feeds-summary').count(), 1);
       await p.locator('.feeds-summary').first().click();
-      assert.equal(await p.locator('.feeds-detail a').getAttribute('href'), 'https://feeds.example.org/0');
+      assert.equal(await p.locator('.fr-source a').getAttribute('href'), 'https://feeds.example.org/0');
+      await p.locator('.fr-fallback').getByText('Retry').waitFor();
+      await btn('Back to articles').click();
       if (mobile) await p.locator('.feeds-results select').selectOption({ index: 1 });
       else await p.locator('.feeds-body aside button').last().click();
       await btn('Unsubscribe').click();

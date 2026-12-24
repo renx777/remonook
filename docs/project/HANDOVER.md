@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-24 · Feed reader
+
+[Phase 1](changes/2026-12-24-feed-reader.md) on feature/feed-reader-dec24 follows the staging 384 ledger. Keep local subscription data separate from synced Bookmarks. Verify the staging marker before further deploys.
+
 ## 2026-12-24 · Feeds
 [Feeds](changes/2026-12-24-feeds.md) on `feature/feeds-dec24` builds on daily reading staging 1c81b4d. Local subscription cache and OPML, ordinary Bookmarks for durable saves. [PR 248](https://github.com/renx777/remonook/pull/248) passed staging 383 at 0ab226c and 384 at f607ae1. See [operating notes](../FEEDS.md).
 

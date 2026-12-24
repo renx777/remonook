@@ -1,13 +1,19 @@
+import { FeedReader } from './FeedReader';
+import { useBackClose } from './back-stack';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
   BookmarkCheck,
   Check,
   CheckCheck,
-  ChevronDown,
+  PanelLeft,
+  LayoutGrid,
+  Rows3,
+  List,
+  Newspaper,
+  Image,
   Circle,
   Download,
-  ExternalLink,
   Plus,
   RefreshCw,
   Rss,
@@ -22,6 +28,15 @@ import { changeFeed, getFeed, loadFeeds, type Entry, type Source } from './feed-
 import { feedUrl, MAX_FEEDS, opmlAddresses, subscriptionsXml } from './feeds.mjs';
 import './feeds.css';
 
+const layouts = { List: Rows3, Compact: List, Magazine: Newspaper, Grid: LayoutGrid };
+const entryKey = (source: Source, item: Entry) => source.url + ' ' + item.url;
+function pref(key: string, fallback: string) {
+  try {
+    return localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+}
 const suggestions = [
   ['Hacker News', 'https://news.ycombinator.com/rss'],
   ['BBC Science', 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml'],
@@ -55,6 +70,20 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
     field = useRef<HTMLInputElement>(null);
   const controller = useRef<AbortController | null>(null),
     busy = useRef(false);
+  const settingsKey = owner + ':feed-view:';
+  const [layout, setLayout] = useState(() => pref(settingsKey + 'layout', 'List'));
+  const [pictures, setPictures] = useState(() => pref(settingsKey + 'images', 'off') === 'on');
+  const [rail, setRail] = useState(true),
+    [focus, setFocus] = useState(false);
+  const [navWidth, setNavWidth] = useState(196),
+    [listWidth, setListWidth] = useState(356);
+  const shell = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    try {
+      localStorage.setItem(settingsKey + 'layout', layout);
+      localStorage.setItem(settingsKey + 'images', pictures ? 'on' : 'off');
+    } catch {}
+  }, [layout, pictures, settingsKey]);
   const selected = sources.find((s) => s.url === active);
   const saved = useMemo(
     () => new Map(bookmarksIn(doc).map((b) => [bookmarkUrl(b.url), b.id as string])),
@@ -83,6 +112,99 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
         (!needle || searchText.includes(needle)),
     );
   }, [all, query, filter, saved, active]);
+  const at = results.findIndex((r) => entryKey(r.source, r.item) === expanded),
+    current = results[at];
+  function choose(index: number) {
+    const r = results[index];
+    if (!r) return;
+    setLimit((n) => Math.max(n, index + 1));
+    setExpanded(entryKey(r.source, r.item));
+  }
+  function back() {
+    setFocus(false);
+    setExpanded('');
+    requestAnimationFrame(() =>
+      shell.current?.querySelectorAll<HTMLButtonElement>('.feeds-summary')[at]?.focus(),
+    );
+  }
+  useBackClose(!!current, () => (focus ? setFocus(false) : back()));
+  useEffect(() => {
+    if (!current) {
+      setFocus(false);
+      return;
+    }
+    shell.current?.querySelector('.feeds-current')?.scrollIntoView({ block: 'nearest' });
+  }, [expanded, at]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.shiftKey ||
+        adding ||
+        remove ||
+        document.querySelector('[role="dialog"],dialog[open]') ||
+        (e.target as HTMLElement)?.closest?.('input,select,textarea,[contenteditable=true]')
+      )
+        return;
+      switch (e.key.toLowerCase()) {
+        case 'j':
+          choose(at + 1);
+          break;
+        case 'k':
+          choose(at - 1);
+          break;
+        case 'm':
+          if (current && !e.repeat) mark(current.source, [current.item], !current.item.read);
+          break;
+        case 's':
+          if (current && !disabled && !saved.has(current.bookmarkKey) && !e.repeat) save(current.item);
+          break;
+        case 'escape':
+          if (!current) return;
+          focus ? setFocus(false) : back();
+          break;
+        default:
+          return;
+      }
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
+  function divider(nav: boolean) {
+    const size = nav ? navWidth : listWidth,
+      min = nav ? 145 : 265,
+      max = nav ? 285 : 540;
+    const resize = (v: number) => (nav ? setNavWidth : setListWidth)(Math.min(max, Math.max(min, v)));
+    return (
+      <div
+        className={nav ? 'feeds-div feeds-nav-div' : 'feeds-div feeds-read-div'}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={nav ? 'Resize subscriptions' : 'Resize articles'}
+        tabIndex={0}
+        aria-valuenow={Math.round(size)}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        onKeyDown={(e) => {
+          if (['ArrowRight', 'ArrowLeft'].includes(e.key)) {
+            e.preventDefault();
+            resize(size + (e.key === 'ArrowRight' ? 15 : -15));
+          }
+        }}
+        onDoubleClick={() => resize(nav ? 196 : 356)}
+        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId))
+            resize(e.clientX - e.currentTarget.previousElementSibling!.getBoundingClientRect().left);
+        }}
+      />
+    );
+  }
   function select(url: string) {
     setActive(url);
     setExpanded('');
@@ -246,7 +368,18 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
   const empty = !sources.length;
   return (
     <section className="rn-feeds" aria-label="Feeds">
-      <div className="feeds-shell">
+      <div
+        ref={shell}
+        className={[
+          'feeds-shell',
+          !empty ? 'has-feeds' : '',
+          current ? 'has-reader' : '',
+          current && focus ? 'is-focused' : '',
+          rail ? '' : 'rail-hidden',
+          adding ? 'adding' : '',
+        ].join(' ')}
+        style={{ '--feed-nav': navWidth + 'px', '--feed-list': listWidth + 'px' } as React.CSSProperties}
+      >
         <header>
           <div>
             <h1>Feeds</h1>
@@ -380,6 +513,15 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
         {!empty && (
           <>
             <div className="feeds-tools">
+              <button
+                className="feeds-rail-toggle"
+                title="Subscriptions"
+                aria-label="Show subscriptions"
+                aria-pressed={rail}
+                onClick={() => setRail(!rail)}
+              >
+                <PanelLeft size={17} />
+              </button>
               <div className="feeds-actions">
                 {['All', 'Unread', 'Saved'].map((label) => (
                   <button
@@ -393,6 +535,27 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
                     {label}
                   </button>
                 ))}
+              </div>
+              <div className="feeds-actions feeds-layouts">
+                {Object.entries(layouts).map(([name, Symbol]) => (
+                  <button
+                    key={name}
+                    aria-pressed={layout === name}
+                    title={name}
+                    aria-label={name + ' layout'}
+                    onClick={() => setLayout(name)}
+                  >
+                    <Symbol size={16} />
+                  </button>
+                ))}
+                <button
+                  title="Load thumbnails from publishers"
+                  aria-label="Load thumbnails from publishers"
+                  aria-pressed={pictures}
+                  onClick={() => setPictures(!pictures)}
+                >
+                  <Image size={16} />
+                </button>
               </div>
               <label>
                 <Search size={16} />
@@ -427,6 +590,7 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
                   </button>
                 ))}
               </aside>
+              {divider(true)}
               <div className="feeds-results">
                 <select aria-label="Subscription" value={active} onChange={(e) => select(e.target.value)}>
                   <option value="">All feeds</option>
@@ -500,65 +664,103 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
                           : 'No recent articles in this feed.'}
                   </p>
                 )}
-                {results.slice(0, limit).map(({ source, item, bookmarkKey }) => {
-                  const key = source.url + ' ' + item.url,
-                    open = expanded === key,
-                    id = saved.get(bookmarkKey);
-                  const action = id ? 'Open in Bookmarks' : 'Save to Bookmarks',
-                    status = item.read ? 'Mark unread' : 'Mark read';
-                  return (
-                    <article key={key} className={item.read ? 'is-read' : ''}>
-                      <button
-                        className="feeds-summary"
-                        aria-expanded={open}
-                        onClick={() => setExpanded(open ? '' : key)}
+                <div className="feeds-entries" data-layout={layout}>
+                  {results.slice(0, limit).map(({ source, item, bookmarkKey }) => {
+                    const key = entryKey(source, item),
+                      open = expanded === key,
+                      id = saved.get(bookmarkKey);
+                    const action = id ? 'Open in Bookmarks' : 'Save to Bookmarks',
+                      status = item.read ? 'Mark unread' : 'Mark read';
+                    return (
+                      <article
+                        key={key}
+                        className={(item.read ? 'is-read ' : '') + (open ? 'feeds-current' : '')}
+                        onTouchStart={(e) => {
+                          e.currentTarget.dataset.start =
+                            e.touches.length === 1 && e.touches[0].clientX > 40
+                              ? [e.touches[0].clientX, e.touches[0].clientY].join(',')
+                              : '';
+                        }}
+                        onTouchEnd={(e) => {
+                          const [x, y] = (e.currentTarget.dataset.start || '').split(',').map(Number);
+                          const dx = e.changedTouches[0].clientX - x;
+                          if (Math.abs(dx) > Math.max(80, Math.abs(e.changedTouches[0].clientY - y) * 2)) {
+                            if (dx < 0) mark(source, [item], !item.read);
+                            else if (!id && !disabled) save(item);
+                          }
+                        }}
                       >
-                        <span>
-                          {source.title}
-                          {item.date ? ' · ' + date.format(item.date) : ''}
-                        </span>
-                        <strong>
-                          {item.title} <ChevronDown size={14} />
-                        </strong>
-                        {!open && item.summary && <span className="feeds-excerpt">{item.summary}</span>}
-                      </button>
-                      <div className="feeds-actions">
                         <button
-                          aria-label={status}
-                          title={status}
-                          onClick={() => mark(source, [item], !item.read)}
+                          className="feeds-summary"
+                          aria-expanded={open}
+                          onClick={() => setExpanded(open ? '' : key)}
                         >
-                          {item.read ? <Check size={16} /> : <Circle size={9} fill="currentColor" />}
+                          {pictures && item.thumbnail && layout !== 'Compact' && (
+                            <img
+                              alt=""
+                              key={item.thumbnail}
+                              src={item.thumbnail}
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              onError={(e) => (e.currentTarget.hidden = true)}
+                            />
+                          )}
+                          <span>
+                            {source.title}
+                            {item.date ? ' · ' + date.format(item.date) : ''}
+                          </span>
+                          <strong>{item.title}</strong>
+                          {!open && item.summary && <span className="feeds-excerpt">{item.summary}</span>}
                         </button>
-                        <button
-                          disabled={!id && disabled}
-                          aria-label={action}
-                          title={action}
-                          onClick={() => (id ? onOpen(id) : save(item))}
-                        >
-                          {id ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
-                        </button>
-                      </div>
-                      {open && (
-                        <div className="feeds-detail">
-                          {item.summary && <p>{item.summary}</p>}
-                          <a
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            href={item.url}
-                            onClick={() => mark(source, [item], true)}
+                        <div className="feeds-actions">
+                          <button
+                            aria-label={status}
+                            title={status}
+                            onClick={() => mark(source, [item], !item.read)}
                           >
-                            Read on {new URL(item.url).hostname} <ExternalLink size={14} />
-                          </a>
+                            {item.read ? <Check size={16} /> : <Circle size={9} fill="currentColor" />}
+                          </button>
+                          <button
+                            disabled={!id && disabled}
+                            aria-label={action}
+                            title={action}
+                            onClick={() => (id ? onOpen(id) : save(item))}
+                          >
+                            {id ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+                          </button>
                         </div>
-                      )}
-                    </article>
-                  );
-                })}
+                      </article>
+                    );
+                  })}
+                </div>
                 {limit < results.length && (
                   <button onClick={() => setLimit(limit + 40)}>Show more articles</button>
                 )}
               </div>
+              {current && (
+                <>
+                  {divider(false)}
+                  <FeedReader
+                    key={expanded}
+                    owner={owner}
+                    item={current.item}
+                    source={current.source.title}
+                    saved={saved.has(current.bookmarkKey)}
+                    disabled={disabled}
+                    focus={focus}
+                    close={back}
+                    toggleFocus={() => setFocus(!focus)}
+                    previous={at > 0 ? () => choose(at - 1) : undefined}
+                    next={at + 1 < results.length ? () => choose(at + 1) : undefined}
+                    mark={(read) => mark(current.source, [current.item], read)}
+                    save={() => {
+                      const id = saved.get(current.bookmarkKey);
+                      if (id) onOpen(id);
+                      else save(current.item);
+                    }}
+                  />
+                </>
+              )}
             </div>
           </>
         )}

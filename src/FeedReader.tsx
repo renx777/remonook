@@ -1,0 +1,262 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Bookmark,
+  BookmarkCheck,
+  Check,
+  Circle,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Maximize2,
+  Minimize2,
+  Type,
+} from 'lucide-react';
+import { readProgress, writeProgress, progressLabel } from './bookmark-progress';
+import { readerPreferences } from './reader-preferences';
+import type { Entry } from './feed-store';
+
+type TextArticle = { minutes: number; blocks: { heading: boolean; text: string }[] };
+type Props = {
+  owner: string;
+  item: Entry;
+  source: string;
+  saved: boolean;
+  disabled: boolean;
+  focus: boolean;
+  close: () => void;
+  toggleFocus: () => void;
+  save: () => void;
+  mark: (read: boolean) => void;
+  previous?: () => void;
+  next?: () => void;
+};
+
+export function FeedReader({
+  owner,
+  item,
+  source,
+  saved,
+  disabled,
+  focus,
+  close,
+  toggleFocus,
+  save,
+  mark,
+  previous,
+  next,
+}: Props) {
+  const [article, setArticle] = useState<TextArticle | null>(),
+    [prefs, setPrefs] = useState(readerPreferences),
+    [display, setDisplay] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const id = 'feed:' + item.url;
+  const [fraction, setFraction] = useState(() => readProgress(owner, id));
+  const scroll = useRef<HTMLDivElement>(null),
+    content = useRef<HTMLDivElement>(null);
+  const position = useRef(fraction);
+  useEffect(() => {
+    const request = new AbortController();
+    setArticle(undefined);
+    fetch('/api/feeds?article=1&url=' + encodeURIComponent(item.url), {
+      credentials: 'omit',
+      headers: { 'X-Remo-Feeds': '1' },
+      signal: request.signal,
+      cache: 'no-store',
+    })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const data = await r.json();
+        if (!Array.isArray(data.blocks) || !data.blocks.length) throw Error();
+        if (!request.signal.aborted) setArticle(data);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setArticle(null);
+      });
+    return () => request.abort();
+  }, [item.url, retry]);
+  useLayoutEffect(() => {
+    const el = scroll.current!;
+    if (article === undefined) el.focus({ preventScroll: true });
+    if (!article) return;
+    const restore = () => {
+      el.scrollTop = position.current * (el.scrollHeight - el.clientHeight);
+    };
+    restore();
+    const resize = new ResizeObserver(restore);
+    resize.observe(el);
+    resize.observe(content.current!);
+    const persist = () => writeProgress(owner, id, position.current);
+    window.addEventListener('pagehide', persist);
+    return () => {
+      resize.disconnect();
+      window.removeEventListener('pagehide', persist);
+      persist();
+    };
+  }, [article, id, owner]);
+  function adjust(change: Partial<typeof prefs>) {
+    const next = { ...prefs, ...change };
+    setPrefs(next);
+    try {
+      localStorage.setItem('remo-reader-display', JSON.stringify(next));
+    } catch {}
+  }
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  return (
+    <section className="feed-reader" aria-label="Article reader" data-theme-choice={prefs.theme}>
+      <div className="fr-bar">
+        <button aria-label="Back to articles" title="Back to articles" onClick={close}>
+          <ArrowLeft size={18} />
+        </button>
+        <button
+          aria-label="Previous article"
+          title="Previous article (K)"
+          disabled={!previous}
+          onClick={previous}
+        >
+          <ChevronLeft size={17} />
+        </button>
+        <button aria-label="Next article" title="Next article (J)" disabled={!next} onClick={next}>
+          <ChevronRight size={17} />
+        </button>
+        <span />
+        <button
+          aria-label={item.read ? 'Mark unread' : 'Mark read'}
+          title="Toggle read (M)"
+          onClick={() => mark(!item.read)}
+        >
+          {item.read ? <Check size={17} /> : <Circle size={13} />}
+        </button>
+        <button
+          aria-label={saved ? 'Open in Bookmarks' : 'Save to Bookmarks'}
+          title={saved ? 'Open in Bookmarks' : 'Save (S)'}
+          disabled={!saved && disabled}
+          onClick={save}
+        >
+          {saved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+        </button>
+        <button aria-label="Reading settings" aria-expanded={display} onClick={() => setDisplay(!display)}>
+          <Type size={17} />
+        </button>
+        <button
+          aria-label={focus ? 'Exit focus' : 'Focus reading'}
+          title={focus ? 'Exit focus' : 'Focus reading'}
+          onClick={toggleFocus}
+        >
+          {focus ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </button>
+      </div>
+      {display && (
+        <div className="fr-settings">
+          <button
+            disabled={prefs.size <= 14}
+            onClick={() => adjust({ size: prefs.size - 1 })}
+            aria-label="Smaller text"
+          >
+            A−
+          </button>
+          {prefs.size}
+          <button
+            disabled={prefs.size >= 28}
+            onClick={() => adjust({ size: prefs.size + 1 })}
+            aria-label="Larger text"
+          >
+            A+
+          </button>
+          <select
+            aria-label="Reading font"
+            value={prefs.font}
+            onChange={(e) => adjust({ font: e.target.value as typeof prefs.font })}
+          >
+            <option value="serif">Serif</option>
+            <option value="sans">Sans</option>
+          </select>
+          <select
+            aria-label="Paper"
+            value={prefs.theme}
+            onChange={(e) => adjust({ theme: e.target.value })}
+          >
+            {['default', 'light', 'sepia', 'dark'].map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </div>
+      )}
+      <div className="fr-progress">{article && <i style={{ width: fraction * 100 + '%' }} />}</div>
+      <div
+        className="fr-scroll"
+        ref={scroll}
+        tabIndex={0}
+        onScroll={(e) => {
+          if (!article) return;
+          const el = e.currentTarget,
+            range = el.scrollHeight - el.clientHeight;
+          if (range > 0) {
+            position.current = Math.max(0, Math.min(1, el.scrollTop / range));
+            setFraction(position.current);
+          }
+        }}
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          touch.current = e.touches.length === 1 && t.clientX > 40 ? { x: t.clientX, y: t.clientY } : null;
+        }}
+        onTouchCancel={() => (touch.current = null)}
+        onTouchEnd={(e) => {
+          const t = touch.current;
+          touch.current = null;
+          if (!t || window.getSelection()?.toString()) return;
+          const dx = e.changedTouches[0].clientX - t.x,
+            dy = e.changedTouches[0].clientY - t.y;
+          if (Math.abs(dx) > Math.max(70, Math.abs(dy) * 2)) (dx < 0 ? next : previous)?.();
+        }}
+      >
+        <div
+          ref={content}
+          className="fr-paper"
+          style={{
+            fontSize: prefs.size,
+            maxWidth: { narrow: 560, medium: 700, wide: 880 }[prefs.width],
+            fontFamily: prefs.font === 'serif' ? 'var(--title-font, Georgia, serif)' : 'inherit',
+          }}
+        >
+          <small>
+            {source}
+            {item.date ? ' · ' + new Date(item.date).toLocaleDateString() : ''}
+          </small>
+          <h2>{item.title}</h2>
+          <div className="fr-source">
+            <a target="_blank" rel="noopener noreferrer" href={item.url} onClick={() => mark(true)}>
+              Original <ExternalLink size={13} />
+            </a>
+            {article && <span>{progressLabel(fraction, article.minutes)}</span>}
+          </div>
+          {article ? (
+            article.blocks.map((b, i) => (b.heading ? <h3 key={i}>{b.text}</h3> : <p key={i}>{b.text}</p>))
+          ) : (
+            <>
+              <p>{item.summary}</p>
+              <div className="fr-fallback" role="status">
+                {article === undefined
+                  ? 'Opening article…'
+                  : 'Full text unavailable. Open the original to continue.'}
+                {article === null && <button onClick={() => setRetry(retry + 1)}>Retry</button>}
+              </div>
+            </>
+          )}
+          {article && (
+            <button
+              className="fr-end"
+              onClick={() => {
+                mark(true);
+                if (next) next();
+                else close();
+              }}
+            >
+              {next ? 'Mark read and continue' : 'Finish reading'} <Check size={15} />
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
