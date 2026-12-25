@@ -2,8 +2,8 @@ import {hasTag} from './tags.mjs';
 import {hasRankedItems} from './tier-list.mjs';
 import {smartMembers, traitView} from './traits-block.mjs';
 import {snapshotIndex} from './outline-snapshot.mjs';
-// Board and calendar layouts are held back from this release; a saved 'board'/'calendar' view shows the outline.
-export const BULLET_VIEWS=['outline','grid','list','table','tier'];
+// Calendar layout is still held back from this release; a saved 'calendar' view shows the outline.
+export const BULLET_VIEWS=['outline','grid','list','table','board','tier'];
 export function bulletView(doc,id){const idx=snapshotIndex(doc.tables.bullets),node=idx.byId.get(id),source=node?.mirrorSourceId?idx.byId.get(node.mirrorSourceId)||node:node,value=doc.web.bulletViews?.[source?.id||id];return BULLET_VIEWS.includes(value)?value:value==null&&hasTag(source?.text||'','views')?'grid':'outline';}
 /** Open a ranked collection automatically until the user chooses a layout. */
 export function childCollectionView(doc, id) {

@@ -25,11 +25,12 @@ import {PreviewImage,useLinkPreview} from './LinkPreview';
 import {previewPrice} from './link-preview-client';
 import './traits-block.css';
 import {loadLinkPreview} from './link-preview-client';
-import {newSmartCollectionItem,smartMembers,traitBulletIds,sourcePath,dateTraitKeys,dateOf,calendarMonth,monthGrid,shiftMonth,boardColumns,TOTALS,traitTotal} from './traits-block.mjs';
+import {newSmartCollectionItem,smartMembers,traitBulletIds,sourcePath,dateTraitKeys,dateOf,calendarMonth,monthGrid,shiftMonth,TOTALS,traitTotal} from './traits-block.mjs';
+import {addBoardCard,columnTone,DEFAULT_KANBAN_COLUMNS,DEFAULT_KANBAN_KEY,orderedBoardColumns,preferredBoardKey,renameBoardColumn,setupDefaultBoard} from './kanban.mjs';
 import {TIME_SORTS,searchCollection,traitImageRow,FILTER_OPS,setNoteTrait,itemLink,applyPreviewTraits,switchTraitTab,addTraitTab,renameTraitTab,deleteTraitTab,imageTraitNames,noteTraits,ratingOf,ratingText,setTraitValue,groupCollection,collectionTraitKeys,noteTrait,traitCover,alternateTraitCovers,isTraitsBlock,isUrl,traitView,setTraitView,arrangeCollection,shownTraits} from './traits-block.mjs';
 import type {Node,Workspace} from './data';
 import './bullet-collection.css';
-const VIEWS=[['outline','Outline',ListTree],['grid','Grid',LayoutGrid],['list','Compact list',List],['table','Table',Table2],['tier','Tier list',Rows3]] as const;// Board and Calendar layouts are held back from this release.
+const VIEWS=[['outline','Outline',ListTree],['grid','Grid',LayoutGrid],['list','Compact list',List],['table','Table',Table2],['board','Kanban',Columns3],['tier','Tier list',Rows3]] as const;// Calendar layout is still held back from this release.
 export function BulletViewSwitch({value,onChange,disabled=false,compact=false,showTier=false}:{value:string;onChange:(view:string)=>void;disabled?:boolean;compact?:boolean;showTier?:boolean}){
  return <div className={'bullet-view-switch'+(compact?' is-compact':'')} role="group" aria-label="Child bullet view">{VIEWS.filter(([key])=>key!=='tier'||showTier||value==='tier').map(([key,label,Icon])=><button type="button" key={key} aria-pressed={value===key} aria-label={label+' view'} title={label} disabled={disabled} onClick={()=>onChange(key)}><Icon size={compact?15:14}/>{!compact&&<span>{label}</span>}</button>)}</div>;
 }
@@ -207,7 +208,7 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
  const tierRows=useMemo(()=>mode==='tier'?rankedRows(doc,nodes,idx):[],[mode,doc,nodes,idx]);
  const items=nodes.slice(0,limit),props=(node:Node)=>({doc,node,assets,onOpen,childCount:(idx.children.get(node.id)||[]).filter((c:any)=>!isTraitsBlock(c)).length,traitKeys,links,cover:view.cover,source:view.source!=='children',onTrash:metadata?.trash&&!metadata.disabled?onTrash:undefined});
  const dateKeys:string[]=useMemo(()=>dateTraitKeys(doc,members.map(n=>n.mirrorSourceId||n.id),idx),[doc,members,idx]);
- const renderItems=(list:Node[])=>mode==='outline'?<div className="super-note-list">{list.map(n=><article key={n.id}><div className="super-note-title"><button onClick={()=>onOpen(n.id)}>{stripTags(n.text).trim()}</button><SuperEye id={n.id}/></div><SuperFields id={n.id} summary/>{doc.tables.bullets.filter(c=>c.parentId===n.id&&!isTraitsBlock(c)).map(c=><button className="super-child-link" key={c.id} onClick={()=>onOpen(c.id)}>• {c.text}</button>)}</article>)}</div>:mode==='board'?<Board doc={doc} parent={parent} view={view} available={available} items={list} assets={assets} onOpen={onOpen}/>
+ const renderItems=(list:Node[])=>mode==='outline'?<div className="super-note-list">{list.map(n=><article key={n.id}><div className="super-note-title"><button onClick={()=>onOpen(n.id)}>{stripTags(n.text).trim()}</button><SuperEye id={n.id}/></div><SuperFields id={n.id} summary/>{doc.tables.bullets.filter(c=>c.parentId===n.id&&!isTraitsBlock(c)).map(c=><button className="super-child-link" key={c.id} onClick={()=>onOpen(c.id)}>• {c.text}</button>)}</article>)}</div>:mode==='board'?<Board doc={doc} parent={parent} view={view} available={available} items={list} assets={assets} idx={idx} onOpen={onOpen} onTrash={metadata?.trash&&!metadata.disabled?onTrash:undefined}/>
   :mode==='calendar'?<TraitCalendar doc={doc} view={view} dateKeys={dateKeys} items={list} onOpen={onOpen}/>
   :mode==='table'?<div className="collection-table-scroll" role="region" aria-label="Comparison table" tabIndex={0}><table><caption className={links?undefined:'sr-only'}>{links?'Child notes and page previews. Prices are captured page data and may change.':'Items and their traits'}</caption><thead><tr><th scope="col">Item</th>{traitKeys.map(k=><th scope="col" key={k}>{k}</th>)}{links&&<><th scope="col">Website</th><th scope="col">Price</th><th scope="col">Availability</th></>}<th scope="col"><span className="sr-only">Open note</span></th></tr></thead><tbody>{list.map(node=><CollectionTableRow key={node.id} {...props(node)}/>)}</tbody>{available.length>0&&<Totals doc={doc} parent={parent} view={view} keys={traitKeys} items={list} links={links}/>}</table></div>
   :mode==='grid'&&available.length>0?<div className={'poster-grid'+(videoCollection||course?' youtube-video-grid':'')} style={{'--card':view.cardSize+'px','--ratio':String(view.ratio),'--fit':view.fit} as React.CSSProperties}>{list.map(node=>{
@@ -228,8 +229,8 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
   :<div className="collection-toolbar"><span>{members.length} {members.length===1?'item':'items'}</span>{onAdd&&<button type="button" onClick={onAdd}><Plus size={14}/>Add note or link</button>}</div>}
   {search&&!nodes.length&&<p className="collection-empty-search" role="status">Nothing matches “{search}”. <button type="button" onClick={()=>setSearch('')}>Clear search</button></p>}
   {sourceUnavailable&&<p role="status">Choose an ordinary source branch in Configure. This view has no results until then.</p>}{addError&&<p role="alert">{addError}</p>}
-  {members.length>0&&nodes.length===0&&<p role="status">No notes match this view. Adjust its filters or fill the new item’s Traits.</p>}
-  {!members.length&&<div className="collection-empty"><LayoutGrid size={25}/><p>A little room for a collection.</p><small>Add child notes or paste website links, then choose how to see them.</small>{add&&<button type="button" disabled={!!metadata?.disabled||smartAdd&&!metadata?.save} onClick={add}>Add your first item</button>}</div>}
+  {members.length>0&&nodes.length===0&&mode!=='board'&&<p role="status">No notes match this view. Adjust its filters or fill the new item’s Traits.</p>}
+  {!members.length&&mode!=='board'&&<div className="collection-empty"><LayoutGrid size={25}/><p>A little room for a collection.</p><small>Add child notes or paste website links, then choose how to see them.</small>{add&&<button type="button" disabled={!!metadata?.disabled||smartAdd&&!metadata?.save} onClick={add}>Add your first item</button>}</div>}
   {mode==='tier'&&tierRows.length>0&&<div style={{'--tier-image-fit':view.fit} as React.CSSProperties}>
    <TierList rows={tierRows} onMove={metadata?.save&&!metadata.disabled?async (node,rank)=>{
     await metadata.save!(latest=>{
@@ -239,9 +240,9 @@ export function BulletCollection({doc,nodes:all,mode,assets,onOpen,onAdd,parentI
     });
    }:undefined} renderItem={node=><TierCard doc={doc} node={node} assets={assets} cover={view.cover} onOpen={onOpen}/>}/>
   </div>}
-  {mode!=='tier'&&nodes.length>0&&(view.group&&mode!=='board'&&mode!=='calendar'?groupCollection(doc,items,view.group,view.groupDir,idx).map((g:{label:string;items:Node[]})=>{const key=g.label.toLocaleLowerCase()||'\u0000';const isClosed=closed.has(key);
+  {mode!=='tier'&&(nodes.length>0||mode==='board')&&(view.group&&mode!=='board'&&mode!=='calendar'?groupCollection(doc,items,view.group,view.groupDir,idx).map((g:{label:string;items:Node[]})=>{const key=g.label.toLocaleLowerCase()||'\u0000';const isClosed=closed.has(key);
     return <section key={key} className="collection-group"><button type="button" className="collection-group-head" aria-expanded={!isClosed} onClick={()=>setClosed(c=>{const n=new Set(c);if(n.has(key))n.delete(key);else n.add(key);return n;})}><ChevronDown size={14} className={isClosed?'is-closed':''}/><span>{g.label||'No '+view.group}</span><small>{g.items.length}</small></button>{!isClosed&&renderItems(g.items)}</section>;})
-   :renderItems(items))}
+   :renderItems(mode==='board'?nodes:items))}
   {mode!=='tier'&&nodes.length>limit&&<button ref={sentinel as any} className="collection-more" type="button" aria-label={`Load ${Math.min(24,nodes.length-limit)} more`} onClick={loadMore}><span className="collection-more-dots" aria-hidden="true"><i/><i/><i/></span></button>}
   {mode!=='tier'&&nodes.length>24&&nodes.length<=limit&&<p className="collection-end">All {nodes.length} shown</p>}
   {mode!=='tier'&&nodes.length>0&&!videoCollection&&!course&&<p className="collection-footnote">Your original notes, in a different view. Website details may be unavailable or change.</p>}
@@ -306,7 +307,7 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,playlist,
    <label className={'collection-search'+(search?' has-value':'')}><Search size={14}/><input ref={searchBox} type="search" aria-label="Search this collection" placeholder={`Find in ${total}`} value={search} onChange={e=>onSearch(e.target.value)} onKeyDown={e=>{if(e.key==='Escape'&&search){e.stopPropagation();onSearch('');}}}/></label>
    <button type="button" className={'collection-sort-chip'+(view.sort?' is-active':'')} aria-label="Sort" title="Sort" aria-expanded={open==='sort'} onClick={()=>setOpen(open==='sort'?'':'sort')}><ArrowUpDown size={15}/><span>{view.sort?sortName(view.sort)+(view.dir==='desc'?' ↓':' ↑'):'Sort'}</span></button>
    {tab('filter','Filter',Filter,filterCount>0,false,filterCount)}
-   {mode!=='tier'&&tab('group','Group',Rows3,!!view.group,true)}{tab('props','Properties',ListChecks,false,true)}{tab('config','Configure',Settings2,false,true)}
+   {mode!=='tier'&&mode!=='board'&&tab('group','Group',Rows3,!!view.group,true)}{tab('props','Properties',ListChecks,false,true)}{tab('config','Configure',Settings2,false,true)}
    {extras}
    {(onAdd||available.length>0)&&<button type="button" className="collection-new" aria-label={available.length||view.recipe||view.source!=='children'?'New item':'Add note or link'} title="New item" disabled={off} onClick={available.length||view.recipe||view.source!=='children'?newItem:onAdd}><Plus size={15}/><span>New</span></button>}
   </div>
@@ -326,7 +327,7 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,playlist,
   {open&&open!=='views'&&open!=='new-view'&&<div className="collection-panel" role="group" aria-label={{sort:'Sort',group:'Group',filter:'Filter',props:'Properties',config:'Configure view'}[open]}>
    {open==='sort'&&<><div className="collection-sort-list" role="radiogroup" aria-label="Sort by">{([['',playlist?'Playlist order':'Outline order'],['title','Title'],...TIME_SORTS,...available.map(k=>[k,k])] as string[][]).map(([k,l])=><button type="button" key={k||'outline'} role="radio" aria-checked={view.sort===k} disabled={off} onClick={()=>set({sort:k,...(k.startsWith('__')&&!view.sort.startsWith('__')?{dir:'desc' as const}:{})})}><span>{l}</span>{view.sort===k&&<Check size={14}/>}</button>)}</div>
     {view.sort&&<div className="rn-seg collection-sort-dir" role="group" aria-label="Sort order"><button type="button" aria-pressed={view.dir!=='desc'} disabled={off} onClick={()=>set({dir:'asc'})}>{timeSort?'Oldest first':'Ascending ↑'}</button><button type="button" aria-pressed={view.dir==='desc'} disabled={off} onClick={()=>set({dir:'desc'})}>{timeSort?'Newest first':'Descending ↓'}</button></div>}</>}
-   {mode!=='tier'&&open==='group'&&<><label>Group by<select aria-label="Group by" value={view.group} disabled={off} onChange={e=>set({group:e.target.value})}><option value="">No grouping</option>{options}</select></label>
+   {mode!=='tier'&&mode!=='board'&&open==='group'&&<><label>Group by<select aria-label="Group by" value={view.group} disabled={off} onChange={e=>set({group:e.target.value})}><option value="">No grouping</option>{options}</select></label>
     {view.group&&<label>Group order<select aria-label="Group order" value={view.groupDir} disabled={off} onChange={e=>set({groupDir:e.target.value as 'asc'|'desc'})}><option value="asc">Ascending (A→Z, 1→9)</option><option value="desc">Descending (Z→A, 9→1)</option></select></label>}</>}
    {open==='filter'&&<>{ctx&&superRegistry(ctx.doc).tags.length>0&&<><label>Supertag<select aria-label="Filter supertag" value={view.supertag} disabled={off} onChange={e=>set({supertag:e.target.value})}><option value="">Any tag</option>{superRegistry(ctx.doc).tags.map((t:any)=><option key={t.id} value={t.id}>#{t.key}</option>)}</select></label>{view.supertag&&<label><input type="checkbox" checked={view.exactTag} onChange={e=>set({exactTag:e.target.checked})}/>Exact tag only</label>}</>}<label>Trait<select aria-label="Filter trait" value={view.filterKey} disabled={off} onChange={e=>set({filterKey:e.target.value})}><option value="">Any trait or title</option>{options}</select></label>
     <label>Contains<input type="search" autoFocus aria-label="Filter text" placeholder="Type to filter" value={filter} disabled={off} onChange={e=>setFilter(e.target.value)}/></label>
@@ -343,7 +344,7 @@ function CollectionBar({parent,view,available,imageNames,dateKeys,mode,playlist,
     {!parent.startsWith('supertag:')&&<><label>Notes from<select aria-label="Collection source" value={view.source} disabled={off} onChange={e=>set({source:e.target.value as View['source']})}><option value="children">Direct children</option><option value="branch">A note branch</option><option value="workspace">Current workspace</option></select></label>
     {view.source==='branch'&&<><label>Find branch<input aria-label="Find collection branch" value={branchSearch} onChange={e=>setBranchSearch(e.target.value)}/></label><label>Branch<select aria-label="Collection branch" value={view.sourceBranch} disabled={off} onChange={e=>set({sourceBranch:e.target.value})}><option value="">Choose a branch</option>{branchChoices.map(n=><option key={n.id} value={n.id}>{sourcePath(ctx!.doc,n.id)} / {n.text||'Untitled'}</option>)}</select></label></>}
     <label>Trait recipe for new items<select aria-label="New item Trait recipe" value={view.recipe} disabled={off} onChange={e=>set({recipe:e.target.value})}><option value="">Use this collection’s Trait names</option><option value="book">Book shelf</option><option value="movie">Movie shelf</option><option value="tv">TV shows</option><option value="album">Albums</option><option value="anime">Anime</option><option value="manga">Manga</option><option value="game">Games</option><option value="podcast">Podcasts</option><option value="project">Projects</option></select></label><small>Recipes add ordinary Trait bullets to new items. Existing notes stay as they are.</small></>}
-    {mode==='board'&&<label>Columns from<select aria-label="Board columns from" value={view.boardKey||view.group||available[0]||''} disabled={off} onChange={e=>set({boardKey:e.target.value})}>{options}</select></label>}
+    {mode==='board'&&<label>Columns from<select aria-label="Board columns from" value={preferredBoardKey(available,view)} disabled={off} onChange={e=>set({boardKey:e.target.value,boardExtra:[]})}>{!available.includes(preferredBoardKey(available,view))&&preferredBoardKey(available,view)&&<option value={preferredBoardKey(available,view)}>{preferredBoardKey(available,view)}</option>}{options}</select></label>}
     {mode==='calendar'&&<label>Date trait<select aria-label="Calendar date trait" value={view.dateKey||dateKeys[0]||''} disabled={off} onChange={e=>set({dateKey:e.target.value})}>{dateKeys.length?dateKeys.map(k=><option key={k} value={k}>{k}</option>):<option value="">No trait holds a date yet</option>}</select></label>}
     {mode==='grid'&&<label>Card size <output>{draft.cardSize??view.cardSize}</output><input type="range" aria-label="Card size" min={140} max={420} step={10} value={draft.cardSize??view.cardSize} disabled={off} onChange={e=>setDraft({...draft,cardSize:+e.target.value})} onPointerUp={()=>draft.cardSize&&set({cardSize:draft.cardSize})} onKeyUp={()=>draft.cardSize&&set({cardSize:draft.cardSize})}/></label>}
     <label>Image property<select aria-label="Image property" value={view.cover} disabled={off} onChange={e=>set({cover:e.target.value})}><option value="auto">Automatic</option><option value="none">No image</option>{options}{imageNames.map(k=><option key={k} value={k}>{k}</option>)}</select></label>
@@ -374,36 +375,79 @@ function EditableCell({doc,node,k}:{doc:Workspace;node:Node;k:string}){
   <button type="button" className={'trait-cell-edit'+(value&&isUrl(value)?' is-icon':'')} disabled={off} aria-label={`Edit ${k}`} title={`Edit ${k}`} onClick={()=>{setDraft(value||'');setEditing(true);}}>{value&&isUrl(value)?<Pencil size={12}/>:(value||<span className="trait-cell-empty">—</span>)}</button>{error&&<small role="alert">{error}</small>}</span>;
 }
 
-/** Board: a column per value of a trait. Drag a card to another column (or use Move to) to change it. */
-function Board({doc,parent,view,available,items,assets,onOpen}:{doc:Workspace;parent:string;view:View;available:string[];items:Node[];assets:Map<string,Blob>;onOpen:(id:string)=>void}){
- const ctx=useContext(NoteMetadataContext),off=!ctx?.save||ctx.disabled,key=view.boardKey||view.group||available[0]||'';
- const [over,setOver]=useState<string|null>(null),[adding,setAdding]=useState(''),[error,setError]=useState('');
- if(!key)return <p className="collection-hint">Add a trait to the items (for example <code>Status: Watching</code>) to sort them into columns.</p>;
- const cols:{label:string;items:Node[]}[]=boardColumns(doc,items,key,view.boardExtra);
+/** Kanban board: a column per value of a trait (Status by default). Drag cards, add directly inside columns, rename columns, or use Move to. */
+function Board({doc,parent,view,available,items,assets,idx,onOpen,onTrash}:{doc:Workspace;parent:string;view:View;available:string[];items:Node[];assets:Map<string,Blob>;idx:ReturnType<typeof snapshotIndex>;onOpen:(id:string)=>void;onTrash?:(id:string,title:string)=>void}){
+ const ctx=useContext(NoteMetadataContext),off=!ctx?.save||ctx.disabled,key=preferredBoardKey(available,view);
+ const [over,setOver]=useState<string|null>(null),[draggingId,setDraggingId]=useState<string|null>(null);
+ const [adding,setAdding]=useState(''),[addingCardCol,setAddingCardCol]=useState<string|null>(null),[cardTitle,setCardTitle]=useState('');
+ const [renamingCol,setRenamingCol]=useState<string|null>(null),[renameDraft,setRenameDraft]=useState(''),[error,setError]=useState('');
+ const startStarter=()=>{
+  if(off||!parent||parent.startsWith('supertag:'))return;
+  setError('');
+  void ctx!.save!(d=>setupDefaultBoard(d,parent,DEFAULT_KANBAN_KEY,DEFAULT_KANBAN_COLUMNS)).catch((e:Error)=>setError(e.message));
+ };
+ if(!key)return <div className="board-starter" role="region" aria-label="Set up Kanban board">
+  <Columns3 size={24}/>
+  <h3>Turn this collection into a Kanban board</h3>
+  <p>Group cards by a Trait such as <code>Status</code> (for example <code>To do</code>, <code>In progress</code>, <code>Done</code>).</p>
+  {parent&&!parent.startsWith('supertag:')&&<button type="button" className="board-starter-btn" disabled={off} onClick={startStarter}>Start with To do · In progress · Done</button>}
+  {error&&<span role="alert" className="trait-error">{error}</span>}
+ </div>;
+ const cols:{label:string;items:Node[]}[]=orderedBoardColumns(doc,items,key,view.boardExtra,idx,{showEmptyUnassigned:draggingId!==null});
  // Moving the last card out of a column keeps the column (it becomes an empty, removable one).
  const move=(id:string,label:string)=>{setError('');if(off)return;const from=cols.find(c=>c.items.some(n=>(n.mirrorSourceId||n.id)===id));
-  const keep=from&&from.label&&from.items.length===1&&from.label.toLocaleLowerCase()!==label.toLocaleLowerCase()&&!view.boardExtra.some(x=>x.toLocaleLowerCase()===from.label.toLocaleLowerCase());
+  if(from&&from.label.toLocaleLowerCase()===label.toLocaleLowerCase())return;
+  const keep=from&&from.label&&from.items.length===1&&!view.boardExtra.some(x=>x.toLocaleLowerCase()===from.label.toLocaleLowerCase());
   void ctx!.save!(d=>{const next=setNoteTrait(d,id,key,label);return keep?setTraitView(next,parent,{boardExtra:[...view.boardExtra,from!.label]}):next;}).catch((e:Error)=>setError(e.message));};
- const addColumn=()=>{const n=adding.trim();if(!n||off)return;void ctx!.save!(d=>setTraitView(d,parent,{boardExtra:[...view.boardExtra,n]})).then(()=>setAdding('')).catch((e:Error)=>setError(e.message));};
- return <div className="trait-board" role="list" aria-label={'Board by '+key}>
-  {cols.map(c=>{const k=c.label.toLocaleLowerCase()||'\u0000';const extra=!c.items.length&&view.boardExtra.some(x=>x.toLocaleLowerCase()===c.label.toLocaleLowerCase());
-   return <section key={k} role="listitem" className={'board-column'+(over===k?' is-over':'')} aria-label={(c.label||'No '+key)+', '+c.items.length}
-    onDragOver={e=>{if(off)return;e.preventDefault();setOver(k);}} onDragLeave={()=>setOver(o=>o===k?null:o)} onDrop={e=>{e.preventDefault();setOver(null);const id=e.dataTransfer.getData('text/remonook-item');if(id)move(id,c.label);}}>
-    <header><span>{c.label||'No '+key}</span><small>{c.items.length}</small>{extra&&<button type="button" className="collection-tab-icon" aria-label={'Remove column '+c.label} disabled={off} onClick={()=>void ctx!.save!(d=>setTraitView(d,parent,{boardExtra:view.boardExtra.filter(x=>x.toLocaleLowerCase()!==c.label.toLocaleLowerCase())}))}><X size={12}/></button>}</header>
-    <div className="board-cards">{c.items.map(n=><BoardCard key={n.id} doc={doc} node={n} assets={assets} cover={view.cover} keys={shownTraits(view,available).filter((x:string)=>x.toLocaleLowerCase()!==key.toLocaleLowerCase()).slice(0,3)} columns={cols.map(x=>x.label)} current={c.label} traitKey={key} disabled={off} onOpen={onOpen} onMove={label=>move(n.mirrorSourceId||n.id,label)}/>)}
+ const addColumn=()=>{const n=adding.trim();if(!n||off)return;if(view.boardExtra.some(x=>x.toLocaleLowerCase()===n.toLocaleLowerCase())){setAdding('');return;}void ctx!.save!(d=>setTraitView(d,parent,{boardKey:key,boardExtra:[...view.boardExtra,n]})).then(()=>setAdding('')).catch((e:Error)=>setError(e.message));};
+ const submitCard=(label:string)=>{
+  const t=cardTitle.trim();if(!t||off)return;
+  setError('');
+  void ctx!.save!(d=>addBoardCard(d,parent,t,key,label).doc).then(()=>{setCardTitle('');setAddingCardCol(null);}).catch((e:Error)=>setError(e.message));
+ };
+ const commitRename=(oldLabel:string)=>{
+  const nextLabel=renameDraft.trim();setRenamingCol(null);
+  if(!nextLabel||oldLabel.toLocaleLowerCase()===nextLabel.toLocaleLowerCase()||off)return;
+  setError('');
+  void ctx!.save!(d=>renameBoardColumn(d,parent,items,key,oldLabel,nextLabel,view.boardExtra)).catch((e:Error)=>setError(e.message));
+ };
+ const cardKeys=shownTraits(view,available).filter((x:string)=>x.toLocaleLowerCase()!==key.toLocaleLowerCase()).slice(0,3);
+ return <div className="trait-board" role="list" aria-label={'Kanban board by '+key}>
+  {cols.map(c=>{const k=c.label.toLocaleLowerCase()||'\u0000';const extra=!c.items.length&&view.boardExtra.some(x=>x.toLocaleLowerCase()===c.label.toLocaleLowerCase());const isRenaming=renamingCol===k;const isAddingCard=addingCardCol===k;
+   return <section key={k} role="listitem" className={'board-column'+(over===k?' is-over':'')} data-tone={columnTone(c.label)} aria-label={(c.label||'No '+key)+', '+c.items.length}
+    onDragOver={e=>{if(off)return;e.preventDefault();setOver(k);}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as globalThis.Node))setOver(o=>o===k?null:o);}} onDrop={e=>{e.preventDefault();setOver(null);setDraggingId(null);const id=e.dataTransfer.getData('text/remonook-item');if(id)move(id,c.label);}}>
+    <header>
+     <span className="board-col-dot" data-tone={columnTone(c.label)} aria-hidden="true"/>
+     {isRenaming?<form className="board-col-rename" onSubmit={e=>{e.preventDefault();commitRename(c.label);}}><input autoFocus aria-label="Rename column" maxLength={60} value={renameDraft} onChange={e=>setRenameDraft(e.target.value)} onBlur={()=>commitRename(c.label)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setRenamingCol(null);}}}/></form>:<>
+      <span className="board-col-title">{c.label||'No '+key}</span>
+      <small>{c.items.length}</small>
+      <div className="board-col-actions">
+       {c.label&&!off&&!parent.startsWith('supertag:')&&<button type="button" className="collection-tab-icon" aria-label={'Rename column '+c.label} title="Rename column" onClick={()=>{setRenameDraft(c.label);setRenamingCol(k);}}><Pencil size={12}/></button>}
+       {extra&&<button type="button" className="collection-tab-icon" aria-label={'Remove column '+c.label} title="Remove empty column" disabled={off} onClick={()=>void ctx!.save!(d=>setTraitView(d,parent,{boardExtra:view.boardExtra.filter(x=>x.toLocaleLowerCase()!==c.label.toLocaleLowerCase())}))}><X size={12}/></button>}
+      </div>
+     </>}
+    </header>
+    <div className="board-cards">{c.items.map(n=>{const nid=n.mirrorSourceId||n.id;const kids=(idx.children.get(n.id)||[]).filter((ch:any)=>!isTraitsBlock(ch)).length;
+     return <BoardCard key={n.id} doc={doc} node={n} assets={assets} cover={view.cover} keys={cardKeys} columns={cols.map(x=>x.label)} current={c.label} traitKey={key} childCount={kids} disabled={off} dragging={draggingId===nid} onDragStart={()=>setDraggingId(nid)} onDragEnd={()=>{setDraggingId(null);setOver(null);}} onOpen={onOpen} onMove={label=>move(nid,label)} onTrash={onTrash}/>;})}
      {!c.items.length&&<p className="board-empty">Drop cards here</p>}</div>
+    {!off&&parent&&!parent.startsWith('supertag:')&&(isAddingCard?<form className="board-add-card-form" onSubmit={e=>{e.preventDefault();submitCard(c.label);}}><input autoFocus aria-label={'New card in '+(c.label||'No '+key)} placeholder="Card title…" maxLength={200} value={cardTitle} onChange={e=>setCardTitle(e.target.value)} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();setAddingCardCol(null);setCardTitle('');}}}/><div><button type="submit" disabled={!cardTitle.trim()}>Add</button><button type="button" onClick={()=>{setAddingCardCol(null);setCardTitle('');}}>Cancel</button></div></form>
+     :<button type="button" className="board-add-card-btn" onClick={()=>{setAddingCardCol(k);setCardTitle('');}}><Plus size={14}/><span>Add card</span></button>)}
    </section>;})}
   <section className="board-column board-add"><form onSubmit={e=>{e.preventDefault();addColumn();}}><input aria-label="New column" placeholder={'New '+key+'…'} maxLength={60} value={adding} disabled={off} onChange={e=>setAdding(e.target.value)}/><button type="submit" disabled={off||!adding.trim()} aria-label="Add column"><Plus size={14}/></button></form></section>
   {error&&<span role="alert" className="trait-error">{error}</span>}
  </div>;
 }
-function BoardCard({doc,node,assets,cover,keys,columns,current,traitKey,disabled,onOpen,onMove}:{doc:Workspace;node:Node;assets:Map<string,Blob>;cover:string;keys:string[];columns:string[];current:string;traitKey:string;disabled:boolean;onOpen:(id:string)=>void;onMove:(label:string)=>void}){
+function BoardCard({doc,node,assets,cover,keys,columns,current,traitKey,childCount,disabled,dragging,onDragStart,onDragEnd,onOpen,onMove,onTrash}:{doc:Workspace;node:Node;assets:Map<string,Blob>;cover:string;keys:string[];columns:string[];current:string;traitKey:string;childCount:number;disabled:boolean;dragging:boolean;onDragStart:()=>void;onDragEnd:()=>void;onOpen:(id:string)=>void;onMove:(label:string)=>void;onTrash?:(id:string,title:string)=>void}){
  const item=useItem(doc,node,assets,cover),id=node.mirrorSourceId||node.id;
- return <article ref={item.root} className="board-card" draggable={!disabled} onDragStart={e=>{e.dataTransfer.setData('text/remonook-item',id);e.dataTransfer.effectAllowed='move';}}>
+ return <article ref={item.root} className={'board-card'+(dragging?' is-dragging':'')} draggable={!disabled} onDragStart={e=>{e.dataTransfer.setData('text/remonook-item',id);e.dataTransfer.effectAllowed='move';onDragStart();}} onDragEnd={onDragEnd}>
   {item.image&&cover!=='none'&&<button type="button" className="board-card-image" aria-label={'Open note: '+item.title} onClick={()=>onOpen(node.id)}><PreviewImage src={item.image} title={item.title}/></button>}
   <button type="button" className="poster-title" onClick={()=>onOpen(node.id)}><EmojiText text={item.title}/></button>
   {keys.map(k=>{const v=noteTrait(doc,id,k);if(v===null||(!v&&!isRating(doc,node,k)))return null;return <div key={k} className="poster-trait"><span>{k}</span>{isRating(doc,node,k)?<Stars doc={doc} node={node} k={k}/>:<strong>{isUrl(v)?v.replace(/^https?:\/\/(www\.)?/,''):v}</strong>}</div>;})}
-  <label className="board-move"><span className="sr-only">Move {item.title} to</span><select aria-label={'Move '+item.title+' to'} value={current} disabled={disabled} onChange={e=>onMove(e.target.value)}>{columns.map(c=><option key={c||'none'} value={c}>{c||'No '+traitKey}</option>)}</select></label>
+  <div className="board-card-footer">
+   <label className="board-move"><span className="sr-only">Move {item.title} to</span><select aria-label={'Move '+item.title+' to'} value={current} disabled={disabled} onChange={e=>onMove(e.target.value)}>{columns.map(c=><option key={c||'none'} value={c}>{c||'No '+traitKey}</option>)}</select></label>
+   {childCount>0&&<small className="board-card-meta" title={childCount+(childCount===1?' nested note':' nested notes')}>{childCount}</small>}
+   <TrashButton node={node} title={item.title} onTrash={onTrash}/>
+  </div>
  </article>;
 }
 /** Calendar: items on the date in a date trait, one month at a time. */
