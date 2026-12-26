@@ -91,11 +91,15 @@ export function feedMatches(group) {
   const include = terms(group.include),
     exclude = terms(group.exclude),
     urls = new Set(group.urls);
-  return ({ source, searchText }) =>
-    group.smart
-      ? (!include.length || include.some((t) => searchText.includes(t))) &&
-        !exclude.some((t) => searchText.includes(t))
-      : urls.has(source.url);
+  return ({ source, searchText, item }) => {
+    if (!group.smart) return urls.has(source.url);
+    const text = group.titlesOnly ? (item?.title || '').toLowerCase() : searchText;
+    const contains = (t) => text.includes(t);
+    return (
+      (!include.length || (group.matchAll ? include.every(contains) : include.some(contains))) &&
+      !exclude.some(contains)
+    );
+  };
 }
 export function datedEntries(rows, days, oldest, now) {
   const visible = days ? rows.filter((r) => r.item.date > 0 && r.item.date >= now - days * 86400000) : rows;

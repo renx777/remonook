@@ -33,6 +33,9 @@ export function foldersOf(lib) {
     id: key.slice(2),
     name: g.name,
     smart: g.smart,
+    monitor: !!g.monitor,
+    matchAll: !!g.matchAll,
+    titlesOnly: !!g.titlesOnly,
     include: g.include,
     exclude: g.exclude,
     urls: Object.keys(g)
@@ -75,7 +78,7 @@ export function configure(lib, source, name, paused, folders, previous) {
 }
 function groupRecord(draft, previous, current) {
   const g = { ...current, deleted: false };
-  for (const field of ['name', 'smart', 'include', 'exclude'])
+  for (const field of ['name', 'smart', 'include', 'exclude', 'monitor', 'matchAll', 'titlesOnly'])
     if (draft[field] !== previous?.[field]) g[field] = draft[field];
   for (const url of new Set([...draft.urls, ...(previous?.urls || [])])) {
     if (!previous || previous.urls.includes(url) !== draft.urls.includes(url))

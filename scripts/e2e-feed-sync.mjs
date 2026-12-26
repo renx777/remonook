@@ -49,6 +49,7 @@ export async function checkFeedSync(A, B, online, synced) {
     await source(b).click({ timeout: 60000 });
     await button(article(b), 'Mark read').waitFor({ timeout: 60000 });
     await online(B, false);
+    await button(article(b), 'Add to reading queue').click();
     await button(article(b), 'Mark read').click();
     await button(article(b), 'Mark unread').waitFor();
     await button(a, 'Manage subscriptions').click();
@@ -66,10 +67,13 @@ export async function checkFeedSync(A, B, online, synced) {
     await online(B, true);
     await source(b).filter({ hasText: 'renamed' }).waitFor({ timeout: 60000 });
     await button(article(a), 'Mark unread').waitFor({ timeout: 60000 });
+    await button(article(a), 'Remove from reading queue').waitFor({ timeout: 60000 });
   } finally {
     await online(B, true);
     if (await button(a, 'Close subscriptions').isVisible()) await button(a, 'Close subscriptions').click();
     await source(a).click();
+    const remove = button(article(a), 'Remove from reading queue');
+    if (await remove.isVisible()) await remove.click();
     await button(a, 'Unsubscribe').click();
     const confirm = a.locator('.feeds-add').filter({ hasText: 'Unsubscribe from ' + title });
     await button(confirm, 'Unsubscribe').click();
@@ -77,4 +81,5 @@ export async function checkFeedSync(A, B, online, synced) {
     await synced(A, 60000);
   }
   await source(b).waitFor({ state: 'detached', timeout: 60000 });
+  console.log('PASS  offline reading queue addition reached the other signed-in browser');
 }
