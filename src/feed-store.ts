@@ -1,5 +1,5 @@
 import { localMeta } from './data-store';
-import { MAX_FEEDS, mergeEntries } from './feeds.mjs';
+import { downloadSize, MAX_FEEDS, mergeEntries } from './feeds.mjs';
 
 export type Entry = {
   thumbnail?: string;
@@ -92,5 +92,59 @@ export function storeGroup(owner: string, group: FeedGroup, remove: boolean) {
     if (others.length >= 50) throw Error('Limit of 50 folders and smart feeds reached.');
     store.put(group, groupPrefix + group.id);
     return [...others, group];
+  });
+}
+
+// Keep small descriptors separate so opening Feeds never reads all downloaded text.
+export type TextArticle = { minutes: number; blocks: { heading: boolean; text: string }[] };
+export type DownloadInfo = {
+  sourceUrl: string;
+  title: string;
+  item: Entry;
+  savedAt: number;
+  bytes: number;
+};
+const indexKey = 'feed-downloads-v1';
+const bodyKey = (url: string) => 'feed-article-v1:' + url;
+const downloads = (store: IDBObjectStore) =>
+  result<DownloadInfo[] | undefined>(store.get(indexKey)).then((rows) => rows || []);
+export const loadDownloads = (owner: string) => localMeta(owner, downloads);
+export const readDownload = (owner: string, url: string) =>
+  localMeta(owner, (store) => result<TextArticle | undefined>(store.get(bodyKey(url))));
+export function storeDownload(owner: string, source: Source, item: Entry, article: TextArticle | null) {
+  return localMeta(owner, async (store) => {
+    const entries = await downloads(store);
+    const remaining = entries.filter((d) => d.item.url !== item.url);
+    if (article) {
+      const bytes = downloadSize(remaining, article);
+      const prior = entries.find((d) => d.item.url === item.url);
+      const next = {
+        sourceUrl: source.url,
+        title: source.title,
+        item: { ...item, read: prior?.item.read ?? item.read },
+        savedAt: Date.now(),
+        bytes,
+      };
+      remaining.unshift(next);
+      store.put(article, bodyKey(item.url));
+    } else store.delete(bodyKey(item.url));
+    store.put(remaining, indexKey);
+    return remaining;
+  });
+}
+
+export function markArticles(owner: string, source: Source, urls: Set<string>, read: boolean) {
+  return localMeta(owner, async (store) => {
+    const key = prefix + source.url;
+    const current = await result<Source | undefined>(store.get(key));
+    const mark = (item: Entry) => (urls.has(item.url) ? { ...item, read } : item);
+    const next = current && { ...current, entries: current.entries.map(mark) };
+    if (next) store.put(next, key);
+    const copies = await downloads(store);
+    const updated = copies.map((d) =>
+      d.sourceUrl === source.url && urls.has(d.item.url) ? { ...d, item: mark(d.item) } : d,
+    );
+    if (updated.some((d, i) => d !== copies[i])) store.put(updated, indexKey);
+    return { next, updated };
   });
 }

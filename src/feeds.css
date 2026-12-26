@@ -829,3 +829,25 @@
 .fr-clips .fr-thought {
   margin-left: 15px;
 }
+.fr-download {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--muted);
+  font: 500 13px/1.5 system-ui;
+  margin: -18px 0 16px;
+}
+.fr-download > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}
+.fr-download button {
+  min-height: 36px;
+}
+.fr-download > span[role='alert'] {
+  width: 100%;
+  color: var(--text);
+}

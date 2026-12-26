@@ -1,6 +1,9 @@
 import { FeedNotes, type ReadingNote } from './FeedNotes';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  Download,
+  RefreshCw,
+  Trash2,
   ArrowLeft,
   Bookmark,
   BookmarkCheck,
@@ -15,10 +18,25 @@ import {
 } from 'lucide-react';
 import { readProgress, writeProgress, progressLabel } from './bookmark-progress';
 import { readerPreferences } from './reader-preferences';
-import type { Entry } from './feed-store';
+import { readableArticle } from './feeds.mjs';
 
-type TextArticle = { minutes: number; blocks: { heading: boolean; text: string }[] };
+import { type Entry, readDownload, type DownloadInfo, type TextArticle } from './feed-store';
+
+async function requestText(url: string, signal: AbortSignal): Promise<TextArticle> {
+  const r = await fetch('/api/feeds?article=1&url=' + encodeURIComponent(url), {
+    credentials: 'omit',
+    headers: { 'X-Remo-Feeds': '1' },
+    signal,
+    cache: 'no-store',
+  });
+  if (!r.ok) throw Error('Full text unavailable.');
+  const data = await r.json();
+  if (!readableArticle(data)) throw Error('Full text unavailable.');
+  return data;
+}
 type Props = {
+  download?: DownloadInfo;
+  changeDownload: (article: TextArticle | null) => Promise<void>;
   openNotes?: () => void;
   notes: ReadingNote[];
   saveNote: (quote: string, text: string) => void;
@@ -37,6 +55,8 @@ type Props = {
 };
 
 export function FeedReader({
+  download,
+  changeDownload,
   notes,
   openNotes,
   saveNote,
@@ -65,23 +85,53 @@ export function FeedReader({
   useEffect(() => {
     const request = new AbortController();
     setArticle(undefined);
-    fetch('/api/feeds?article=1&url=' + encodeURIComponent(item.url), {
-      credentials: 'omit',
-      headers: { 'X-Remo-Feeds': '1' },
-      signal: request.signal,
-      cache: 'no-store',
-    })
-      .then(async (r) => {
-        if (!r.ok) throw Error();
-        const data = await r.json();
-        if (!Array.isArray(data.blocks) || !data.blocks.length) throw Error();
-        if (!request.signal.aborted) setArticle(data);
+    // A downloaded article opens without contacting its publisher.
+    const task = download ? readDownload(owner, item.url) : requestText(item.url, request.signal);
+    task
+      .then((value) => {
+        if (!request.signal.aborted) setArticle(value || null);
       })
       .catch(() => {
         if (!request.signal.aborted) setArticle(null);
       });
     return () => request.abort();
-  }, [item.url, retry]);
+  }, [item.url, owner, retry]);
+  const [working, setWorking] = useState(false),
+    [confirm, setConfirm] = useState(false),
+    [problem, setProblem] = useState('');
+  const job = useRef<AbortController | null>(null);
+  useEffect(() => () => job.current?.abort(), []);
+  async function manage(action: 'save' | 'refresh' | 'remove') {
+    if (working) return;
+    setWorking(true);
+    setProblem('');
+    const task = new AbortController();
+    job.current = task;
+    try {
+      const text =
+        action === 'refresh'
+          ? await requestText(item.url, task.signal)
+          : action === 'save'
+            ? article
+            : null;
+      task.signal.throwIfAborted();
+      if (action !== 'remove' && !text) return;
+      await changeDownload(text ?? null);
+      if (action === 'refresh') setArticle(text);
+      setConfirm(false);
+    } catch (e) {
+      if (!task.signal.aborted)
+        setProblem(
+          action === 'refresh'
+            ? 'Update failed. Your previous copy is still available.'
+            : e instanceof Error && e.message.startsWith('Offline storage')
+              ? e.message
+              : 'Could not change this download. Check device storage.',
+        );
+    } finally {
+      setWorking(false);
+    }
+  }
   useLayoutEffect(() => {
     const el = scroll.current!;
     if (article === undefined) el.focus({ preventScroll: true });
@@ -145,7 +195,7 @@ export function FeedReader({
         <FeedNotes
           openNotes={openNotes}
           paper={content}
-          loaded={!!article}
+          loaded={article}
           notes={notes}
           disabled={disabled}
           saveNote={saveNote}
@@ -245,6 +295,53 @@ export function FeedReader({
             </a>
             {article && <span>{progressLabel(fraction, article.minutes)}</span>}
           </div>
+          {(article || download) && (
+            <div className="fr-download">
+              {download ? (
+                confirm ? (
+                  <>
+                    <span>Remove offline copy? Your notes and bookmark stay.</span>
+                    <button disabled={working} onClick={() => setConfirm(false)}>
+                      Cancel
+                    </button>
+                    <button disabled={working} onClick={() => manage('remove')}>
+                      Remove copy
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      <Download size={14} />
+                      Offline · {new Date(download.savedAt).toLocaleDateString()}
+                    </span>
+                    <button
+                      title="Update offline copy"
+                      aria-label="Update offline copy"
+                      disabled={working}
+                      onClick={() => manage('refresh')}
+                    >
+                      <RefreshCw size={15} />
+                    </button>
+                    <button
+                      title="Remove offline copy"
+                      aria-label="Remove offline copy"
+                      disabled={working}
+                      onClick={() => setConfirm(true)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </>
+                )
+              ) : (
+                <button disabled={working} onClick={() => manage('save')}>
+                  <Download size={15} />
+                  Save offline
+                </button>
+              )}
+              {working && <span role="status">Working…</span>}
+              {problem && <span role="alert">{problem}</span>}
+            </div>
+          )}
           {article ? (
             article.blocks.map((b, i) =>
               b.heading ? (

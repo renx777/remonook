@@ -17,9 +17,11 @@ try {
     p.setDefaultTimeout(60000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
-    let offline = false;
+    let offline = false,
+      articleRequests = 0;
     await p.route('**/api/feeds?*', (route) => {
       assert.equal(route.request().headers()['x-remo-feeds'], '1');
+      if (route.request().url().includes('article=1')) articleRequests++;
       if (!offline && route.request().url().includes('article=1'))
         return route.fulfill({
           json: {
@@ -191,12 +193,47 @@ try {
       await btn('Article notes').click();
       await p.locator('.fr-clips').getByText('Exact location unavailable').waitFor();
       await btn('Close notes').click();
+      offline = false;
+      await btn('Retry').click();
+      await btn('Save offline').click();
+      await btn('Update offline copy').waitFor();
+      await btn('Update offline copy').click();
+      await p.waitForFunction(
+        () => !document.querySelector('[aria-label="Update offline copy"]')?.disabled,
+      );
+      const before = articleRequests;
+      offline = true;
+      await p.reload();
+      await open();
+      await pick('Offline');
+      await count(1);
+      await p.locator('.feeds-summary').first().click();
+      await p.waitForFunction(() => CSS.highlights.get('feed-passages')?.size === 1);
+      assert.equal(articleRequests, before);
+      await btn('Update offline copy').click();
+      await p
+        .locator('.fr-download [role=alert]')
+        .getByText(/previous copy/)
+        .waitFor();
+      assert.equal(articleRequests, before + 1);
+      await p.locator('.fr-paper p').first().waitFor();
       await btn('Back to articles').click();
       if (mobile)
         await p.getByLabel('Subscription', { exact: true }).selectOption('https://feeds.example.org/feed');
       else await p.locator('.feeds-body aside button').last().click();
       await btn('Unsubscribe').click();
       await p.locator('.feeds-add').getByText('Unsubscribe', { exact: true }).click();
+      await p
+        .getByText(/MB on this device/)
+        .first()
+        .waitFor();
+      await p.reload();
+      await open();
+      await p.locator('.feeds-summary').first().click();
+      await p.locator('.fr-paper p').first().waitFor();
+      assert.equal(articleRequests, before + 1);
+      await btn('Remove offline copy').click();
+      await btn('Remove copy').click();
       await p.locator('#feed-address').waitFor();
       offline = false;
       await p.locator('#feed-address').fill('https://feeds.example.org/feed');
