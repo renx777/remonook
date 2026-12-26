@@ -12,6 +12,8 @@ Reuse smart group fields and workspace sync. Monitoring is an in-app unread view
 ## Verification
 TypeScript, 78 focused tests and both local browser suites passed. Unit coverage includes replayed concurrent queue additions, synced rules, exclusions, order after cache loss and address normalization. Guest browser coverage includes desktop and phone emulation. Staging sync check extended to test offline queue addition.
 
+[Staging 393](../../ENVIRONMENTS.md#feed-intelligence--26-december-2026) passed all three guest browser suites on desktop and emulated phone and the signed-in offline queue test. PR build and project log passed.
+
 ## Follow-up
 Verify on physical devices. Roll back by restaging feature/feed-learning-dec26 at dbb197246a1cc1c3bc3e2da7adafa69755a46455. Earlier readers cannot display the queue or apply advanced rules.
 
