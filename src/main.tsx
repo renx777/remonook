@@ -361,6 +361,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     [editing, setEditingState] = useState<string | null>(null),
     [caret, setCaret] = useState<number | null>(null),
     [tab, setTab] = useState("notes"),
+    [feedTarget,setFeedTarget]=useState<'queue'|'activity'|undefined>(),
     [bookmarkTarget,setBookmarkTarget]=useState<{id:string;highlight?:string;snapshotHash?:string;quote?:string}|null>(null),
     [mindmapTarget,setMindmapTarget]=useState<string|null>(null),
     [calendarDate, setCalendarDate] = useState(() => {const date=new URLSearchParams(window.location.search).get('reminderDate');return validEventDate(date)?date!:getLocalDateString();}),
@@ -2530,7 +2531,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             </>;}}
           /></React.Suspense>
         ) : tab === "dashboard" ? (
-          <Dashboard canvas={canvasEnabled} open={(kind,id)=>{
+          <Dashboard onFeeds={showFeeds?kind=>{setFeedTarget(kind);setTab('feeds')}:undefined} canvas={canvasEnabled} open={(kind,id)=>{
              setEditing(null);
              switch(kind){
               case 'note': navigateTo(id);break;
@@ -2549,7 +2550,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             onAttach={attachImages} onNote={id=>navigateTo(id||null)} onStudy={()=>{setTab('study');setEditing(null);}} onCalendar={date=>{setCalendarMode('day');setTab('calendar');setCalendarDate(date);setEditing(null);}} onTask={id=>mutate(ns=>ns.map(node=>node.id===id?{...node,taskState:'DONE'}:node))}/>
         ) : showFeeds && tab === "feeds" ? (
           <React.Suspense fallback={<p role="status">Loading feeds…</p>}>
-            <Feeds user={cloudUser} onNotes={navigateTo} key={storageAccountKey()} owner={storageAccountKey()} doc={doc} disabled={disabled||failed.current}
+            <Feeds initial={feedTarget} consumed={setFeedTarget} user={cloudUser} onNotes={navigateTo} key={storageAccountKey()} owner={storageAccountKey()} doc={doc} disabled={disabled||failed.current}
               onChange={update=>{
                 if(failed.current)throw Error('Saving needs attention.');
                 const current=docRef.current!,next=update(current);

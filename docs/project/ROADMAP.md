@@ -32,4 +32,4 @@ Use these numbers for planning. Earlier PR labels describe delivery order. [Stag
 | 7 | Medium | [AI summaries, comparisons, translations and personalized briefings](changes/2026-12-26-feed-ai.md) | Physical devices and real provider quality |
 | 8 | Medium | — | Dashboard widgets, reading analytics and listening experience |
 
-Phase 3 signed-in browser reconnection passed on [staging 391](../ENVIRONMENTS.md#feed-sync--26-december-2026). Phase 7 passed [staging 395](../ENVIRONMENTS.md#feed-ai--26-december-2026) with mocked AI.
+Phase 3 signed-in browser reconnection passed on [staging 391](../ENVIRONMENTS.md#feed-sync--26-december-2026). Phase 8 is in [staging validation](changes/2026-12-26-feed-activity.md). Phase 7 passed [staging 395](../ENVIRONMENTS.md#feed-ai--26-december-2026) with mocked AI.

@@ -599,3 +599,11 @@
 .reading-start-form input{width:62px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font:inherit}
 .reading-start-form button{border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--text);font:inherit;font-size:11px;padding:2px 8px;cursor:pointer}
 .reading-start-form button[type=submit]{border-color:var(--accent);color:var(--accent);font-weight:600}
+
+.dash-feed-strip { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin:0 0 12px }
+.dash-feed-strip article {position:relative;border:1px solid var(--border);border-radius:14px;min-width:0}
+.dash-feed-strip article:hover {background:var(--hover)}
+.dash-feed-strip .dash-quiet {position:absolute;right:8px;top:8px;font-size:18px}
+.dashboard .dash-feed-open {display:grid;gap:5px;min-width:0;width:100%;text-align:left;padding:16px 42px 16px 16px;color:inherit;background:none;border:none;cursor:pointer}
+.dash-feed-open span {color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dash-feed-open b {font-size:20px;font-weight:550}

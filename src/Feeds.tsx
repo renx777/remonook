@@ -1,3 +1,5 @@
+import {FeedActivity} from './FeedActivity';
+import {ChartColumn} from 'lucide-react';
 import { FeedAssist, type Story } from './FeedAssist';
 import { publicStory } from './feed-ai.mjs';
 import { Sparkles } from 'lucide-react';
@@ -83,6 +85,8 @@ const suggestions = [
 const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Unable to update feeds.');
 type Props = {
+  initial?: 'queue'|'activity';
+  consumed: (value:undefined)=>void;
   user: import('firebase/auth').User | null;
   onNotes: (id: string) => void;
   owner: string;
@@ -91,7 +95,10 @@ type Props = {
   onChange: (update: (doc: Workspace) => Workspace) => void;
   onOpen: (id: string) => void;
 };
-export default function Feeds({ user, onNotes, owner, doc, disabled, onChange, onOpen }: Props) {
+export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disabled, onChange, onOpen }: Props) {
+  const [activity,setActivity]=useState(initial==='activity');
+  const initialQueue=useRef(initial==='queue');
+  useEffect(()=>{consumed(undefined)},[consumed]);
   const [assist, setAssist] = useState<{ stories: Story[]; reader: boolean } | null>(null);
   const [cache, setSources] = useState<Source[]>([]),
     [loaded, setLoaded] = useState(false);
@@ -543,6 +550,7 @@ export default function Feeds({ user, onNotes, owner, doc, disabled, onChange, o
         setLetters(issues);
         if (!list.length && !cached.length && issues.length) setActive('letters');
         if ((!navigator.onLine || !list.length) && cached.length) setActive('offline');
+        if(initialQueue.current){setActive('queue');initialQueue.current=false}
         setLoaded(true);
       })
       .catch(() => setError('Cannot load subscriptions. Check browser storage and reopen Feeds.'));
@@ -698,6 +706,7 @@ export default function Feeds({ user, onNotes, owner, doc, disabled, onChange, o
         ].join(' ')}
         style={{ '--feed-nav': navWidth + 'px', '--feed-list': listWidth + 'px' } as React.CSSProperties}
       >
+        {activity && <FeedActivity library={library} unread={counts.all} queued={queuedRows.length} close={()=>setActivity(false)}/>}
         {assist && <FeedAssist {...assist} user={user} close={() => setAssist(null)} />}
         <header>
           <div>
@@ -719,6 +728,7 @@ export default function Feeds({ user, onNotes, owner, doc, disabled, onChange, o
             </p>
           </div>
           <div className="feeds-actions">
+            <button title="Feed activity" aria-label="Feed activity" onClick={()=>setActivity(true)}><ChartColumn size={17}/></button>
             {!newsletters && results.length > 0 && (
               <button
                 title="AI briefing and comparison"
