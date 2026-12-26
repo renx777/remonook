@@ -1,7 +1,7 @@
 # 2026-12-27-feed-reader-text-size
 
 ## Scope
-Feeds reader fix on claude/project-thread-d2ipg0, stacked on docs/native-staging-61-49-17 (3aee309, #274). Found during the owner-requested Feeds review. Web source only. Not staged.
+Feeds reader fix on claude/project-thread-d2ipg0, stacked on docs/native-staging-61-49-17 (3aee309, #274). Found during the owner-requested Feeds review. Web source only. On web staging 397 with the review fixes.
 
 ## Cases
 Open a Feeds article, choose Reading settings and press A+ or A−. Expected: article text grows or shrinks. Actual: the number changed but paragraphs stayed at 13px at every setting, smaller than the 18px (desktop) or 20px (phone) default. Only section headings scaled.

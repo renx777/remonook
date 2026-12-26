@@ -1,7 +1,7 @@
 # 2026-12-27-feed-review-fixes
 
 ## Scope
-Feeds review fixes on claude/project-thread-d2ipg0 (PR #275), after the text size fix in [2026-12-27-feed-reader-text-size](2026-12-27-feed-reader-text-size.md). Owner approved implementing the review's fixes and suggestions. Web source and staging Worker source. Not staged.
+Feeds review fixes on claude/project-thread-d2ipg0 (PR #275), after the text size fix in [2026-12-27-feed-reader-text-size](2026-12-27-feed-reader-text-size.md). Owner approved implementing the review's fixes and suggestions. Web source and staging Worker source. On [web staging 397](../../ENVIRONMENTS.md#feed-review-fixes--27-december-2026) at c3dacc2.
 
 ## Cases
 - Reader closed when the open article was marked read under Unread or Keyword alerts, and reopened by itself after switching to All. Now the open article stays listed until you move on, and a selection that leaves the results is cleared.
@@ -21,7 +21,7 @@ Mark-read-on-open defaults on because most readers expect it and the review trea
 TypeScript, build and all 1,208 unit tests passed, including a new reader test for kinds, truncation and page size bounds. All six local Feeds browser suites passed on desktop and phone emulation, updated for read-on-open and the kept filter. Screenshots checked list rows, reader blocks, the new settings and the tool row on desktop and phone. Live publishers, signed-in sync and physical devices not checked.
 
 ## Follow-up
-Stage after owner review. Check large real news pages for Worker CPU time with the 5 MB bound.
+Verify on physical devices. Check large real news pages for Worker CPU time with the 5 MB bound.
 
 ## Dashboard
 Pending: the confirmed test account was not used from this session. Add this ID at the next authorized session.
