@@ -10,6 +10,8 @@ const browser = await chromium.launch({
 try {
   for (const mobile of [false, true]) {
     const p = await browser.newPage({
+      // Keep simulated publisher requests in Playwright's page routes across reloads.
+      serviceWorkers: 'block',
       viewport: mobile ? { width: 390, height: 820 } : { width: 1310, height: 800 },
       isMobile: mobile,
       hasTouch: mobile,

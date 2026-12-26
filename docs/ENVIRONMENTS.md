@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Subscription management · 26 December 2026
+
+[Web staging 390](https://github.com/renx777/remonook/actions/runs/51930115420) passed on `feature/feed-management-dec26` at `1919ca573033a67351083158b6c41dbd090fd6ef`, release `2026-11-14.1`. Verified the live marker after completion. [PR 259](https://github.com/renx777/remonook/pull/259) and [test evidence](project/changes/2026-12-26-feed-management.md). Rollback target is staging 389. Native and production unchanged.
+
 ### Offline feeds · 26 December 2026
 
 [Web staging 389](https://github.com/renx777/remonook/actions/runs/51925075471) passed on retry on `feature/feed-offline-dec26` at `89a3219f3ade70fb08f4409122ca5ffb8a52c36e`, release `2026-11-14.1`. First sync check stopped on the public landing page before login. Reran the same commit and verified the marker after completion. [PR 256](https://github.com/renx777/remonook/pull/256) and [test evidence](project/changes/2026-12-26-feed-offline.md). Rollback target is staging 388. Production and native unchanged.

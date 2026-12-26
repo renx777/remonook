@@ -12,6 +12,8 @@ Reuse local workspace metadata. Store subscription edits and folder changes in o
 ## Verification
 TypeScript, 28 focused tests and guest browser checks passed. Browser fixtures cover desktop and phone, icon opt-in and fallback, aliases across refresh, pause state, folder editing, selective import, export and prior reader behaviors. OPML tests cover escaping, invalid addresses, nested paths and multiple folders.
 
+[Staging 390](../../ENVIRONMENTS.md#subscription-management--26-december-2026) and PR checks passed. Verified a BBC Science subscription in two folders through import, rename, export, reimport and reload. The first staged fixture check missed a mocked network request after service worker activation. Isolated Playwright page routes by blocking service workers in the fixture context only. All assertions passed for desktop and emulated phone. Tested real service worker behavior separately with a disconnected reload matching all 14 paragraphs. Verified the release in the development Change log.
+
 ## Follow-up
 Original Phase 3 remains pending. Physical device behavior needs separate testing. Roll back by restaging feature/feed-offline-dec26 at 89a3219f3ade70fb08f4409122ca5ffb8a52c36e.
 
