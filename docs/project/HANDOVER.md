@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-26 · Feeds Phase 4
 
-[Reader integrations](changes/2026-12-26-feed-learning.md) on feature/feed-learning-dec26 builds on c676105 (#262). Source-linked Pages, cards, pins and YouTube lessons reuse the existing workspace. Next is Phase 5.
+[Reader integrations](changes/2026-12-26-feed-learning.md) on feature/feed-learning-dec26 builds on c676105 (#262). Source-linked Pages, cards, pins and YouTube lessons reuse the existing workspace. [PR 263](https://github.com/renx777/remonook/pull/263) is on [staging 392](../ENVIRONMENTS.md#feed-learning--26-december-2026) at dbb197246a1cc1c3bc3e2da7adafa69755a46455. Release evidence on docs/feed-learning-staging-392. Next is Phase 5.
 
 ## 2026-12-26 · Feeds Phase 3
 

@@ -43,7 +43,7 @@ These actions save a source bookmark if needed. They work on available offline t
 
 Open an article and choose Save offline below the title. The Offline list appears in the subscriptions sidebar or phone picker after the first download. Search titles, excerpts and sources there. Opening a download reads local text even when online. The refresh icon beside the download date explicitly replaces that copy after a successful fetch. The trash icon removes just that download after confirmation.
 
-Downloaded articles survive subscription removal and normal feed cache turnover. They contain readable text, without images, embeds or scripts. Excerpts alone cannot be downloaded. The app must have loaded online first. Wait for its offline shell to finish caching before disconnecting. Clearing browser data or browser storage eviction can remove these local copies. Bookmarks and linked notes use their existing storage.
+Downloaded articles survive subscription removal and normal feed cache turnover. They contain readable text, without images, embeds or scripts. Excerpts alone cannot be downloaded. The app must have loaded online first. After the offline shell finishes caching, reload online once before disconnecting so the service worker can serve tools such as the Page editor. Clearing browser data or browser storage eviction can remove these local copies. Bookmarks and linked notes use their existing storage.
 
 Up to 100 downloads and 20 MiB of serialized article bodies per workspace on this device. When full, remove an old copy to make room. Downloads are excluded from OPML and account sync.
 

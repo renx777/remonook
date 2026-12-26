@@ -14,6 +14,8 @@ TypeScript and 74 focused tests passed. Covered repeat actions, edited Page pres
 
 A phone test reloaded immediately after smart feed creation and lost that change during the typing debounce. Feed mutations now start the existing durable save queue immediately. Both browser suites passed locally on desktop and emulated phone after the fix.
 
+[Staging 392](../../ENVIRONMENTS.md#feed-learning--26-december-2026) passed both guest suites and signed-in sync. Opening the editor offline on first visit timed out. Offline actions on BBC Science passed in a service-worker-controlled tab after reload.
+
 ## Follow-up
 Physical device checks and publisher playback remain separate. Restage feature/feed-sync-dec26 at 27e37793167f16dbcaf62aeed972d29f998676cc to roll back the UI. Created items remain workspace content.
 
