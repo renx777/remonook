@@ -15,7 +15,8 @@ export async function aiRequest(user:User|null,path:string,body:unknown,signal:A
   catch(e:any){if(e?.name==='AbortError'||!(e instanceof GeminiError)||!['quota','busy','model','invalid'].includes(e.code)||!user)throw e;
    const note=e.code==='quota'?'Your Gemini free allowance is used up':'Gemini couldn’t answer';
    onEvent?.({type:'progress',message:note+'; RemoNook AI is answering…'});
-   return aiRequest(user,path,{...b,provider:undefined},signal,event=>onEvent?.(event?.type==='done'?{...event,provider:'remonook',fallback:note}:event));}
+   const notify=onEvent;
+   onEvent=event=>notify?.(event?.type==='done'?{...event,provider:'remonook',fallback:note}:event);}
  }
  if(!user||authenticatedUid()!==user.uid)throw Error('Sign in to use AI assist.');
  const verify=()=>{if(signal.aborted||authenticatedUid()!==user.uid)throw new DOMException('AI request cancelled.','AbortError');};

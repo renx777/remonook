@@ -1,3 +1,6 @@
+import { FeedAssist, type Story } from './FeedAssist';
+import { publicStory } from './feed-ai.mjs';
+import { Sparkles } from 'lucide-react';
 import { Mail } from 'lucide-react';
 import { NewsletterImport } from './NewsletterImport';
 import { addLetter } from './newsletters.mjs';
@@ -9,14 +12,7 @@ import { Bell, ListPlus, ListChecks, ArrowUpToLine, Settings2, Pause } from 'luc
 import { loadDownloads, storeDownload, type DownloadInfo } from './feed-store';
 import { FeedGroupDialog } from './FeedGroupDialog';
 import { loadGroups, type FeedGroup } from './feed-store';
-import {
-  Folder,
-  FolderPlus,
-  ListFilter,
-  Pencil,
-  ArrowDownWideNarrow,
-  ArrowUpWideNarrow,
-} from 'lucide-react';
+import { Folder, FolderPlus, ListFilter, Pencil, ArrowDownWideNarrow, ArrowUpWideNarrow } from 'lucide-react';
 import { readingNotes, captureReadingNote } from './feed-notes.mjs';
 import { feedTargets, sendFeedItem, studyPassage } from './feed-learning.mjs';
 import { FeedReader } from './FeedReader';
@@ -87,6 +83,7 @@ const suggestions = [
 const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Unable to update feeds.');
 type Props = {
+  user: import('firebase/auth').User | null;
   onNotes: (id: string) => void;
   owner: string;
   doc: Workspace;
@@ -94,7 +91,8 @@ type Props = {
   onChange: (update: (doc: Workspace) => Workspace) => void;
   onOpen: (id: string) => void;
 };
-export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen }: Props) {
+export default function Feeds({ user, onNotes, owner, doc, disabled, onChange, onOpen }: Props) {
+  const [assist, setAssist] = useState<{ stories: Story[]; reader: boolean } | null>(null);
   const [cache, setSources] = useState<Source[]>([]),
     [loaded, setLoaded] = useState(false);
   const [active, setActive] = useState(''),
@@ -306,6 +304,16 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
           ),
     [filtered, stories, showCopies, expanded],
   );
+  function openAssist(first?: Story) {
+    const picks = first ? [first] : [];
+    for (const [key, copies] of stories) {
+      if (first && key === current?.story) continue;
+      const story = publicStory(copies[0].item, null);
+      if (story) picks.push(story);
+      if (picks.length >= 30) break;
+    }
+    if (picks.length) setAssist({ stories: picks, reader: !!first });
+  }
   function queueAction(source: Source, item: Entry, action: 'first' | 'remove' | 'add') {
     try {
       write((lib) => editQueue(lib, source, item, action));
@@ -550,9 +558,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
           .filter(
             (s) =>
               !s.paused &&
-              (retry.current.has(s.url)
-                ? retry.current.get(s.url)!.at <= time
-                : time - s.updated > 1800000),
+              (retry.current.has(s.url) ? retry.current.get(s.url)!.at <= time : time - s.updated > 1800000),
           )
           .map((s) => s.url),
         false,
@@ -692,6 +698,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
         ].join(' ')}
         style={{ '--feed-nav': navWidth + 'px', '--feed-list': listWidth + 'px' } as React.CSSProperties}
       >
+        {assist && <FeedAssist {...assist} user={user} close={() => setAssist(null)} />}
         <header>
           <div>
             <h1>Feeds</h1>
@@ -712,6 +719,15 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
             </p>
           </div>
           <div className="feeds-actions">
+            {!newsletters && results.length > 0 && (
+              <button
+                title="AI briefing and comparison"
+                aria-label="AI briefing and comparison"
+                onClick={() => openAssist()}
+              >
+                <Sparkles size={17} />
+              </button>
+            )}
             {sources.length > 0 && (
               <button
                 title="Manage subscriptions"
@@ -904,9 +920,9 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
               </div>
             )}
             <p>
-              Subscriptions, folders and read status sync when signed in. Downloads stay on this device.
-              Feeds refresh every 30 minutes while open. Up to {MAX_FEEDS} subscriptions and 80 recent
-              articles each.
+              Subscriptions, folders and read status sync when signed in. Downloads stay on this device. Feeds
+              refresh every 30 minutes while open. Up to {MAX_FEEDS} subscriptions and 80 recent articles
+              each.
             </p>
           </div>
         )}
@@ -1131,8 +1147,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                   )}
                   {filtered.length > stories.size && (
                     <button aria-pressed={showCopies} onClick={() => setShowCopies(!showCopies)}>
-                      {showCopies ? 'Group duplicates' : 'Show duplicates'} (
-                      {filtered.length - stories.size})
+                      {showCopies ? 'Group duplicates' : 'Show duplicates'} ({filtered.length - stories.size})
                     </button>
                   )}
                 </div>
@@ -1349,11 +1364,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                               <ArrowUpToLine size={16} />
                             </button>
                           )}
-                          <button
-                            aria-label={status}
-                            title={status}
-                            onClick={() => mark([item], !item.read)}
-                          >
+                          <button aria-label={status} title={status} onClick={() => mark([item], !item.read)}>
                             {item.read ? <Check size={16} /> : <Circle size={9} fill="currentColor" />}
                           </button>
                           {!newsletters && (
@@ -1379,6 +1390,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                 <>
                   {divider(false)}
                   <FeedReader
+                    assist={openAssist}
                     key={expanded}
                     notes={articleNotes}
                     targets={targets!}

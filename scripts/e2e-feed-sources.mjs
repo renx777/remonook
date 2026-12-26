@@ -51,18 +51,18 @@ try {
       const modal = p.getByRole('dialog', { name: 'Import newsletter' });
       await btn('Import newsletter').click();
       await modal.getByRole('button', { name: 'File' }).click();
-      await modal
-        .locator('input[type=file]')
-        .setInputFiles({
-          name: 'mail.eml',
-          mimeType: 'message/rfc822',
-          buffer: Buffer.from(
-            'Subject: Weekly digest\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Welcome reader</p><img src="https://tracker.example.org/pixel"><script>bad()</script><p>Private newsletter body</p>',
-          ),
-        });
+      await modal.locator('input[type=file]').setInputFiles({
+        name: 'mail.eml',
+        mimeType: 'message/rfc822',
+        buffer: Buffer.from(
+          'Subject: Weekly digest\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Welcome reader</p><img src="https://tracker.example.org/pixel"><script>bad()</script><p>Private newsletter body</p>',
+        ),
+      });
       await btn('Import issue').click();
       await entry('Weekly digest');
       await p.locator('.fr-paper p').filter({ hasText: 'Private newsletter body' }).waitFor();
+      assert.equal(await btn('AI reader').count(), 0);
+      assert.equal(await btn('AI briefing and comparison').count(), 0);
       assert.equal(await p.locator('.fr-paper img, .fr-paper a,.fr-actions').count(), 0);
       await p.keyboard.press('s');
       await btn('Back to articles').click();

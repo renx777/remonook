@@ -78,3 +78,11 @@ The staging frontend Worker handles GET /api/feeds with the X-Remo-Feeds header.
 ## Checks
 
 Run node tests/feeds.test.mjs for parsing and endpoint boundaries. Run scripts/e2e-feeds.mjs with FEEDS_URL pointing to localhost or staging and CHROMIUM_PATH if needed. Browser fixtures intercept the feed request. Run scripts/e2e-feed-learning.mjs with the same settings for Page, pin, lesson navigation and study card flows. Run scripts/e2e-feed-intelligence.mjs for alerts, queue persistence and duplicate grouping. Run scripts/e2e-feed-sources.mjs for private import and offline reading. Check live publisher access and playback separately.
+
+## AI reader
+
+Open a public article and choose **AI reader** to summarize or translate the displayed text. If extraction fails or is pending, the preview uses the feed excerpt. Long articles have a section selector. Generate processes one section at a time.
+
+Use the sparkle button on Feeds to brief or compare stories. Filter the list first to narrow the first 30 distinct stories. Choose up to five excerpts, at least two for comparisons. Enter optional interests for a briefing. The current article can supply loaded text in reader mode. Other stories use feed excerpts without fetching their pages.
+
+Preview the numbered text before pressing **Generate**. The 6,000-byte source budget is shared across the selection. Check generated claims against the originals. Responses appear as plain text and disappear on close. No background AI calls, private newsletter imports, highlights or workspace notes are included. A signed-in user can use RemoNook AI. With a connected and selected Gemini key, requests go straight to Google. Signed-in users have the usual RemoNook fallback when Gemini is busy, unavailable or out of allowance. Cancel stops waiting for a response but cannot retract text already sent.

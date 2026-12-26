@@ -588,7 +588,7 @@
 .feeds-shell.is-focused {
   padding: 0;
 }
-.is-focused > :not(.feeds-body),
+.is-focused > :not(.feeds-body, .feed-assist),
 .is-focused .feeds-body > :not(.feed-reader) {
   display: none;
 }
@@ -616,7 +616,7 @@
   .feeds-shell.has-reader {
     padding: 0;
   }
-  .has-reader > :not(.feeds-body),
+  .has-reader > :not(.feeds-body, .feed-assist),
   .has-reader .feeds-body > :not(.feed-reader) {
     display: none;
   }
@@ -929,7 +929,9 @@
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-.feed-reader .fr-actions button:first-child:not(:disabled) { color: var(--accent); }
+.feed-reader .fr-actions button:first-child:not(:disabled) {
+  color: var(--accent);
+}
 .feed-reader .fr-capture {
   width: max-content;
   max-width: calc(100% - 10px);
@@ -966,8 +968,82 @@
   min-width: 0;
   box-sizing: border-box;
 }
-.feed-import form > label { min-width: 0; }
+.feed-import form > label {
+  min-width: 0;
+}
 .feed-import .feeds-actions button[aria-pressed='true'] {
   background: var(--hover);
   color: var(--accent);
+}
+
+dialog.feed-assist {
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: clamp(14px, 3vw, 24px);
+  margin: auto;
+  width: min(540px, 94vw);
+  max-height: 85dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.feed-assist::backdrop {
+  background: #0007;
+}
+.feed-assist fieldset {
+  padding: 0;
+  margin: 0;
+  border: none;
+  min-width: 0;
+}
+.feed-assist .fa-line,
+.feed-assist strong,
+.feed-assist .fa-list label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.feed-assist .fa-line {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.feed-assist .fa-list {
+  max-height: 18dvh;
+  overflow: auto;
+  margin: 8px 0;
+}
+.feed-assist .fa-list label {
+  padding: 5px;
+  flex-wrap: nowrap;
+  cursor: pointer;
+}
+.feed-assist input[type='checkbox'] {
+  flex-shrink: 0;
+}
+.feed-assist input:not([type]),
+.feed-assist select {
+  display: block;
+  width: 100%;
+  background: var(--hover);
+  padding: 9px;
+  margin: 5px 0 12px;
+}
+.feed-assist small {
+  display: block;
+  color: var(--muted);
+  margin: 10px 0;
+}
+.feed-assist summary {
+  cursor: pointer;
+}
+.feed-assist .fa-text {
+  white-space: pre-wrap;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--hover);
 }
