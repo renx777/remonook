@@ -25,12 +25,20 @@ try {
       icons++;
       return route.fulfill({ status: 404, body: '' });
     });
+    let retryCheck = false;
+    const validators = [];
     let offline = false,
       articleRequests = 0;
     await p.route('**/api/feeds?*', (route) => {
       assert.equal(route.request().headers()['x-remo-feeds'], '1');
       if (route.request().url().includes('article=1')) articleRequests++;
       else feedRequests++;
+      if (retryCheck) {
+        validators.push(route.request().headers()['x-remo-etag']);
+        return validators.length === 1
+          ? route.fulfill({ status: 429, json: {} })
+          : route.fulfill({ json: { unchanged: true } });
+      }
       if (!offline && route.request().url().includes('article=1'))
         return route.fulfill({
           json: {
@@ -50,6 +58,7 @@ try {
               json: {
                 url: 'https://feeds.example.org/feed',
                 title: 'Science today',
+                etag: '"edition-one"',
                 entries: ['The hidden life of forests', 'What makes a blue moon?', 'Gardens in space'].map(
                   (title, i) => ({
                     title,
@@ -75,6 +84,18 @@ try {
       await p.locator('#feed-address').fill('https://feeds.example.org/feed');
       await btn('Subscribe').click();
       await p.locator('.feeds-summary').first().waitFor();
+      await btn('Mark read').click();
+      retryCheck = true;
+      await btn('Refresh feeds').click();
+      await p.getByText(/Refresh limit reached/).waitFor();
+      await btn('Mark unread').waitFor();
+      await p.context().setOffline(true);
+      await p.waitForFunction(() => !navigator.onLine);
+      await p.context().setOffline(false);
+      await p.getByText('Refreshed 1 feed.').waitFor();
+      assert.deepEqual(validators, ['"edition-one"', '"edition-one"']);
+      retryCheck = false;
+      await btn('Mark unread').click();
       const count = async (n) =>
         p.waitForFunction((n) => document.querySelectorAll('.feeds-summary').length === n, n);
       const organizer = p.getByRole('dialog', { name: 'Organize feeds' });
