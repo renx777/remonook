@@ -16,3 +16,20 @@ Use the [backlog](BACKLOG.md) to distinguish verification work from proposals. A
 ## Parallel development
 
 [Harness Phase 2](../../harness/ADOPTION.md) prepares Pages Phase 3 and performance baselines. The two workers can start together after adoption on main. Integration coordinates shared paths and verifies both owners before harness automation begins.
+
+## Feeds · owner roadmap restored 26 December 2026
+
+Use these numbers for planning. Earlier PR labels describe delivery order. [Staging 389](../ENVIRONMENTS.md#offline-feeds--26-december-2026) includes work from multiple phases. See [Feeds](../FEEDS.md) for verified behavior and limits.
+
+| Phase | Priority | Delivered on web staging | Remaining |
+| --- | --- | --- | --- |
+| 1 | Critical | Three panes, full article reader where supported, thumbnails, typography, reading progress and mobile UX | Physical device verification |
+| 2 | High | Folders, basic subscription management and flat OPML import/export | Favicons, richer subscription management and OPML improvements including folder round trips |
+| 3 | Critical | Offline articles, cached excerpts and failed refresh protection | Cross-device feed sync, incremental refresh and reliability checks including offline reconnection |
+| 4 | High | Highlights and linked notes | Pages, flashcards, Pinboard and YouTube integration. Channel RSS alone covers only subscription intake |
+| 5 | High | Smart feeds with phrase rules | Keyword monitoring, reading queue and duplicate grouping |
+| 6 | Medium | Existing RSS and Atom support | Additional sources and newsletter ingestion |
+| 7 | Medium | — | AI summaries, comparisons, translations and personalized briefings |
+| 8 | Medium | — | Dashboard widgets, reading analytics and listening experience |
+
+Resume the Phase 2 gaps. Prioritize Phase 3 sync before additional integrations. Verify feed state on independent signed-in clients before calling sync complete. General sync checks and local download tests cannot establish this.
