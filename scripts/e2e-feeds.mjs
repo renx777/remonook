@@ -170,7 +170,20 @@ try {
       await btn('Focus reading').click();
       await btn('Exit focus').click();
       await btn('Reading settings').click();
+      // Check rendered body text, not just the stored preference.
+      const body = () =>
+        p.locator('.fr-paper p[data-passage]').first().evaluate((el) => {
+          const style = getComputedStyle(el);
+          return { size: parseFloat(style.fontSize), family: style.fontFamily };
+        });
+      const initialText = await body();
+      assert.equal(initialText.size, Number(await p.locator('.fr-settings').innerText().then((t) => t.match(/\d+/)[0])));
       await btn('Larger text').click();
+      assert.equal((await body()).size, initialText.size + 1);
+      await p.getByLabel('Reading font').selectOption('sans');
+      assert.notEqual((await body()).family, initialText.family);
+      await p.getByLabel('Reading font').selectOption('serif');
+      assert.equal((await body()).family, initialText.family);
       await p.keyboard.press('s');
       await p.locator('.fr-bar [aria-label="Open in Bookmarks"]').waitFor();
       const selectPassage = async () =>

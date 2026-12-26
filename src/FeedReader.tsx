@@ -308,7 +308,11 @@ export function FeedReader({
           style={{
             fontSize: prefs.size,
             maxWidth: { narrow: 560, medium: 700, wide: 880 }[prefs.width],
-            fontFamily: prefs.font === 'serif' ? 'var(--title-font, Georgia, serif)' : 'inherit',
+            // Some themes and the sans headings option set --title-font to Inter, so name the faces directly.
+            fontFamily:
+              prefs.font === 'serif'
+                ? '"Newsreader Variable", Newsreader, Georgia, "Times New Roman", serif'
+                : 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
           }}
         >
           <small>

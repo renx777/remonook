@@ -560,6 +560,8 @@
 }
 .fr-paper p {
   color: inherit;
+  /* The global p rule sets 13px. Article text follows the reader's size setting. */
+  font-size: inherit;
   line-height: inherit;
   margin: 1.2em 0;
 }
