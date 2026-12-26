@@ -236,6 +236,11 @@ try{
  }
 
  await preserved('after task planning');
+ if(APP==='https://staging.remonook.com' && API==='https://remo-sync-staging.remo-978fb.workers.dev'){
+  const {checkFeedSync}=await import('./e2e-feed-sync.mjs');
+  await checkFeedSync(A,B,online,synced);
+  check('feeds sync subscriptions, offline reads, concurrent rename and unsubscribe',true);
+ }
 
  // 6. A device-only workspace never sends anything: its note text must not appear in any request,
  // and the main workspace must not show it. The workspace is deleted afterwards.

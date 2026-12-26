@@ -25,7 +25,7 @@ Use these numbers for planning. Earlier PR labels describe delivery order. [Stag
 | --- | --- | --- | --- |
 | 1 | Critical | Three panes, full article reader where supported, thumbnails, typography, reading progress and mobile UX | Physical device verification |
 | 2 | High | Folders, [subscription management, opt-in favicons and folder-aware OPML](changes/2026-12-26-feed-management.md) | Physical device verification |
-| 3 | Critical | Offline articles, cached excerpts and failed refresh protection | Cross-device feed sync, incremental refresh and reliability checks including offline reconnection |
+| 3 | Critical | [Workspace sync and incremental refresh](changes/2026-12-26-feed-sync.md), offline articles and cached excerpts | Verify signed-in reconnection and physical devices |
 | 4 | High | Highlights and linked notes | Pages, flashcards, Pinboard and YouTube integration. Channel RSS alone covers only subscription intake |
 | 5 | High | Smart feeds with phrase rules | Keyword monitoring, reading queue and duplicate grouping |
 | 6 | Medium | Existing RSS and Atom support | Additional sources and newsletter ingestion |

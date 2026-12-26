@@ -111,9 +111,20 @@ function discover(html, base) {
   throw Error('No feed advertised');
 }
 
+function validators(etag, modified) {
+  const headers = {};
+  if (etag?.length <= 256 && /^(?:W\/)?"[!#-~]*"$/.test(etag)) headers['If-None-Match'] = etag;
+  if (
+    modified?.length === 29 &&
+    Number.isFinite(Date.parse(modified)) &&
+    new Date(modified).toUTCString() === modified
+  )
+    headers['If-Modified-Since'] = modified;
+  return headers;
+}
 export async function fetchFeed(
   value,
-  { fetcher = fetch, resolveHost = checkPublicHost, article = false } = {},
+  { fetcher = fetch, resolveHost = checkPublicHost, article = false, etag = null, modified = null } = {},
 ) {
   let url = feedUrl(value),
     discovered = false;
@@ -122,16 +133,19 @@ export async function fetchFeed(
   try {
     for (let i = 0; i < 5; i++) {
       await resolveHost(new URL(url).hostname, fetcher, controller.signal);
+      const conditional = !article && i === 0 ? validators(etag, modified) : {};
       const r = await fetcher(url, {
         redirect: 'manual',
         signal: controller.signal,
         headers: {
+          ...conditional,
           Accept: article
             ? 'text/html'
             : 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.5',
           'User-Agent': 'RemoNookFeedReader/1.0 (+https://remonook.com)',
         },
       });
+      if (r.status === 304 && Object.keys(conditional).length) return { unchanged: true };
       if (!r.ok) {
         await r.body?.cancel();
         const location = r.headers.get('location');
@@ -150,7 +164,12 @@ export async function fetchFeed(
         discovered = true;
         continue;
       }
-      return parseFeed(text, url);
+      const tags = validators(r.headers.get('etag'), r.headers.get('last-modified'));
+      return {
+        ...parseFeed(text, url),
+        ...(tags['If-None-Match'] && { etag: tags['If-None-Match'] }),
+        ...(tags['If-Modified-Since'] && { modified: tags['If-Modified-Since'] }),
+      };
     }
     throw Error('Too many redirects');
   } finally {
@@ -187,7 +206,14 @@ export async function handleFeed(request, env) {
     return json({}, 400);
   }
   try {
-    return json(await fetchFeed(target, { article: url.searchParams.get('article') === '1' }), 200);
+    return json(
+      await fetchFeed(target, {
+        etag: request.headers.get('X-Remo-ETag'),
+        modified: request.headers.get('X-Remo-Modified'),
+        article: url.searchParams.get('article') === '1',
+      }),
+      200,
+    );
   } catch {
     return json({}, 422);
   }
