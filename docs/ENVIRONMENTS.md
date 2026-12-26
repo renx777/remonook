@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Feed sync · 26 December 2026
+
+[Web staging 391](https://github.com/renx777/remonook/actions/runs/51952311409) deployed [PR 261](https://github.com/renx777/remonook/pull/261) on `feature/feed-sync-dec26` at `27e37793167f16dbcaf62aeed972d29f998676cc`, release `2026-11-14.1`. All staging checks passed. Verified the live marker and signed-in sync in two independent browser contexts with a fixture publisher. Tested a live BBC Science import with two folders and a disconnected reload with all 14 paragraphs retained. The initial guest highlight click and first BBC navigation timed out. Both passed on fresh runs, including phone emulation and simulated rate limiting. Physical devices unverified. No production, native or backend release. For rollback restage the previous frontend at `1919ca573033a67351083158b6c41dbd090fd6ef`. That version only displays local feed state.
+
 ### Subscription management · 26 December 2026
 
 [Web staging 390](https://github.com/renx777/remonook/actions/runs/51930115420) passed on `feature/feed-management-dec26` at `1919ca573033a67351083158b6c41dbd090fd6ef`, release `2026-11-14.1`. Verified the live marker after completion. [PR 259](https://github.com/renx777/remonook/pull/259) and [test evidence](project/changes/2026-12-26-feed-management.md). Rollback target is staging 389. Native and production unchanged.
