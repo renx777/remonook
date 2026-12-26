@@ -739,3 +739,93 @@
 .feed-organize small {
   color: var(--muted);
 }
+.feed-reader {
+  position: relative;
+  container-type: inline-size;
+}
+.fr-notes-button {
+  position: relative;
+}
+.fr-notes-button i {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.fr-capture {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 4px 9px;
+  background: var(--bg);
+  box-shadow: 0 5px 20px #0002;
+  font-size: 13px;
+}
+.feed-reader .fr-capture[role='status'] {
+  padding: 10px 16px;
+}
+.fr-notes textarea {
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px;
+  resize: vertical;
+  width: 100%;
+}
+.fr-notes blockquote,
+.fr-quote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+  white-space: pre-wrap;
+}
+.fr-notes blockquote {
+  overflow: auto;
+  max-height: 21dvh;
+}
+.fr-clips > div {
+  white-space: pre-wrap;
+  margin: 14px 0;
+  line-height: 1.55;
+}
+.fr-clips small {
+  display: block;
+}
+.feed-reader .fr-clips button {
+  color: var(--accent);
+  font-size: 13px;
+  padding: 0;
+}
+.fr-paper ::highlight(feed-passages) {
+  background-color: rgba(244, 185, 52, 0.35);
+}
+@container (max-width:380px) {
+  .feed-reader .fr-bar {
+    padding: 4px;
+    gap: 0;
+  }
+  .feed-reader .fr-bar > button {
+    flex: 1;
+    min-width: 0;
+    padding: 4px;
+  }
+  .fr-bar > span {
+    display: none;
+  }
+}
+.fr-clips .fr-thought {
+  margin-left: 15px;
+}

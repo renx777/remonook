@@ -18,6 +18,12 @@ Drag either divider on wide screens or use its arrow keys. Collapse subscription
 
 J and K move forward and back. M toggles read, S saves a bookmark and Escape exits focus or closes the reader. On a phone, swipe left or right inside the article for next or previous. Swipe left on a headline to toggle read or right to save. Start away from the screen edge.
 
+## Article notes
+
+Select article or excerpt text and choose Highlight to save a passage, or Add note to attach a thought below it. The notebook button also accepts a standalone thought. Save before leaving the article. Each capture uses a normal bookmark and editable, source-linked bullets in Notes. Existing bookmark titles stay intact. Unsubscribing leaves saved notes and bookmarks alone.
+
+Open Article notes again for the linked bullets. Open in Notes takes you to the editable bookmark outline. The general Notes view can filter these out. Show passage scrolls to a unique exact text match. If text changes or occurs multiple times, the quote stays readable without a jump. Feed highlights appear in browsers supporting the CSS Custom Highlight API. They use the current quote text, independently of Bookmarks snapshot highlights. Matching repeated captures of the same passage in one article share a bullet. Each thought is limited to 4,000 characters and each quote to 8,000.
+
 ## Local state
 
 Each workspace database holds up to 40 subscriptions under separate feeds-v1: keys in meta. Subscription and read history stay on this device outside the CRDT, outbox and backups. Export OPML before clearing storage. Add feed → Import OPML previews the new subscriptions before fetching them. Only subscription addresses and names travel in the export. Folder hierarchy, article copies and read state are excluded.

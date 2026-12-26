@@ -8,6 +8,7 @@ import {
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
 } from 'lucide-react';
+import { readingNotes, captureReadingNote } from './feed-notes.mjs';
 import { FeedReader } from './FeedReader';
 import { useBackClose } from './back-stack';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -62,13 +63,14 @@ const suggestions = [
 const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Unable to update feeds.');
 type Props = {
+  onNotes: (id: string) => void;
   owner: string;
   doc: Workspace;
   disabled: boolean;
   onChange: (update: (doc: Workspace) => Workspace) => void;
   onOpen: (id: string) => void;
 };
-export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props) {
+export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen }: Props) {
   const [sources, setSources] = useState<Source[]>([]),
     [loaded, setLoaded] = useState(false);
   const [active, setActive] = useState(''),
@@ -156,6 +158,12 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
   }, [all, query, filter, saved, active, group, days, oldest, now]);
   const at = results.findIndex((r) => entryKey(r.source, r.item) === expanded),
     current = results[at];
+  const bookId = current ? saved.get(current.bookmarkKey) : undefined;
+  const rootId = bookId && doc.web.bookmarkNoteRoots?.[bookId];
+  const articleNotes = useMemo(
+    () => readingNotes(doc, bookId),
+    [bookId, doc.tables.bullets, doc.web.bookmarkSources],
+  );
   function choose(index: number) {
     const r = results[index];
     if (!r) return;
@@ -874,6 +882,11 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
                   {divider(false)}
                   <FeedReader
                     key={expanded}
+                    notes={articleNotes}
+                    openNotes={rootId && articleNotes.length ? () => onNotes(rootId) : undefined}
+                    saveNote={(quote, text) =>
+                      onChange((doc) => captureReadingNote(doc, current.item, quote, text))
+                    }
                     owner={owner}
                     item={current.item}
                     source={current.source.title}
