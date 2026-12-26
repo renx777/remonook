@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Feed intelligence · 26 December 2026
+
+[Web staging 393](https://github.com/renx777/remonook/actions/runs/51981351814) deployed [PR 265](https://github.com/renx777/remonook/pull/265) on `feature/feed-intelligence-dec26` at `87469bc50d29f14d0a917cdb2869fb5f2ffb4c8f`, release `2026-11-14.1`. All staging checks passed. Verified the marker, PR checks and all three guest Feeds suites on desktop and emulated phone. The signed-in staging check covered an offline queue addition alongside a simultaneous subscription rename in another browser. Physical devices untested. No production, backend or native release. Rollback by restaging `feature/feed-learning-dec26` at `dbb197246a1cc1c3bc3e2da7adafa69755a46455`.
+
 ### Feed learning · 26 December 2026
 
 [Web staging 392](https://github.com/renx777/remonook/actions/runs/51978067282) deployed [PR 263](https://github.com/renx777/remonook/pull/263) on `feature/feed-learning-dec26` at `dbb197246a1cc1c3bc3e2da7adafa69755a46455`, release `2026-11-14.1`. All staging checks passed. Verified the live marker, PR checks, signed-in sync and both guest feed suites on Chromium desktop and phone emulation. The real BBC Science test initially timed out opening the lazy Page editor offline from a fresh uncontrolled tab. After the shell was ready and a reload gave the service worker control, offline highlight, saved passage card, pin and Page opening passed. Video navigation used a fixture and blocked playback. Physical devices untested. Production and native apps unchanged. Rollback by restaging `feature/feed-sync-dec26` at `27e37793167f16dbcaf62aeed972d29f998676cc`.

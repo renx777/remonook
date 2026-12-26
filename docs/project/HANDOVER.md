@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-26 · Feeds Phase 5
 
-[Feed intelligence](changes/2026-12-26-feed-intelligence.md) on feature/feed-intelligence-dec26 builds on d5e989f (#264). In-app keyword alerts, synced link queue, smart rule options and grouped stories. Next is Phase 6.
+[Feed intelligence](changes/2026-12-26-feed-intelligence.md) on feature/feed-intelligence-dec26 builds on d5e989f (#264). In-app keyword alerts, synced link queue, smart rule options and grouped stories. [PR 265](https://github.com/renx777/remonook/pull/265) is on [staging 393](../ENVIRONMENTS.md#feed-intelligence--26-december-2026) at 87469bc50d29f14d0a917cdb2869fb5f2ffb4c8f. Release evidence on docs/feed-intelligence-staging-393. Next is Phase 6.
 
 ## 2026-12-26 · Feeds Phase 4
 
