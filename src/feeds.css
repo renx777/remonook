@@ -652,3 +652,90 @@
   height: 100dvh;
   z-index: 100;
 }
+.feed-sort,
+.feed-organize footer {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rail-hidden .feeds-results > select {
+  display: block;
+}
+.feeds-results .feed-sort select {
+  flex: none;
+  padding: 6px;
+  border-color: transparent;
+  display: block;
+  width: auto;
+  margin: 0 0 0 auto;
+  cursor: pointer;
+}
+.feeds-shell .feed-sort {
+  font-size: 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.feeds-body .feed-sort button {
+  padding: 5px;
+  gap: 4px;
+}
+.feeds-body aside button svg {
+  flex: none;
+}
+.feed-organize {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  width: min(420px, 92vw);
+  max-height: 88dvh;
+  padding: 20px;
+  box-shadow: 0 10px 50px #0002;
+}
+.feed-organize::backdrop {
+  background: #0006;
+}
+.feed-organize form,
+.feed-organize form > label {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.feed-organize form > label {
+  gap: 6px;
+}
+.feed-organize header {
+  font-size: 18px;
+}
+.feed-organize fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  max-height: 35dvh;
+  overflow: auto;
+  min-width: 0;
+}
+.feed-organize fieldset label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 0;
+  cursor: pointer;
+}
+.feed-organize form > label input {
+  border: 1px solid var(--line);
+  padding: 11px;
+  width: 100%;
+  font-size: 16px;
+}
+.feed-organize footer button:last-child {
+  margin-left: auto;
+  background: var(--text);
+  color: var(--bg);
+  padding: 10px 16px;
+}
+.feed-organize small {
+  color: var(--muted);
+}

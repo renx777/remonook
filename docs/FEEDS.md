@@ -4,6 +4,14 @@ Web staging and local web development. Open Library → Feeds, More → Feeds on
 
 A subscription retrieves up to 40 entries. Open a headline to request the public article as readable text. When extraction fails, the excerpt, Retry and Original link remain available. Open the original to mark it read, or use the dot/check control. Search matches titles, excerpts and source names within the current filter. The bulk action marks all matching unread items, including matches below Show more. Saved shows recent entries with corresponding bookmarks. Save creates a normal link in Bookmarks, where the existing reader can obtain a snapshot if available. Saving never replaces a bookmark’s custom title or notes.
 
+## Folders and smart feeds
+
+Use the folder-plus button above the headlines. A folder groups subscriptions, and a subscription can belong to multiple folders. Select a source first to preselect it. Smart feeds automatically match comma-separated phrases in article titles, excerpts and source names across subscriptions. Type in search first to start with that query. Matching ignores case. Any included phrase qualifies, and any excluded phrase removes the match. An exclusion alone is enough.
+
+Select a group in the sidebar or subscription picker. Use the pencil to rename, change membership or rules, or delete a group. Deleting a group keeps its subscriptions and bookmarks. Unsubscribing removes the source from every folder. Refresh in a folder checks its members. Smart feeds check all subscriptions.
+
+Any time includes undated articles. The 24-hour, 7-day and 30-day windows use publication time. Select Newest or Oldest to reverse the order. Search, Unread and Saved apply within the selection, including bulk marking. Up to 50 groups are kept in this workspace on this device. OPML transfers subscription addresses only.
+
 ## Reader
 
 Drag either divider on wide screens or use its arrow keys. Collapse subscriptions for space. Switch between List, Compact, Magazine and Grid. Focus reading hides the surrounding panes. Reading settings share font size, typeface and paper preferences with Bookmarks. Progress and estimated time left are separate from the read flag. Reopening the article restores the relative reading position on this browser.

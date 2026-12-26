@@ -50,3 +50,27 @@ export function subscriptionsXml(sources) {
     '\n</body></opml>'
   );
 }
+
+// Compile literal rules once per view. Publisher text is never interpreted as a pattern.
+export function feedMatches(group) {
+  const terms = (value) =>
+    value
+      .toLowerCase()
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+  const include = terms(group.include),
+    exclude = terms(group.exclude),
+    urls = new Set(group.urls);
+  return ({ source, searchText }) =>
+    group.smart
+      ? (!include.length || include.some((t) => searchText.includes(t))) &&
+        !exclude.some((t) => searchText.includes(t))
+      : urls.has(source.url);
+}
+export function datedEntries(rows, days, oldest, now) {
+  const visible = days ? rows.filter((r) => r.item.date > 0 && r.item.date >= now - days * 86400000) : rows;
+  return oldest
+    ? [...visible].sort((a, b) => (a.item.date || Infinity) - (b.item.date || Infinity))
+    : visible;
+}

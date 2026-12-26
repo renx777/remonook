@@ -115,3 +115,22 @@ test('reader requests only public HTML and returns inert text, with publisher th
     .entries[0];
   assert.equal(item.thumbnail, 'https://news.example.org/cover.jpg');
 });
+
+import { feedMatches, datedEntries } from '../src/feeds.mjs';
+test('smart feeds match literal phrases, ignore case and respect exclusions', () => {
+  const rule = { smart: true, include: ' Deep learning , c++ ,', exclude: 'sponsored', urls: [] };
+  const match = feedMatches(rule);
+  assert.ok(match({ searchText: 'c++ news' }));
+  assert.ok(match({ searchText: 'deep learning' }));
+  assert.ok(!match({ searchText: 'deeplearning' }));
+  assert.ok(!match({ searchText: 'sponsored deep learning' }));
+  assert.ok(feedMatches({ ...rule, include: '' })({ searchText: 'news' }));
+  assert.ok(!feedMatches({ ...rule, smart: false, urls: ['a'] })({ source: { url: 'b' } }));
+});
+test('time windows include the boundary, omit undated items and keep inputs immutable', () => {
+  const day = 86400000;
+  const rows = [3, 2, 1, 0].map((date) => ({ item: { date: date * day } }));
+  assert.deepEqual(datedEntries(rows, 1, true, day * 3), [rows[1], rows[0]]);
+  assert.deepEqual(datedEntries(rows, 0, true, day * 3), [rows[2], rows[1], rows[0], rows[3]]);
+  assert.equal(rows[0].item.date, 3 * day);
+});
