@@ -12,6 +12,8 @@ Use existing bookmarkNote and workspace commit paths. Feed quote bullets have a 
 ## Verification
 25 focused tests passed, including quote nesting, duplicate prevention, preserving existing titles, ambiguous matches and bounds. Guest checks use simulated feeds. Looking in the default Notes view after unsubscribe initially failed because the ordinary Notes filter excludes bookmark roots. Added Open in Notes using existing outline routing. Desktop and emulated phone verified the nested thought survives unsubscribing and resubscribing. TypeScript passed.
 
+[Staging 388](../../ENVIRONMENTS.md#feed-notes--26-december-2026) and PR checks passed. Guest browser tests passed on deployed desktop and emulated phone. A real BBC Science passage, highlight restoration and opening the linked thought after reload also passed in a separate guest session. Verified the release entry in the development Change log.
+
 ## Follow-up
 Physical-device selection and signed-in cross-device propagation require separate verification. Roll back by restaging feature/feed-organize-dec26 at d671c1ff9511bab0f533c7ae8958cb8303da7dd2. Saved bullets and bookmarks remain ordinary workspace records.
 
