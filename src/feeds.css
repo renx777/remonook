@@ -1047,3 +1047,10 @@ dialog.feed-assist {
   border-radius: 10px;
   background: var(--hover);
 }
+
+.feed-bars {display:flex;height:96px;gap:4px;align-items:end}
+.feed-bars i {background:var(--accent,currentColor);border-radius:4px;flex:1}
+.feed-listen {width:100%;padding:10px;background:var(--hover);border-radius:12px;min-width:0}
+.feed-listen .fa-line {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.feed-listen select {max-width:100%;flex:1;min-height:36px}
+.feed-listen small {display:block;overflow-wrap:anywhere;padding:6px;font-size:14px}

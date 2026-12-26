@@ -86,3 +86,11 @@ Open a public article and choose **AI reader** to summarize or translate the dis
 Use the sparkle button on Feeds to brief or compare stories. Filter the list first to narrow the first 30 distinct stories. Choose up to five excerpts, at least two for comparisons. Enter optional interests for a briefing. The current article can supply loaded text in reader mode. Other stories use feed excerpts without fetching their pages.
 
 Preview the numbered text before pressing **Generate**. The 6,000-byte source budget is shared across the selection. Check generated claims against the originals. Responses appear as plain text and disappear on close. No background AI calls, private newsletter imports, highlights or workspace notes are included. A signed-in user can use RemoNook AI. With a connected and selected Gemini key, requests go straight to Google. Signed-in users have the usual RemoNook fallback when Gemini is busy, unavailable or out of allowance. Cancel stops waiting for a response but cannot retract text already sent.
+
+## Activity and listening
+
+In Dashboard → Add widget, choose **Feed queue** or **Feed activity**. These shortcuts sit above the selected tab’s grid and can be removed with ×. Placement is saved per account and browser. The queue shortcut opens the ordered queue. The activity shortcut opens the same breakdown as the chart button in Feeds.
+
+Select 7 or 30 days to see public stories marked read, active days, daily counts and current queue and unread totals. The chart uses local calendar dates and the latest retained read marks, grouping tracking variants. Bulk actions count. Reversing a mark or aging out of the retained history can lower totals. These numbers cannot measure time spent reading. No new tracking is stored.
+
+Open a public article and select **Listen**, then Play. If extraction is unavailable you can listen to its excerpt. Select a local voice and speed, skip passages or pause. Resume uses the last reported word where supported, otherwise the current short passage restarts. Leaving the article stops playback. The browser needs Web Speech and an installed voice reported as local. Private newsletters are excluded.

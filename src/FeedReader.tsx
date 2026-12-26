@@ -1,3 +1,4 @@
+import {FeedListen} from './FeedListen';
 import { Sparkles } from 'lucide-react';
 import { publicStory } from './feed-ai.mjs';
 import { letterArticle } from './newsletters.mjs';
@@ -329,6 +330,7 @@ export function FeedReader({
             )}
             {article && <span>{progressLabel(fraction, article.minutes)}</span>}
           </div>
+          {!item.letter && article!==undefined && (article||item.summary) && <div className="fr-actions"><FeedListen paragraphs={article?article.blocks.map(b=>b.text):[item.summary]} excerpt={!article}/></div>}
           {!item.letter && (article || download) && (
             <div className="fr-download">
               {download ? (
