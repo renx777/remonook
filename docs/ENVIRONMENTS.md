@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Feed activity · 26 December 2026
+
+[Web staging 396](https://github.com/renx777/remonook/actions/runs/51995562625) deployed [PR 271](https://github.com/renx777/remonook/pull/271) on `feature/feed-activity-dec26` at `a110f797f3b7fcfcf0164e771400668a4d964416`, release `2026-11-14.1`. Verified live marker, build, project memory and all staging checks including signed-in sync. Six guest Feeds suites passed on desktop and phone emulation. Voice events and Gemini responses were simulated. Physical device audio and touch remain unverified. No backend, production or native rollout. Roll back by restaging `feature/feed-ai-dec26` at `b53ab3f912ba3b1bfcaec878e59090c093442709`. Earlier readers ignore device widget preferences. No data migration required.
+
 ### Feed AI · 26 December 2026
 
 [Web staging 395](https://github.com/renx777/remonook/actions/runs/51992309340) deployed [PR 269](https://github.com/renx777/remonook/pull/269) on `feature/feed-ai-dec26` at `b53ab3f912ba3b1bfcaec878e59090c093442709`, release `2026-11-14.1`. Verified live marker, build, project memory and all staging checks including signed-in sync. Five guest Feeds suites passed on desktop and phone emulation. The AI suite intercepted Gemini requests and checked source selection, language and interests. No live provider quality assessment or physical device testing. No backend, production or native rollout. Roll back by restaging `feature/feed-sources-dec26` at `9655cbc383e56196a7bbdd8924a62ecb966bbb94`. No data migration required.
