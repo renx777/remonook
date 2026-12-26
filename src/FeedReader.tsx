@@ -1,3 +1,4 @@
+import { FeedNotes, type ReadingNote } from './FeedNotes';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -18,6 +19,9 @@ import type { Entry } from './feed-store';
 
 type TextArticle = { minutes: number; blocks: { heading: boolean; text: string }[] };
 type Props = {
+  openNotes?: () => void;
+  notes: ReadingNote[];
+  saveNote: (quote: string, text: string) => void;
   owner: string;
   item: Entry;
   source: string;
@@ -33,6 +37,9 @@ type Props = {
 };
 
 export function FeedReader({
+  notes,
+  openNotes,
+  saveNote,
   owner,
   item,
   source,
@@ -135,6 +142,14 @@ export function FeedReader({
         >
           {saved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
         </button>
+        <FeedNotes
+          openNotes={openNotes}
+          paper={content}
+          loaded={!!article}
+          notes={notes}
+          disabled={disabled}
+          saveNote={saveNote}
+        />
         <button aria-label="Reading settings" aria-expanded={display} onClick={() => setDisplay(!display)}>
           <Type size={17} />
         </button>
@@ -231,10 +246,20 @@ export function FeedReader({
             {article && <span>{progressLabel(fraction, article.minutes)}</span>}
           </div>
           {article ? (
-            article.blocks.map((b, i) => (b.heading ? <h3 key={i}>{b.text}</h3> : <p key={i}>{b.text}</p>))
+            article.blocks.map((b, i) =>
+              b.heading ? (
+                <h3 data-passage key={i}>
+                  {b.text}
+                </h3>
+              ) : (
+                <p data-passage key={i}>
+                  {b.text}
+                </p>
+              ),
+            )
           ) : (
             <>
-              <p>{item.summary}</p>
+              <p data-passage>{item.summary}</p>
               <div className="fr-fallback" role="status">
                 {article === undefined
                   ? 'Opening article…'

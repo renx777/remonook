@@ -2549,7 +2549,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             onAttach={attachImages} onNote={id=>navigateTo(id||null)} onStudy={()=>{setTab('study');setEditing(null);}} onCalendar={date=>{setCalendarMode('day');setTab('calendar');setCalendarDate(date);setEditing(null);}} onTask={id=>mutate(ns=>ns.map(node=>node.id===id?{...node,taskState:'DONE'}:node))}/>
         ) : showFeeds && tab === "feeds" ? (
           <React.Suspense fallback={<p role="status">Loading feeds…</p>}>
-            <Feeds key={storageAccountKey()} owner={storageAccountKey()} doc={doc} disabled={disabled||failed.current}
+            <Feeds onNotes={navigateTo} key={storageAccountKey()} owner={storageAccountKey()} doc={doc} disabled={disabled||failed.current}
               onChange={update=>{if(failed.current)throw Error('Saving needs attention.');const next=update(docRef.current!);commit(withNodes(next,next.tables.bullets as Node[]));}}
               onOpen={id=>{setBookmarkTarget({id});setTab('bookmarks');}}/>
           </React.Suspense>

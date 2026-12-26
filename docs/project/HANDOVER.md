@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-26 · Feed notes
+
+[Phase 3](changes/2026-12-26-feed-notes.md) on feature/feed-notes-dec26 builds on the staging 387 ledger. Capture uses the existing bookmark and linked bullet model. Keep exact passage matches separate from snapshot anchors.
+
 ## 2026-12-26 · Feeds organization
 
 [Phase 2](changes/2026-12-26-feed-organization.md) on feature/feed-organize-dec26 passed [staging 387](../ENVIRONMENTS.md#feed-organization--26-december-2026) at d671c1f (PR 252) on top of b2ed9e6 with Kanban and Feed reader intact. Group records remain local. Verify the staging marker before deploying again.

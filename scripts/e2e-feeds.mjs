@@ -141,6 +141,31 @@ try {
       await btn('Larger text').click();
       await p.keyboard.press('s');
       await p.locator('.fr-bar [aria-label="Open in Bookmarks"]').waitFor();
+      const selectPassage = async () =>
+        p
+          .locator('.fr-paper [data-passage]')
+          .nth(6)
+          .evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const s = window.getSelection();
+            s.removeAllRanges();
+            s.addRange(range);
+          });
+      await selectPassage();
+      if (mobile) await btn('Add note').tap();
+      else await btn('Add note').click();
+      await p.locator('.fr-notes blockquote').filter({ hasText: 'section 6.' }).waitFor();
+      await p.locator('.fr-notes textarea').fill('Revisit the canopy study');
+      await btn('Save to Notes').click();
+      await p.waitForFunction(() => CSS.highlights.get('feed-passages')?.size === 1);
+      await selectPassage();
+      if (mobile) await btn('Highlight').tap();
+      else await btn('Highlight').click();
+      await btn('Article notes').click();
+      await p.locator('.fr-clips').getByText('Revisit the canopy study').waitFor();
+      assert.equal(await p.locator('.fr-quote').count(), 1);
+      await btn('Show passage').click();
       await btn('Back to articles').click();
       await btn('Saved').click();
       assert.equal(await p.locator('.feeds-summary').count(), 1);
@@ -153,6 +178,9 @@ try {
       assert.equal(await p.locator('.feeds-summary').count(), 2);
       await btn('Saved').click();
       await btn('Open in Bookmarks').waitFor();
+      await p.locator('.feeds-summary').first().click();
+      await p.waitForFunction(() => CSS.highlights.get('feed-passages')?.size === 1);
+      await btn('Back to articles').click();
       offline = true;
       await btn('Refresh feeds').click();
       await p.locator('.rn-feeds [role=alert]').waitFor();
@@ -160,6 +188,9 @@ try {
       await p.locator('.feeds-summary').first().click();
       assert.equal(await p.locator('.fr-source a').getAttribute('href'), 'https://feeds.example.org/0');
       await p.locator('.fr-fallback').getByText('Retry').waitFor();
+      await btn('Article notes').click();
+      await p.locator('.fr-clips').getByText('Exact location unavailable').waitFor();
+      await btn('Close notes').click();
       await btn('Back to articles').click();
       if (mobile)
         await p.getByLabel('Subscription', { exact: true }).selectOption('https://feeds.example.org/feed');
@@ -167,10 +198,17 @@ try {
       await btn('Unsubscribe').click();
       await p.locator('.feeds-add').getByText('Unsubscribe', { exact: true }).click();
       await p.locator('#feed-address').waitFor();
+      offline = false;
+      await p.locator('#feed-address').fill('https://feeds.example.org/feed');
+      await btn('Subscribe').click();
+      await p.locator('.feeds-summary').first().click();
+      await btn('Article notes').click();
+      await btn('Open in Notes').click();
+      await p.getByText('Revisit the canopy study', { exact: true }).first().waitFor({ timeout: 12000 });
       assert.deepEqual(errors, []);
       console.log('Passed', mobile ? 'phone' : 'desktop');
     } catch (e) {
-      console.log(errors, (await p.locator('body').innerText()).slice(0, 390));
+      console.log(errors, (await p.locator('body').innerText()).slice(-500));
       throw e;
     } finally {
       await p.close();
