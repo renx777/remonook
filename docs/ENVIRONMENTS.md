@@ -2,6 +2,18 @@
 
 ## Current state
 
+### Native staging parity · 26 December 2026
+
+Android 0.1.61, Windows and macOS 0.1.49, and iPad 0.1.17 were published from [PR 273](https://github.com/renx777/remonook/pull/273) on `feature/native-staging-parity-dec26` at `f073adf4e4084dff3bff24b77c5e618db8ba03be`. Includes web staging 396 and the staging-only Feeds transport. [CI](https://github.com/renx777/remonook/actions/runs/51999969310) and all native build and publish jobs passed.
+
+| Platform | Run | Staging update manifest |
+| --- | --- | --- |
+| Android 0.1.61 | [61](https://github.com/renx777/remonook/actions/runs/51999963385) | [android.json](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/android.json) |
+| Windows and macOS 0.1.49 | [49](https://github.com/renx777/remonook/actions/runs/51999966209) | [latest.json](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/latest.json) |
+| iPad 0.1.17 | [17](https://github.com/renx777/remonook/actions/runs/51999969041) | [ipad.json](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/ipad.json) |
+
+Verified versions in public manifests and HTTP 200 for all four installers. The Android APK and iPad IPA have staging identifiers and contain the Feeds command and staging endpoint. Physical-device testing is pending. The first CI run exposed a missing optional Vite environment lookup in the Node harness. The corrected commit passed CI and replaced all three initial runs. Previous native versions are Android 0.1.59, desktop 0.1.47 and iPad 0.1.15. For rollback, rebuild the previous native source with the staging workflows to publish higher version numbers.
+
 ### Feed activity · 26 December 2026
 
 [Web staging 396](https://github.com/renx777/remonook/actions/runs/51995562625) deployed [PR 271](https://github.com/renx777/remonook/pull/271) on `feature/feed-activity-dec26` at `a110f797f3b7fcfcf0164e771400668a4d964416`, release `2026-11-14.1`. Verified live marker, build, project memory and all staging checks including signed-in sync. Six guest Feeds suites passed on desktop and phone emulation. Voice events and Gemini responses were simulated. Physical device audio and touch remain unverified. No backend, production or native rollout. Roll back by restaging `feature/feed-ai-dec26` at `b53ab3f912ba3b1bfcaec878e59090c093442709`. Earlier readers ignore device widget preferences. No data migration required.

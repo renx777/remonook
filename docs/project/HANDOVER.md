@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-26 · Native staging parity
 
-[Native staging build record](changes/2026-12-26-native-staging-parity.md) on feature/native-staging-parity-dec26 brings the deployed web staging source to Android, Windows, macOS and iPad. It includes the staging-only Feeds transport.
+[Native staging build record](changes/2026-12-26-native-staging-parity.md) on feature/native-staging-parity-dec26 brings the deployed web staging source to Android, Windows, macOS and iPad. The [published builds](../ENVIRONMENTS.md#native-staging-parity--26-december-2026) include the staging-only Feeds transport. Physical-device verification remains pending.
 
 ## 2026-12-26 · Feeds Phase 8
 

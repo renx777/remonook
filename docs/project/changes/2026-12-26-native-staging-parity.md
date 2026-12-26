@@ -13,7 +13,7 @@ The Tauri webview lacks the web staging origin. Use a staging-only native comman
 The endpoint tests and a mocked Tauri test passed, including validator forwarding, rate-limit status and cancellation before reading results. Native release builds and physical testing are tracked below. The first CI run caught a missing optional environment lookup in the Node test harness. Restored it and rebuilt all platforms.
 
 ## Follow-up
-Verify playback with installed voices and article loading on each platform. Document the installer manifests and build commit after publishing.
+[Release record and manifests](../../ENVIRONMENTS.md#native-staging-parity--26-december-2026) confirm Android 0.1.61, Windows and macOS 0.1.49, and iPad 0.1.17 at f073adf. Verify playback with installed voices and article loading on physical devices.
 
 ## Dashboard
 Verified RemoNook Development → Change log · a601345d-68d6-438c-9df0-a0d3dc98d843.
