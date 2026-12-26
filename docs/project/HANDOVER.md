@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-26 · Feeds roadmap correction
+
+Use the [original eight phases](ROADMAP.md#feeds--owner-roadmap-restored-26-december-2026). Resume Phase 2 gaps. Local offline reading belongs to Phase 3, linked notes to Phase 4 and smart feeds to Phase 5. [Reconciliation](changes/2026-12-26-feed-roadmap.md).
+
 ## 2026-12-26 · Offline Feeds
 
 [Phase 4](changes/2026-12-26-feed-offline.md) on feature/feed-offline-dec26 passed [staging 389](../ENVIRONMENTS.md#offline-feeds--26-december-2026) at 89a3219 (PR 256). Downloaded text stays in local workspace metadata. Preserve the separation from synced bookmarks and the expiring subscription cache.
