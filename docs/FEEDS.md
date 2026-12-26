@@ -16,7 +16,7 @@ Use the folder-plus button above the headlines. A folder groups subscriptions, a
 
 Select a group in the sidebar or subscription picker. Use the pencil to rename, change membership or rules, or delete a group. Deleting a group keeps its subscriptions and bookmarks. Unsubscribing removes the source from every folder. Refresh in a folder checks its members. Smart feeds check all subscriptions.
 
-Any time includes undated articles. The 24-hour, 7-day and 30-day windows use publication time. Select Newest or Oldest to reverse the order. Search, Unread and Saved apply within the selection, including bulk marking. Up to 50 groups are kept in this workspace on this device. OPML transfers ordinary folder memberships. Smart feeds stay local.
+Any time includes undated articles. The 24-hour, 7-day and 30-day windows use publication time. Select Newest or Oldest to reverse the order. Search, Unread and Saved apply within the selection, including bulk marking. Up to 50 groups are kept per workspace. OPML transfers ordinary folder memberships. Smart feeds sync within the workspace.
 
 ## Reader
 
@@ -38,11 +38,13 @@ Downloaded articles survive subscription removal and normal feed cache turnover.
 
 Up to 100 downloads and 20 MiB of serialized article bodies per workspace on this device. When full, remove an old copy to make room. Downloads are excluded from OPML and account sync.
 
-## Local state
+## Sync and device storage
 
-Each workspace database holds up to 40 subscriptions under separate feeds-v1: keys in meta. Subscription and read history stay on this device outside the CRDT, outbox and backups. Export OPML before clearing storage. Add feed → Import OPML previews new and existing subscriptions. Untick rows to skip them. Matching addresses keep their titles and read history. Memberships merge into existing folders by name. Shared subscriptions appear in every applicable folder in the export and import once. Nested paths become a single folder name such as Science / Space. Folder names longer than 60 characters need shortening. Conflicts with smart feeds and excess folders are reported. Exports contain subscription addresses, titles and nonempty ordinary folders. Rules, icons, pause state, article copies and read history stay local.
+Open Feeds on each existing device once to import its earlier subscriptions, groups and read flags. Signed-in workspaces use the existing automatic sync and offline outbox. Guests stay local. Public feed addresses, display names, pauses, memberships, smart rules and recent read or unread actions by article URL are workspace data. Avoid private links. Up to 40 subscriptions can be added and the 3,200 most recent read decisions are retained. Devices fetch their own headlines. An uncached paused source needs a manual refresh. Layout, publisher image permissions, downloaded articles and validators stay local.
 
-An online visit refreshes subscriptions older than 30 minutes. The refresh button checks the selected source or all sources. Failed checks retain the previous cache. The latest transaction combines fresh entries with older cached entries by normalized URL and preserves read state for up to 80 items per source. Unsubscribing removes the subscription cache and keeps downloaded articles, saved bookmarks and notes.
+Add feed → Import OPML previews new and existing subscriptions. Untick rows to skip them. Matching addresses keep their titles and read history. Memberships merge into existing folders by name. Shared subscriptions appear in every applicable folder in the export and import once. Nested paths become a single folder name such as Science / Space. Folder names longer than 60 characters need shortening. Conflicts with smart feeds and excess folders are reported. Exports contain subscription addresses, titles and nonempty ordinary folders. Rules, icons, pause state, article copies and read history are excluded from OPML.
+
+While Feeds is visible, sources older than 30 minutes refresh automatically. Failed checks retry after one minute with increasing delays capped at 30 minutes and retry on reconnect. A direct publisher can return HTTP 304 when ETag or Last-Modified matches. Conditional headers never follow redirects or discovery links. The refresh button checks the selected source or all sources. Failed checks retain the previous cache. The latest transaction combines fresh entries with older cached entries by normalized URL and preserves read state for up to 80 items per source. Unsubscribing removes the subscription cache and keeps downloaded articles, saved bookmarks and notes.
 
 ## Web staging endpoint
 

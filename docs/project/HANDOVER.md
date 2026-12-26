@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-26 · Feeds Phase 3
+
+[Workspace sync and incremental refresh](changes/2026-12-26-feed-sync.md) on feature/feed-sync-dec26 stacks on f6319f1 (#260). Verify the signed-in Feeds step on staging before closing sync. Existing installs seed once when opening Feeds.
+
 ## 2026-12-26 · Feeds Phase 2 follow-up
 
 [Subscription management](changes/2026-12-26-feed-management.md) on feature/feed-management-dec26 passed [staging 390](../ENVIRONMENTS.md#subscription-management--26-december-2026) at 1919ca5 (PR 259). Next is original Phase 3 cross-device sync, incremental refresh and reliability checks. Keep local downloads separate.

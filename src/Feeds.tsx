@@ -1,9 +1,9 @@
 import { FeedManager, SiteIcon } from './FeedManager';
-import { configureFeed, importMemberships, type ImportRow } from './feed-store';
+import { type ImportRow } from './feed-store';
 import { Settings2, Pause } from 'lucide-react';
-import { loadDownloads, storeDownload, markArticles, type DownloadInfo } from './feed-store';
+import { loadDownloads, storeDownload, type DownloadInfo } from './feed-store';
 import { FeedGroupDialog } from './FeedGroupDialog';
-import { loadGroups, storeGroup, type FeedGroup } from './feed-store';
+import { loadGroups, type FeedGroup } from './feed-store';
 import {
   Folder,
   FolderPlus,
@@ -39,9 +39,23 @@ import {
 } from 'lucide-react';
 import { bookmarksIn, bookmarkUrl, addBookmark, patchBookmark } from './bookmarks.mjs';
 import type { Workspace } from './data-store';
-import { changeFeed, getFeed, loadFeeds, type Entry, type Source } from './feed-store';
+import { forgetCache, getFeed, loadFeeds, type Entry, type Source } from './feed-store';
 import { feedMatches, datedEntries, feedUrl, MAX_FEEDS, opmlPlan, subscriptionsXml } from './feeds.mjs';
+import {
+  subscriptions,
+  foldersOf,
+  follow,
+  unfollow,
+  markRead,
+  withRead,
+  saveGroup,
+  importFolders,
+  configure,
+  migrate,
+} from './feed-sync.mjs';
 import './feeds.css';
+type Library = Record<string, any>;
+const emptyLibrary: Library = {};
 
 const layouts = { List: Rows3, Compact: List, Magazine: Newspaper, Grid: LayoutGrid };
 const entryKey = (source: Source, item: Entry) => source.url + ' ' + item.url;
@@ -68,7 +82,7 @@ type Props = {
   onOpen: (id: string) => void;
 };
 export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen }: Props) {
-  const [sources, setSources] = useState<Source[]>([]),
+  const [cache, setSources] = useState<Source[]>([]),
     [loaded, setLoaded] = useState(false);
   const [active, setActive] = useState(''),
     [filter, setFilter] = useState('All'),
@@ -104,7 +118,18 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
       localStorage.setItem(settingsKey + 'images', pictures ? 'on' : 'off');
     } catch {}
   }, [layout, pictures, settingsKey, icons]);
-  const [groups, setGroups] = useState<FeedGroup[]>([]);
+  const library: Library = doc.web.feedLibrary ?? emptyLibrary;
+  const groups = useMemo<FeedGroup[]>(() => foldersOf(library), [library]);
+  const sources = useMemo<Source[]>(() => subscriptions(library, cache), [library, cache]);
+  function write(change: (current: Library) => Library) {
+    if (disabled) throw Error('Saving is unavailable. Try again shortly.');
+    onChange((current) => {
+      const before = current.web.feedLibrary ?? emptyLibrary;
+      const feedLibrary = change(before);
+      return before === feedLibrary ? current : { ...current, web: { ...current.web, feedLibrary } };
+    });
+  }
+  const retry = useRef(new Map<string, { at: number; delay: number }>());
   const [organize, setOrganize] = useState<FeedGroup | null>(null);
   const [days, setDays] = useState(0),
     [oldest, setOldest] = useState(false);
@@ -116,7 +141,11 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     return () => clearInterval(timer);
   }, [days]);
   const group = groups.find((g) => g.id === active);
-  const [downloads, setDownloads] = useState<DownloadInfo[]>([]);
+  const [localCopies, setDownloads] = useState<DownloadInfo[]>([]);
+  const downloads = useMemo<DownloadInfo[]>(
+    () => localCopies.map((d) => ({ ...d, item: withRead(library, d.item) })),
+    [library, localCopies],
+  );
   const offline = active === 'offline';
   const copies = useMemo(() => new Map(downloads.map((d) => [d.item.url, d])), [downloads]);
   const offlineSources = useMemo(() => {
@@ -226,7 +255,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
           choose(at - 1);
           break;
         case 'm':
-          if (current && !e.repeat) mark(current.source, [current.item], !current.item.read);
+          if (current && !e.repeat) mark([current.item], !current.item.read);
           break;
         case 's':
           if (current && !disabled && !saved.has(current.bookmarkKey) && !e.repeat) save(current.item);
@@ -315,6 +344,8 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
           const source = await getFeed(owner, url, subscribe, signal, row?.title);
           if (signal.aborted) return;
           if (source) {
+            if (subscribe) write((lib) => follow(lib, source));
+            retry.current.delete(url);
             replace(source.url, source);
             success++;
             if (row) imported.push({ ...row, url: source.url });
@@ -322,16 +353,19 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
           }
         } catch (e) {
           if (signal.aborted) return;
+          if (!subscribe) {
+            const delay = Math.min((retry.current.get(url)?.delay || 30000) * 2, 1800000);
+            retry.current.set(url, { delay, at: Date.now() + delay });
+          }
           failures.push(new URL(url).hostname + ' — ' + message(e));
         }
       }
       if (plan && imported.length) {
         try {
-          const result = await importMemberships(owner, imported);
-          if (signal.aborted) return;
-          setGroups(result.groups);
-          if (result.skipped.length)
-            failures.push('Folder name conflicts or folder limit: ' + result.skipped.join(', '));
+          const skipped = new Set<string>();
+          write((lib) => importFolders(lib, imported, skipped));
+          if (skipped.size)
+            failures.push('Folder name conflicts or folder limit: ' + [...skipped].join(', '));
         } catch {
           failures.push('Could not merge folders. Import the file again to retry.');
         }
@@ -364,26 +398,63 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     }
   }
   useEffect(() => {
+    if (disabled) return;
     const task = new AbortController();
     controller.current = task;
     Promise.all([loadFeeds(owner), loadGroups(owner), loadDownloads(owner)])
       .then(([list, folders, cached]) => {
         if (task.signal.aborted) return;
         setSources(list.sort((a, b) => a.title.localeCompare(b.title)));
-        setGroups(folders);
+        write((lib) => migrate(lib, list, folders, cached, doc.web.deviceId));
         setDownloads(cached);
         if ((!navigator.onLine || !list.length) && cached.length) setActive('offline');
         setLoaded(true);
-        if (navigator.onLine)
-          void update(
-            list.filter((s) => !s.paused && Date.now() - s.updated > 1800000).map((s) => s.url),
-            false,
-            task.signal,
-          );
       })
       .catch(() => setError('Cannot load subscriptions. Check browser storage and reopen Feeds.'));
     return () => task.abort();
-  }, [owner]);
+  }, [owner, disabled]);
+  useEffect(() => {
+    if (!loaded || disabled) return;
+    function refresh() {
+      if (!navigator.onLine || document.hidden || busy.current) return;
+      const time = Date.now();
+      void update(
+        sources
+          .filter(
+            (s) =>
+              !s.paused &&
+              (retry.current.has(s.url)
+                ? retry.current.get(s.url)!.at <= time
+                : time - s.updated > 1800000),
+          )
+          .map((s) => s.url),
+        false,
+      );
+    }
+    function reconnect() {
+      for (const r of retry.current.values()) r.at = 0;
+      refresh();
+    }
+    const timer = setInterval(refresh, 30000);
+    const start = setTimeout(refresh, 100);
+    window.addEventListener('online', reconnect);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearTimeout(start);
+      clearInterval(timer);
+      window.removeEventListener('online', reconnect);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [loaded, disabled, sources]);
+  useEffect(() => {
+    if (!loaded) return;
+    if (active && active !== 'offline' && !selected && !group) select('');
+    for (const s of cache)
+      if (library['s:' + s.url]?.deleted) {
+        replace(s.url);
+        void forgetCache(owner, s.url).catch(() => setError('Could not clear cached feed.'));
+      }
+  }, [loaded, active, selected, group, cache, library, owner]);
   useEffect(() => {
     if (!notice || pending.length) return;
     const timer = window.setTimeout(() => setNotice(''), 3800);
@@ -400,26 +471,21 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
       setError('Use a public HTTPS website or feed URL without credentials.');
     }
   }
-  async function edit(url: string, change: (s: Source) => Source | undefined) {
+  function unsubscribe(url: string) {
     try {
-      const next = await changeFeed(owner, url, (s) => s && change(s));
-      replace(url, next);
-      if (!next) {
-        select(sources.length === 1 && downloads.length ? 'offline' : '');
-        setGroups(await loadGroups(owner));
-      }
+      write((lib) => unfollow(lib, url));
+      retry.current.delete(url);
+      select(sources.length === 1 && downloads.length ? 'offline' : '');
     } catch (e) {
       setError(message(e));
     }
   }
-  function mark(source: Source, items: Entry[], read: boolean) {
-    const urls = new Set(items.map((i) => i.url));
-    void markArticles(owner, source, urls, read)
-      .then(({ next, updated }) => {
-        if (next) replace(source.url, next);
-        setDownloads(updated);
-      })
-      .catch((e) => setError(message(e)));
+  function mark(items: Entry[], read: boolean) {
+    try {
+      write((lib) => markRead(lib, items, read));
+    } catch (e) {
+      setError(message(e));
+    }
   }
   function save(item: Entry) {
     try {
@@ -564,9 +630,9 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
               setRemove(true);
             }}
             save={async (url, name, paused, folders) => {
-              const result = await configureFeed(owner, url, name, paused, folders);
-              replace(url, result.source);
-              setGroups(result.groups);
+              const source = sources.find((s) => s.url === url);
+              if (!source) throw Error('Subscription no longer available.');
+              write((lib) => configure(lib, source, name, paused, folders, groups));
               setNotice('Subscription updated.');
             }}
           />
@@ -675,8 +741,9 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
               </div>
             )}
             <p>
-              Subscriptions and read status stay on this device. Opening Feeds refreshes sources older than
-              30 minutes. Up to {MAX_FEEDS} subscriptions and 80 recent articles each.
+              Subscriptions, folders and read status sync when signed in. Downloads stay on this device.
+              Feeds refresh every 30 minutes while open. Up to {MAX_FEEDS} subscriptions and 80 recent
+              articles each.
             </p>
           </div>
         )}
@@ -698,8 +765,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                 rows={all}
                 close={() => setOrganize(null)}
                 commit={async (draft, remove) => {
-                  const next = await storeGroup(owner, draft, remove);
-                  setGroups(next);
+                  write((lib) => saveGroup(lib, draft, remove, organize));
                   setOrganize(null);
                   setDays(0);
                   select(remove ? '' : draft.id);
@@ -872,11 +938,13 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                 <div className="feeds-meta">
                   <span
                     title={
-                      selected ? 'Last updated ' + new Date(selected.updated).toLocaleString() : undefined
+                      selected?.updated
+                        ? 'Last updated ' + new Date(selected.updated).toLocaleString()
+                        : undefined
                     }
                   >
                     {results.length} {results.length === 1 ? 'article' : 'articles'}
-                    {selected
+                    {selected?.updated
                       ? ' · ' +
                         new Date(selected.updated).toLocaleDateString(undefined, {
                           month: 'short',
@@ -889,10 +957,10 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                   {unread.length > 0 && (
                     <button
                       onClick={() => {
-                        for (const source of offline ? offlineSources : sources) {
-                          const matches = unread.filter((r) => r.source === source).map((r) => r.item);
-                          if (matches.length) mark(source, matches, true);
-                        }
+                        mark(
+                          unread.map((r) => r.item),
+                          true,
+                        );
                       }}
                     >
                       <CheckCheck size={15} />
@@ -916,7 +984,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                     <p>Cached entries will be removed. Downloads, bookmarks and notes stay.</p>
                     <div className="feeds-actions">
                       <button onClick={() => setRemove(false)}>Cancel</button>
-                      <button disabled={!!progress} onClick={() => edit(selected.url, () => undefined)}>
+                      <button disabled={!!progress} onClick={() => unsubscribe(selected.url)}>
                         Unsubscribe
                       </button>
                     </div>
@@ -954,7 +1022,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                           const [x, y] = (e.currentTarget.dataset.start || '').split(',').map(Number);
                           const dx = e.changedTouches[0].clientX - x;
                           if (Math.abs(dx) > Math.max(80, Math.abs(e.changedTouches[0].clientY - y) * 2)) {
-                            if (dx < 0) mark(source, [item], !item.read);
+                            if (dx < 0) mark([item], !item.read);
                             else if (!id && !disabled) save(item);
                           }
                         }}
@@ -989,7 +1057,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                           <button
                             aria-label={status}
                             title={status}
-                            onClick={() => mark(source, [item], !item.read)}
+                            onClick={() => mark([item], !item.read)}
                           >
                             {item.read ? <Check size={16} /> : <Circle size={9} fill="currentColor" />}
                           </button>
@@ -1040,7 +1108,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                     toggleFocus={() => setFocus(!focus)}
                     previous={at > 0 ? () => choose(at - 1) : undefined}
                     next={at + 1 < results.length ? () => choose(at + 1) : undefined}
-                    mark={(read) => mark(current.source, [current.item], read)}
+                    mark={(read) => mark([current.item], read)}
                     save={() => {
                       const id = saved.get(current.bookmarkKey);
                       if (id) onOpen(id);
