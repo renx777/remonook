@@ -10,10 +10,10 @@ Open Feeds from native staging navigation. Subscribe, refresh with cached valida
 The Tauri webview lacks the web staging origin. Use a staging-only native command with a fixed HTTPS endpoint, no redirects, bounded input and response sizes and the shared channel check. The staging frontend Worker remains responsible for publisher retrieval. The browser path retains the same request header and endpoint. No workspace migration.
 
 ## Verification
-The endpoint tests and a mocked Tauri test passed, including validator forwarding, rate-limit status and cancellation before reading results. Native release builds and physical testing are tracked below.
+The endpoint tests and a mocked Tauri test passed, including validator forwarding, rate-limit status and cancellation before reading results. Native release builds and physical testing are tracked below. The first CI run caught a missing optional environment lookup in the Node test harness. Restored it and rebuilt all platforms.
 
 ## Follow-up
 Verify playback with installed voices and article loading on each platform. Document the installer manifests and build commit after publishing.
 
 ## Dashboard
-Pending release evidence. Retry by reading the matching change in RemoNook Development → Change log and appending verified build results.
+Verified RemoNook Development → Change log · a601345d-68d6-438c-9df0-a0d3dc98d843.

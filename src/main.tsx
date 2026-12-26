@@ -233,8 +233,8 @@ import { MovieConnections, LookupConnections, AiKeyConnections } from "./MovieCo
 import { syncListProgress } from "./lookup-progress.mjs";
 const CalendarStats=React.lazy(()=>import('./CalendarStats').then(module=>({default:module.CalendarStats})));
 const showFeeds = isApp()
-  ? import.meta.env.VITE_REMO_ENV === 'staging'
-  : import.meta.env.VITE_REMO_ENV !== 'production';
+  ? import.meta.env?.VITE_REMO_ENV === 'staging'
+  : import.meta.env?.VITE_REMO_ENV !== 'production';
 const Feeds = React.lazy(()=>import('./Feeds'));
 const Bookmarks=React.lazy(()=>import('./Bookmarks').then(module=>({default:module.Bookmarks})));
 const ReaderBookNotes = React.lazy(()=>import('./ReaderBookNotes').then(module=>({default:module.ReaderBookNotes})));
