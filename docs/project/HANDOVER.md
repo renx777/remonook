@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-26 · Offline Feeds
 
-[Phase 4](changes/2026-12-26-feed-offline.md) on feature/feed-offline-dec26 follows staging 388. Downloaded text stays in local workspace metadata. Preserve the separation from synced bookmarks and the expiring subscription cache.
+[Phase 4](changes/2026-12-26-feed-offline.md) on feature/feed-offline-dec26 passed [staging 389](../ENVIRONMENTS.md#offline-feeds--26-december-2026) at 89a3219 (PR 256). Downloaded text stays in local workspace metadata. Preserve the separation from synced bookmarks and the expiring subscription cache.
 
 ## 2026-12-26 · Feed notes
 
