@@ -1,3 +1,5 @@
+import { Sparkles } from 'lucide-react';
+import { publicStory } from './feed-ai.mjs';
 import { letterArticle } from './newsletters.mjs';
 import { FeedNotes, type ReadingNote } from './FeedNotes';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -40,6 +42,7 @@ async function requestText(url: string, signal: AbortSignal): Promise<TextArticl
   return data;
 }
 type Props = {
+  assist: (story: import('./FeedAssist').Story) => void;
   targets: ReturnType<typeof import('./feed-learning.mjs').feedTargets>;
   send: (action: 'page' | 'pin' | 'video') => void;
   addCard: (question: string, answer: string) => void;
@@ -63,6 +66,7 @@ type Props = {
 };
 
 export function FeedReader({
+  assist,
   download,
   changeDownload,
   notes,
@@ -138,11 +142,7 @@ export function FeedReader({
     job.current = task;
     try {
       const text =
-        action === 'refresh'
-          ? await requestText(item.url, task.signal)
-          : action === 'save'
-            ? article
-            : null;
+        action === 'refresh' ? await requestText(item.url, task.signal) : action === 'save' ? article : null;
       task.signal.throwIfAborted();
       if (action !== 'remove' && !text) return;
       await changeDownload(text ?? null);
@@ -270,11 +270,7 @@ export function FeedReader({
             <option value="serif">Serif</option>
             <option value="sans">Sans</option>
           </select>
-          <select
-            aria-label="Paper"
-            value={prefs.theme}
-            onChange={(e) => adjust({ theme: e.target.value })}
-          >
+          <select aria-label="Paper" value={prefs.theme} onChange={(e) => adjust({ theme: e.target.value })}>
             {['default', 'light', 'sepia', 'dark'].map((t) => (
               <option key={t}>{t}</option>
             ))}
@@ -382,6 +378,14 @@ export function FeedReader({
           )}
           {!item.letter && (
             <div className="fr-actions" role="group" aria-label="Use in RemoNook">
+              <button
+                onClick={() => {
+                  const story = publicStory(item, article);
+                  if (story) assist(story);
+                }}
+              >
+                <Sparkles size={15} /> AI reader
+              </button>
               {video && (
                 <button disabled={disabled} onClick={() => sendTo('video')}>
                   <Play size={15} /> Watch and take notes

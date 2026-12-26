@@ -6,3 +6,22 @@ test('client discards account-switched responses and never accepts an unfinished
  globalThis.fetch=async()=>new Response('{"type":"text","text":"partial"}\n',{headers:{'Content-Type':'application/x-ndjson'}});await assert.rejects(aiRequest(user,'generate',{},new AbortController().signal),/interrupted/);
  globalThis.fetch=async()=>Response.json({error:'Daily allowance used.'},{status:429});await assert.rejects(aiRequest(user,'generate',{},new AbortController().signal),/Daily allowance/);
 }finally{globalThis.fetch=original;globalThis.aiUid='a';}});
+test('a busy Gemini request falls back exactly once and credits RemoNook', async () => {
+ const before=globalThis.localStorage;
+ globalThis.localStorage={getItem:k=>k.endsWith('remo-ai-provider')?'gemini':k.endsWith('remo-movie-key-gemini')?'fixture':null};
+ const calls=[], events=[];
+ try {
+   globalThis.fetch=async (url,opts)=>{
+     calls.push(url);
+     assert.ok(calls.length<=2);
+     if(calls.length===1)return Response.json({error:{status:'RESOURCE_EXHAUSTED'}},{status:429});
+     assert.ok(!opts.headers['x-goog-api-key']);
+     return Response.json({result:{text:'ok'}});
+   };
+   await aiRequest(user,'generate',{operation:'answer',mode:'general',question:'Explain',context:'Example'},new AbortController().signal,e=>events.push(e));
+   assert.equal(calls.length,2);
+   assert.match(calls[0],/^https:\/\/generativelanguage\.googleapis\.com/);
+   assert.equal(calls[1],'https://ai.test/ai/generate');
+   assert.ok(events.at(-1).fallback);
+ }finally{globalThis.fetch=original;globalThis.localStorage=before;}
+});
