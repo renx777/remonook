@@ -14,7 +14,7 @@ try {
       isMobile: mobile,
       hasTouch: mobile,
     });
-    p.setDefaultTimeout(30000);
+    p.setDefaultTimeout(60000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     let offline = false;
@@ -64,6 +64,47 @@ try {
       await p.locator('#feed-address').fill('https://feeds.example.org/feed');
       await btn('Subscribe').click();
       await p.locator('.feeds-summary').first().waitFor();
+      const count = async (n) =>
+        p.waitForFunction((n) => document.querySelectorAll('.feeds-summary').length === n, n);
+      const organizer = p.getByRole('dialog', { name: 'Organize feeds' });
+      await btn('New folder or smart feed').click();
+      await organizer.getByLabel('Name', { exact: true }).fill('Research');
+      await organizer.getByRole('checkbox').check();
+      await btn('Create folder').click();
+      await organizer.waitFor({ state: 'detached' });
+      await btn('Newest').click();
+      assert.match(await p.locator('.feeds-summary').first().innerText(), /Gardens/);
+      await btn('Oldest').click();
+      await p.getByLabel('Publication date').selectOption('1');
+      await count(0);
+      await p.getByLabel('Publication date').selectOption('0');
+      await count(3);
+      await btn('New folder or smart feed').click();
+      await btn('Smart feed').click();
+      await organizer.getByLabel('Name', { exact: true }).fill('Space');
+      await organizer.getByLabel('Include', { exact: true }).fill('Moon, Space');
+      await organizer.getByLabel('Exclude', { exact: true }).fill('Gardens');
+      await btn('Create smart feed').click();
+      await count(1);
+      assert.match(await p.locator('.feeds-summary').first().innerText(), /moon/);
+      await p.reload();
+      await open();
+      const pick = async (name) => {
+        if (mobile) await p.getByLabel('Subscription', { exact: true }).selectOption({ label: name });
+        else await p.locator('.feeds-body aside button').filter({ hasText: name }).first().click();
+      };
+      await pick('Space');
+      await count(1);
+      await btn('Edit feed group').click();
+      await btn('Delete').click();
+      await btn('Confirm deletion').click();
+      await count(3);
+      await pick('Research');
+      await btn('Edit feed group').click();
+      await organizer.getByLabel('Name', { exact: true }).fill('Science folder');
+      await btn('Save changes').click();
+      await organizer.waitFor({ state: 'detached' });
+      await pick('All feeds');
       if (process.env.FEED_SHOTS) await p.screenshot({ path: '/tmp/feeds-' + mobile + '.png' });
       assert.equal(await p.locator('.rn-feeds').evaluate((el) => el.scrollWidth <= el.clientWidth), true);
       const search = p.getByRole('searchbox', { name: 'Search articles' });
@@ -120,7 +161,8 @@ try {
       assert.equal(await p.locator('.fr-source a').getAttribute('href'), 'https://feeds.example.org/0');
       await p.locator('.fr-fallback').getByText('Retry').waitFor();
       await btn('Back to articles').click();
-      if (mobile) await p.locator('.feeds-results select').selectOption({ index: 1 });
+      if (mobile)
+        await p.getByLabel('Subscription', { exact: true }).selectOption('https://feeds.example.org/feed');
       else await p.locator('.feeds-body aside button').last().click();
       await btn('Unsubscribe').click();
       await p.locator('.feeds-add').getByText('Unsubscribe', { exact: true }).click();

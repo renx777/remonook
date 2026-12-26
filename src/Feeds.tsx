@@ -1,3 +1,13 @@
+import { FeedGroupDialog } from './FeedGroupDialog';
+import { loadGroups, storeGroup, type FeedGroup } from './feed-store';
+import {
+  Folder,
+  FolderPlus,
+  ListFilter,
+  Pencil,
+  ArrowDownWideNarrow,
+  ArrowUpWideNarrow,
+} from 'lucide-react';
 import { FeedReader } from './FeedReader';
 import { useBackClose } from './back-stack';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -25,7 +35,14 @@ import {
 import { bookmarksIn, bookmarkUrl, addBookmark, patchBookmark } from './bookmarks.mjs';
 import type { Workspace } from './data-store';
 import { changeFeed, getFeed, loadFeeds, type Entry, type Source } from './feed-store';
-import { feedUrl, MAX_FEEDS, opmlAddresses, subscriptionsXml } from './feeds.mjs';
+import {
+  feedMatches,
+  datedEntries,
+  feedUrl,
+  MAX_FEEDS,
+  opmlAddresses,
+  subscriptionsXml,
+} from './feeds.mjs';
 import './feeds.css';
 
 const layouts = { List: Rows3, Compact: List, Magazine: Newspaper, Grid: LayoutGrid };
@@ -84,6 +101,18 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
       localStorage.setItem(settingsKey + 'images', pictures ? 'on' : 'off');
     } catch {}
   }, [layout, pictures, settingsKey]);
+  const [groups, setGroups] = useState<FeedGroup[]>([]);
+  const [organize, setOrganize] = useState<FeedGroup | null>(null);
+  const [days, setDays] = useState(0),
+    [oldest, setOldest] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!days) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, [days]);
+  const group = groups.find((g) => g.id === active);
   const selected = sources.find((s) => s.url === active);
   const saved = useMemo(
     () => new Map(bookmarksIn(doc).map((b) => [bookmarkUrl(b.url), b.id as string])),
@@ -103,15 +132,28 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
         .sort((a, b) => b.item.date - a.item.date),
     [sources],
   );
+  const views = useMemo(
+    () =>
+      groups
+        .map((g) => ({ ...g, unread: all.filter(feedMatches(g)).filter((r) => !r.item.read).length }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [groups, all],
+  );
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return all.filter(
-      ({ item, source, bookmarkKey, searchText }) =>
-        (!active || source.url === active) &&
-        (filter === 'All' || (filter === 'Unread' ? !item.read : saved.has(bookmarkKey))) &&
-        (!needle || searchText.includes(needle)),
-    );
-  }, [all, query, filter, saved, active]);
+    const matches = group ? feedMatches(group) : null;
+    return datedEntries(
+      all.filter(
+        ({ item, source, bookmarkKey, searchText }) =>
+          (matches ? matches({ source, searchText }) : !active || source.url === active) &&
+          (filter === 'All' || (filter === 'Unread' ? !item.read : saved.has(bookmarkKey))) &&
+          (!needle || searchText.includes(needle)),
+      ),
+      days,
+      oldest,
+      now,
+    ) as typeof all;
+  }, [all, query, filter, saved, active, group, days, oldest, now]);
   const at = results.findIndex((r) => entryKey(r.source, r.item) === expanded),
     current = results[at];
   function choose(index: number) {
@@ -276,10 +318,11 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
   useEffect(() => {
     const task = new AbortController();
     controller.current = task;
-    loadFeeds(owner)
-      .then((list) => {
+    Promise.all([loadFeeds(owner), loadGroups(owner)])
+      .then(([list, folders]) => {
         if (task.signal.aborted) return;
         setSources(list.sort((a, b) => a.title.localeCompare(b.title)));
+        setGroups(folders);
         setLoaded(true);
         if (navigator.onLine)
           void update(
@@ -311,7 +354,10 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
     try {
       const next = await changeFeed(owner, url, (s) => s && change(s));
       replace(url, next);
-      if (!next) select('');
+      if (!next) {
+        select('');
+        setGroups(await loadGroups(owner));
+      }
     } catch (e) {
       setError(message(e));
     }
@@ -400,7 +446,12 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
                 disabled={!!progress}
                 onClick={() =>
                   update(
-                    (selected ? [selected] : sources).map((s) => s.url),
+                    (selected
+                      ? [selected]
+                      : group && !group.smart
+                        ? sources.filter((s) => group.urls.includes(s.url))
+                        : sources
+                    ).map((s) => s.url),
                     false,
                   )
                 }
@@ -512,6 +563,21 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
         )}
         {!empty && (
           <>
+            {organize && (
+              <FeedGroupDialog
+                initial={organize}
+                sources={sources}
+                rows={all}
+                close={() => setOrganize(null)}
+                commit={async (draft, remove) => {
+                  const next = await storeGroup(owner, draft, remove);
+                  setGroups(next);
+                  setOrganize(null);
+                  setDays(0);
+                  select(remove ? '' : draft.id);
+                }}
+              />
+            )}
             <div className="feeds-tools">
               <button
                 className="feeds-rail-toggle"
@@ -573,11 +639,23 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
             </div>
             <div className="feeds-body">
               <aside>
-                <h2>Subscriptions</h2>
                 <button aria-pressed={!active} onClick={() => select('')}>
                   <Rss size={15} />
                   All feeds
                 </button>
+                {views.map((v) => (
+                  <button
+                    title={v.name}
+                    key={v.id}
+                    aria-pressed={v.id === active}
+                    onClick={() => select(v.id)}
+                  >
+                    {v.smart ? <ListFilter size={15} /> : <Folder size={15} />}
+                    <span>{v.name}</span>
+                    <small>{v.unread || ''}</small>
+                  </button>
+                ))}
+                <h2>Subscriptions</h2>
                 {sources.map((s) => (
                   <button
                     title={s.title}
@@ -594,12 +672,66 @@ export default function Feeds({ owner, doc, disabled, onChange, onOpen }: Props)
               <div className="feeds-results">
                 <select aria-label="Subscription" value={active} onChange={(e) => select(e.target.value)}>
                   <option value="">All feeds</option>
+                  {views.length > 0 && (
+                    <optgroup label="Folders and smart feeds">
+                      {views.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                   {sources.map((s) => (
                     <option key={s.url} value={s.url}>
                       {s.title}
                     </option>
                   ))}
                 </select>
+                <div className="feed-sort">
+                  <button
+                    aria-label="New folder or smart feed"
+                    title="New folder or smart feed"
+                    onClick={() =>
+                      setOrganize({
+                        id: '',
+                        name: '',
+                        smart: !!query.trim(),
+                        include: query.slice(0, 240),
+                        exclude: '',
+                        urls: selected ? [selected.url] : [],
+                      })
+                    }
+                  >
+                    <FolderPlus size={16} />
+                  </button>
+                  {group && (
+                    <button
+                      aria-label="Edit feed group"
+                      title={'Edit ' + group.name}
+                      onClick={() => setOrganize(group)}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                  )}
+                  <select
+                    aria-label="Publication date"
+                    value={days}
+                    onChange={(e) => {
+                      setDays(Number(e.target.value));
+                      setLimit(40);
+                      setExpanded('');
+                    }}
+                  >
+                    <option value="0">Any time</option>
+                    <option value="1">Last 24 hours</option>
+                    <option value="7">Last 7 days</option>
+                    <option value="30">Last 30 days</option>
+                  </select>
+                  <button title="Reverse publication order" onClick={() => setOldest(!oldest)}>
+                    {oldest ? <ArrowUpWideNarrow size={15} /> : <ArrowDownWideNarrow size={15} />}
+                    {oldest ? 'Oldest' : 'Newest'}
+                  </button>
+                </div>
                 <div className="feeds-meta">
                   <span
                     title={
