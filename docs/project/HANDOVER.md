@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-26 · Feeds Phase 8
 
-[Activity and listening](changes/2026-12-26-feed-activity.md) on feature/feed-activity-dec26 builds on e25ff4b (#270). Validate physical devices and installed speech voices before expanding rollout. Keep widget placement local while deployment targets use different dashboard validators.
+[Activity and listening](changes/2026-12-26-feed-activity.md) on feature/feed-activity-dec26 builds on e25ff4b (#270). PR #271 at a110f79 passed [web staging 396](../ENVIRONMENTS.md#feed-activity--26-december-2026). Validate physical devices and installed speech voices before expanding rollout. Keep widget placement local while deployment targets use different dashboard validators.
 
 ## 2026-12-26 · Feeds Phase 7
 

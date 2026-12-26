@@ -12,6 +12,8 @@ The server validates dashboard widget types. Keep placement per account, tab and
 ## Verification
 TypeScript and 58 focused Feeds and dashboard tests passed in separate Node processes. An initial shared-process test hit the concurrent-edit guard in the backup case with reused simulated storage. Desktop and phone emulation passed the activity suite with mocked voice selection, word boundaries, cancellation and stale callbacks. Both checked widget navigation and removal.
 
+[Staging 396](../../ENVIRONMENTS.md#feed-activity--26-december-2026) passed all checks and six guest browser suites. Verified the marker for PR #271.
+
 ## Follow-up
 Verify real speech, device voices and touch on physical devices. Roll back by restaging feature/feed-ai-dec26 at b53ab3f912ba3b1bfcaec878e59090c093442709.
 

@@ -30,6 +30,6 @@ Use these numbers for planning. Earlier PR labels describe delivery order. [Stag
 | 5 | High | [Smart rules, keyword alerts, reading queue and duplicate grouping](changes/2026-12-26-feed-intelligence.md) | Physical device checks |
 | 6 | Medium | [JSON Feed, publication shortcuts and newsletter import](changes/2026-12-26-feed-sources.md) | Physical device checks. Automatic mail routing is outside this release |
 | 7 | Medium | [AI summaries, comparisons, translations and personalized briefings](changes/2026-12-26-feed-ai.md) | Physical devices and real provider quality |
-| 8 | Medium | — | Dashboard widgets, reading analytics and listening experience |
+| 8 | Medium | [Dashboard widgets, reading analytics and listening](changes/2026-12-26-feed-activity.md) | Verify device voices and touch on physical devices |
 
-Phase 3 signed-in browser reconnection passed on [staging 391](../ENVIRONMENTS.md#feed-sync--26-december-2026). Phase 8 is in [staging validation](changes/2026-12-26-feed-activity.md). Phase 7 passed [staging 395](../ENVIRONMENTS.md#feed-ai--26-december-2026) with mocked AI.
+Phase 3 signed-in browser reconnection passed on [staging 391](../ENVIRONMENTS.md#feed-sync--26-december-2026). Phase 8 passed [staging 396](../ENVIRONMENTS.md#feed-activity--26-december-2026) with simulated speech. Phase 7 passed [staging 395](../ENVIRONMENTS.md#feed-ai--26-december-2026) with mocked AI.
