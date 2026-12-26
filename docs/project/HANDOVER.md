@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-26 · Feeds Phase 7
 
-[AI reader](changes/2026-12-26-feed-ai.md) on feature/feed-ai-dec26 builds on e127c16 (#268). Preserve explicit submission and private newsletter isolation. Phase 8 covers dashboard widgets, reading analytics and listening.
+[AI reader](changes/2026-12-26-feed-ai.md) on feature/feed-ai-dec26 builds on e127c16 (#268). PR #269 at b53ab3f passed [web staging 395](../ENVIRONMENTS.md#feed-ai--26-december-2026). Preserve explicit submission and private newsletter isolation. Phase 8 covers dashboard widgets, reading analytics and listening.
 
 ## 2026-12-26 · Feeds Phase 6
 

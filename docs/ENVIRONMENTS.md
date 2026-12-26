@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Feed AI · 26 December 2026
+
+[Web staging 395](https://github.com/renx777/remonook/actions/runs/51992309340) deployed [PR 269](https://github.com/renx777/remonook/pull/269) on `feature/feed-ai-dec26` at `b53ab3f912ba3b1bfcaec878e59090c093442709`, release `2026-11-14.1`. Verified live marker, build, project memory and all staging checks including signed-in sync. Five guest Feeds suites passed on desktop and phone emulation. The AI suite intercepted Gemini requests and checked source selection, language and interests. No live provider quality assessment or physical device testing. No backend, production or native rollout. Roll back by restaging `feature/feed-sources-dec26` at `9655cbc383e56196a7bbdd8924a62ecb966bbb94`. No data migration required.
+
 ### Feed sources · 26 December 2026
 
 [Web staging 394](https://github.com/renx777/remonook/actions/runs/51988519957) deployed [PR 267](https://github.com/renx777/remonook/pull/267) on `feature/feed-sources-dec26` at `9655cbc383e56196a7bbdd8924a62ecb966bbb94`, release `2026-11-14.1`. All staging checks passed, including signed-in sync. Verified the live marker and PR checks. Four guest Feeds suites passed on desktop and emulated phone, including private import isolation. Five live endpoints returned articles. The first browser attempt timed out adding GitHub CLI. A fresh run added JSON Feed, GitHub CLI releases, Astral Codex Ten and Medium, retaining all four after reload. Physical devices untested. No production, backend or native deployment. Rollback by restaging `feature/feed-intelligence-dec26` at `87469bc50d29f14d0a917cdb2869fb5f2ffb4c8f`. The older reader cannot display private imports or refresh JSON feeds.
