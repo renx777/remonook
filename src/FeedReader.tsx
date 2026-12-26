@@ -269,8 +269,19 @@ export function FeedReader({
           </select>
           <select aria-label="Paper" value={prefs.theme} onChange={(e) => adjust({ theme: e.target.value })}>
             {['default', 'light', 'sepia', 'dark'].map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>
+                {t === 'default' ? 'Theme paper' : t[0].toUpperCase() + t.slice(1) + ' paper'}
+              </option>
             ))}
+          </select>
+          <select
+            aria-label="Line width"
+            value={prefs.width}
+            onChange={(e) => adjust({ width: e.target.value as typeof prefs.width })}
+          >
+            <option value="narrow">Narrow lines</option>
+            <option value="medium">Medium lines</option>
+            <option value="wide">Wide lines</option>
           </select>
         </div>
       )}
@@ -413,17 +424,32 @@ export function FeedReader({
           )}
           {actionError && <small role="alert">{actionError}</small>}
           {article ? (
-            article.blocks.map((b, i) =>
-              b.heading ? (
-                <h3 data-passage key={i}>
-                  {b.text}
-                </h3>
-              ) : (
-                <p data-passage key={i}>
-                  {b.text}
+            <>
+              {article.blocks.map((b, i) =>
+                b.heading ? (
+                  <h3 data-passage key={i}>
+                    {b.text}
+                  </h3>
+                ) : b.kind === 'code' ? (
+                  <pre data-passage key={i}>
+                    {b.text}
+                  </pre>
+                ) : b.kind === 'quote' ? (
+                  <blockquote data-passage key={i}>
+                    {b.text}
+                  </blockquote>
+                ) : (
+                  <p data-passage key={i} className={b.kind === 'item' ? 'fr-item' : undefined}>
+                    {b.text}
+                  </p>
+                ),
+              )}
+              {article.truncated && (
+                <p className="fr-fallback" role="note">
+                  This article is long, so only the beginning is shown. Open the original for the rest.
                 </p>
-              ),
-            )
+              )}
+            </>
           ) : (
             <>
               <p data-passage>{item.summary}</p>
@@ -446,7 +472,7 @@ export function FeedReader({
                 else close();
               }}
             >
-              {next ? 'Mark read and continue' : 'Finish reading'} <Check size={15} />
+              {next ? (item.read ? 'Next article' : 'Mark read and continue') : 'Finish reading'} <Check size={15} />
             </button>
           )}
         </div>

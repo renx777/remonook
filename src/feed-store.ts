@@ -90,7 +90,11 @@ const groupsRange = () => IDBKeyRange.bound(groupPrefix, groupPrefix + '\uffff')
 export const loadGroups = (owner: string) =>
   localMeta(owner, (store) => result<FeedGroup[]>(store.getAll(groupsRange())));
 // Keep small descriptors separate so opening Feeds never reads all downloaded text.
-export type TextArticle = { minutes: number; blocks: { heading: boolean; text: string }[] };
+export type TextArticle = {
+  minutes: number;
+  truncated?: boolean;
+  blocks: { heading: boolean; text: string; kind?: 'item' | 'code' | 'quote' }[];
+};
 export type DownloadInfo = {
   sourceUrl: string;
   title: string;

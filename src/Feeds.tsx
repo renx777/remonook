@@ -70,6 +70,7 @@ const emptyLibrary: Library = {};
 
 const layouts = { List: Rows3, Compact: List, Magazine: Newspaper, Grid: LayoutGrid };
 const entryKey = (source: Source, item: Entry) => source.url + ' ' + item.url;
+const unreadIn = (source: Source) => source.entries.filter((e) => !e.read).length;
 function pref(key: string, fallback: string) {
   try {
     return localStorage.getItem(key) || fallback;
@@ -122,20 +123,29 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
     busy = useRef(false);
   const settingsKey = owner + ':feed-view:';
   const [icons, setIcons] = useState(() => pref(settingsKey + 'icons', 'off') === 'on');
+  const [autoRead, setAutoRead] = useState(() => pref(settingsKey + 'autoread', 'on') === 'on');
   const [layout, setLayout] = useState(() => pref(settingsKey + 'layout', 'List'));
   const [pictures, setPictures] = useState(() => pref(settingsKey + 'images', 'off') === 'on');
-  const [rail, setRail] = useState(true),
+  const [rail, setRail] = useState(() => pref(settingsKey + 'rail', 'on') === 'on'),
     [focus, setFocus] = useState(false);
-  const [navWidth, setNavWidth] = useState(196),
-    [listWidth, setListWidth] = useState(356);
+  const width = (key: string, fallback: number, min: number, max: number) => {
+    const n = Number(pref(settingsKey + key, String(fallback)));
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  };
+  const [navWidth, setNavWidth] = useState(() => width('nav', 196, 145, 285)),
+    [listWidth, setListWidth] = useState(() => width('list', 356, 265, 540));
   const shell = useRef<HTMLDivElement>(null);
   useEffect(() => {
     try {
       localStorage.setItem(settingsKey + 'icons', icons ? 'on' : 'off');
       localStorage.setItem(settingsKey + 'layout', layout);
       localStorage.setItem(settingsKey + 'images', pictures ? 'on' : 'off');
+      localStorage.setItem(settingsKey + 'autoread', autoRead ? 'on' : 'off');
+      localStorage.setItem(settingsKey + 'rail', rail ? 'on' : 'off');
+      localStorage.setItem(settingsKey + 'nav', String(Math.round(navWidth)));
+      localStorage.setItem(settingsKey + 'list', String(Math.round(listWidth)));
     } catch {}
-  }, [layout, pictures, settingsKey, icons]);
+  }, [layout, pictures, settingsKey, icons, autoRead, rail, navWidth, listWidth]);
   const library: Library = doc.web.feedLibrary ?? emptyLibrary;
   const groups = useMemo<FeedGroup[]>(() => foldersOf(library), [library]);
   const sources = useMemo<Source[]>(() => subscriptions(library, cache), [library, cache]);
@@ -269,9 +279,13 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
           (matches
             ? matches({ source, searchText, item })
             : alerts
-              ? watched.has(entryKey(source, item))
+              ? watched.has(entryKey(source, item)) || entryKey(source, item) === expanded
               : newsletters || queue || offline || !active || source.url === active) &&
-          (filter === 'All' || (filter === 'Unread' ? !item.read : saved.has(bookmarkKey))) &&
+          // The open article stays listed after it is marked read, so the reader does not close under it.
+          (filter === 'All' ||
+            (filter === 'Unread'
+              ? !item.read || entryKey(source, item) === expanded
+              : saved.has(bookmarkKey))) &&
           (!needle || searchText.includes(needle)),
       ),
       days,
@@ -296,6 +310,7 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
     queuedRows,
     alerts,
     watched,
+    expanded,
   ]);
   const stories = useMemo<Map<string, typeof all>>(() => groupStories(filtered), [filtered]);
   const results = useMemo(
@@ -363,6 +378,18 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
     );
   }
   useBackClose(!!current, () => (focus ? setFocus(false) : back()));
+  // Mark each article read once when it opens. Marking it unread again while reading is respected.
+  const autoMarked = useRef('');
+  useEffect(() => {
+    if (!expanded) autoMarked.current = '';
+    if (!current || autoMarked.current === expanded) return;
+    autoMarked.current = expanded;
+    if (autoRead && !disabled && !current.item.read) mark([current.item], true);
+  }, [expanded, current, autoRead, disabled]);
+  // Forget a selection that left the results, so it cannot reopen by itself later.
+  useEffect(() => {
+    if (loaded && expanded && !current) setExpanded('');
+  }, [loaded, expanded, current]);
   useEffect(() => {
     if (!current) {
       setFocus(false);
@@ -447,7 +474,8 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
     setExpanded('');
     setLimit(40);
     setRemove(false);
-    setFilter('All');
+    // Keep All, Unread or Saved across subscriptions. Saved does not apply to newsletters.
+    if (url === 'letters') setFilter((f) => (f === 'Saved' ? 'All' : f));
     setQuery('');
     setNotice('');
     setError('');
@@ -469,16 +497,28 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
     busy.current = true;
     setError('');
     setNotice('');
-    let success = 0;
+    let success = 0,
+      added = '';
     const failures: string[] = [];
     const imported = plan?.filter((r) => sources.some((s) => s.url === r.url)) || [];
     try {
-      for (const [i, url] of urls.entries()) {
-        if (signal.aborted) return;
+      let next = 0,
+        done = 0;
+      const show = () =>
         setProgress(
           (subscribe ? 'Subscribing' : 'Refreshing') +
-            (urls.length > 1 ? ' ' + (i + 1) + ' of ' + urls.length : '…'),
+            (urls.length > 1 ? ' ' + Math.min(urls.length, done + 1) + ' of ' + urls.length : '…'),
         );
+      // Refresh up to four publishers at once. Subscriptions stay sequential for the subscription limit.
+      const worker = async () => {
+        while (next < urls.length && !signal.aborted) {
+          const url = urls[next++];
+          show();
+          await one(url);
+          done++;
+        }
+      };
+      const one = async (url: string) => {
         try {
           const row = plan?.find((r) => r.url === url);
           const source = await getFeed(owner, url, subscribe, signal, row?.title);
@@ -489,7 +529,10 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
             replace(source.url, source);
             success++;
             if (row) imported.push({ ...row, url: source.url });
-            if (subscribe && !plan && urls.length === 1) select(source.url);
+            if (subscribe && !plan && urls.length === 1) {
+              select(source.url);
+              added = source.title;
+            }
           }
         } catch (e) {
           if (signal.aborted) return;
@@ -499,7 +542,9 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
           }
           failures.push(new URL(url).hostname + ' — ' + message(e));
         }
-      }
+      };
+      await Promise.all(Array.from({ length: subscribe ? 1 : Math.min(4, urls.length) }, worker));
+      if (signal.aborted) return;
       if (plan && imported.length) {
         try {
           const skipped = new Set<string>();
@@ -516,7 +561,9 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
       } else if (success) {
         setNotice(
           subscribe
-            ? success === 1
+            ? added
+              ? 'Subscribed to ' + added + '.'
+              : success === 1
               ? 'Subscription updated.'
               : success + ' subscriptions updated.'
             : 'Refreshed ' + success + (success === 1 ? ' feed.' : ' feeds.'),
@@ -556,13 +603,16 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
       .catch(() => setError('Cannot load subscriptions. Check browser storage and reopen Feeds.'));
     return () => task.abort();
   }, [owner, disabled]);
+  // Read the latest subscriptions from refs so a refresh does not restart these timers.
+  const latest = useRef({ sources, update });
+  latest.current = { sources, update };
   useEffect(() => {
     if (!loaded || disabled) return;
     function refresh() {
       if (!navigator.onLine || document.hidden || busy.current) return;
       const time = Date.now();
-      void update(
-        sources
+      void latest.current.update(
+        latest.current.sources
           .filter(
             (s) =>
               !s.paused &&
@@ -586,7 +636,7 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
       window.removeEventListener('online', reconnect);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [loaded, disabled, sources]);
+  }, [loaded, disabled]);
   useEffect(() => {
     if (!loaded) return;
     if (active && !['offline', 'queue', 'alerts', 'letters'].includes(active) && !selected && !group)
@@ -803,6 +853,8 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
             groups={groups}
             icons={icons}
             setIcons={setIcons}
+            autoRead={autoRead}
+            setAutoRead={setAutoRead}
             close={() => manage(false)}
             unsubscribe={(url) => {
               manage(false);
@@ -1071,14 +1123,14 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
                     <SiteIcon source={s} enabled={icons} />
                     <span>{s.title}</span>
                     {s.paused && <Pause size={12} aria-label="Paused" />}
-                    <small>{s.entries.filter((e) => !e.read).length || ''}</small>
+                    <small>{unreadIn(s) || ''}</small>
                   </button>
                 ))}
               </aside>
               {divider(true)}
               <div className="feeds-results">
                 <select aria-label="Subscription" value={active} onChange={(e) => select(e.target.value)}>
-                  <option value="">All feeds</option>
+                  <option value="">All feeds{counts.all ? ' (' + counts.all + ')' : ''}</option>
                   <option value="letters">Newsletters ({letters.length})</option>
                   <option value="queue">Reading queue ({queuedRows.length})</option>
                   <option value="alerts">Keyword alerts ({counts.alerts})</option>
@@ -1088,6 +1140,7 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
                       {views.map((v) => (
                         <option key={v.id} value={v.id}>
                           {v.name}
+                          {v.unread ? ' (' + v.unread + ')' : ''}
                         </option>
                       ))}
                     </optgroup>
@@ -1095,6 +1148,7 @@ export default function Feeds({ initial,consumed,user, onNotes, owner, doc, disa
                   {sources.map((s) => (
                     <option key={s.url} value={s.url}>
                       {s.title}
+                      {unreadIn(s) ? ' (' + unreadIn(s) + ')' : ''}
                     </option>
                   ))}
                 </select>

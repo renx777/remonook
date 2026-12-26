@@ -187,3 +187,49 @@ test('OPML preserves nested paths and skips invalid subscriptions', () => {
   });
   dom.window.close();
 });
+
+test('reader keeps lists, code and quotes, shortens very long articles and accepts large pages', async () => {
+  const resolveHost = async () => {};
+  const page = (inner, pad = '') =>
+    new Response('<html><body><article>' + inner + '</article>' + pad + '</body></html>', {
+      headers: { 'content-type': 'text/html' },
+    });
+  const intro = '<p>' + 'A forest that shelters many species. '.repeat(10) + '</p>';
+  const rich = await fetchFeed(url, {
+    article: true,
+    resolveHost,
+    fetcher: async () =>
+      page(intro + '<ul><li>Oak</li><li>Ash</li></ul><pre>if (x) {\n  grow();\n}</pre><blockquote>Leaves fall.</blockquote>'),
+  });
+  assert.deepEqual(
+    rich.blocks.slice(1).map((b) => [b.kind, b.text]),
+    [
+      ['item', 'Oak'],
+      ['item', 'Ash'],
+      ['code', 'if (x) {\n  grow();\n}'],
+      ['quote', 'Leaves fall.'],
+    ],
+  );
+  assert.ok(readableArticle(rich));
+  assert.equal(rich.truncated, undefined);
+  const long = await fetchFeed(url, {
+    article: true,
+    resolveHost,
+    fetcher: async () => page(Array.from({ length: 2500 }, (_, i) => '<p>Paragraph ' + i + ' about the canopy and its many residents.</p>').join('')),
+  });
+  assert.equal(long.blocks.length, 2000);
+  assert.equal(long.truncated, true);
+  assert.ok(readableArticle(long));
+  // A news page with heavy markup still opens. Feeds keep the smaller bound.
+  const heavy = await fetchFeed(url, {
+    article: true,
+    resolveHost,
+    fetcher: async () => page(intro, '<div hidden>' + 'x'.repeat(2000000) + '</div>'),
+  });
+  assert.match(heavy.blocks[0].text, /forest/);
+  await assert.rejects(
+    fetchFeed(url, { article: true, resolveHost, fetcher: async () => page(intro, 'x'.repeat(5000001)) }),
+    /Too large/,
+  );
+  assert.ok(!readableArticle({ ...rich, blocks: [{ text: 'x', heading: false, kind: 'script' }] }));
+});

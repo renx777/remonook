@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-27 · Feeds reader text size fix
 
-[Reader text size and typeface](changes/2026-12-27-feed-reader-text-size.md) on claude/project-thread-d2ipg0, stacked on #274. A+ and A− now change article text and Serif no longer renders Inter in sans themes. Not staged. Dashboard entry pending.
+[Reader text size and typeface](changes/2026-12-27-feed-reader-text-size.md) on claude/project-thread-d2ipg0, stacked on #274. A+ and A− now change article text and Serif no longer renders Inter in sans themes. The same PR carries the [review fixes](changes/2026-12-27-feed-review-fixes.md): read on open, the reader staying open under Unread, long and structured articles, parallel refresh and reading and list polish. Not staged. Dashboard entries pending.
 
 ## 2026-12-26 · Native staging parity
 

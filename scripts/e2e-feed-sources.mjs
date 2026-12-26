@@ -66,7 +66,7 @@ try {
       assert.equal(await p.locator('.fr-paper img, .fr-paper a,.fr-actions').count(), 0);
       await p.keyboard.press('s');
       await btn('Back to articles').click();
-      await btn('Mark read').click();
+      // Opening the issue marked it read.
       await btn('Mark unread').waitFor();
       await p.reload({ waitUntil: 'domcontentloaded' });
       await open();

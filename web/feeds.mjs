@@ -119,7 +119,7 @@ export function parseFeed(xml, url) {
   };
 }
 
-async function body(response) {
+async function body(response, limit) {
   const reader = response.body.getReader(),
     decoder = new TextDecoder();
   let size = 0,
@@ -129,7 +129,7 @@ async function body(response) {
       const { value, done } = await reader.read();
       if (done) return text + decoder.decode();
       size += value.byteLength;
-      if (size > 1500000) throw Error('Too large');
+      if (size > limit) throw Error('Too large');
       text += decoder.decode(value, { stream: true });
     }
   } finally {
@@ -198,7 +198,8 @@ export async function fetchFeed(
         await r.body?.cancel();
         throw Error('HTML only');
       }
-      const text = await body(r);
+      // News article pages often exceed 1.5 MB of markup. Feeds stay at the smaller bound.
+      const text = await body(r, article ? 5000000 : 1500000);
       if (article) return articleText(text);
       if (!discovered && /^\s*(?:<!doctype html|<html[\s>])/i.test(text)) {
         url = discover(text, url);

@@ -96,6 +96,27 @@ try {
       assert.deepEqual(validators, ['"edition-one"', '"edition-one"']);
       retryCheck = false;
       await btn('Mark unread').click();
+      // Opening an article marks it read, and the reader stays open under Unread.
+      await btn('Unread').click();
+      await p.locator('.feeds-summary').first().click();
+      await p.locator('.fr-bar [aria-label="Mark unread"]').waitFor();
+      assert.equal(await p.locator('.feeds-summary').count(), 3);
+      await p.keyboard.press('m');
+      await p.locator('.fr-bar [aria-label="Mark read"]').waitFor();
+      await p.keyboard.press('m');
+      await p.locator('.fr-bar [aria-label="Mark unread"]').waitFor();
+      assert.equal(await p.locator('.feed-reader').count(), 1);
+      await p.keyboard.press('m');
+      await btn('Back to articles').click();
+      await btn('All').click();
+      assert.equal(await p.locator('.feed-reader').count(), 0);
+      // The remaining checks control read state by hand.
+      await btn('Manage subscriptions').click();
+      await p
+        .getByRole('dialog', { name: 'Manage subscriptions' })
+        .getByLabel('Mark articles read when opened')
+        .uncheck();
+      await btn('Close subscriptions').click();
       const count = async (n) =>
         p.waitForFunction((n) => document.querySelectorAll('.feeds-summary').length === n, n);
       const organizer = p.getByRole('dialog', { name: 'Organize feeds' });
@@ -122,7 +143,15 @@ try {
       await p.reload();
       await open();
       const pick = async (name) => {
-        if (mobile) await p.getByLabel('Subscription', { exact: true }).selectOption({ label: name });
+        if (mobile) {
+          // Option labels end with an unread count, such as "Space (1)".
+          const picker = p.getByLabel('Subscription', { exact: true });
+          const value = await picker.evaluate(
+            (el, name) => [...el.options].find((o) => o.text.replace(/ \(\d+\)$/, '') === name)?.value,
+            name,
+          );
+          await picker.selectOption(value);
+        }
         else await p.locator('.feeds-body aside button').filter({ hasText: name }).first().click();
       };
       await pick('Space');
@@ -240,6 +269,9 @@ try {
       await p.locator('.fm-preview label').filter({ hasText: 'Skip' }).getByRole('checkbox').uncheck();
       await btn('Import 1').click();
       await pick('Physics');
+      // Unread stays selected across subscriptions.
+      await count(2);
+      await btn('All').click();
       await count(3);
       assert.equal(feedRequests, prior);
       await btn('Refresh feeds').click();
