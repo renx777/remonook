@@ -8,9 +8,13 @@ export function FeedListen({ paragraphs, excerpt }: { paragraphs: string[]; exce
   return parts.length ? (
     <Player parts={parts} close={() => setParts([])} />
   ) : (
-    <button onClick={() => setParts(speechParts(paragraphs))}>
-      <Headphones size={15} />
-      {excerpt ? 'Listen to excerpt' : 'Listen'}
+    <button
+      aria-label={excerpt ? 'Listen to excerpt' : 'Listen'}
+      title={excerpt ? 'Listen to excerpt' : 'Listen'}
+      onClick={() => setParts(speechParts(paragraphs))}
+    >
+      <Headphones size={16} />
+      <span>Listen</span>
     </button>
   );
 }

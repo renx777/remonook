@@ -87,7 +87,8 @@ export function FeedReader({
 }: Props) {
   const [article, setArticle] = useState<TextArticle | null>(),
     [prefs, setPrefs] = useState(readerPreferences),
-    [display, setDisplay] = useState(false);
+    [display, setDisplay] = useState(false),
+    [offline, setOffline] = useState(false);
   const [retry, setRetry] = useState(0);
   const [actionError, setActionError] = useState('');
   function sendTo(action: Parameters<Props['send']>[0]) {
@@ -243,46 +244,82 @@ export function FeedReader({
         </button>
       </div>
       {display && (
-        <div className="fr-settings">
-          <button
-            disabled={prefs.size <= 14}
-            onClick={() => adjust({ size: prefs.size - 1 })}
-            aria-label="Smaller text"
-          >
-            A−
-          </button>
-          {prefs.size}
-          <button
-            disabled={prefs.size >= 28}
-            onClick={() => adjust({ size: prefs.size + 1 })}
-            aria-label="Larger text"
-          >
-            A+
-          </button>
-          <select
-            aria-label="Reading font"
-            value={prefs.font}
-            onChange={(e) => adjust({ font: e.target.value as typeof prefs.font })}
-          >
-            <option value="serif">Serif</option>
-            <option value="sans">Sans</option>
-          </select>
-          <select aria-label="Paper" value={prefs.theme} onChange={(e) => adjust({ theme: e.target.value })}>
-            {['default', 'light', 'sepia', 'dark'].map((t) => (
-              <option key={t} value={t}>
-                {t === 'default' ? 'Theme paper' : t[0].toUpperCase() + t.slice(1) + ' paper'}
-              </option>
+        <div className="fr-settings" role="group" aria-label="Reading settings">
+          <div className="fr-seg" role="group" aria-label="Text size">
+            <button
+              disabled={prefs.size <= 14}
+              onClick={() => adjust({ size: prefs.size - 1 })}
+              aria-label="Smaller text"
+              title="Smaller text"
+            >
+              A−
+            </button>
+            <span>{prefs.size}</span>
+            <button
+              disabled={prefs.size >= 28}
+              onClick={() => adjust({ size: prefs.size + 1 })}
+              aria-label="Larger text"
+              title="Larger text"
+            >
+              A+
+            </button>
+          </div>
+          <div className="fr-seg" role="group" aria-label="Typeface">
+            {(['serif', 'sans'] as const).map((font) => (
+              <button
+                key={font}
+                className={'fr-face-' + font}
+                aria-label={font === 'serif' ? 'Serif' : 'Sans'}
+                title={font === 'serif' ? 'Serif' : 'Sans'}
+                aria-pressed={prefs.font === font}
+                onClick={() => adjust({ font })}
+              >
+                Aa
+              </button>
             ))}
-          </select>
-          <select
-            aria-label="Line width"
-            value={prefs.width}
-            onChange={(e) => adjust({ width: e.target.value as typeof prefs.width })}
-          >
-            <option value="narrow">Narrow lines</option>
-            <option value="medium">Medium lines</option>
-            <option value="wide">Wide lines</option>
-          </select>
+          </div>
+          <div className="fr-seg" role="group" aria-label="Paper">
+            {['default', 'light', 'sepia', 'dark'].map((t) => {
+              const label = t === 'default' ? 'Theme paper' : t[0].toUpperCase() + t.slice(1) + ' paper';
+              return (
+                <button
+                  key={t}
+                  aria-label={label}
+                  title={label}
+                  aria-pressed={prefs.theme === t}
+                  onClick={() => adjust({ theme: t })}
+                >
+                  <i className="fr-swatch" data-paper={t} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="fr-seg" role="group" aria-label="Line width">
+            {(['narrow', 'medium', 'wide'] as const).map((width, i) => (
+              <button
+                key={width}
+                aria-label={width[0].toUpperCase() + width.slice(1) + ' lines'}
+                title={width[0].toUpperCase() + width.slice(1) + ' lines'}
+                aria-pressed={prefs.width === width}
+                onClick={() => adjust({ width })}
+              >
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+                  {[5, 9, 13].map((y) => (
+                    <line
+                      key={y}
+                      x1={6 - i * 2}
+                      x2={12 + i * 2}
+                      y1={y}
+                      y2={y}
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+                  ))}
+                </svg>
+              </button>
+            ))}
+          </div>
         </div>
       )}
       <div className="fr-progress">{article && <i style={{ width: fraction * 100 + '%' }} />}</div>
@@ -341,11 +378,92 @@ export function FeedReader({
             )}
             {article && <span>{progressLabel(fraction, article.minutes)}</span>}
           </div>
-          {!item.letter && article!==undefined && (article||item.summary) && <div className="fr-actions"><FeedListen paragraphs={article?article.blocks.map(b=>b.text):[item.summary]} excerpt={!article}/></div>}
-          {!item.letter && (article || download) && (
-            <div className="fr-download">
+          {!item.letter && (
+            <div className="fr-tools" role="group" aria-label="Article tools">
+              {article !== undefined && (article || item.summary) && (
+                <FeedListen
+                  paragraphs={article ? article.blocks.map((b) => b.text) : [item.summary]}
+                  excerpt={!article}
+                />
+              )}
               {download ? (
-                confirm ? (
+                <button
+                  aria-label="Offline copy"
+                  title={'Saved offline ' + new Date(download.savedAt).toLocaleDateString()}
+                  aria-expanded={offline}
+                  className="is-on"
+                  onClick={() => {
+                    setOffline(!offline);
+                    setConfirm(false);
+                  }}
+                >
+                  <CheckCircle size={16} />
+                  <span>Offline</span>
+                </button>
+              ) : (
+                article && (
+                  <button
+                    aria-label="Save offline"
+                    title="Save offline"
+                    disabled={working}
+                    onClick={() => manage('save')}
+                  >
+                    <Download size={16} />
+                    <span>Save</span>
+                  </button>
+                )
+              )}
+              <button
+                aria-label="AI reader"
+                title="AI reader"
+                onClick={() => {
+                  const story = publicStory(item, article);
+                  if (story) assist(story);
+                }}
+              >
+                <Sparkles size={16} />
+                <span>AI</span>
+              </button>
+              {video && (
+                <button
+                  aria-label="Watch and take notes"
+                  title="Watch and take notes"
+                  disabled={disabled}
+                  onClick={() => sendTo('video')}
+                >
+                  <Play size={16} />
+                  <span>Watch</span>
+                </button>
+              )}
+              <button
+                aria-label={targets.page ? 'Open page' : 'Create page'}
+                disabled={disabled}
+                title={
+                  targets.page
+                    ? 'Open your existing page'
+                    : 'Create a page from your highlights and notes, or the excerpt'
+                }
+                onClick={() => sendTo('page')}
+              >
+                <FileText size={16} />
+                <span>Page</span>
+              </button>
+              <button
+                aria-label={targets.pinned ? 'Pinned' : 'Pin to board'}
+                title={targets.pinned ? 'Pinned' : 'Pin to board'}
+                className={targets.pinned ? 'is-on' : undefined}
+                disabled={disabled || targets.pinned}
+                onClick={() => sendTo('pin')}
+              >
+                {targets.pinned ? <CheckCircle size={16} /> : <Pin size={16} />}
+                <span>{targets.pinned ? 'Pinned' : 'Pin'}</span>
+              </button>
+            </div>
+          )}
+          {!item.letter && ((download && offline) || working || problem) && (
+            <div className="fr-download">
+              {download && offline &&
+                (confirm ? (
                   <>
                     <span>Remove offline copy? Your notes and bookmark stay.</span>
                     <button disabled={working} onClick={() => setConfirm(false)}>
@@ -357,10 +475,7 @@ export function FeedReader({
                   </>
                 ) : (
                   <>
-                    <span>
-                      <Download size={14} />
-                      Offline · {new Date(download.savedAt).toLocaleDateString()}
-                    </span>
+                    <span>Saved offline {new Date(download.savedAt).toLocaleDateString()}</span>
                     <button
                       title="Update offline copy"
                       aria-label="Update offline copy"
@@ -378,48 +493,9 @@ export function FeedReader({
                       <Trash2 size={15} />
                     </button>
                   </>
-                )
-              ) : (
-                <button disabled={working} onClick={() => manage('save')}>
-                  <Download size={15} />
-                  Save offline
-                </button>
-              )}
+                ))}
               {working && <span role="status">Working…</span>}
               {problem && <span role="alert">{problem}</span>}
-            </div>
-          )}
-          {!item.letter && (
-            <div className="fr-actions" role="group" aria-label="Use in RemoNook">
-              <button
-                onClick={() => {
-                  const story = publicStory(item, article);
-                  if (story) assist(story);
-                }}
-              >
-                <Sparkles size={15} /> AI reader
-              </button>
-              {video && (
-                <button disabled={disabled} onClick={() => sendTo('video')}>
-                  <Play size={15} /> Watch and take notes
-                </button>
-              )}
-              <button
-                disabled={disabled}
-                title={
-                  targets.page
-                    ? 'Open your existing page'
-                    : 'Create a page from your highlights and notes, or the excerpt'
-                }
-                onClick={() => sendTo('page')}
-              >
-                <FileText size={15} />
-                {targets.page ? 'Open page' : 'Create page'}
-              </button>
-              <button disabled={disabled || targets.pinned} onClick={() => sendTo('pin')}>
-                {targets.pinned ? <CheckCircle size={15} /> : <Pin size={15} />}
-                {targets.pinned ? 'Pinned' : 'Pin to board'}
-              </button>
             </div>
           )}
           {actionError && <small role="alert">{actionError}</small>}

@@ -12,11 +12,13 @@ Feeds review fixes on claude/project-thread-d2ipg0 (PR #275), after the text siz
 - Line width control, capitalised paper names, remembered pane widths and rail, filter kept across subscriptions, unread counts in the phone picker, "Subscribed to …" notice, one-row actions in narrow lists, and automatic refresh timers that no longer restart on every feed change.
 - e2e-feed-activity counted voices before the player rendered.
 
+- Owner follow-up: reading settings and the phone reader's action buttons were too heavy. Typeface, paper and line width dropdowns became small toggles (Aa in each face, paper swatches, line width glyphs). Listen, Save offline, AI reader, Create page and Pin became one borderless tool row, with the word under each icon on phones. A saved copy's update and remove controls open from the Offline tool.
+
 ## Decision
 Mark-read-on-open defaults on because most readers expect it and the review treated the old behaviour as a bug; the setting is per browser. Listen still uses only on-device voices (an earlier privacy decision). Reformatting Feeds files with Prettier and redesigning the phone reader actions were deferred to avoid churn in the open PR stack. Rollback: revert the commit.
 
 ## Verification
-TypeScript, build and all 1,208 unit tests passed, including a new reader test for kinds, truncation and page size bounds. All six local Feeds browser suites passed on desktop and phone emulation, updated for read-on-open and the kept filter. Screenshots checked list rows and reader blocks. Live publishers, signed-in sync and physical devices not checked.
+TypeScript, build and all 1,208 unit tests passed, including a new reader test for kinds, truncation and page size bounds. All six local Feeds browser suites passed on desktop and phone emulation, updated for read-on-open and the kept filter. Screenshots checked list rows, reader blocks, the new settings and the tool row on desktop and phone. Live publishers, signed-in sync and physical devices not checked.
 
 ## Follow-up
 Stage after owner review. Check large real news pages for Worker CPU time with the 5 MB bound.

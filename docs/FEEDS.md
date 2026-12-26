@@ -36,7 +36,7 @@ Matching article addresses appear once after filtering. The comparison ignores f
 
 ## Reader
 
-Drag either divider on wide screens or use its arrow keys. Collapse subscriptions for space. Widths and the collapsed state are remembered on this browser. All, Unread and Saved stay selected when you switch subscriptions. Switch between List, Compact, Magazine and Grid. Focus reading hides the surrounding panes. Reading settings share font size, typeface, paper and line width preferences with Bookmarks. Progress and estimated time left are separate from the read flag. Reopening the article restores the relative reading position on this browser.
+Drag either divider on wide screens or use its arrow keys. Collapse subscriptions for space. Widths and the collapsed state are remembered on this browser. All, Unread and Saved stay selected when you switch subscriptions. Switch between List, Compact, Magazine and Grid. Focus reading hides the surrounding panes. Reading settings are small toggles for text size, serif or sans, paper colour and line width, shared with Bookmarks. Progress and estimated time left are separate from the read flag. Reopening the article restores the relative reading position on this browser.
 
 J and K move forward and back. M toggles read, S saves a bookmark and Escape exits focus or closes the reader. On a phone, swipe left or right inside the article for next or previous. Swipe left on a headline to toggle read or right to save. Start away from the screen edge.
 
@@ -57,7 +57,7 @@ These actions save a source bookmark if needed. They work on available offline t
 
 ## Offline reading
 
-Open an article and choose Save offline below the title. The Offline list appears in the subscriptions sidebar or phone picker after the first download. Search titles, excerpts and sources there. Opening a download reads local text even when online. The refresh icon beside the download date explicitly replaces that copy after a successful fetch. The trash icon removes just that download after confirmation.
+Open an article and choose Save in the tool row below the title (Listen, Save, AI, Page and Pin; phones show each word under its icon). A saved copy shows Offline there; select it to update or remove the copy. The Offline list appears in the subscriptions sidebar or phone picker after the first download. Search titles, excerpts and sources there. Opening a download reads local text even when online. The update icon explicitly replaces that copy after a successful fetch. The trash icon removes just that download after confirmation.
 
 Downloaded articles survive subscription removal and normal feed cache turnover. They contain readable text, without images, embeds or scripts. Excerpts alone cannot be downloaded. The app must have loaded online first. After the offline shell finishes caching, reload online once before disconnecting so the service worker can serve tools such as the Page editor. Clearing browser data or browser storage eviction can remove these local copies. Bookmarks and linked notes use their existing storage.
 

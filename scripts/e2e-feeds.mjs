@@ -209,10 +209,16 @@ try {
       assert.equal(initialText.size, Number(await p.locator('.fr-settings').innerText().then((t) => t.match(/\d+/)[0])));
       await btn('Larger text').click();
       assert.equal((await body()).size, initialText.size + 1);
-      await p.getByLabel('Reading font').selectOption('sans');
+      await btn('Sans').click();
       assert.notEqual((await body()).family, initialText.family);
-      await p.getByLabel('Reading font').selectOption('serif');
+      await btn('Serif').click();
       assert.equal((await body()).family, initialText.family);
+      await btn('Wide lines').click();
+      assert.equal(await p.locator('.fr-paper').evaluate((el) => el.style.maxWidth), '880px');
+      await btn('Sepia paper').click();
+      await p.locator('.feed-reader[data-theme-choice=sepia]').waitFor();
+      await btn('Medium lines').click();
+      await btn('Theme paper').click();
       await p.keyboard.press('s');
       await p.locator('.fr-bar [aria-label="Open in Bookmarks"]').waitFor();
       const selectPassage = async () =>
@@ -318,6 +324,8 @@ try {
       offline = false;
       await btn('Retry').click();
       await btn('Save offline').click();
+      // A saved copy's update and remove controls open from the Offline tool.
+      await btn('Offline copy').click();
       await btn('Update offline copy').waitFor();
       await btn('Update offline copy').click();
       await p.waitForFunction(
@@ -332,6 +340,7 @@ try {
       await p.locator('.feeds-summary').first().click();
       await p.waitForFunction(() => CSS.highlights.get('feed-passages')?.size === 1);
       assert.equal(articleRequests, before);
+      await btn('Offline copy').click();
       await btn('Update offline copy').click();
       await p
         .locator('.fr-download [role=alert]')
@@ -354,6 +363,7 @@ try {
       await p.locator('.feeds-summary').first().click();
       await p.locator('.fr-paper p').first().waitFor();
       assert.equal(articleRequests, before + 1);
+      await btn('Offline copy').click();
       await btn('Remove offline copy').click();
       await btn('Remove copy').click();
       await p.locator('#feed-address').waitFor();
