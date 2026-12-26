@@ -9,7 +9,14 @@ export type Entry = {
   date: number;
   read: boolean;
 };
-export type Source = { title: string; url: string; updated: number; entries: Entry[] };
+export type Source = {
+  publisher?: string;
+  paused?: boolean;
+  title: string;
+  url: string;
+  updated: number;
+  entries: Entry[];
+};
 const prefix = 'feeds-v1:';
 const range = () => IDBKeyRange.bound(prefix, prefix + '\uffff');
 function result<T>(request: IDBRequest<T>) {
@@ -43,7 +50,13 @@ export function changeFeed(
     return next;
   });
 }
-export async function getFeed(owner: string, url: string, adding: boolean, signal: AbortSignal) {
+export async function getFeed(
+  owner: string,
+  url: string,
+  adding: boolean,
+  signal: AbortSignal,
+  importName?: string,
+) {
   const response = await fetch('/api/feeds?url=' + encodeURIComponent(url), {
     signal,
     headers: { 'X-Remo-Feeds': '1' },
@@ -60,7 +73,13 @@ export async function getFeed(owner: string, url: string, adding: boolean, signa
     if (!adding && !current) return;
     return {
       url: key,
-      title: data.title,
+      publisher: data.title,
+      paused: current?.paused,
+      title: current
+        ? current.publisher && current.title !== current.publisher
+          ? current.title
+          : data.title
+        : importName || data.title,
       updated: Date.now(),
       entries: mergeEntries(current?.entries || [], data.entries),
     };
@@ -146,5 +165,62 @@ export function markArticles(owner: string, source: Source, urls: Set<string>, r
     );
     if (updated.some((d, i) => d !== copies[i])) store.put(updated, indexKey);
     return { next, updated };
+  });
+}
+
+export type ImportRow = { url: string; title: string; folders: string[] };
+export function importMemberships(owner: string, rows: ImportRow[]) {
+  return localMeta(owner, async (store) => {
+    const groups = await result<FeedGroup[]>(store.getAll(groupsRange()));
+    const live = new Set(await result<IDBValidKey[]>(store.getAllKeys(range())));
+    const skipped = new Set<string>();
+    for (const row of rows) {
+      if (!live.has(prefix + row.url)) continue;
+      for (const name of row.folders) {
+        let group = groups.find((g) => g.name.toLowerCase() === name.toLowerCase());
+        if (group?.smart || (!group && groups.length >= 50)) {
+          skipped.add(name);
+          continue;
+        }
+        if (!group) {
+          group = {
+            id: 'group:' + crypto.randomUUID(),
+            smart: false,
+            name,
+            include: '',
+            exclude: '',
+            urls: [],
+          };
+          groups.push(group);
+        }
+        if (!group.urls.includes(row.url)) group.urls.push(row.url);
+      }
+    }
+    for (const g of groups) if (!g.smart) store.put(g, groupPrefix + g.id);
+    return { groups, skipped: [...skipped] };
+  });
+}
+
+export function configureFeed(
+  owner: string,
+  url: string,
+  name: string,
+  paused: boolean,
+  folders: string[],
+) {
+  return localMeta(owner, async (store) => {
+    const source = await result<Source | undefined>(store.get(prefix + url));
+    if (!source) throw Error('Subscription no longer available.');
+    source.publisher ??= source.title;
+    source.title = name.trim() || source.publisher;
+    source.paused = paused;
+    store.put(source, prefix + url);
+    const groups = await result<FeedGroup[]>(store.getAll(groupsRange()));
+    for (const g of groups) {
+      if (g.smart || folders.includes(g.id) === g.urls.includes(url)) continue;
+      g.urls = folders.includes(g.id) ? [...g.urls, url] : g.urls.filter((u) => u !== url);
+      store.put(g, groupPrefix + g.id);
+    }
+    return { source, groups };
   });
 }

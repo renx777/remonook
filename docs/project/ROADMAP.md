@@ -24,7 +24,7 @@ Use these numbers for planning. Earlier PR labels describe delivery order. [Stag
 | Phase | Priority | Delivered on web staging | Remaining |
 | --- | --- | --- | --- |
 | 1 | Critical | Three panes, full article reader where supported, thumbnails, typography, reading progress and mobile UX | Physical device verification |
-| 2 | High | Folders, basic subscription management and flat OPML import/export | Favicons, richer subscription management and OPML improvements including folder round trips |
+| 2 | High | Folders, [subscription management, opt-in favicons and folder-aware OPML](changes/2026-12-26-feed-management.md) | Physical device verification |
 | 3 | Critical | Offline articles, cached excerpts and failed refresh protection | Cross-device feed sync, incremental refresh and reliability checks including offline reconnection |
 | 4 | High | Highlights and linked notes | Pages, flashcards, Pinboard and YouTube integration. Channel RSS alone covers only subscription intake |
 | 5 | High | Smart feeds with phrase rules | Keyword monitoring, reading queue and duplicate grouping |
@@ -32,4 +32,4 @@ Use these numbers for planning. Earlier PR labels describe delivery order. [Stag
 | 7 | Medium | — | AI summaries, comparisons, translations and personalized briefings |
 | 8 | Medium | — | Dashboard widgets, reading analytics and listening experience |
 
-Resume the Phase 2 gaps. Prioritize Phase 3 sync before additional integrations. Verify feed state on independent signed-in clients before calling sync complete. General sync checks and local download tests cannot establish this.
+Prioritize Phase 3 sync before additional integrations. Verify feed state on independent signed-in clients before calling sync complete. General sync checks and local download tests cannot establish this.

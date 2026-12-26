@@ -2,9 +2,13 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-26 · Feeds Phase 2 follow-up
+
+[Subscription management](changes/2026-12-26-feed-management.md) on feature/feed-management-dec26 builds on the roadmap correction and staging 389. Next is original Phase 3 cross-device sync, incremental refresh and reliability checks. Keep local downloads separate.
+
 ## 2026-12-26 · Feeds roadmap correction
 
-Use the [original eight phases](ROADMAP.md#feeds--owner-roadmap-restored-26-december-2026). Resume Phase 2 gaps. Local offline reading belongs to Phase 3, linked notes to Phase 4 and smart feeds to Phase 5. [Reconciliation](changes/2026-12-26-feed-roadmap.md).
+Use the [original eight phases](ROADMAP.md#feeds--owner-roadmap-restored-26-december-2026). Phase 2 gaps are tracked above. Local offline reading belongs to Phase 3, linked notes to Phase 4 and smart feeds to Phase 5. [Reconciliation](changes/2026-12-26-feed-roadmap.md).
 
 ## 2026-12-26 · Offline Feeds
 

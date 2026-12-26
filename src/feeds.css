@@ -404,7 +404,7 @@
   box-shadow: inset 3px 0 var(--accent);
   padding-left: 12px;
 }
-.feeds-summary img {
+.feeds-summary img:not(.feed-icon) {
   width: 91px;
   height: 68px;
   object-fit: cover;
@@ -425,7 +425,7 @@
 .feeds-entries[data-layout='Magazine'] strong {
   font: 600 23px/1.25 var(--title-font, Georgia, serif);
 }
-.feeds-entries[data-layout='Magazine'] img {
+.feeds-entries[data-layout='Magazine'] img:not(.feed-icon) {
   width: 35%;
   height: auto;
   aspect-ratio: 1.5;
@@ -454,7 +454,7 @@
 .feeds-entries[data-layout='Grid'] .feeds-summary {
   width: 100%;
 }
-.feeds-entries[data-layout='Grid'] img {
+.feeds-entries[data-layout='Grid'] img:not(.feed-icon) {
   width: 100%;
   height: auto;
   aspect-ratio: 1.8;
@@ -473,7 +473,7 @@
   .feeds-entries .feeds-summary strong {
     font-size: 15px;
   }
-  .feeds-entries .feeds-summary img {
+  .feeds-entries .feeds-summary img:not(.feed-icon) {
     width: 62px;
     height: 56px;
     margin-right: 9px;
@@ -850,4 +850,68 @@
 .fr-download > span[role='alert'] {
   width: 100%;
   color: var(--text);
+}
+.feed-manager {
+  display: grid;
+  gap: 12px;
+}
+.feed-manager > input[type='search'] {
+  padding: 11px;
+  border: 1px solid var(--line);
+  font-size: 16px;
+}
+.fm-list,
+.fm-preview {
+  overflow: auto;
+  max-height: 45dvh;
+}
+.fm-list > button {
+  width: 100%;
+  text-align: left;
+}
+.fm-list > button > span:not(.feed-icon) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fm-list small,
+.fm-preview small {
+  display: block;
+  color: var(--muted);
+}
+.feeds-shell .feed-icon {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  border-radius: 5px;
+  background: var(--hover);
+  font-size: 11px;
+  font-weight: 600;
+}
+.feeds-shell .feed-manager .fm-choice,
+.feeds-shell .fm-preview label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 6px 0;
+  font-weight: 400;
+}
+.feed-manager input[type='checkbox'],
+.fm-preview input {
+  accent-color: var(--accent);
+  width: 16px;
+  flex: none;
+  height: 16px;
+}
+.fm-preview {
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+  max-height: 26dvh;
+  min-width: 0;
 }

@@ -1,3 +1,6 @@
+import { FeedManager, SiteIcon } from './FeedManager';
+import { configureFeed, importMemberships, type ImportRow } from './feed-store';
+import { Settings2, Pause } from 'lucide-react';
 import { loadDownloads, storeDownload, markArticles, type DownloadInfo } from './feed-store';
 import { FeedGroupDialog } from './FeedGroupDialog';
 import { loadGroups, storeGroup, type FeedGroup } from './feed-store';
@@ -37,14 +40,7 @@ import {
 import { bookmarksIn, bookmarkUrl, addBookmark, patchBookmark } from './bookmarks.mjs';
 import type { Workspace } from './data-store';
 import { changeFeed, getFeed, loadFeeds, type Entry, type Source } from './feed-store';
-import {
-  feedMatches,
-  datedEntries,
-  feedUrl,
-  MAX_FEEDS,
-  opmlAddresses,
-  subscriptionsXml,
-} from './feeds.mjs';
+import { feedMatches, datedEntries, feedUrl, MAX_FEEDS, opmlPlan, subscriptionsXml } from './feeds.mjs';
 import './feeds.css';
 
 const layouts = { List: Rows3, Compact: List, Magazine: Newspaper, Grid: LayoutGrid };
@@ -85,12 +81,15 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     [error, setError] = useState(''),
     [notice, setNotice] = useState('');
   const [remove, setRemove] = useState(false),
-    [pending, setPending] = useState<string[]>([]);
+    [pending, setPending] = useState<ImportRow[]>([]);
+  const [managing, manage] = useState(false);
+  const [ignored, ignore] = useState<string[]>([]);
   const file = useRef<HTMLInputElement>(null),
     field = useRef<HTMLInputElement>(null);
   const controller = useRef<AbortController | null>(null),
     busy = useRef(false);
   const settingsKey = owner + ':feed-view:';
+  const [icons, setIcons] = useState(() => pref(settingsKey + 'icons', 'off') === 'on');
   const [layout, setLayout] = useState(() => pref(settingsKey + 'layout', 'List'));
   const [pictures, setPictures] = useState(() => pref(settingsKey + 'images', 'off') === 'on');
   const [rail, setRail] = useState(true),
@@ -100,10 +99,11 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
   const shell = useRef<HTMLDivElement>(null);
   useEffect(() => {
     try {
+      localStorage.setItem(settingsKey + 'icons', icons ? 'on' : 'off');
       localStorage.setItem(settingsKey + 'layout', layout);
       localStorage.setItem(settingsKey + 'images', pictures ? 'on' : 'off');
     } catch {}
-  }, [layout, pictures, settingsKey]);
+  }, [layout, pictures, settingsKey, icons]);
   const [groups, setGroups] = useState<FeedGroup[]>([]);
   const [organize, setOrganize] = useState<FeedGroup | null>(null);
   const [days, setDays] = useState(0),
@@ -290,13 +290,19 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
       ),
     );
   }
-  async function update(urls: string[], subscribe: boolean, signal = controller.current?.signal) {
-    if (!signal || signal.aborted || busy.current || !urls.length) return;
+  async function update(
+    urls: string[],
+    subscribe: boolean,
+    signal = controller.current?.signal,
+    plan?: ImportRow[],
+  ) {
+    if (!signal || signal.aborted || busy.current || (!urls.length && !plan?.length)) return;
     busy.current = true;
     setError('');
     setNotice('');
     let success = 0;
     const failures: string[] = [];
+    const imported = plan?.filter((r) => sources.some((s) => s.url === r.url)) || [];
     try {
       for (const [i, url] of urls.entries()) {
         if (signal.aborted) return;
@@ -305,19 +311,35 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
             (urls.length > 1 ? ' ' + (i + 1) + ' of ' + urls.length : '…'),
         );
         try {
-          const source = await getFeed(owner, url, subscribe, signal);
+          const row = plan?.find((r) => r.url === url);
+          const source = await getFeed(owner, url, subscribe, signal, row?.title);
           if (signal.aborted) return;
           if (source) {
             replace(source.url, source);
             success++;
-            if (subscribe && urls.length === 1) select(source.url);
+            if (row) imported.push({ ...row, url: source.url });
+            if (subscribe && !plan && urls.length === 1) select(source.url);
           }
         } catch (e) {
           if (signal.aborted) return;
           failures.push(new URL(url).hostname + ' — ' + message(e));
         }
       }
-      if (success) {
+      if (plan && imported.length) {
+        try {
+          const result = await importMemberships(owner, imported);
+          if (signal.aborted) return;
+          setGroups(result.groups);
+          if (result.skipped.length)
+            failures.push('Folder name conflicts or folder limit: ' + result.skipped.join(', '));
+        } catch {
+          failures.push('Could not merge folders. Import the file again to retry.');
+        }
+        setNotice(success + ' new · ' + (imported.length - success) + ' existing subscriptions matched.');
+        setPending([]);
+        setAdding(false);
+        setInput('');
+      } else if (success) {
         setNotice(
           subscribe
             ? success === 1
@@ -354,7 +376,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
         setLoaded(true);
         if (navigator.onLine)
           void update(
-            list.filter((s) => Date.now() - s.updated > 1800000).map((s) => s.url),
+            list.filter((s) => !s.paused && Date.now() - s.updated > 1800000).map((s) => s.url),
             false,
             task.signal,
           );
@@ -413,35 +435,44 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     }
   }
   async function importFile(f: File) {
+    setPending([]);
+    ignore([]);
+    setNotice('');
     try {
       if (f.size > 1000000) throw Error('Choose an OPML file under 1 MB.');
       const xml = await f.text();
       if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw Error('Unsupported OPML file.');
-      const { urls, skipped } = opmlAddresses(new DOMParser().parseFromString(xml, 'application/xml'));
-      const fresh = urls.filter((url) => !sources.some((s) => s.url === url));
-      const batch = fresh.slice(0, MAX_FEEDS - sources.length);
+      const { rows, skipped } = opmlPlan(new DOMParser().parseFromString(xml, 'application/xml')) as {
+        rows: ImportRow[];
+        skipped: number;
+      };
+      const known = new Set(sources.map((s) => s.url));
+      const existing = rows.filter((r) => known.has(r.url));
+      const fresh = rows.filter((r) => !known.has(r.url));
+      ignore(fresh.slice(MAX_FEEDS - sources.length).map((r) => r.url));
       setAdding(true);
-      setPending(batch);
+      setPending([...existing, ...fresh]);
       setError('');
-      setNotice(
-        batch.length +
-          ' new subscriptions. ' +
-          (skipped + urls.length - batch.length) +
-          ' skipped (duplicates, unsupported URLs or subscription limit).',
-      );
+      setNotice(fresh.length + ' new · ' + existing.length + ' existing · ' + skipped + ' unsupported.');
     } catch (e) {
       setError(message(e));
     }
   }
   function exportFile() {
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([subscriptionsXml(sources)], { type: 'application/xml' }));
+    link.href = URL.createObjectURL(
+      new Blob([subscriptionsXml(sources, groups)], { type: 'application/xml' }),
+    );
     link.download = 'RemoNook-feeds.opml';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
   const unread = results.filter((r) => !r.item.read);
   const empty = !sources.length && !downloads.length;
+  const excluded = new Set(ignored);
+  const plan = pending.filter((row) => !excluded.has(row.url));
+  const newUrls = plan.filter((r) => !sources.some((s) => s.url === r.url)).map((r) => r.url);
+  const remaining = MAX_FEEDS - sources.length;
   return (
     <section className="rn-feeds" aria-label="Feeds">
       <div
@@ -474,6 +505,15 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
             </p>
           </div>
           <div className="feeds-actions">
+            {sources.length > 0 && (
+              <button
+                title="Manage subscriptions"
+                aria-label="Manage subscriptions"
+                onClick={() => manage(true)}
+              >
+                <Settings2 size={17} />
+              </button>
+            )}
             {!offline && !empty && (
               <button
                 aria-label="Refresh feeds"
@@ -509,6 +549,28 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
             )}
           </div>
         </header>
+        {managing && (
+          <FeedManager
+            sources={sources}
+            groups={groups}
+            icons={icons}
+            setIcons={setIcons}
+            close={() => manage(false)}
+            unsubscribe={(url) => {
+              manage(false);
+              setAdding(false);
+              setFocus(false);
+              select(url);
+              setRemove(true);
+            }}
+            save={async (url, name, paused, folders) => {
+              const result = await configureFeed(owner, url, name, paused, folders);
+              replace(url, result.source);
+              setGroups(result.groups);
+              setNotice('Subscription updated.');
+            }}
+          />
+        )}
         {loaded && (adding || empty) && (
           <div className="feeds-add">
             <label htmlFor="feed-address">Follow a website, RSS or Atom feed</label>
@@ -568,16 +630,47 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
             </div>
             {!!pending.length && (
               <div>
-                <p>{pending.map((url) => new URL(url).hostname).join(', ')}</p>
+                <fieldset className="fm-preview" disabled={!!progress}>
+                  <legend>Review subscriptions</legend>
+                  <small>
+                    {newUrls.length} new selected · {remaining} available slots
+                  </small>
+                  {pending.map((row) => (
+                    <label key={row.url}>
+                      <input
+                        type="checkbox"
+                        checked={!excluded.has(row.url)}
+                        onChange={(e) =>
+                          ignore(
+                            e.target.checked ? ignored.filter((u) => u !== row.url) : [...ignored, row.url],
+                          )
+                        }
+                      />
+                      <span>
+                        {row.title || new URL(row.url).hostname}
+                        {sources.some((s) => s.url === row.url) ? ' · Existing' : ''}
+                        <small>
+                          {row.url}
+                          {row.folders.length ? ' · ' + row.folders.join(', ') : ''}
+                        </small>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
                 <div className="feeds-actions">
                   <button
                     className="feeds-primary"
-                    disabled={!!progress}
-                    onClick={() => update(pending, true)}
+                    disabled={!!progress || !plan.length || newUrls.length > remaining}
+                    onClick={() => void update(newUrls, true, undefined, plan)}
                   >
-                    Follow {pending.length}
+                    Import {plan.length}
                   </button>
-                  <button onClick={() => setPending([])}>Cancel</button>
+                  <button disabled={!!progress} onClick={() => setPending([])}>
+                    Cancel
+                  </button>
+                  {newUrls.length > remaining && (
+                    <small>Deselect {newUrls.length - remaining} new subscriptions to continue.</small>
+                  )}
                 </div>
               </div>
             )}
@@ -704,7 +797,9 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                     aria-pressed={active === s.url}
                     onClick={() => select(s.url)}
                   >
+                    <SiteIcon source={s} enabled={icons} />
                     <span>{s.title}</span>
+                    {s.paused && <Pause size={12} aria-label="Paused" />}
                     <small>{s.entries.filter((e) => !e.read).length || ''}</small>
                   </button>
                 ))}
@@ -881,6 +976,9 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                           )}
                           <span>
                             {copies.has(item.url) && <Download size={12} aria-label="Available offline" />}{' '}
+                            {!offline && icons && (
+                              <SiteIcon key={source.url} source={source} enabled={icons} />
+                            )}{' '}
                             {source.title}
                             {item.date ? ' · ' + date.format(item.date) : ''}
                           </span>

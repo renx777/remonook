@@ -4,13 +4,19 @@ Web staging and local web development. Open Library → Feeds, More → Feeds on
 
 A subscription retrieves up to 40 entries. Open a headline to request the public article as readable text. When extraction fails, the excerpt, Retry and Original link remain available. Open the original to mark it read, or use the dot/check control. Search matches titles, excerpts and source names within the current filter. The bulk action marks all matching unread items, including matches below Show more. Saved shows recent entries with corresponding bookmarks. Save creates a normal link in Bookmarks, where the existing reader can obtain a snapshot if available. Saving never replaces a bookmark’s custom title or notes.
 
+## Manage subscriptions
+
+Use the settings icon beside Refresh to search subscriptions by title or address. Select a feed to rename it, pause or resume background checks on open, edit folder membership, see the feed address and last update, or start unsubscribe confirmation. Clear the name to restore the publisher title. Manual refresh still checks paused subscriptions.
+
+Initials are local. Turn on Load site icons from publishers in Manage subscriptions to request each visible feed host’s favicon without a referrer. Missing images fall back to initials. This preference is separate from article thumbnails.
+
 ## Folders and smart feeds
 
 Use the folder-plus button above the headlines. A folder groups subscriptions, and a subscription can belong to multiple folders. Select a source first to preselect it. Smart feeds automatically match comma-separated phrases in article titles, excerpts and source names across subscriptions. Type in search first to start with that query. Matching ignores case. Any included phrase qualifies, and any excluded phrase removes the match. An exclusion alone is enough.
 
 Select a group in the sidebar or subscription picker. Use the pencil to rename, change membership or rules, or delete a group. Deleting a group keeps its subscriptions and bookmarks. Unsubscribing removes the source from every folder. Refresh in a folder checks its members. Smart feeds check all subscriptions.
 
-Any time includes undated articles. The 24-hour, 7-day and 30-day windows use publication time. Select Newest or Oldest to reverse the order. Search, Unread and Saved apply within the selection, including bulk marking. Up to 50 groups are kept in this workspace on this device. OPML transfers subscription addresses only.
+Any time includes undated articles. The 24-hour, 7-day and 30-day windows use publication time. Select Newest or Oldest to reverse the order. Search, Unread and Saved apply within the selection, including bulk marking. Up to 50 groups are kept in this workspace on this device. OPML transfers ordinary folder memberships. Smart feeds stay local.
 
 ## Reader
 
@@ -34,7 +40,7 @@ Up to 100 downloads and 20 MiB of serialized article bodies per workspace on thi
 
 ## Local state
 
-Each workspace database holds up to 40 subscriptions under separate feeds-v1: keys in meta. Subscription and read history stay on this device outside the CRDT, outbox and backups. Export OPML before clearing storage. Add feed → Import OPML previews the new subscriptions before fetching them. Only subscription addresses and names travel in the export. Folder hierarchy, article copies and read state are excluded.
+Each workspace database holds up to 40 subscriptions under separate feeds-v1: keys in meta. Subscription and read history stay on this device outside the CRDT, outbox and backups. Export OPML before clearing storage. Add feed → Import OPML previews new and existing subscriptions. Untick rows to skip them. Matching addresses keep their titles and read history. Memberships merge into existing folders by name. Shared subscriptions appear in every applicable folder in the export and import once. Nested paths become a single folder name such as Science / Space. Folder names longer than 60 characters need shortening. Conflicts with smart feeds and excess folders are reported. Exports contain subscription addresses, titles and nonempty ordinary folders. Rules, icons, pause state, article copies and read history stay local.
 
 An online visit refreshes subscriptions older than 30 minutes. The refresh button checks the selected source or all sources. Failed checks retain the previous cache. The latest transaction combines fresh entries with older cached entries by normalized URL and preserves read state for up to 80 items per source. Unsubscribing removes the subscription cache and keeps downloaded articles, saved bookmarks and notes.
 
