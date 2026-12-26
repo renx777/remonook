@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-26 · Feed notes
 
-[Phase 3](changes/2026-12-26-feed-notes.md) on feature/feed-notes-dec26 builds on the staging 387 ledger. Capture uses the existing bookmark and linked bullet model. Keep exact passage matches separate from snapshot anchors.
+[Phase 3](changes/2026-12-26-feed-notes.md) on feature/feed-notes-dec26 passed [staging 388](../ENVIRONMENTS.md#feed-notes--26-december-2026) at dbad548 (PR 254). Capture uses the existing bookmark and linked bullet model. Keep exact passage matches separate from snapshot anchors.
 
 ## 2026-12-26 · Feeds organization
 

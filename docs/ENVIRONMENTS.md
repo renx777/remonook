@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Feed notes · 26 December 2026
+
+[Web staging 388](https://github.com/renx777/remonook/actions/runs/51922608221) passed on `feature/feed-notes-dec26` at `dbad548b7655811bc51649dd8e272c4f544811bb`, release `2026-11-14.1`. Verified the marker after completion. [PR 254](https://github.com/renx777/remonook/pull/254) and [test evidence](project/changes/2026-12-26-feed-notes.md). Rollback target is staging 387. Production and native unchanged.
+
 ### Feed organization · 26 December 2026
 
 [Web staging 387](https://github.com/renx777/remonook/actions/runs/51919030317) passed on `feature/feed-organize-dec26` at `d671c1ff9511bab0f533c7ae8958cb8303da7dd2`, release `2026-11-14.1`. Verified the marker after completion. [PR 252](https://github.com/renx777/remonook/pull/252) and [test evidence](project/changes/2026-12-26-feed-organization.md). Rollback target is Kanban staging b2ed9e6. Production and native unchanged.
