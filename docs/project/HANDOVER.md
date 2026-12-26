@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-26 · Feeds Phase 6
 
-[Additional sources and newsletter import](changes/2026-12-26-feed-sources.md) on feature/feed-sources-dec26 builds on f124824 (#266). Private imports remain local. Next is Phase 7. Preserve that privacy boundary in any AI work.
+[Additional sources and newsletter import](changes/2026-12-26-feed-sources.md) on feature/feed-sources-dec26 builds on f124824 (#266). Private imports remain local. PR #267 at 9655cbc is on [web staging 394](../ENVIRONMENTS.md#feed-sources--26-december-2026). Next is Phase 7. Preserve that privacy boundary in any AI work.
 
 ## 2026-12-26 · Feeds Phase 5
 
