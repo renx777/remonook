@@ -152,3 +152,38 @@ test('offline text rejects malformed updates and bounds storage without evicting
   assert.throws(() => downloadSize(entries, article), /limit/);
   assert.ok(downloadSize(entries.slice(1), article) > 0);
 });
+
+import { opmlPlan } from '../src/feeds.mjs';
+test('OPML reuses one address across folders, escaping names and excluding private rules', () => {
+  const xml = subscriptionsXml(
+    [
+      { url, title: 'A & B' },
+      { url: url + '/2', title: 'Other' },
+    ],
+    [
+      { name: 'R&D', urls: [url] },
+      { name: '"Books"', urls: [url] },
+      { smart: true, name: 'Private', urls: [url] },
+    ],
+  );
+  assert.ok(!xml.includes('Private'));
+  const dom = new JSDOM(xml, { contentType: 'text/xml' });
+  assert.deepEqual(opmlPlan(dom.window.document).rows, [
+    { url, title: 'A & B', folders: ['R&D', '"Books"'] },
+    { url: url + '/2', title: 'Other', folders: [] },
+  ]);
+  dom.window.close();
+});
+test('OPML preserves nested paths and skips invalid subscriptions', () => {
+  const dom = new JSDOM(
+    '<opml><body><outline title="First"><outline text="Second"><outline xmlUrl="' +
+      url +
+      '"/><outline xmlUrl="http://localhost"/></outline></outline></body></opml>',
+    { contentType: 'text/xml' },
+  );
+  assert.deepEqual(opmlPlan(dom.window.document), {
+    rows: [{ url, title: '', folders: ['First / Second'] }],
+    skipped: 1,
+  });
+  dom.window.close();
+});

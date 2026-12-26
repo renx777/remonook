@@ -17,11 +17,18 @@ try {
     p.setDefaultTimeout(60000);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
+    let feedRequests = 0,
+      icons = 0;
+    await p.route('https://feeds.example.org/favicon.ico?v=1', (route) => {
+      icons++;
+      return route.fulfill({ status: 404, body: '' });
+    });
     let offline = false,
       articleRequests = 0;
     await p.route('**/api/feeds?*', (route) => {
       assert.equal(route.request().headers()['x-remo-feeds'], '1');
       if (route.request().url().includes('article=1')) articleRequests++;
+      else feedRequests++;
       if (!offline && route.request().url().includes('article=1'))
         return route.fulfill({
           json: {
@@ -174,8 +181,55 @@ try {
       await btn('Mark read').click();
       await btn('Unread').click();
       assert.equal(await p.locator('.feeds-summary').count(), 2);
+      const manager = p.getByRole('dialog', { name: 'Manage subscriptions' });
+      await btn('Manage subscriptions').click();
+      assert.equal(icons, 0);
+      await manager.getByLabel('Load site icons from publishers').check();
+      await manager.locator('.fm-list span.feed-icon').waitFor();
+      assert.ok(icons > 0);
+      await manager.getByLabel('Find subscription').fill('Science');
+      await manager.locator('.fm-list button').first().click();
+      await manager.getByLabel('Display name').fill('Lab & Science');
+      await manager.getByLabel('Pause automatic refresh').check();
+      await manager.getByRole('button', { name: 'Save', exact: true }).click();
+      await manager.getByText('Lab & Science').waitFor();
+      await btn('Close subscriptions').click();
+      const prior = feedRequests;
+      await btn('Add feed').click();
+      const opml =
+        '<opml><body><outline text="Physics"><outline xmlUrl="https://feeds.example.org/feed" text="Overwrite"/></outline><outline text="Skip" xmlUrl="https://skip.example.org/feed"/></body></opml>';
+      await p
+        .locator('.rn-feeds input[type=file]')
+        .setInputFiles({ name: 'feeds.opml', mimeType: 'application/xml', buffer: Buffer.from(opml) });
+      await p.locator('.fm-preview label').filter({ hasText: 'Skip' }).getByRole('checkbox').uncheck();
+      await btn('Import 1').click();
+      await pick('Physics');
+      await count(3);
+      assert.equal(feedRequests, prior);
+      await btn('Refresh feeds').click();
+      await p.getByText('Refreshed 1 feed.').waitFor();
+      await btn('Add feed').click();
+      const download = p.waitForEvent('download');
+      await btn('Export OPML').click();
+      const file = await download;
+      const xml = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
+      assert.match(xml, /Lab &amp; Science/);
+      assert.match(xml, /Physics/);
+      assert.match(xml, /Science folder/);
+      assert.equal((xml.match(/xmlUrl=/g) || []).length, 2);
       await p.reload();
       await open();
+      await btn('Manage subscriptions').click();
+      await manager.locator('.fm-list button').first().click();
+      assert.equal(await manager.getByLabel('Pause automatic refresh').isChecked(), true);
+      assert.equal(await manager.getByLabel('Physics').isChecked(), true);
+      await manager.getByLabel('Physics').uncheck();
+      await manager.getByRole('button', { name: 'Save', exact: true }).click();
+      await manager.locator('.fm-list').waitFor();
+      await btn('Close subscriptions').click();
+      await pick('Physics');
+      await count(0);
+      await pick('All feeds');
       await btn('Unread').click();
       assert.equal(await p.locator('.feeds-summary').count(), 2);
       await btn('Saved').click();

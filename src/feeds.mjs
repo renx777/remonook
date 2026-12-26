@@ -23,27 +23,56 @@ export function mergeEntries(previous, incoming) {
   return [...result.values()].slice(0, 80);
 }
 
-export function opmlAddresses(doc) {
+export function opmlPlan(doc) {
   if (doc.doctype || doc.documentElement.nodeName !== 'opml' || doc.querySelector('parsererror'))
     throw Error('Select a valid OPML subscription file.');
-  const urls = new Set();
+  const byUrl = new Map();
   let skipped = 0;
-  for (const el of doc.querySelectorAll('body outline[xmlUrl]')) {
+  const outlines = doc.querySelectorAll('body outline[xmlUrl]');
+  if (outlines.length > 2000) throw Error('Choose a smaller OPML file (2,000 entries maximum).');
+  const name = (el) =>
+    (el.getAttribute('text')?.trim() || el.getAttribute('title')?.trim() || '').replace(/\s+/g, ' ');
+  for (const el of outlines) {
+    let url;
     try {
-      urls.add(feedUrl(el.getAttribute('xmlUrl')));
+      url = feedUrl(el.getAttribute('xmlUrl'));
     } catch {
       skipped++;
+      continue;
     }
+    const row = byUrl.get(url) || { url, title: name(el).slice(0, 160), folders: [] };
+    const path = [];
+    for (let parent = el.parentElement; parent?.localName === 'outline'; parent = parent.parentElement) {
+      if (path.length >= 24) throw Error('OPML folders are nested too deeply.');
+      const label = name(parent);
+      if (label) path.unshift(label);
+    }
+    const folder = path.join(' / ');
+    if (folder.length > 60) throw Error('Shorten OPML folder names to 60 characters before importing.');
+    if (folder && !row.folders.includes(folder)) row.folders.push(folder);
+    byUrl.set(url, row);
   }
-  return { urls: [...urls], skipped };
+  return { rows: [...byUrl.values()], skipped };
+}
+export function opmlAddresses(doc) {
+  const { rows, skipped } = opmlPlan(doc);
+  return { urls: rows.map((row) => row.url), skipped };
 }
 
 const escape = (value) =>
   value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-export function subscriptionsXml(sources) {
-  const rows = sources.map(
-    (s) => '<outline type="rss" text="' + escape(s.title) + '" xmlUrl="' + escape(s.url) + '"/>',
-  );
+export function subscriptionsXml(sources, groups = []) {
+  const line = (s) => '<outline type="rss" text="' + escape(s.title) + '" xmlUrl="' + escape(s.url) + '"/>';
+  const grouped = new Set(),
+    rows = [];
+  for (const group of groups) {
+    if (group.smart) continue;
+    const members = sources.filter((s) => group.urls.includes(s.url));
+    if (!members.length) continue;
+    members.forEach((s) => grouped.add(s.url));
+    rows.push('<outline text="' + escape(group.name) + '">' + members.map(line).join('') + '</outline>');
+  }
+  rows.push(...sources.filter((s) => !grouped.has(s.url)).map(line));
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><title>RemoNook Feeds</title></head><body>\n' +
     rows.join('\n') +
