@@ -28,8 +28,8 @@ Use these numbers for planning. Earlier PR labels describe delivery order. [Stag
 | 3 | Critical | [Workspace sync and incremental refresh](changes/2026-12-26-feed-sync.md), offline articles and cached excerpts | Physical device checks and long-running offline sessions |
 | 4 | High | Highlights, linked notes, [Pages, flashcards, Pinboard and YouTube](changes/2026-12-26-feed-learning.md) | Physical touch and playback verification |
 | 5 | High | [Smart rules, keyword alerts, reading queue and duplicate grouping](changes/2026-12-26-feed-intelligence.md) | Physical device checks |
-| 6 | Medium | Existing RSS and Atom support | Additional sources and newsletter ingestion |
+| 6 | Medium | [JSON Feed, publication shortcuts and newsletter import](changes/2026-12-26-feed-sources.md) | Physical device checks. Automatic mail routing is outside this release |
 | 7 | Medium | — | AI summaries, comparisons, translations and personalized briefings |
 | 8 | Medium | — | Dashboard widgets, reading analytics and listening experience |
 
-Phase 3 signed-in browser reconnection passed on [staging 391](../ENVIRONMENTS.md#feed-sync--26-december-2026). Next after Phase 5 is additional content sources and newsletter ingestion.
+Phase 3 signed-in browser reconnection passed on [staging 391](../ENVIRONMENTS.md#feed-sync--26-december-2026). Next after Phase 6 is opt-in AI reading assistance.

@@ -11,6 +11,7 @@ export default defineConfig(({mode})=>{
  return {
   plugins: [publicPages(),{name:'public-reddit-preview',configureServer(server){server.middlewares.use(async(req,res,next)=>{if(!['/api/feeds','/api/reddit-preview','/api/link-preview'].includes(new URL(req.url||'/','http://localhost').pathname))return next();try{const {default:handler}=await import('./web/staging.mjs');const response=await handler.fetch(new Request('http://'+req.headers.host+req.url,{method:req.method,headers:req.headers as HeadersInit}),{ASSETS:{fetch:async()=>new Response('',{status:404})}},{waitUntil:(promise:Promise<unknown>)=>{void promise.catch(()=>{});}});res.statusCode=response.status;response.headers.forEach((v,k)=>res.setHeader(k,v));res.end(await response.text());}catch{res.statusCode=502;res.end('{}');}});}}],
   define: { __BUILD_COMMIT__: JSON.stringify(buildCommit), __WEB_RELEASE__: JSON.stringify(webRelease), __BUILT_AT__: JSON.stringify(new Date().toISOString().slice(0,10)) },
+  optimizeDeps: { include: ["postal-mime", "linkedom/worker"] },
   server: { allowedHosts: ["terminal.local", "192.168.68.104"] },
   resolve: {
     extensions: [".tsx", ".ts", ".jsx", ".js", ".mjs", ".json"],

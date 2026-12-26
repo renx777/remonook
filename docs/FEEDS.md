@@ -1,8 +1,16 @@
 # Feeds
 
-Web staging and local web development. Open Library → Feeds, More → Feeds on phones, or Jump to → Open Feeds. Paste a public HTTPS RSS or Atom URL. A site homepage that advertises its feed via a standard alternate link can work too. A YouTube /channel/UC… address uses the public channel feed. Private feeds, login-protected sites and paid content are unsupported.
+Web staging and local web development. Open Library → Feeds, More → Feeds on phones, or Jump to → Open Feeds. Paste a public HTTPS RSS, Atom or JSON Feed URL. A site homepage that advertises its feed via a standard alternate link can work too. A YouTube /channel/UC… address uses the public channel feed. Private feeds, login-protected sites and paid content are unsupported.
 
 A subscription retrieves up to 40 entries. Open a headline to request the public article as readable text. When extraction fails, the excerpt, Retry and Original link remain available. Open the original to mark it read, or use the dot/check control. Search matches titles, excerpts and source names within the current filter. The bulk action marks all matching unread items, including matches below Show more. Saved shows recent entries with corresponding bookmarks. Save creates a normal link in Bookmarks, where the existing reader can obtain a snapshot if available. Saving never replaces a bookmark’s custom title or notes.
+
+## Additional sources and newsletters
+
+Paste a public Substack home or archive URL, a Medium profile or publication, or a GitHub repository or releases URL into Add feed. These map to conventional feed addresses. Publisher availability, rate limits and access restrictions still apply. JSON Feed 1 and 1.1 support direct feeds and advertised application/feed+json links. Only entries with usable article links appear.
+
+Choose Add feed → Import newsletter, or open Newsletters in the sidebar or phone subscription picker. Paste text, select a .txt or .eml file up to 1 MiB, or choose an Inbox bullet. Email to Inbox can supply messages where that feature is configured. Import is manual. Review and edit the title, publication and plain text before saving. Import does not process or remove the original Inbox bullet. Files are parsed on the device. Rendering excludes HTML, attachments and remote images.
+
+Newsletters is separate from All feeds. Search full text, filter unread issues, adjust reading settings, read offline and remove issues with confirmation. The local workspace holds up to 100 issues or 5 MiB total, with 100,000 characters per issue. Identical titles and text are rejected as duplicates. Copies and their read status stay on this device and are excluded from OPML, synced actions and workspace backups. Original Inbox data retains its normal sync behavior. Clearing site data removes private copies.
 
 ## Manage subscriptions
 
@@ -69,4 +77,4 @@ The staging frontend Worker handles GET /api/feeds with the X-Remo-Feeds header.
 
 ## Checks
 
-Run node tests/feeds.test.mjs for parsing and endpoint boundaries. Run scripts/e2e-feeds.mjs with FEEDS_URL pointing to localhost or staging and CHROMIUM_PATH if needed. Browser fixtures intercept the feed request. Run scripts/e2e-feed-learning.mjs with the same settings for Page, pin, lesson navigation and study card flows. Run scripts/e2e-feed-intelligence.mjs for alerts, queue persistence and duplicate grouping. Check live publisher access and playback separately.
+Run node tests/feeds.test.mjs for parsing and endpoint boundaries. Run scripts/e2e-feeds.mjs with FEEDS_URL pointing to localhost or staging and CHROMIUM_PATH if needed. Browser fixtures intercept the feed request. Run scripts/e2e-feed-learning.mjs with the same settings for Page, pin, lesson navigation and study card flows. Run scripts/e2e-feed-intelligence.mjs for alerts, queue persistence and duplicate grouping. Run scripts/e2e-feed-sources.mjs for private import and offline reading. Check live publisher access and playback separately.

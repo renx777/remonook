@@ -961,3 +961,13 @@
 .feeds-entries[data-layout='Grid'] article .feeds-actions {
   max-width: 100%;
 }
+.feed-import form > label :is(input, textarea, select) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.feed-import form > label { min-width: 0; }
+.feed-import .feeds-actions button[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--accent);
+}

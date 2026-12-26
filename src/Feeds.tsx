@@ -1,3 +1,7 @@
+import { Mail } from 'lucide-react';
+import { NewsletterImport } from './NewsletterImport';
+import { addLetter } from './newsletters.mjs';
+import { localLetters, type Letter } from './feed-store';
 import { FeedManager, SiteIcon } from './FeedManager';
 import { type ImportRow } from './feed-store';
 import { storyKey, editQueue, queueSources, groupStories, monitors } from './feed-intelligence.mjs';
@@ -42,7 +46,14 @@ import {
 import { bookmarksIn, bookmarkUrl, addBookmark, patchBookmark } from './bookmarks.mjs';
 import type { Workspace } from './data-store';
 import { forgetCache, getFeed, loadFeeds, type Entry, type Source } from './feed-store';
-import { feedMatches, datedEntries, feedUrl, MAX_FEEDS, opmlPlan, subscriptionsXml } from './feeds.mjs';
+import {
+  feedMatches,
+  datedEntries,
+  subscriptionUrl,
+  MAX_FEEDS,
+  opmlPlan,
+  subscriptionsXml,
+} from './feeds.mjs';
 import {
   subscriptions,
   foldersOf,
@@ -148,6 +159,29 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     () => localCopies.map((d) => ({ ...d, item: withRead(library, d.item) })),
     [library, localCopies],
   );
+  const [letters, setLetters] = useState<Letter[]>([]);
+  const [importing, setImporting] = useState(false);
+  const [deleting, setDeleting] = useState('');
+  const newsletters = active === 'letters';
+  const letterSources = useMemo<Source[]>(
+    () =>
+      letters.map((l) => ({
+        url: 'letters',
+        title: l.publisher,
+        updated: l.date,
+        entries: [
+          {
+            url: l.url,
+            title: l.title,
+            date: l.date,
+            summary: l.body.slice(0, 400),
+            letter: l.body,
+            read: l.read,
+          },
+        ],
+      })),
+    [letters],
+  );
   const offline = active === 'offline';
   const queue = active === 'queue',
     alerts = active === 'alerts';
@@ -179,13 +213,14 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
           item,
           source,
           story: storyKey(item.url),
-          bookmarkKey: bookmarkUrl(item.url),
-          searchText: (item.title + ' ' + item.summary + ' ' + source.title).toLowerCase(),
+          bookmarkKey: item.letter ? item.url : bookmarkUrl(item.url),
+          searchText: (item.title + ' ' + (item.letter || item.summary) + ' ' + source.title).toLowerCase(),
         })),
       )
       .sort((a, b) => (ordered ? 0 : b.item.date - a.item.date));
   }
   const all = useMemo(() => rows(sources), [sources]);
+  const letterRows = useMemo(() => rows(letterSources), [letterSources]);
   const offlineRows = useMemo(() => rows(offlineSources), [offlineSources]);
   const queuedRows = useMemo(
     () => rows(queueSources(library, [...offlineRows, ...all]), true),
@@ -224,13 +259,13 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     const needle = query.trim().toLowerCase();
     const matches = group ? feedMatches(group) : null;
     return datedEntries(
-      (queue ? queuedRows : offline ? offlineRows : all).filter(
+      (newsletters ? letterRows : queue ? queuedRows : offline ? offlineRows : all).filter(
         ({ item, source, bookmarkKey, searchText }) =>
           (matches
             ? matches({ source, searchText, item })
             : alerts
               ? watched.has(entryKey(source, item))
-              : queue || offline || !active || source.url === active) &&
+              : newsletters || queue || offline || !active || source.url === active) &&
           (filter === 'All' || (filter === 'Unread' ? !item.read : saved.has(bookmarkKey))) &&
           (!needle || searchText.includes(needle)),
       ),
@@ -242,6 +277,8 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     all,
     offline,
     offlineRows,
+    newsletters,
+    letterRows,
     query,
     filter,
     saved,
@@ -344,7 +381,8 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
           if (current && !e.repeat) mark([current.item], !current.item.read);
           break;
         case 's':
-          if (current && !disabled && !saved.has(current.bookmarkKey) && !e.repeat) save(current.item);
+          if (current && !current.item.letter && !disabled && !saved.has(current.bookmarkKey) && !e.repeat)
+            save(current.item);
           break;
         case 'escape':
           if (!current) return;
@@ -390,6 +428,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
   }
   function select(url: string) {
     setActive(url);
+    setDeleting('');
     setExpanded('');
     setLimit(40);
     setRemove(false);
@@ -487,12 +526,14 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     if (disabled) return;
     const task = new AbortController();
     controller.current = task;
-    Promise.all([loadFeeds(owner), loadGroups(owner), loadDownloads(owner)])
-      .then(([list, folders, cached]) => {
+    Promise.all([loadFeeds(owner), loadGroups(owner), loadDownloads(owner), localLetters(owner)])
+      .then(([list, folders, cached, issues]) => {
         if (task.signal.aborted) return;
         setSources(list.sort((a, b) => a.title.localeCompare(b.title)));
         write((lib) => migrate(lib, list, folders, cached, doc.web.deviceId));
         setDownloads(cached);
+        setLetters(issues);
+        if (!list.length && !cached.length && issues.length) setActive('letters');
         if ((!navigator.onLine || !list.length) && cached.length) setActive('offline');
         setLoaded(true);
       })
@@ -534,7 +575,8 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
   }, [loaded, disabled, sources]);
   useEffect(() => {
     if (!loaded) return;
-    if (active && !['offline', 'queue', 'alerts'].includes(active) && !selected && !group) select('');
+    if (active && !['offline', 'queue', 'alerts', 'letters'].includes(active) && !selected && !group)
+      select('');
     for (const s of cache)
       if (library['s:' + s.url]?.deleted) {
         replace(s.url);
@@ -551,7 +593,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
   }, [adding]);
   function subscribe(value: string) {
     try {
-      const url = feedUrl(value.trim());
+      const url = subscriptionUrl(value.trim());
       void update([url], true);
     } catch {
       setError('Use a public HTTPS website or feed URL without credentials.');
@@ -567,6 +609,13 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     }
   }
   function mark(items: Entry[], read: boolean) {
+    if (newsletters) {
+      const ids = new Set(items.map((i) => i.url));
+      void localLetters(owner, (list) => list.map((l) => (ids.has(l.url) ? { ...l, read } : l)))
+        .then(setLetters)
+        .catch((e) => setError(message(e)));
+      return;
+    }
     try {
       const changed = showCopies
         ? items
@@ -577,6 +626,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     }
   }
   function save(item: Entry) {
+    if (item.letter) return;
     try {
       onChange((current) => {
         const result = addBookmark(current, item.url);
@@ -623,7 +673,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
   const unread = results.filter((r) => !r.item.read);
-  const empty = !sources.length && !downloads.length && !queuedRows.length;
+  const empty = !sources.length && !downloads.length && !queuedRows.length && !letters.length;
   const excluded = new Set(ignored);
   const plan = pending.filter((row) => !excluded.has(row.url));
   const newUrls = plan.filter((r) => !sources.some((s) => s.url === r.url)).map((r) => r.url);
@@ -648,15 +698,17 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
             <p>
               {empty
                 ? 'A reading list from the sites you follow.'
-                : offline
-                  ? downloads.length +
-                    ' offline · ' +
-                    Math.max(0.01, downloads.reduce((n, d) => n + d.bytes, 0) / 1024 / 1024).toFixed(2) +
-                    ' MB on this device'
-                  : counts.all +
-                    ' unread · ' +
-                    sources.length +
-                    (sources.length === 1 ? ' subscription' : ' subscriptions')}
+                : newsletters
+                  ? letters.length + ' issues · On this device'
+                  : offline
+                    ? downloads.length +
+                      ' offline · ' +
+                      Math.max(0.01, downloads.reduce((n, d) => n + d.bytes, 0) / 1024 / 1024).toFixed(2) +
+                      ' MB on this device'
+                    : counts.all +
+                      ' unread · ' +
+                      sources.length +
+                      (sources.length === 1 ? ' subscription' : ' subscriptions')}
             </p>
           </div>
           <div className="feeds-actions">
@@ -669,7 +721,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                 <Settings2 size={17} />
               </button>
             )}
-            {!offline && !queue && sources.length > 0 && (
+            {!newsletters && !offline && !queue && sources.length > 0 && (
               <button
                 aria-label="Refresh feeds"
                 title="Refresh feeds"
@@ -704,6 +756,21 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
             )}
           </div>
         </header>
+        {importing && (
+          <NewsletterImport
+            doc={doc}
+            close={() => setImporting(false)}
+            save={async (issue) => {
+              const updated = await localLetters(owner, (list) => addLetter(list, issue));
+              setLetters(updated);
+              setAdding(false);
+              setImporting(false);
+              select('letters');
+              setDays(0);
+              setNotice('Newsletter imported on this device.');
+            }}
+          />
+        )}
         {managing && (
           <FeedManager
             sources={sources}
@@ -728,7 +795,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
         )}
         {loaded && (adding || empty) && (
           <div className="feeds-add">
-            <label htmlFor="feed-address">Follow a website, RSS or Atom feed</label>
+            <label htmlFor="feed-address">Follow a website, RSS, Atom or JSON Feed</label>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -748,7 +815,10 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                 Subscribe
               </button>
             </form>
-            <p>Public HTTPS links only. YouTube channel URLs with a channel ID also work.</p>
+            <p>
+              Public HTTPS only. Paste a Substack publication, Medium profile, GitHub repository or YouTube
+              channel ID link.
+            </p>
             {empty && (
               <div className="feeds-actions">
                 <span>Try</span>
@@ -761,6 +831,10 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
               </div>
             )}
             <div className="feeds-actions">
+              <button type="button" disabled={!!progress} onClick={() => setImporting(true)}>
+                <Mail size={16} />
+                Import newsletter
+              </button>
               <input
                 hidden
                 ref={file}
@@ -872,7 +946,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                 <PanelLeft size={17} />
               </button>
               <div className="feeds-actions">
-                {['All', 'Unread', 'Saved'].map((label) => (
+                {(newsletters ? ['All', 'Unread'] : ['All', 'Unread', 'Saved']).map((label) => (
                   <button
                     key={label}
                     aria-pressed={filter === label}
@@ -926,6 +1000,10 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                   <Rss size={15} />
                   All feeds
                 </button>
+                <button aria-pressed={newsletters} onClick={() => select('letters')}>
+                  <Mail size={15} />
+                  Newsletters<small>{letters.filter((l) => !l.read).length || ''}</small>
+                </button>
                 <button aria-pressed={queue} onClick={() => select('queue')}>
                   <ListChecks size={15} /> Reading queue<small>{queuedRows.length || ''}</small>
                 </button>
@@ -975,6 +1053,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
               <div className="feeds-results">
                 <select aria-label="Subscription" value={active} onChange={(e) => select(e.target.value)}>
                   <option value="">All feeds</option>
+                  <option value="letters">Newsletters ({letters.length})</option>
                   <option value="queue">Reading queue ({queuedRows.length})</option>
                   <option value="alerts">Keyword alerts ({counts.alerts})</option>
                   {downloads.length > 0 && <option value="offline">Offline</option>}
@@ -994,23 +1073,33 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                   ))}
                 </select>
                 <div className="feed-sort">
-                  <button
-                    aria-label="New folder or smart feed"
-                    title="New folder or smart feed"
-                    onClick={() =>
-                      setOrganize({
-                        id: '',
-                        name: '',
-                        smart: alerts || !!query.trim(),
-                        monitor: alerts,
-                        include: query.slice(0, 240),
-                        exclude: '',
-                        urls: selected ? [selected.url] : [],
-                      })
-                    }
-                  >
-                    <FolderPlus size={16} />
-                  </button>
+                  {newsletters ? (
+                    <button
+                      title="Import newsletter"
+                      aria-label="Import newsletter"
+                      onClick={() => setImporting(true)}
+                    >
+                      <Mail size={16} /> Import
+                    </button>
+                  ) : (
+                    <button
+                      aria-label="New folder or smart feed"
+                      title="New folder or smart feed"
+                      onClick={() =>
+                        setOrganize({
+                          id: '',
+                          name: '',
+                          smart: alerts || !!query.trim(),
+                          monitor: alerts,
+                          include: query.slice(0, 240),
+                          exclude: '',
+                          urls: selected ? [selected.url] : [],
+                        })
+                      }
+                    >
+                      <FolderPlus size={16} />
+                    </button>
+                  )}
                   {group && (
                     <button
                       aria-label="Edit feed group"
@@ -1122,6 +1211,32 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                     </button>
                   </div>
                 )}
+                {deleting && newsletters && (
+                  <div className="feeds-add">
+                    <strong>Remove this newsletter from this device?</strong>
+                    <p>{letters.find((l) => l.url === deleting)?.title}</p>
+                    <div className="feeds-actions">
+                      <button onClick={() => setDeleting('')}>Cancel</button>
+                      <button
+                        onClick={async () => {
+                          try {
+                            const next = await localLetters(owner, (list) =>
+                              list.filter((l) => l.url !== deleting),
+                            );
+                            setLetters(next);
+                            setDeleting('');
+                            setExpanded('');
+                            setNotice('Newsletter removed.');
+                          } catch (e) {
+                            setError(message(e));
+                          }
+                        }}
+                      >
+                        Remove issue
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {!results.length && (
                   <p>
                     {query
@@ -1134,7 +1249,9 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                             ? 'Use Add to reading queue on a story to read it later.'
                             : alerts
                               ? 'No unread keyword matches.'
-                              : 'No recent articles in this feed.'}
+                              : newsletters
+                                ? 'Import a newsletter from a file, Inbox or pasted text.'
+                                : 'No recent articles in this feed.'}
                   </p>
                 )}
                 <div className="feeds-entries" data-layout={layout}>
@@ -1182,7 +1299,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                           )}
                           <span>
                             {copies.has(item.url) && <Download size={12} aria-label="Available offline" />}{' '}
-                            {!offline && icons && (
+                            {!newsletters && !offline && icons && (
                               <SiteIcon key={source.url} source={source} enabled={icons} />
                             )}{' '}
                             {source.title}
@@ -1203,15 +1320,25 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                           {!open && item.summary && <span className="feeds-excerpt">{item.summary}</span>}
                         </button>
                         <div className="feeds-actions">
-                          <button
-                            disabled={disabled}
-                            title={inQueue ? 'Remove from reading queue' : 'Add to reading queue'}
-                            aria-label={inQueue ? 'Remove from reading queue' : 'Add to reading queue'}
-                            aria-pressed={inQueue}
-                            onClick={() => queueAction(source, item, inQueue ? 'remove' : 'add')}
-                          >
-                            {inQueue ? <ListChecks size={16} /> : <ListPlus size={16} />}
-                          </button>
+                          {newsletters ? (
+                            <button
+                              title="Remove newsletter"
+                              aria-label="Remove newsletter"
+                              onClick={() => setDeleting(item.url)}
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          ) : (
+                            <button
+                              disabled={disabled}
+                              title={inQueue ? 'Remove from reading queue' : 'Add to reading queue'}
+                              aria-label={inQueue ? 'Remove from reading queue' : 'Add to reading queue'}
+                              aria-pressed={inQueue}
+                              onClick={() => queueAction(source, item, inQueue ? 'remove' : 'add')}
+                            >
+                              {inQueue ? <ListChecks size={16} /> : <ListPlus size={16} />}
+                            </button>
+                          )}
                           {queue && queuedRows[0]?.item.url !== item.url && (
                             <button
                               disabled={disabled}
@@ -1229,14 +1356,16 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                           >
                             {item.read ? <Check size={16} /> : <Circle size={9} fill="currentColor" />}
                           </button>
-                          <button
-                            disabled={!id && disabled}
-                            aria-label={action}
-                            title={action}
-                            onClick={() => (id ? onOpen(id) : save(item))}
-                          >
-                            {id ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
-                          </button>
+                          {!newsletters && (
+                            <button
+                              disabled={!id && disabled}
+                              aria-label={action}
+                              title={action}
+                              onClick={() => (id ? onOpen(id) : save(item))}
+                            >
+                              {id ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+                            </button>
+                          )}
                         </div>
                       </article>
                     );

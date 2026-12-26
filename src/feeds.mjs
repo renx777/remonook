@@ -12,6 +12,28 @@ export function feedUrl(value) {
   return url.href;
 }
 
+// Apply shortcuts only to explicit subscriptions, never to articles, images or redirects.
+export function subscriptionUrl(value) {
+  const url = new URL(feedUrl(value));
+  if (url.search) return url.href;
+  const path = url.pathname.replace(/\/$/, '');
+  if (
+    /^[a-z0-9-]+\.substack\.com$/.test(url.hostname) &&
+    !['www', 'api'].includes(url.hostname.split('.')[0]) &&
+    (!path || path === '/archive')
+  )
+    url.pathname = '/feed';
+  if (
+    ['medium.com', 'www.medium.com'].includes(url.hostname) &&
+    /^\/@?[a-z0-9_.-]+$/i.test(path) &&
+    path !== '/feed'
+  )
+    url.pathname = '/feed' + path;
+  if (url.hostname === 'github.com' && /^\/[a-z0-9-]+\/[a-z0-9_.-]+(?:\/releases)?$/i.test(path))
+    url.pathname = path.replace(/\/releases$/, '') + '/releases.atom';
+  return url.href;
+}
+
 export function mergeEntries(previous, incoming) {
   const old = new Map(previous.map((item) => [item.url, item]));
   const result = new Map();

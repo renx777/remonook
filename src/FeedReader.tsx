@@ -1,3 +1,4 @@
+import { letterArticle } from './newsletters.mjs';
 import { FeedNotes, type ReadingNote } from './FeedNotes';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -103,6 +104,10 @@ export function FeedReader({
     content = useRef<HTMLDivElement>(null);
   const position = useRef(fraction);
   useEffect(() => {
+    if (item.letter) {
+      setArticle(letterArticle(item.letter));
+      return;
+    }
     if (video && !download) {
       setArticle(null);
       return;
@@ -208,23 +213,27 @@ export function FeedReader({
         >
           {item.read ? <Check size={17} /> : <Circle size={13} />}
         </button>
-        <button
-          aria-label={saved ? 'Open in Bookmarks' : 'Save to Bookmarks'}
-          title={saved ? 'Open in Bookmarks' : 'Save (S)'}
-          disabled={!saved && disabled}
-          onClick={save}
-        >
-          {saved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
-        </button>
-        <FeedNotes
-          openNotes={openNotes}
-          paper={content}
-          loaded={article}
-          notes={notes}
-          disabled={disabled}
-          saveNote={saveNote}
-          addCard={addCard}
-        />
+        {!item.letter && (
+          <>
+            <button
+              aria-label={saved ? 'Open in Bookmarks' : 'Save to Bookmarks'}
+              title={saved ? 'Open in Bookmarks' : 'Save (S)'}
+              disabled={!saved && disabled}
+              onClick={save}
+            >
+              {saved ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+            </button>
+            <FeedNotes
+              openNotes={openNotes}
+              paper={content}
+              loaded={article}
+              notes={notes}
+              disabled={disabled}
+              saveNote={saveNote}
+              addCard={addCard}
+            />
+          </>
+        )}
         <button aria-label="Reading settings" aria-expanded={display} onClick={() => setDisplay(!display)}>
           <Type size={17} />
         </button>
@@ -315,12 +324,16 @@ export function FeedReader({
           </small>
           <h2>{item.title}</h2>
           <div className="fr-source">
-            <a target="_blank" rel="noopener noreferrer" href={item.url} onClick={() => mark(true)}>
-              Original <ExternalLink size={13} />
-            </a>
+            {item.letter ? (
+              <span>Newsletter · On this device</span>
+            ) : (
+              <a target="_blank" rel="noopener noreferrer" href={item.url} onClick={() => mark(true)}>
+                Original <ExternalLink size={13} />
+              </a>
+            )}
             {article && <span>{progressLabel(fraction, article.minutes)}</span>}
           </div>
-          {(article || download) && (
+          {!item.letter && (article || download) && (
             <div className="fr-download">
               {download ? (
                 confirm ? (
@@ -367,29 +380,31 @@ export function FeedReader({
               {problem && <span role="alert">{problem}</span>}
             </div>
           )}
-          <div className="fr-actions" role="group" aria-label="Use in RemoNook">
-            {video && (
-              <button disabled={disabled} onClick={() => sendTo('video')}>
-                <Play size={15} /> Watch and take notes
+          {!item.letter && (
+            <div className="fr-actions" role="group" aria-label="Use in RemoNook">
+              {video && (
+                <button disabled={disabled} onClick={() => sendTo('video')}>
+                  <Play size={15} /> Watch and take notes
+                </button>
+              )}
+              <button
+                disabled={disabled}
+                title={
+                  targets.page
+                    ? 'Open your existing page'
+                    : 'Create a page from your highlights and notes, or the excerpt'
+                }
+                onClick={() => sendTo('page')}
+              >
+                <FileText size={15} />
+                {targets.page ? 'Open page' : 'Create page'}
               </button>
-            )}
-            <button
-              disabled={disabled}
-              title={
-                targets.page
-                  ? 'Open your existing page'
-                  : 'Create a page from your highlights and notes, or the excerpt'
-              }
-              onClick={() => sendTo('page')}
-            >
-              <FileText size={15} />
-              {targets.page ? 'Open page' : 'Create page'}
-            </button>
-            <button disabled={disabled || targets.pinned} onClick={() => sendTo('pin')}>
-              {targets.pinned ? <CheckCircle size={15} /> : <Pin size={15} />}
-              {targets.pinned ? 'Pinned' : 'Pin to board'}
-            </button>
-          </div>
+              <button disabled={disabled || targets.pinned} onClick={() => sendTo('pin')}>
+                {targets.pinned ? <CheckCircle size={15} /> : <Pin size={15} />}
+                {targets.pinned ? 'Pinned' : 'Pin to board'}
+              </button>
+            </div>
+          )}
           {actionError && <small role="alert">{actionError}</small>}
           {article ? (
             article.blocks.map((b, i) =>
