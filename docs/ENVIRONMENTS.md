@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Feed learning · 26 December 2026
+
+[Web staging 392](https://github.com/renx777/remonook/actions/runs/51978067282) deployed [PR 263](https://github.com/renx777/remonook/pull/263) on `feature/feed-learning-dec26` at `dbb197246a1cc1c3bc3e2da7adafa69755a46455`, release `2026-11-14.1`. All staging checks passed. Verified the live marker, PR checks, signed-in sync and both guest feed suites on Chromium desktop and phone emulation. The real BBC Science test initially timed out opening the lazy Page editor offline from a fresh uncontrolled tab. After the shell was ready and a reload gave the service worker control, offline highlight, saved passage card, pin and Page opening passed. Video navigation used a fixture and blocked playback. Physical devices untested. Production and native apps unchanged. Rollback by restaging `feature/feed-sync-dec26` at `27e37793167f16dbcaf62aeed972d29f998676cc`.
+
 ### Feed sync · 26 December 2026
 
 [Web staging 391](https://github.com/renx777/remonook/actions/runs/51952311409) deployed [PR 261](https://github.com/renx777/remonook/pull/261) on `feature/feed-sync-dec26` at `27e37793167f16dbcaf62aeed972d29f998676cc`, release `2026-11-14.1`. All staging checks passed. Verified the live marker and signed-in sync in two independent browser contexts with a fixture publisher. Tested a live BBC Science import with two folders and a disconnected reload with all 14 paragraphs retained. The initial guest highlight click and first BBC navigation timed out. Both passed on fresh runs, including phone emulation and simulated rate limiting. Physical devices unverified. No production, native or backend release. For rollback restage the previous frontend at `1919ca573033a67351083158b6c41dbd090fd6ef`. That version only displays local feed state.
