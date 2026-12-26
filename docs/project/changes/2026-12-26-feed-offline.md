@@ -12,6 +12,8 @@ Keep a small index and individual bodies in workspace IndexedDB metadata. Store 
 ## Verification
 26 focused checks passed. TypeScript and guest fixtures passed on desktop and emulated phone.
 
+[Staging 389](../../ENVIRONMENTS.md#offline-feeds--26-december-2026) passed on retry and PR checks passed. Deployed desktop and emulated phone fixtures passed. A real BBC Science article opened disconnected. First reload test timed out waiting for service worker control after early disconnection. After allowing the shell to install online and verifying service worker control, Chromium reloaded offline and all 14 paragraphs matched. Verified the release in the development Change log.
+
 ## Follow-up
 Physical devices and signed-in use require separate verification. Roll back by staging feature/feed-notes-dec26 at dbad548b7655811bc51649dd8e272c4f544811bb. Downloads remain dormant.
 

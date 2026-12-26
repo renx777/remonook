@@ -4,6 +4,7 @@ Record each deployment once in [ENVIRONMENTS.md](../ENVIRONMENTS.md). Link the s
 
 | Observation | Evidence |
 | --- | --- |
+| Web staging 389 · 26 Dec 2026 | [Offline feeds](../ENVIRONMENTS.md#offline-feeds--26-december-2026) |
 | Web staging 388 · 26 Dec 2026 | [Feed notes](../ENVIRONMENTS.md#feed-notes--26-december-2026) |
 | Web staging 387 · 26 Dec 2026 | [Feed organization](../ENVIRONMENTS.md#feed-organization--26-december-2026) |
 | Web staging 383 and 384 · 24 Dec 2026 | [Feeds](../ENVIRONMENTS.md#feeds--24-december-2026) |

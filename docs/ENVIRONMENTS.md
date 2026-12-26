@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Offline feeds · 26 December 2026
+
+[Web staging 389](https://github.com/renx777/remonook/actions/runs/51925075471) passed on retry on `feature/feed-offline-dec26` at `89a3219f3ade70fb08f4409122ca5ffb8a52c36e`, release `2026-11-14.1`. First sync check stopped on the public landing page before login. Reran the same commit and verified the marker after completion. [PR 256](https://github.com/renx777/remonook/pull/256) and [test evidence](project/changes/2026-12-26-feed-offline.md). Rollback target is staging 388. Production and native unchanged.
+
 ### Feed notes · 26 December 2026
 
 [Web staging 388](https://github.com/renx777/remonook/actions/runs/51922608221) passed on `feature/feed-notes-dec26` at `dbad548b7655811bc51649dd8e272c4f544811bb`, release `2026-11-14.1`. Verified the marker after completion. [PR 254](https://github.com/renx777/remonook/pull/254) and [test evidence](project/changes/2026-12-26-feed-notes.md). Rollback target is staging 387. Production and native unchanged.
