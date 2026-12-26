@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Feed organization · 26 December 2026
+
+[Web staging 387](https://github.com/renx777/remonook/actions/runs/51919030317) passed on `feature/feed-organize-dec26` at `d671c1ff9511bab0f533c7ae8958cb8303da7dd2`, release `2026-11-14.1`. Verified the marker after completion. [PR 252](https://github.com/renx777/remonook/pull/252) and [test evidence](project/changes/2026-12-26-feed-organization.md). Rollback target is Kanban staging b2ed9e6. Production and native unchanged.
+
 ### Feeds · 24 December 2026
 
 [Web staging 384](https://github.com/renx777/remonook/actions/runs/51568838945) passed on `feature/feeds-dec24` at `f607ae1ec43f8f27ae6b3d6c014e9509f8c5eb48`, release `2026-11-14.1`. Verified the marker, subscribing to BBC Science, OPML export and reimport, bookmark retention and fixture-based guest desktop and mobile checks. No production or native deployment.
