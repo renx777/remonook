@@ -1,6 +1,10 @@
 import { FeedNotes, type ReadingNote } from './FeedNotes';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  FileText,
+  Pin,
+  Play,
+  CheckCircle,
   Download,
   RefreshCw,
   Trash2,
@@ -35,6 +39,9 @@ async function requestText(url: string, signal: AbortSignal): Promise<TextArticl
   return data;
 }
 type Props = {
+  targets: ReturnType<typeof import('./feed-learning.mjs').feedTargets>;
+  send: (action: 'page' | 'pin' | 'video') => void;
+  addCard: (question: string, answer: string) => void;
   download?: DownloadInfo;
   changeDownload: (article: TextArticle | null) => Promise<void>;
   openNotes?: () => void;
@@ -60,6 +67,9 @@ export function FeedReader({
   notes,
   openNotes,
   saveNote,
+  targets,
+  send,
+  addCard,
   owner,
   item,
   source,
@@ -77,12 +87,26 @@ export function FeedReader({
     [prefs, setPrefs] = useState(readerPreferences),
     [display, setDisplay] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [actionError, setActionError] = useState('');
+  function sendTo(action: Parameters<Props['send']>[0]) {
+    try {
+      setActionError('');
+      send(action);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Unable to save.');
+    }
+  }
+  const video = !!targets.videoId;
   const id = 'feed:' + item.url;
   const [fraction, setFraction] = useState(() => readProgress(owner, id));
   const scroll = useRef<HTMLDivElement>(null),
     content = useRef<HTMLDivElement>(null);
   const position = useRef(fraction);
   useEffect(() => {
+    if (video && !download) {
+      setArticle(null);
+      return;
+    }
     const request = new AbortController();
     setArticle(undefined);
     // A downloaded article opens without contacting its publisher.
@@ -199,6 +223,7 @@ export function FeedReader({
           notes={notes}
           disabled={disabled}
           saveNote={saveNote}
+          addCard={addCard}
         />
         <button aria-label="Reading settings" aria-expanded={display} onClick={() => setDisplay(!display)}>
           <Type size={17} />
@@ -342,6 +367,30 @@ export function FeedReader({
               {problem && <span role="alert">{problem}</span>}
             </div>
           )}
+          <div className="fr-actions" role="group" aria-label="Use in RemoNook">
+            {video && (
+              <button disabled={disabled} onClick={() => sendTo('video')}>
+                <Play size={15} /> Watch and take notes
+              </button>
+            )}
+            <button
+              disabled={disabled}
+              title={
+                targets.page
+                  ? 'Open your existing page'
+                  : 'Create a page from your highlights and notes, or the excerpt'
+              }
+              onClick={() => sendTo('page')}
+            >
+              <FileText size={15} />
+              {targets.page ? 'Open page' : 'Create page'}
+            </button>
+            <button disabled={disabled || targets.pinned} onClick={() => sendTo('pin')}>
+              {targets.pinned ? <CheckCircle size={15} /> : <Pin size={15} />}
+              {targets.pinned ? 'Pinned' : 'Pin to board'}
+            </button>
+          </div>
+          {actionError && <small role="alert">{actionError}</small>}
           {article ? (
             article.blocks.map((b, i) =>
               b.heading ? (
@@ -357,12 +406,14 @@ export function FeedReader({
           ) : (
             <>
               <p data-passage>{item.summary}</p>
-              <div className="fr-fallback" role="status">
-                {article === undefined
-                  ? 'Opening article…'
-                  : 'Full text unavailable. Open the original to continue.'}
-                {article === null && <button onClick={() => setRetry(retry + 1)}>Retry</button>}
-              </div>
+              {!video && (
+                <div className="fr-fallback" role="status">
+                  {article === undefined
+                    ? 'Opening article…'
+                    : 'Full text unavailable. Open the original to continue.'}
+                  {article === null && <button onClick={() => setRetry(retry + 1)}>Retry</button>}
+                </div>
+              )}
             </>
           )}
           {article && (

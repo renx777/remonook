@@ -2550,7 +2550,14 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         ) : showFeeds && tab === "feeds" ? (
           <React.Suspense fallback={<p role="status">Loading feeds…</p>}>
             <Feeds onNotes={navigateTo} key={storageAccountKey()} owner={storageAccountKey()} doc={doc} disabled={disabled||failed.current}
-              onChange={update=>{if(failed.current)throw Error('Saving needs attention.');const current=docRef.current!,next=update(current);if(next!==current)commit(next.tables.bullets===current.tables.bullets?next:withNodes(next,next.tables.bullets as Node[]));}}
+              onChange={update=>{
+                if(failed.current)throw Error('Saving needs attention.');
+                const current=docRef.current!,next=update(current);
+                if(next===current)return;
+                commit(next.tables.bullets===current.tables.bullets?next:withNodes(next,next.tables.bullets as Node[]));
+                // Feed actions are discrete. Start the durable write before navigation or reload.
+                void flush();
+              }}
               onOpen={id=>{setBookmarkTarget({id});setTab('bookmarks');}}/>
           </React.Suspense>
         ) : tab === "bookmarks" ? (

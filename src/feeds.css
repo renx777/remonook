@@ -915,3 +915,24 @@
   max-height: 26dvh;
   min-width: 0;
 }
+.fr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 18px;
+  font: 500 13px/1.4 system-ui;
+}
+.feed-reader .fr-actions button {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.feed-reader .fr-actions button:first-child:not(:disabled) { color: var(--accent); }
+.feed-reader .fr-capture {
+  width: max-content;
+  max-width: calc(100% - 10px);
+  flex-wrap: wrap;
+  justify-content: center;
+}

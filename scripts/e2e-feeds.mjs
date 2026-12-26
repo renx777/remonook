@@ -188,7 +188,7 @@ try {
       if (mobile) await btn('Add note').tap();
       else await btn('Add note').click();
       await p.locator('.fr-notes blockquote').filter({ hasText: 'section 6.' }).waitFor();
-      await p.locator('.fr-notes textarea').fill('Revisit the canopy study');
+      await p.getByRole('textbox', { name: 'Your note' }).fill('Revisit the canopy study');
       await btn('Save to Notes').click();
       await p.waitForFunction(() => CSS.highlights.get('feed-passages')?.size === 1);
       await selectPassage();

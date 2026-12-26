@@ -4,7 +4,9 @@ export function readingNotes(doc, bookmarkId) {
   if (!bookmarkId) return [];
   const sources = doc.web.bookmarkSources;
   const linked = doc.tables.bullets
-    .filter((n) => sources?.[n.id]?.bookmarkId === bookmarkId && n.text?.trim())
+    .filter(
+      (n) => sources?.[n.id]?.bookmarkId === bookmarkId && !sources[n.id].feedAction && n.text?.trim(),
+    )
     .map((n) => ({ id: n.id, text: n.text, quote: n.id.startsWith('feed-quote-'), parentId: n.parentId }));
   const byParent = new Map();
   const quotes = new Set(linked.filter((n) => n.quote).map((n) => n.id));
