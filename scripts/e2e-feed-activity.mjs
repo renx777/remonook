@@ -76,6 +76,8 @@ try {
       await btn('Add to reading queue').click();
       await entry('Space science');
       await btn('Listen').click();
+      // The player lists voices after it renders. Wait for it before counting.
+      await p.getByLabel('Device voice').waitFor();
       assert.equal(await p.getByLabel('Device voice').locator('option').count(), 1);
       await btn('Play passage').click();
       await p.getByLabel('Listening speed').selectOption('1.5');
@@ -87,7 +89,8 @@ try {
       assert.equal(await p.evaluate(() => window.calls.at(-1)[0]), 'passage.');
       await btn('Next passage').click();
       assert.deepEqual(await p.evaluate(() => window.calls.at(-1)), ['Last passage.', 1.5, 'Local']);
-      await p.locator('.feed-reader').getByRole('button', { name: 'Mark read', exact: true }).click();
+      // Opening the article marked it read.
+      await p.locator('.feed-reader').getByRole('button', { name: 'Mark unread', exact: true }).waitFor();
       await btn('Back to articles').click();
       assert.equal(await p.evaluate(() => window.calls.at(-1)), 'stop');
       await btn('Feed activity').click();

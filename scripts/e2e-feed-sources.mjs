@@ -63,10 +63,10 @@ try {
       await p.locator('.fr-paper p').filter({ hasText: 'Private newsletter body' }).waitFor();
       assert.equal(await btn('AI reader').count(), 0);
       assert.equal(await btn('AI briefing and comparison').count(), 0);
-      assert.equal(await p.locator('.fr-paper img, .fr-paper a,.fr-actions').count(), 0);
+      assert.equal(await p.locator('.fr-paper img, .fr-paper a, .fr-tools').count(), 0);
       await p.keyboard.press('s');
       await btn('Back to articles').click();
-      await btn('Mark read').click();
+      // Opening the issue marked it read.
       await btn('Mark unread').waitFor();
       await p.reload({ waitUntil: 'domcontentloaded' });
       await open();

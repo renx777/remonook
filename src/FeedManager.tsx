@@ -27,6 +27,8 @@ export function FeedManager({
   groups,
   icons,
   setIcons,
+  autoRead,
+  setAutoRead,
   close,
   save,
   unsubscribe,
@@ -35,6 +37,8 @@ export function FeedManager({
   groups: FeedGroup[];
   icons: boolean;
   setIcons: (b: boolean) => void;
+  autoRead: boolean;
+  setAutoRead: (b: boolean) => void;
   close: () => void;
   save: (url: string, name: string, paused: boolean, folders: string[]) => Promise<void>;
   unsubscribe: (url: string) => void;
@@ -176,6 +180,10 @@ export function FeedManager({
             Load site icons from publishers
           </label>
           <small>When enabled, your browser contacts each visible feed’s site.</small>
+          <label className="fm-choice">
+            <input type="checkbox" checked={autoRead} onChange={(e) => setAutoRead(e.target.checked)} />
+            Mark articles read when opened
+          </label>
         </>
       )}
     </dialog>

@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-27 · Feeds reader text size fix
+
+[Reader text size and typeface](changes/2026-12-27-feed-reader-text-size.md) on claude/project-thread-d2ipg0, stacked on #274. A+ and A− now change article text and Serif no longer renders Inter in sans themes. The same PR carries the [review fixes](changes/2026-12-27-feed-review-fixes.md): read on open, the reader staying open under Unread, long and structured articles, parallel refresh and reading and list polish, and minimal reader controls. On [web staging 397](../ENVIRONMENTS.md#feed-review-fixes--27-december-2026) at c3dacc2. Dashboard entries pending.
+
 ## 2026-12-26 · Native staging parity
 
 [Native staging build record](changes/2026-12-26-native-staging-parity.md) on feature/native-staging-parity-dec26 brings the deployed web staging source to Android, Windows, macOS and iPad. The [published builds](../ENVIRONMENTS.md#native-staging-parity--26-december-2026) include the staging-only Feeds transport. Physical-device verification remains pending.

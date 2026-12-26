@@ -96,6 +96,27 @@ try {
       assert.deepEqual(validators, ['"edition-one"', '"edition-one"']);
       retryCheck = false;
       await btn('Mark unread').click();
+      // Opening an article marks it read, and the reader stays open under Unread.
+      await btn('Unread').click();
+      await p.locator('.feeds-summary').first().click();
+      await p.locator('.fr-bar [aria-label="Mark unread"]').waitFor();
+      assert.equal(await p.locator('.feeds-summary').count(), 3);
+      await p.keyboard.press('m');
+      await p.locator('.fr-bar [aria-label="Mark read"]').waitFor();
+      await p.keyboard.press('m');
+      await p.locator('.fr-bar [aria-label="Mark unread"]').waitFor();
+      assert.equal(await p.locator('.feed-reader').count(), 1);
+      await p.keyboard.press('m');
+      await btn('Back to articles').click();
+      await btn('All').click();
+      assert.equal(await p.locator('.feed-reader').count(), 0);
+      // The remaining checks control read state by hand.
+      await btn('Manage subscriptions').click();
+      await p
+        .getByRole('dialog', { name: 'Manage subscriptions' })
+        .getByLabel('Mark articles read when opened')
+        .uncheck();
+      await btn('Close subscriptions').click();
       const count = async (n) =>
         p.waitForFunction((n) => document.querySelectorAll('.feeds-summary').length === n, n);
       const organizer = p.getByRole('dialog', { name: 'Organize feeds' });
@@ -122,7 +143,15 @@ try {
       await p.reload();
       await open();
       const pick = async (name) => {
-        if (mobile) await p.getByLabel('Subscription', { exact: true }).selectOption({ label: name });
+        if (mobile) {
+          // Option labels end with an unread count, such as "Space (1)".
+          const picker = p.getByLabel('Subscription', { exact: true });
+          const value = await picker.evaluate(
+            (el, name) => [...el.options].find((o) => o.text.replace(/ \(\d+\)$/, '') === name)?.value,
+            name,
+          );
+          await picker.selectOption(value);
+        }
         else await p.locator('.feeds-body aside button').filter({ hasText: name }).first().click();
       };
       await pick('Space');
@@ -170,7 +199,26 @@ try {
       await btn('Focus reading').click();
       await btn('Exit focus').click();
       await btn('Reading settings').click();
+      // Check rendered body text, not just the stored preference.
+      const body = () =>
+        p.locator('.fr-paper p[data-passage]').first().evaluate((el) => {
+          const style = getComputedStyle(el);
+          return { size: parseFloat(style.fontSize), family: style.fontFamily };
+        });
+      const initialText = await body();
+      assert.equal(initialText.size, Number(await p.locator('.fr-settings').innerText().then((t) => t.match(/\d+/)[0])));
       await btn('Larger text').click();
+      assert.equal((await body()).size, initialText.size + 1);
+      await btn('Sans').click();
+      assert.notEqual((await body()).family, initialText.family);
+      await btn('Serif').click();
+      assert.equal((await body()).family, initialText.family);
+      await btn('Wide lines').click();
+      assert.equal(await p.locator('.fr-paper').evaluate((el) => el.style.maxWidth), '880px');
+      await btn('Sepia paper').click();
+      await p.locator('.feed-reader[data-theme-choice=sepia]').waitFor();
+      await btn('Medium lines').click();
+      await btn('Theme paper').click();
       await p.keyboard.press('s');
       await p.locator('.fr-bar [aria-label="Open in Bookmarks"]').waitFor();
       const selectPassage = async () =>
@@ -227,6 +275,9 @@ try {
       await p.locator('.fm-preview label').filter({ hasText: 'Skip' }).getByRole('checkbox').uncheck();
       await btn('Import 1').click();
       await pick('Physics');
+      // Unread stays selected across subscriptions.
+      await count(2);
+      await btn('All').click();
       await count(3);
       assert.equal(feedRequests, prior);
       await btn('Refresh feeds').click();
@@ -273,6 +324,8 @@ try {
       offline = false;
       await btn('Retry').click();
       await btn('Save offline').click();
+      // A saved copy's update and remove controls open from the Offline tool.
+      await btn('Offline copy').click();
       await btn('Update offline copy').waitFor();
       await btn('Update offline copy').click();
       await p.waitForFunction(
@@ -287,6 +340,7 @@ try {
       await p.locator('.feeds-summary').first().click();
       await p.waitForFunction(() => CSS.highlights.get('feed-passages')?.size === 1);
       assert.equal(articleRequests, before);
+      await btn('Offline copy').click();
       await btn('Update offline copy').click();
       await p
         .locator('.fr-download [role=alert]')
@@ -309,6 +363,7 @@ try {
       await p.locator('.feeds-summary').first().click();
       await p.locator('.fr-paper p').first().waitFor();
       assert.equal(articleRequests, before + 1);
+      await btn('Offline copy').click();
       await btn('Remove offline copy').click();
       await btn('Remove copy').click();
       await p.locator('#feed-address').waitFor();

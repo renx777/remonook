@@ -142,8 +142,10 @@ export function readableArticle(data) {
       (b) =>
         typeof b?.text === 'string' &&
         b.text.trim() &&
-        (b.heading === undefined || typeof b.heading === 'boolean'),
-    )
+        (b.heading === undefined || typeof b.heading === 'boolean') &&
+        (b.kind === undefined || ['item', 'code', 'quote'].includes(b.kind)),
+    ) &&
+    (data.truncated === undefined || typeof data.truncated === 'boolean')
   );
 }
 
