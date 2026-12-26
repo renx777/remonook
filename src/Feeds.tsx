@@ -13,6 +13,7 @@ import {
   ArrowUpWideNarrow,
 } from 'lucide-react';
 import { readingNotes, captureReadingNote } from './feed-notes.mjs';
+import { feedTargets, sendFeedItem, studyPassage } from './feed-learning.mjs';
 import { FeedReader } from './FeedReader';
 import { useBackClose } from './back-stack';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -207,6 +208,10 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     current = results[at];
   const bookId = current ? saved.get(current.bookmarkKey) : undefined;
   const rootId = bookId && doc.web.bookmarkNoteRoots?.[bookId];
+  const targets = useMemo(
+    () => (current ? feedTargets(doc, bookId, current.item.url) : null),
+    [current, bookId, doc.tables.bullets, doc.web.bookmarkSources],
+  );
   const articleNotes = useMemo(
     () => readingNotes(doc, bookId),
     [bookId, doc.tables.bullets, doc.web.bookmarkSources],
@@ -1084,7 +1089,29 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                   <FeedReader
                     key={expanded}
                     notes={articleNotes}
-                    openNotes={rootId && articleNotes.length ? () => onNotes(rootId) : undefined}
+                    targets={targets!}
+                    send={(action) => {
+                      let id = '';
+                      onChange((before) => {
+                        const result = sendFeedItem(
+                          before,
+                          current.item,
+                          current.source.publisher || current.source.title,
+                          action,
+                        );
+                        id = result.id;
+                        return result.doc;
+                      });
+                      if (action !== 'pin' && id) onNotes(id);
+                    }}
+                    addCard={(question, answer) =>
+                      onChange((before) => studyPassage(before, current.item, question, answer))
+                    }
+                    openNotes={
+                      rootId && doc.tables.bullets.some((n) => n.id === rootId)
+                        ? () => onNotes(rootId)
+                        : undefined
+                    }
                     saveNote={(quote, text) =>
                       onChange((doc) => captureReadingNote(doc, current.item, quote, text))
                     }

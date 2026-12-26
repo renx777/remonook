@@ -30,6 +30,15 @@ Select article or excerpt text and choose Highlight to save a passage, or Add no
 
 Open Article notes again for the linked bullets. Open in Notes takes you to the editable bookmark outline. The general Notes view can filter these out. Show passage scrolls to a unique exact text match. If text changes or occurs multiple times, the quote stays readable without a jump. Feed highlights appear in browsers supporting the CSS Custom Highlight API. They use the current quote text, independently of Bookmarks snapshot highlights. Matching repeated captures of the same passage in one article share a bullet. Each thought is limited to 4,000 characters and each quote to 8,000.
 
+## Learn from an article
+
+- Create page opens a regular editable Page with the source address and a one-time copy of saved highlights and notes. If there are none, it starts with the excerpt. Open page returns to that Page without replacing its contents.
+- Pin to board creates a normal pinned bullet with a source link. Pinning again after unpinning or archiving restores the same card.
+- Select up to 4,000 characters and choose Card, or use Make flashcard on a saved highlight or note. Add a question and edit the answer before sending it to Study Desk. The linked question and answer are available in Notes.
+- YouTube video links offer Watch and take notes. This opens a video bullet in the existing lesson workspace with the feed publisher and available thumbnail. Playback requires connectivity and an embeddable video. The app skips article extraction for recognized video links.
+
+These actions save a source bookmark if needed. They work on available offline text without sending a request for more content. They do not change reading status. Saved outputs are independent of the subscription.
+
 ## Offline reading
 
 Open an article and choose Save offline below the title. The Offline list appears in the subscriptions sidebar or phone picker after the first download. Search titles, excerpts and sources there. Opening a download reads local text even when online. The refresh icon beside the download date explicitly replaces that copy after a successful fetch. The trash icon removes just that download after confirmation.
@@ -52,4 +61,4 @@ The staging frontend Worker handles GET /api/feeds with the X-Remo-Feeds header.
 
 ## Checks
 
-Run node tests/feeds.test.mjs for parsing and endpoint boundaries. Run scripts/e2e-feeds.mjs with FEEDS_URL pointing to localhost or staging and CHROMIUM_PATH if needed. Browser fixtures intercept the feed request. Check live publisher access separately.
+Run node tests/feeds.test.mjs for parsing and endpoint boundaries. Run scripts/e2e-feeds.mjs with FEEDS_URL pointing to localhost or staging and CHROMIUM_PATH if needed. Browser fixtures intercept the feed request. Run scripts/e2e-feed-learning.mjs with the same settings for Page, pin, lesson navigation and study card flows. Check live publisher access and playback separately.

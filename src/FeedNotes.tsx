@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Highlighter, NotebookPen, X } from 'lucide-react';
+import { Layers, Highlighter, NotebookPen, X } from 'lucide-react';
 import { uniqueOffset } from './feed-notes.mjs';
 export type ReadingNote = { id: string; text: string; quote: boolean; parentId: string | null };
 type Props = {
+  addCard: (question: string, answer: string) => void;
   openNotes?: () => void;
   paper: RefObject<HTMLDivElement | null>;
   notes: ReadingNote[];
@@ -41,12 +42,22 @@ function passages(root: HTMLElement) {
   };
 }
 
-export function FeedNotes({ openNotes, paper, notes, disabled, loaded, saveNote }: Props) {
+export function FeedNotes({ addCard, openNotes, paper, notes, disabled, loaded, saveNote }: Props) {
   const [selection, setSelection] = useState(''),
     [status, setStatus] = useState('');
   const [quote, setQuote] = useState(''),
     [draft, setDraft] = useState(''),
     [error, setError] = useState('');
+  const card = useRef<HTMLDialogElement>(null);
+  const [question, setQuestion] = useState(''),
+    [answer, setAnswer] = useState(''),
+    [cardError, setCardError] = useState('');
+  function study(text: string) {
+    setQuestion('');
+    setAnswer(text);
+    setCardError('');
+    card.current?.showModal();
+  }
   const dialog = useRef<HTMLDialogElement>(null);
   const [anchors, setAnchors] = useState(new Map<string, Range>());
   useEffect(() => {
@@ -63,7 +74,7 @@ export function FeedNotes({ openNotes, paper, notes, disabled, loaded, saveNote 
       Highlight = (globalThis as any).Highlight;
     if (registry && Highlight) registry.set('feed-passages', new Highlight(...found.values()));
     function change() {
-      if (dialog.current?.open) return;
+      if (dialog.current?.open || card.current?.open) return;
       const s = window.getSelection();
       const range = s?.rangeCount && !s.isCollapsed ? s.getRangeAt(0) : null;
       if (!range || !root.contains(range.commonAncestorContainer)) {
@@ -144,6 +155,15 @@ export function FeedNotes({ openNotes, paper, notes, disabled, loaded, saveNote 
                 <NotebookPen size={15} />
                 Add note
               </button>
+              {selection.length <= 4000 && (
+                <button
+                  title="Create flashcard"
+                  aria-label="Create flashcard"
+                  onClick={() => study(selection)}
+                >
+                  <Layers size={15} /> Card
+                </button>
+              )}
             </>
           )}
         </div>
@@ -154,6 +174,56 @@ export function FeedNotes({ openNotes, paper, notes, disabled, loaded, saveNote 
           </div>
         )
       )}
+      <dialog ref={card} className="feed-organize fr-notes" aria-label="New flashcard">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            try {
+              addCard(question, answer);
+              card.current?.close();
+              setSelection('');
+              window.getSelection()?.removeAllRanges();
+              setStatus('Saved to Study Desk');
+            } catch (err) {
+              setCardError(err instanceof Error ? err.message : 'Unable to save.');
+            }
+          }}
+        >
+          <header>
+            <strong>New flashcard</strong>
+            <button type="button" aria-label="Cancel flashcard" onClick={() => card.current?.close()}>
+              <X size={16} />
+            </button>
+          </header>
+          <label>
+            Question
+            <input
+              autoFocus
+              required
+              maxLength={600}
+              placeholder="What do you want to remember?"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+            />
+          </label>
+          <label>
+            Answer
+            <textarea
+              required
+              rows={5}
+              maxLength={4000}
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+            />
+          </label>
+          {cardError && <p role="alert">{cardError}</p>}
+          <footer>
+            <button disabled={disabled || !question.trim() || !answer.trim() || answer.length > 4000}>
+              Add to Study Desk
+            </button>
+          </footer>
+        </form>
+      </dialog>
       <dialog
         ref={dialog}
         aria-label="Article notes"
@@ -218,6 +288,11 @@ export function FeedNotes({ openNotes, paper, notes, disabled, loaded, saveNote 
                   }
                 >
                   {n.text}
+                  {!disabled && n.text.length <= 4000 && (
+                    <button type="button" onClick={() => study(n.text)}>
+                      <Layers size={14} /> Make flashcard
+                    </button>
+                  )}
                   {n.quote &&
                     (anchors.has(n.id) ? (
                       <button

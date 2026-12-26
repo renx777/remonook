@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-26 · Feeds Phase 4
+
+[Reader integrations](changes/2026-12-26-feed-learning.md) on feature/feed-learning-dec26 builds on c676105 (#262). Source-linked Pages, cards, pins and YouTube lessons reuse the existing workspace. Next is Phase 5.
+
 ## 2026-12-26 · Feeds Phase 3
 
 [Workspace sync and incremental refresh](changes/2026-12-26-feed-sync.md) on feature/feed-sync-dec26 stacks on f6319f1 (#260). [PR 261](https://github.com/renx777/remonook/pull/261) deployed on [staging 391](../ENVIRONMENTS.md#feed-sync--26-december-2026) at 27e37793167f16dbcaf62aeed972d29f998676cc. Signed-in Feeds passed. Release record and extra retry coverage on docs/feed-sync-staging-391. Existing installs seed once when opening Feeds.
