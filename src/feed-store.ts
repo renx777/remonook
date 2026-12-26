@@ -2,6 +2,7 @@ import { localMeta } from './data-store';
 import { downloadSize, feedUrl, mergeEntries } from './feeds.mjs';
 
 export type Entry = {
+  letter?: string;
   thumbnail?: string;
   title: string;
   url: string;
@@ -134,3 +135,22 @@ export function storeDownload(owner: string, source: Source, item: Entry, articl
 }
 
 export type ImportRow = { url: string; title: string; folders: string[] };
+
+export type Letter = {
+  url: string;
+  title: string;
+  publisher: string;
+  body: string;
+  date: number;
+  read: boolean;
+};
+const letterKey = 'feed-letters-v1';
+export function localLetters(owner: string, change?: (letters: Letter[]) => Letter[]) {
+  return localMeta(owner, async (store) => {
+    const current = (await result<Letter[] | undefined>(store.get(letterKey))) || [];
+    if (!change) return current;
+    const updated = change(current);
+    store.put(updated, letterKey);
+    return updated;
+  });
+}

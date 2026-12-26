@@ -14,7 +14,48 @@ const plain = (x, limit) =>
     .trim()
     .slice(0, limit);
 
+function parseJsonFeed(text, url) {
+  const data = JSON.parse(text);
+  if (
+    !['https://jsonfeed.org/version/1', 'https://jsonfeed.org/version/1.1'].includes(data?.version) ||
+    !Array.isArray(data.items)
+  )
+    throw Error('Unsupported JSON Feed');
+  const items = new Map();
+  for (const row of data.items.slice(0, 300)) {
+    const address = row?.url || row?.external_url;
+    if (typeof address !== 'string' || !address.trim()) continue;
+    let href;
+    try {
+      href = previewUrl(new URL(address, url).href).href;
+    } catch {
+      continue;
+    }
+    if (items.has(href)) continue;
+    const summary = plain(row.summary || row.content_text || row.content_html, 650);
+    const date = Date.parse(raw(row.date_published || row.date_modified));
+    let thumbnail;
+    if (typeof row.image === 'string' && row.image)
+      try {
+        thumbnail = feedUrl(new URL(row.image, href).href);
+      } catch {}
+    items.set(href, {
+      url: href,
+      title: plain(row.title, 240) || summary.slice(0, 100) || new URL(href).hostname,
+      summary,
+      date: Number.isFinite(date) ? date : 0,
+      thumbnail,
+    });
+  }
+  if (data.items.length && !items.size) throw Error('Missing article links');
+  return {
+    url,
+    title: plain(data.title, 120) || new URL(url).hostname,
+    entries: [...items.values()].sort((a, b) => b.date - a.date).slice(0, 40),
+  };
+}
 export function parseFeed(xml, url) {
+  if (xml.trimStart().startsWith('{')) return parseJsonFeed(xml.trimStart(), url);
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw Error('Unsupported XML');
   const tree = new XMLParser({
     ignoreAttributes: false,
@@ -104,7 +145,7 @@ function discover(html, base) {
     if (
       href &&
       /\balternate\b/i.test(attr('rel') || '') &&
-      /^application\/(rss|atom)\+xml/i.test(attr('type') || '')
+      /^application\/(?:(?:rss|atom)\+xml|feed\+json)(?:\s*;|$)/i.test(attr('type') || '')
     )
       return feedUrl(new URL(decode(href), base).href);
   }
@@ -141,7 +182,7 @@ export async function fetchFeed(
           ...conditional,
           Accept: article
             ? 'text/html'
-            : 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.5',
+            : 'application/rss+xml, application/atom+xml, application/feed+json, application/json;q=0.8, application/xml, text/xml, text/html;q=0.5',
           'User-Agent': 'RemoNookFeedReader/1.0 (+https://remonook.com)',
         },
       });
