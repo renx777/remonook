@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-26 · Feeds organization
 
-[Phase 2](changes/2026-12-26-feed-organization.md) on feature/feed-organize-dec26 follows staging b2ed9e6 with Kanban and Feed reader intact. Group records remain local. Verify the staging marker before deploying again.
+[Phase 2](changes/2026-12-26-feed-organization.md) on feature/feed-organize-dec26 passed [staging 387](../ENVIRONMENTS.md#feed-organization--26-december-2026) at d671c1f (PR 252) on top of b2ed9e6 with Kanban and Feed reader intact. Group records remain local. Verify the staging marker before deploying again.
 
 ## 2026-12-25 · Staging integration (Feed reader + Kanban)
 

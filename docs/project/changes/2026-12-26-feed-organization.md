@@ -12,6 +12,8 @@ Use a separate feed-group-v1: prefix in workspace IndexedDB metadata. Update mem
 ## Verification
 TypeScript and 22 focused tests passed. Desktop and emulated phone passed. Guest Chromium tests use intercepted feeds, including reload, group editing, filtered results, deletion, read flags, article fallback and bookmarks. Unit tests cover literal phrases, exclusion priority, date boundaries and undated articles.
 
+[Staging 387](../../ENVIRONMENTS.md#feed-organization--26-december-2026) and PR checks passed. Verified the deployed guest reader on desktop and emulated phone with fixtures. In a separate guest session a real BBC Science subscription returned 16 keyword matches after reload and the full article opened. Verified staging evidence in the development Change log.
+
 ## Follow-up
 Physical devices and signed-in use remain unverified. Roll back by staging the base revision above. Group records remain dormant.
 
