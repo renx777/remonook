@@ -134,3 +134,21 @@ test('time windows include the boundary, omit undated items and keep inputs immu
   assert.deepEqual(datedEntries(rows, 0, true, day * 3), [rows[2], rows[1], rows[0], rows[3]]);
   assert.equal(rows[0].item.date, 3 * day);
 });
+
+import { downloadSize, readableArticle } from '../src/feeds.mjs';
+test('offline text rejects malformed updates and bounds storage without evicting a saved article', () => {
+  const article = { minutes: 2, blocks: [{ heading: false, text: '研究 🔬' }] };
+  assert.equal(downloadSize([], article), Buffer.byteLength(JSON.stringify(article)));
+  for (const data of [
+    null,
+    {},
+    { ...article, blocks: [] },
+    { ...article, blocks: [{ text: '  ' }] },
+    { ...article, blocks: [{ text: 42 }] },
+  ])
+    assert.equal(readableArticle(data), false);
+  assert.throws(() => downloadSize([{ bytes: 20 * 1024 * 1024 }], article), /limit/);
+  const entries = Array(100).fill({ bytes: 50 });
+  assert.throws(() => downloadSize(entries, article), /limit/);
+  assert.ok(downloadSize(entries.slice(1), article) > 0);
+});

@@ -74,3 +74,28 @@ export function datedEntries(rows, days, oldest, now) {
     ? [...visible].sort((a, b) => (a.item.date || Infinity) - (b.item.date || Infinity))
     : visible;
 }
+
+// Refreshes must never replace a readable copy with an empty or malformed response.
+export function readableArticle(data) {
+  return (
+    Number.isFinite(data?.minutes) &&
+    data.minutes > 0 &&
+    Array.isArray(data.blocks) &&
+    data.blocks.length > 0 &&
+    data.blocks.length <= 2000 &&
+    data.blocks.every(
+      (b) =>
+        typeof b?.text === 'string' &&
+        b.text.trim() &&
+        (b.heading === undefined || typeof b.heading === 'boolean'),
+    )
+  );
+}
+
+export function downloadSize(remaining, article) {
+  if (!readableArticle(article)) throw Error('Full text unavailable.');
+  const bytes = new TextEncoder().encode(JSON.stringify(article)).length;
+  if (remaining.length >= 100 || remaining.reduce((sum, d) => sum + d.bytes, bytes) > 20 * 1024 * 1024)
+    throw Error('Offline storage limit reached. Remove a download first.');
+  return bytes;
+}

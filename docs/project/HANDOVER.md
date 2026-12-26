@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-26 · Offline Feeds
+
+[Phase 4](changes/2026-12-26-feed-offline.md) on feature/feed-offline-dec26 follows staging 388. Downloaded text stays in local workspace metadata. Preserve the separation from synced bookmarks and the expiring subscription cache.
+
 ## 2026-12-26 · Feed notes
 
 [Phase 3](changes/2026-12-26-feed-notes.md) on feature/feed-notes-dec26 passed [staging 388](../ENVIRONMENTS.md#feed-notes--26-december-2026) at dbad548 (PR 254). Capture uses the existing bookmark and linked bullet model. Keep exact passage matches separate from snapshot anchors.

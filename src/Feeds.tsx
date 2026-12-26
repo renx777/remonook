@@ -1,3 +1,4 @@
+import { loadDownloads, storeDownload, markArticles, type DownloadInfo } from './feed-store';
 import { FeedGroupDialog } from './FeedGroupDialog';
 import { loadGroups, storeGroup, type FeedGroup } from './feed-store';
 import {
@@ -115,25 +116,42 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     return () => clearInterval(timer);
   }, [days]);
   const group = groups.find((g) => g.id === active);
+  const [downloads, setDownloads] = useState<DownloadInfo[]>([]);
+  const offline = active === 'offline';
+  const copies = useMemo(() => new Map(downloads.map((d) => [d.item.url, d])), [downloads]);
+  const offlineSources = useMemo(() => {
+    const byUrl = new Map<string, Source>();
+    for (const d of downloads) {
+      const s: Source = byUrl.get(d.sourceUrl) ?? {
+        url: d.sourceUrl,
+        title: d.title,
+        updated: d.savedAt,
+        entries: [],
+      };
+      s.entries.push(d.item);
+      byUrl.set(s.url, s);
+    }
+    return Array.from(byUrl.values());
+  }, [downloads]);
   const selected = sources.find((s) => s.url === active);
   const saved = useMemo(
     () => new Map(bookmarksIn(doc).map((b) => [bookmarkUrl(b.url), b.id as string])),
     [doc.web.bookmarks],
   );
-  const all = useMemo(
-    () =>
-      sources
-        .flatMap((source) =>
-          source.entries.map((item) => ({
-            item,
-            source,
-            bookmarkKey: bookmarkUrl(item.url),
-            searchText: (item.title + ' ' + item.summary + ' ' + source.title).toLowerCase(),
-          })),
-        )
-        .sort((a, b) => b.item.date - a.item.date),
-    [sources],
-  );
+  function rows(sources: Source[]) {
+    return sources
+      .flatMap((source) =>
+        source.entries.map((item) => ({
+          item,
+          source,
+          bookmarkKey: bookmarkUrl(item.url),
+          searchText: (item.title + ' ' + item.summary + ' ' + source.title).toLowerCase(),
+        })),
+      )
+      .sort((a, b) => b.item.date - a.item.date);
+  }
+  const all = useMemo(() => rows(sources), [sources]);
+  const offlineRows = useMemo(() => rows(offlineSources), [offlineSources]);
   const views = useMemo(
     () =>
       groups
@@ -145,9 +163,9 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     const needle = query.trim().toLowerCase();
     const matches = group ? feedMatches(group) : null;
     return datedEntries(
-      all.filter(
+      (offline ? offlineRows : all).filter(
         ({ item, source, bookmarkKey, searchText }) =>
-          (matches ? matches({ source, searchText }) : !active || source.url === active) &&
+          (matches ? matches({ source, searchText }) : offline || !active || source.url === active) &&
           (filter === 'All' || (filter === 'Unread' ? !item.read : saved.has(bookmarkKey))) &&
           (!needle || searchText.includes(needle)),
       ),
@@ -155,7 +173,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
       oldest,
       now,
     ) as typeof all;
-  }, [all, query, filter, saved, active, group, days, oldest, now]);
+  }, [all, offline, offlineRows, query, filter, saved, active, group, days, oldest, now]);
   const at = results.findIndex((r) => entryKey(r.source, r.item) === expanded),
     current = results[at];
   const bookId = current ? saved.get(current.bookmarkKey) : undefined;
@@ -326,11 +344,13 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
   useEffect(() => {
     const task = new AbortController();
     controller.current = task;
-    Promise.all([loadFeeds(owner), loadGroups(owner)])
-      .then(([list, folders]) => {
+    Promise.all([loadFeeds(owner), loadGroups(owner), loadDownloads(owner)])
+      .then(([list, folders, cached]) => {
         if (task.signal.aborted) return;
         setSources(list.sort((a, b) => a.title.localeCompare(b.title)));
         setGroups(folders);
+        setDownloads(cached);
+        if ((!navigator.onLine || !list.length) && cached.length) setActive('offline');
         setLoaded(true);
         if (navigator.onLine)
           void update(
@@ -363,7 +383,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
       const next = await changeFeed(owner, url, (s) => s && change(s));
       replace(url, next);
       if (!next) {
-        select('');
+        select(sources.length === 1 && downloads.length ? 'offline' : '');
         setGroups(await loadGroups(owner));
       }
     } catch (e) {
@@ -372,10 +392,12 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
   }
   function mark(source: Source, items: Entry[], read: boolean) {
     const urls = new Set(items.map((i) => i.url));
-    void edit(source.url, (s) => ({
-      ...s,
-      entries: s.entries.map((e) => (urls.has(e.url) ? { ...e, read } : e)),
-    }));
+    void markArticles(owner, source, urls, read)
+      .then(({ next, updated }) => {
+        if (next) replace(source.url, next);
+        setDownloads(updated);
+      })
+      .catch((e) => setError(message(e)));
   }
   function save(item: Entry) {
     try {
@@ -419,7 +441,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
   const unread = results.filter((r) => !r.item.read);
-  const empty = !sources.length;
+  const empty = !sources.length && !downloads.length;
   return (
     <section className="rn-feeds" aria-label="Feeds">
       <div
@@ -440,14 +462,19 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
             <p>
               {empty
                 ? 'A reading list from the sites you follow.'
-                : all.filter((r) => !r.item.read).length +
-                  ' unread · ' +
-                  sources.length +
-                  (sources.length === 1 ? ' subscription' : ' subscriptions')}
+                : offline
+                  ? downloads.length +
+                    ' offline · ' +
+                    Math.max(0.01, downloads.reduce((n, d) => n + d.bytes, 0) / 1024 / 1024).toFixed(2) +
+                    ' MB on this device'
+                  : all.filter((r) => !r.item.read).length +
+                    ' unread · ' +
+                    sources.length +
+                    (sources.length === 1 ? ' subscription' : ' subscriptions')}
             </p>
           </div>
           <div className="feeds-actions">
-            {!empty && (
+            {!offline && !empty && (
               <button
                 aria-label="Refresh feeds"
                 title="Refresh feeds"
@@ -651,6 +678,12 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                   <Rss size={15} />
                   All feeds
                 </button>
+                {downloads.length > 0 && (
+                  <button aria-pressed={offline} onClick={() => select('offline')}>
+                    <Download size={15} />
+                    Offline<small>{downloads.length}</small>
+                  </button>
+                )}
                 {views.map((v) => (
                   <button
                     title={v.name}
@@ -680,6 +713,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
               <div className="feeds-results">
                 <select aria-label="Subscription" value={active} onChange={(e) => select(e.target.value)}>
                   <option value="">All feeds</option>
+                  {downloads.length > 0 && <option value="offline">Offline</option>}
                   {views.length > 0 && (
                     <optgroup label="Folders and smart feeds">
                       {views.map((v) => (
@@ -760,7 +794,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                   {unread.length > 0 && (
                     <button
                       onClick={() => {
-                        for (const source of sources) {
+                        for (const source of offline ? offlineSources : sources) {
                           const matches = unread.filter((r) => r.source === source).map((r) => r.item);
                           if (matches.length) mark(source, matches, true);
                         }
@@ -784,7 +818,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                 {remove && selected && (
                   <div className="feeds-add">
                     <strong>Unsubscribe from {selected.title}?</strong>
-                    <p>Cached entries will be removed. Your bookmarks stay.</p>
+                    <p>Cached entries will be removed. Downloads, bookmarks and notes stay.</p>
                     <div className="feeds-actions">
                       <button onClick={() => setRemove(false)}>Cancel</button>
                       <button disabled={!!progress} onClick={() => edit(selected.url, () => undefined)}>
@@ -835,7 +869,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                           aria-expanded={open}
                           onClick={() => setExpanded(open ? '' : key)}
                         >
-                          {pictures && item.thumbnail && layout !== 'Compact' && (
+                          {!offline && pictures && item.thumbnail && layout !== 'Compact' && (
                             <img
                               alt=""
                               key={item.thumbnail}
@@ -846,6 +880,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                             />
                           )}
                           <span>
+                            {copies.has(item.url) && <Download size={12} aria-label="Available offline" />}{' '}
                             {source.title}
                             {item.date ? ' · ' + date.format(item.date) : ''}
                           </span>
@@ -887,6 +922,16 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                     saveNote={(quote, text) =>
                       onChange((doc) => captureReadingNote(doc, current.item, quote, text))
                     }
+                    download={copies.get(current.item.url)}
+                    changeDownload={async (article) => {
+                      const updated = await storeDownload(owner, current.source, current.item, article);
+                      setDownloads(updated);
+                      if (!article && offline) {
+                        setExpanded('');
+                        setFocus(false);
+                        if (!updated.length) select('');
+                      }
+                    }}
                     owner={owner}
                     item={current.item}
                     source={current.source.title}

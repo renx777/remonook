@@ -7,7 +7,7 @@ type Props = {
   paper: RefObject<HTMLDivElement | null>;
   notes: ReadingNote[];
   disabled: boolean;
-  loaded: boolean;
+  loaded: import('./feed-store').TextArticle | null | undefined;
   saveNote: (quote: string, note: string) => void;
 };
 

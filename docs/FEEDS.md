@@ -24,11 +24,19 @@ Select article or excerpt text and choose Highlight to save a passage, or Add no
 
 Open Article notes again for the linked bullets. Open in Notes takes you to the editable bookmark outline. The general Notes view can filter these out. Show passage scrolls to a unique exact text match. If text changes or occurs multiple times, the quote stays readable without a jump. Feed highlights appear in browsers supporting the CSS Custom Highlight API. They use the current quote text, independently of Bookmarks snapshot highlights. Matching repeated captures of the same passage in one article share a bullet. Each thought is limited to 4,000 characters and each quote to 8,000.
 
+## Offline reading
+
+Open an article and choose Save offline below the title. The Offline list appears in the subscriptions sidebar or phone picker after the first download. Search titles, excerpts and sources there. Opening a download reads local text even when online. The refresh icon beside the download date explicitly replaces that copy after a successful fetch. The trash icon removes just that download after confirmation.
+
+Downloaded articles survive subscription removal and normal feed cache turnover. They contain readable text, without images, embeds or scripts. Excerpts alone cannot be downloaded. The app must have loaded online first. Wait for its offline shell to finish caching before disconnecting. Clearing browser data or browser storage eviction can remove these local copies. Bookmarks and linked notes use their existing storage.
+
+Up to 100 downloads and 20 MiB of serialized article bodies per workspace on this device. When full, remove an old copy to make room. Downloads are excluded from OPML and account sync.
+
 ## Local state
 
 Each workspace database holds up to 40 subscriptions under separate feeds-v1: keys in meta. Subscription and read history stay on this device outside the CRDT, outbox and backups. Export OPML before clearing storage. Add feed → Import OPML previews the new subscriptions before fetching them. Only subscription addresses and names travel in the export. Folder hierarchy, article copies and read state are excluded.
 
-An online visit refreshes subscriptions older than 30 minutes. The refresh button checks the selected source or all sources. Failed checks retain the previous cache. The latest transaction combines fresh entries with older cached entries by normalized URL and preserves read state for up to 80 items per source. Unsubscribing removes the cache and keeps saved bookmarks. Offline access covers cached excerpts when the app is available. Full articles require a separate saved copy.
+An online visit refreshes subscriptions older than 30 minutes. The refresh button checks the selected source or all sources. Failed checks retain the previous cache. The latest transaction combines fresh entries with older cached entries by normalized URL and preserves read state for up to 80 items per source. Unsubscribing removes the subscription cache and keeps downloaded articles, saved bookmarks and notes.
 
 ## Web staging endpoint
 
