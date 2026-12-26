@@ -1,6 +1,6 @@
 # Feeds
 
-Web staging and local web development. Open Library → Feeds, More → Feeds on phones, or Jump to → Open Feeds. Paste a public HTTPS RSS, Atom or JSON Feed URL. A site homepage that advertises its feed via a standard alternate link can work too. A YouTube /channel/UC… address uses the public channel feed. Private feeds, login-protected sites and paid content are unsupported.
+Web staging, native staging and local web development. Open Library → Feeds, More → Feeds on phones, or Jump to → Open Feeds. Paste a public HTTPS RSS, Atom or JSON Feed URL. A site homepage that advertises its feed via a standard alternate link can work too. A YouTube /channel/UC… address uses the public channel feed. Private feeds, login-protected sites and paid content are unsupported.
 
 A subscription retrieves up to 40 entries. Open a headline to request the public article as readable text. When extraction fails, the excerpt, Retry and Original link remain available. Open the original to mark it read, or use the dot/check control. Search matches titles, excerpts and source names within the current filter. The bulk action marks all matching unread items, including matches below Show more. Saved shows recent entries with corresponding bookmarks. Save creates a normal link in Bookmarks, where the existing reader can obtain a snapshot if available. Saving never replaces a bookmark’s custom title or notes.
 
@@ -73,7 +73,7 @@ While Feeds is visible, sources older than 30 minutes refresh automatically. Fai
 
 ## Web staging endpoint
 
-The staging frontend Worker handles GET /api/feeds with the X-Remo-Feeds header. Only public URLs are supported. The endpoint receives the URL, which must not contain private data. No browser credentials are forwarded. The endpoint uses the existing rate limiter and public DNS checks before each fetch, a five-request cap, a 12-second abort and a 1.5 MB response bound. It rejects DTDs and entity declarations and returns normalized JSON, never raw feed markup. Thumbnails are off by default. Enabling them requests images directly from publisher hosts without a referrer. The reader requests public HTML through the same guarded endpoint and displays extracted plain text only. No publisher scripts execute. No production or native route is enabled.
+The staging frontend Worker handles GET /api/feeds with the X-Remo-Feeds header. Only public URLs are supported. The endpoint receives the URL, which must not contain private data. No browser credentials are forwarded. The endpoint uses the existing rate limiter and public DNS checks before each fetch, a five-request cap, a 12-second abort and a 1.5 MB response bound. It rejects DTDs and entity declarations and returns normalized JSON, never raw feed markup. Thumbnails are off by default. Enabling them requests images directly from publisher hosts without a referrer. The reader requests public HTML through the same guarded endpoint and displays extracted plain text only. No publisher scripts execute. Native staging reaches this endpoint through a Tauri command with a fixed destination. Production builds use their separate release configuration.
 
 ## Checks
 

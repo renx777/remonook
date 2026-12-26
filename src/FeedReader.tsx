@@ -1,3 +1,4 @@
+import { requestFeed } from './feed-request';
 import {FeedListen} from './FeedListen';
 import { Sparkles } from 'lucide-react';
 import { publicStory } from './feed-ai.mjs';
@@ -31,12 +32,7 @@ import { readableArticle } from './feeds.mjs';
 import { type Entry, readDownload, type DownloadInfo, type TextArticle } from './feed-store';
 
 async function requestText(url: string, signal: AbortSignal): Promise<TextArticle> {
-  const r = await fetch('/api/feeds?article=1&url=' + encodeURIComponent(url), {
-    credentials: 'omit',
-    headers: { 'X-Remo-Feeds': '1' },
-    signal,
-    cache: 'no-store',
-  });
+  const r = await requestFeed(url, signal, { article: true });
   if (!r.ok) throw Error('Full text unavailable.');
   const data = await r.json();
   if (!readableArticle(data)) throw Error('Full text unavailable.');

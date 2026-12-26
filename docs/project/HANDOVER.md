@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-26 · Native staging parity
+
+[Native staging build record](changes/2026-12-26-native-staging-parity.md) on feature/native-staging-parity-dec26 brings the deployed web staging source to Android, Windows, macOS and iPad. It includes the staging-only Feeds transport.
+
 ## 2026-12-26 · Feeds Phase 8
 
 [Activity and listening](changes/2026-12-26-feed-activity.md) on feature/feed-activity-dec26 builds on e25ff4b (#270). PR #271 at a110f79 passed [web staging 396](../ENVIRONMENTS.md#feed-activity--26-december-2026). Validate physical devices and installed speech voices before expanding rollout. Keep widget placement local while deployment targets use different dashboard validators.
