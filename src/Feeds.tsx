@@ -1,6 +1,7 @@
 import { FeedManager, SiteIcon } from './FeedManager';
 import { type ImportRow } from './feed-store';
-import { Settings2, Pause } from 'lucide-react';
+import { storyKey, editQueue, queueSources, groupStories, monitors } from './feed-intelligence.mjs';
+import { Bell, ListPlus, ListChecks, ArrowUpToLine, Settings2, Pause } from 'lucide-react';
 import { loadDownloads, storeDownload, type DownloadInfo } from './feed-store';
 import { FeedGroupDialog } from './FeedGroupDialog';
 import { loadGroups, type FeedGroup } from './feed-store';
@@ -148,6 +149,9 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     [library, localCopies],
   );
   const offline = active === 'offline';
+  const queue = active === 'queue',
+    alerts = active === 'alerts';
+  const [showCopies, setShowCopies] = useState(false);
   const copies = useMemo(() => new Map(downloads.map((d) => [d.item.url, d])), [downloads]);
   const offlineSources = useMemo(() => {
     const byUrl = new Map<string, Source>();
@@ -168,42 +172,119 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     () => new Map(bookmarksIn(doc).map((b) => [bookmarkUrl(b.url), b.id as string])),
     [doc.web.bookmarks],
   );
-  function rows(sources: Source[]) {
+  function rows(sources: Source[], ordered = false) {
     return sources
       .flatMap((source) =>
         source.entries.map((item) => ({
           item,
           source,
+          story: storyKey(item.url),
           bookmarkKey: bookmarkUrl(item.url),
           searchText: (item.title + ' ' + item.summary + ' ' + source.title).toLowerCase(),
         })),
       )
-      .sort((a, b) => b.item.date - a.item.date);
+      .sort((a, b) => (ordered ? 0 : b.item.date - a.item.date));
   }
   const all = useMemo(() => rows(sources), [sources]);
   const offlineRows = useMemo(() => rows(offlineSources), [offlineSources]);
+  const queuedRows = useMemo(
+    () => rows(queueSources(library, [...offlineRows, ...all]), true),
+    [library, offlineRows, all],
+  );
+  const queued = useMemo(() => new Set(queuedRows.map((r) => r.story)), [queuedRows]);
+  const watched = useMemo(() => {
+    const match = monitors(groups);
+    const hits = new Map<string, string[]>();
+    for (const r of all) {
+      const names = match(r);
+      if (names.length && !r.item.read) hits.set(entryKey(r.source, r.item), names);
+    }
+    return hits;
+  }, [all, groups]);
+  const counts = useMemo(() => {
+    const unread = all.filter((r) => !r.item.read);
+    const count = (rows: typeof all) => (showCopies ? rows.length : new Set(rows.map((r) => r.story)).size);
+    return {
+      all: count(unread),
+      alerts: count(unread.filter((r) => watched.has(entryKey(r.source, r.item)))),
+      count,
+    };
+  }, [all, watched, showCopies]);
   const views = useMemo(
     () =>
       groups
-        .map((g) => ({ ...g, unread: all.filter(feedMatches(g)).filter((r) => !r.item.read).length }))
+        .map((g) => ({
+          ...g,
+          unread: counts.count(all.filter(feedMatches(g)).filter((r) => !r.item.read)),
+        }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [groups, all],
+    [groups, all, counts],
   );
-  const results = useMemo(() => {
+  const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const matches = group ? feedMatches(group) : null;
     return datedEntries(
-      (offline ? offlineRows : all).filter(
+      (queue ? queuedRows : offline ? offlineRows : all).filter(
         ({ item, source, bookmarkKey, searchText }) =>
-          (matches ? matches({ source, searchText }) : offline || !active || source.url === active) &&
+          (matches
+            ? matches({ source, searchText, item })
+            : alerts
+              ? watched.has(entryKey(source, item))
+              : queue || offline || !active || source.url === active) &&
           (filter === 'All' || (filter === 'Unread' ? !item.read : saved.has(bookmarkKey))) &&
           (!needle || searchText.includes(needle)),
       ),
       days,
-      oldest,
+      !queue && oldest,
       now,
     ) as typeof all;
-  }, [all, offline, offlineRows, query, filter, saved, active, group, days, oldest, now]);
+  }, [
+    all,
+    offline,
+    offlineRows,
+    query,
+    filter,
+    saved,
+    active,
+    group,
+    days,
+    oldest,
+    now,
+    queue,
+    queuedRows,
+    alerts,
+    watched,
+  ]);
+  const stories = useMemo<Map<string, typeof all>>(() => groupStories(filtered), [filtered]);
+  const results = useMemo(
+    () =>
+      showCopies
+        ? filtered
+        : Array.from(
+            stories.values(),
+            (copies) =>
+              copies.find((r) => entryKey(r.source, r.item) === expanded) ||
+              copies.find((r) => !r.item.read) ||
+              copies[0],
+          ),
+    [filtered, stories, showCopies, expanded],
+  );
+  function queueAction(source: Source, item: Entry, action: 'first' | 'remove' | 'add') {
+    try {
+      write((lib) => editQueue(lib, source, item, action));
+      if (action === 'remove' && queue && expanded === entryKey(source, item)) setExpanded('');
+      if (action === 'first') shell.current?.querySelector('.feeds-results')?.scrollTo({ top: 0 });
+      setNotice(
+        action === 'first'
+          ? 'Moved to front.'
+          : action === 'add'
+            ? 'Added to reading queue.'
+            : 'Removed from reading queue.',
+      );
+    } catch (e) {
+      setError(message(e));
+    }
+  }
   const at = results.findIndex((r) => entryKey(r.source, r.item) === expanded),
     current = results[at];
   const bookId = current ? saved.get(current.bookmarkKey) : undefined;
@@ -453,7 +534,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
   }, [loaded, disabled, sources]);
   useEffect(() => {
     if (!loaded) return;
-    if (active && active !== 'offline' && !selected && !group) select('');
+    if (active && !['offline', 'queue', 'alerts'].includes(active) && !selected && !group) select('');
     for (const s of cache)
       if (library['s:' + s.url]?.deleted) {
         replace(s.url);
@@ -487,7 +568,10 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
   }
   function mark(items: Entry[], read: boolean) {
     try {
-      write((lib) => markRead(lib, items, read));
+      const changed = showCopies
+        ? items
+        : items.flatMap((item) => stories.get(storyKey(item.url))?.map((r) => r.item) ?? [item]);
+      write((lib) => markRead(lib, changed, read));
     } catch (e) {
       setError(message(e));
     }
@@ -539,7 +623,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
   const unread = results.filter((r) => !r.item.read);
-  const empty = !sources.length && !downloads.length;
+  const empty = !sources.length && !downloads.length && !queuedRows.length;
   const excluded = new Set(ignored);
   const plan = pending.filter((row) => !excluded.has(row.url));
   const newUrls = plan.filter((r) => !sources.some((s) => s.url === r.url)).map((r) => r.url);
@@ -569,7 +653,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                     ' offline · ' +
                     Math.max(0.01, downloads.reduce((n, d) => n + d.bytes, 0) / 1024 / 1024).toFixed(2) +
                     ' MB on this device'
-                  : all.filter((r) => !r.item.read).length +
+                  : counts.all +
                     ' unread · ' +
                     sources.length +
                     (sources.length === 1 ? ' subscription' : ' subscriptions')}
@@ -585,7 +669,7 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                 <Settings2 size={17} />
               </button>
             )}
-            {!offline && !empty && (
+            {!offline && !queue && sources.length > 0 && (
               <button
                 aria-label="Refresh feeds"
                 title="Refresh feeds"
@@ -842,6 +926,12 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                   <Rss size={15} />
                   All feeds
                 </button>
+                <button aria-pressed={queue} onClick={() => select('queue')}>
+                  <ListChecks size={15} /> Reading queue<small>{queuedRows.length || ''}</small>
+                </button>
+                <button aria-pressed={alerts} onClick={() => select('alerts')}>
+                  <Bell size={15} /> Keyword alerts<small>{counts.alerts || ''}</small>
+                </button>
                 {downloads.length > 0 && (
                   <button aria-pressed={offline} onClick={() => select('offline')}>
                     <Download size={15} />
@@ -855,7 +945,13 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                     aria-pressed={v.id === active}
                     onClick={() => select(v.id)}
                   >
-                    {v.smart ? <ListFilter size={15} /> : <Folder size={15} />}
+                    {v.smart && v.monitor ? (
+                      <Bell size={15} />
+                    ) : v.smart ? (
+                      <ListFilter size={15} />
+                    ) : (
+                      <Folder size={15} />
+                    )}
                     <span>{v.name}</span>
                     <small>{v.unread || ''}</small>
                   </button>
@@ -879,6 +975,8 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
               <div className="feeds-results">
                 <select aria-label="Subscription" value={active} onChange={(e) => select(e.target.value)}>
                   <option value="">All feeds</option>
+                  <option value="queue">Reading queue ({queuedRows.length})</option>
+                  <option value="alerts">Keyword alerts ({counts.alerts})</option>
                   {downloads.length > 0 && <option value="offline">Offline</option>}
                   {views.length > 0 && (
                     <optgroup label="Folders and smart feeds">
@@ -903,7 +1001,8 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                       setOrganize({
                         id: '',
                         name: '',
-                        smart: !!query.trim(),
+                        smart: alerts || !!query.trim(),
+                        monitor: alerts,
                         include: query.slice(0, 240),
                         exclude: '',
                         urls: selected ? [selected.url] : [],
@@ -935,10 +1034,18 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                     <option value="7">Last 7 days</option>
                     <option value="30">Last 30 days</option>
                   </select>
-                  <button title="Reverse publication order" onClick={() => setOldest(!oldest)}>
-                    {oldest ? <ArrowUpWideNarrow size={15} /> : <ArrowDownWideNarrow size={15} />}
-                    {oldest ? 'Oldest' : 'Newest'}
-                  </button>
+                  {!queue && (
+                    <button title="Reverse publication order" onClick={() => setOldest(!oldest)}>
+                      {oldest ? <ArrowUpWideNarrow size={15} /> : <ArrowDownWideNarrow size={15} />}
+                      {oldest ? 'Oldest' : 'Newest'}
+                    </button>
+                  )}
+                  {filtered.length > stories.size && (
+                    <button aria-pressed={showCopies} onClick={() => setShowCopies(!showCopies)}>
+                      {showCopies ? 'Group duplicates' : 'Show duplicates'} (
+                      {filtered.length - stories.size})
+                    </button>
+                  )}
                 </div>
                 <div className="feeds-meta">
                   <span
@@ -995,6 +1102,26 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                     </div>
                   </div>
                 )}
+                {alerts && (
+                  <div className="feed-watch">
+                    <span>Unread matches from monitored smart feeds</span>
+                    <button
+                      onClick={() =>
+                        setOrganize({
+                          id: '',
+                          name: '',
+                          include: query.slice(0, 240),
+                          exclude: '',
+                          smart: true,
+                          monitor: true,
+                          urls: [],
+                        })
+                      }
+                    >
+                      <Bell size={14} /> Monitor keywords
+                    </button>
+                  </div>
+                )}
                 {!results.length && (
                   <p>
                     {query
@@ -1003,12 +1130,18 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                         ? 'You’re all caught up.'
                         : filter === 'Saved'
                           ? 'Use the bookmark icon to save an article. Saved links stay in Bookmarks.'
-                          : 'No recent articles in this feed.'}
+                          : queue
+                            ? 'Use Add to reading queue on a story to read it later.'
+                            : alerts
+                              ? 'No unread keyword matches.'
+                              : 'No recent articles in this feed.'}
                   </p>
                 )}
                 <div className="feeds-entries" data-layout={layout}>
-                  {results.slice(0, limit).map(({ source, item, bookmarkKey }) => {
+                  {results.slice(0, limit).map(({ source, item, bookmarkKey, story }) => {
                     const key = entryKey(source, item),
+                      inQueue = queued.has(story),
+                      variants = stories.get(story) || [],
                       open = expanded === key,
                       id = saved.get(bookmarkKey);
                     const action = id ? 'Open in Bookmarks' : 'Save to Bookmarks',
@@ -1056,9 +1189,39 @@ export default function Feeds({ onNotes, owner, doc, disabled, onChange, onOpen 
                             {item.date ? ' · ' + date.format(item.date) : ''}
                           </span>
                           <strong>{item.title}</strong>
+                          {!showCopies && variants.length > 1 && (
+                            <span className="feed-match">
+                              {variants.length} copies ·{' '}
+                              {[...new Set(variants.map((r) => r.source.title))].join(', ')}
+                            </span>
+                          )}
+                          {watched.has(key) && (
+                            <span className="feed-match">
+                              <Bell size={12} /> {watched.get(key)?.join(' · ')}
+                            </span>
+                          )}
                           {!open && item.summary && <span className="feeds-excerpt">{item.summary}</span>}
                         </button>
                         <div className="feeds-actions">
+                          <button
+                            disabled={disabled}
+                            title={inQueue ? 'Remove from reading queue' : 'Add to reading queue'}
+                            aria-label={inQueue ? 'Remove from reading queue' : 'Add to reading queue'}
+                            aria-pressed={inQueue}
+                            onClick={() => queueAction(source, item, inQueue ? 'remove' : 'add')}
+                          >
+                            {inQueue ? <ListChecks size={16} /> : <ListPlus size={16} />}
+                          </button>
+                          {queue && queuedRows[0]?.item.url !== item.url && (
+                            <button
+                              disabled={disabled}
+                              aria-label="Move to front"
+                              title="Move to front"
+                              onClick={() => queueAction(source, item, 'first')}
+                            >
+                              <ArrowUpToLine size={16} />
+                            </button>
+                          )}
                           <button
                             aria-label={status}
                             title={status}

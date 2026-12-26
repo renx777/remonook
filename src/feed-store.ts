@@ -84,6 +84,9 @@ export type FeedGroup = {
   id: string;
   name: string;
   smart: boolean;
+  monitor?: boolean;
+  matchAll?: boolean;
+  titlesOnly?: boolean;
   urls: string[];
   include: string;
   exclude: string;

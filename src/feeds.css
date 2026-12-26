@@ -936,3 +936,28 @@
   flex-wrap: wrap;
   justify-content: center;
 }
+.feed-watch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  gap: 6px;
+  padding-block: 10px;
+  font-size: 13px;
+}
+.feeds-results .feeds-summary .feed-match {
+  display: block;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  margin-block: 4px;
+}
+.feeds-results article .feeds-actions {
+  max-width: 76px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.feeds-entries[data-layout='Grid'] article .feeds-actions {
+  max-width: 100%;
+}

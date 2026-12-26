@@ -18,6 +18,14 @@ Select a group in the sidebar or subscription picker. Use the pencil to rename, 
 
 Any time includes undated articles. The 24-hour, 7-day and 30-day windows use publication time. Select Newest or Oldest to reverse the order. Search, Unread and Saved apply within the selection, including bulk marking. Up to 50 groups are kept per workspace. OPML transfers ordinary folder memberships. Smart feeds sync within the workspace.
 
+## Keyword alerts, reading queue and duplicates
+
+Choose Keyword alerts in the sidebar or phone subscription picker, then Monitor keywords. Give the smart feed a name and enter comma-separated phrases. Match any phrase by default, require all included phrases or limit both inclusion and exclusion to titles. Matching ignores case and uses literal substrings. Exclusions win. The preview counts individual entries. Turn monitoring on or off while editing a smart feed. Alerts lists existing and newly fetched unread matches, labeled by rule. Reading a story clears its alert. Monitoring runs against local entries as feeds refresh, without push notifications or a background server.
+
+Use the list-plus button on a story to add it to Reading queue. It keeps insertion order and supports Move to front and Remove from reading queue. Reading and bookmarking do not remove entries. Up to 200 links with publication metadata and order sync in the workspace. Removing a subscription leaves queued links intact. After cache turnover an excerpt may disappear. Save offline separately to keep article text on this device.
+
+Matching article addresses appear once after filtering. The comparison ignores fragments, utm_ parameters and common click IDs but keeps other query parameters. Similar titles alone never merge. Show duplicates reveals each source. Group duplicates restores the combined list. Marking a grouped story read covers matching copies in the current results. The original URLs stay intact.
+
 ## Reader
 
 Drag either divider on wide screens or use its arrow keys. Collapse subscriptions for space. Switch between List, Compact, Magazine and Grid. Focus reading hides the surrounding panes. Reading settings share font size, typeface and paper preferences with Bookmarks. Progress and estimated time left are separate from the read flag. Reopening the article restores the relative reading position on this browser.
@@ -61,4 +69,4 @@ The staging frontend Worker handles GET /api/feeds with the X-Remo-Feeds header.
 
 ## Checks
 
-Run node tests/feeds.test.mjs for parsing and endpoint boundaries. Run scripts/e2e-feeds.mjs with FEEDS_URL pointing to localhost or staging and CHROMIUM_PATH if needed. Browser fixtures intercept the feed request. Run scripts/e2e-feed-learning.mjs with the same settings for Page, pin, lesson navigation and study card flows. Check live publisher access and playback separately.
+Run node tests/feeds.test.mjs for parsing and endpoint boundaries. Run scripts/e2e-feeds.mjs with FEEDS_URL pointing to localhost or staging and CHROMIUM_PATH if needed. Browser fixtures intercept the feed request. Run scripts/e2e-feed-learning.mjs with the same settings for Page, pin, lesson navigation and study card flows. Run scripts/e2e-feed-intelligence.mjs for alerts, queue persistence and duplicate grouping. Check live publisher access and playback separately.

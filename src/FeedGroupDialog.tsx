@@ -12,7 +12,7 @@ export function FeedGroupDialog({
 }: {
   initial: FeedGroup;
   sources: Source[];
-  rows: { source: Source; searchText: string }[];
+  rows: { source: Source; searchText: string; item: { title: string } }[];
   close: () => void;
   commit: (value: FeedGroup, remove: boolean) => Promise<void>;
 }) {
@@ -100,10 +100,7 @@ export function FeedGroupDialog({
             </label>
             {draft.smart ? (
               <>
-                <p>
-                  Match any comma-separated phrase in titles, excerpts or source names. Exclusions always
-                  win.
-                </p>
+                <p>Separate phrases with commas. Exclusions always win.</p>
                 <label>
                   Include
                   <input
@@ -122,6 +119,37 @@ export function FeedGroupDialog({
                     onChange={(e) => set({ ...draft, exclude: e.target.value })}
                   />
                 </label>
+                <fieldset className="feed-rules">
+                  <legend>Matching</legend>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!draft.matchAll}
+                      onChange={(e) => set({ ...draft, matchAll: e.target.checked })}
+                    />
+                    Match all included phrases
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!draft.titlesOnly}
+                      onChange={(e) => set({ ...draft, titlesOnly: e.target.checked })}
+                    />
+                    Titles only
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!draft.monitor}
+                      onChange={(e) => set({ ...draft, monitor: e.target.checked })}
+                    />
+                    Monitor in Keyword alerts
+                  </label>
+                </fieldset>
+                <small>
+                  {draft.titlesOnly ? 'Search titles only.' : 'Search titles, excerpts and source names.'}{' '}
+                  {draft.monitor ? 'Unread matches appear in Alerts when feeds refresh.' : ''}
+                </small>
               </>
             ) : (
               <fieldset>
