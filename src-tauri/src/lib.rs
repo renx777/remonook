@@ -17,6 +17,7 @@
 #[cfg(mobile)]
 mod android_shares;
 mod local_article;
+mod feed_request;
 mod lesson_capture;
 mod study_widget;
 mod desktop;
@@ -106,6 +107,7 @@ fn desktop_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri:
             lesson_capture::lesson_capture,
             local_article::local_article_fetch,
             local_article::link_preview_fetch,
+            feed_request::staging_feed_request,
             google::google_sign_in_start,
             google::google_sign_in_wait,
             folders::folder_pick,
@@ -160,6 +162,7 @@ fn mobile_builder(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::
             lesson_capture::lesson_capture,
             local_article::local_article_fetch,
             local_article::link_preview_fetch,
+            feed_request::staging_feed_request,
             google::google_sign_in_start,
             google::google_sign_in_wait,
             local_sync::local_sync_status,

@@ -1,3 +1,4 @@
+import { requestFeed } from './feed-request';
 import { localMeta } from './data-store';
 import { downloadSize, feedUrl, mergeEntries } from './feeds.mjs';
 
@@ -44,15 +45,7 @@ export async function getFeed(
   const prior = adding
     ? undefined
     : await localMeta(owner, (store) => result<Source | undefined>(store.get(prefix + url)));
-  const headers: Record<string, string> = { 'X-Remo-Feeds': '1' };
-  if (prior?.etag) headers['X-Remo-ETag'] = prior.etag;
-  if (prior?.modified) headers['X-Remo-Modified'] = prior.modified;
-  const response = await fetch('/api/feeds?url=' + encodeURIComponent(url), {
-    signal,
-    headers,
-    credentials: 'omit',
-    cache: 'no-store',
-  });
+  const response = await requestFeed(url, signal, { etag: prior?.etag, modified: prior?.modified });
   if (response.status === 429) throw Error('Refresh limit reached. Try again in a minute.');
   if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
     throw Error('Could not read this feed. Try its direct public RSS or Atom address.');
