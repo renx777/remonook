@@ -19,7 +19,7 @@ Use the [backlog](BACKLOG.md) to distinguish verification work from proposals. A
 
 ## Feeds · owner roadmap restored 26 December 2026
 
-Use these numbers for planning. Earlier PR labels describe delivery order. [Staging 389](../ENVIRONMENTS.md#offline-feeds--26-december-2026) includes work from multiple phases. See [Feeds](../FEEDS.md) for verified behavior and limits.
+Use these numbers for planning. Earlier PR labels describe delivery order. [Staging 390](../ENVIRONMENTS.md#subscription-management--26-december-2026) includes work from multiple phases. See [Feeds](../FEEDS.md) for verified behavior and limits.
 
 | Phase | Priority | Delivered on web staging | Remaining |
 | --- | --- | --- | --- |

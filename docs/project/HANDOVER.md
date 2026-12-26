@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-26 · Feeds Phase 2 follow-up
 
-[Subscription management](changes/2026-12-26-feed-management.md) on feature/feed-management-dec26 builds on the roadmap correction and staging 389. Next is original Phase 3 cross-device sync, incremental refresh and reliability checks. Keep local downloads separate.
+[Subscription management](changes/2026-12-26-feed-management.md) on feature/feed-management-dec26 passed [staging 390](../ENVIRONMENTS.md#subscription-management--26-december-2026) at 1919ca5 (PR 259). Next is original Phase 3 cross-device sync, incremental refresh and reliability checks. Keep local downloads separate.
 
 ## 2026-12-26 · Feeds roadmap correction
 
