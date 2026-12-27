@@ -10,6 +10,7 @@ import {tagHighlight} from "./TagHighlight";
 import {commandRoute} from './commands.mjs';
 import {hasTag,tagsInText} from './tags.mjs';
 import {noteLinks} from "./relations.mjs";
+import { useFeatures } from './FeatureSettings';
 import { SlashMenu } from "./SlashMenu";
 import { CodeRead, codeHighlight, codeLanguages } from "./CodeBlock";
 import {InlineEmojiLoader} from './InlineEmojiLoader';
@@ -389,6 +390,9 @@ function MountedBulletEditor({
   study?: boolean;
 }) {
   const emojiLibrary=useEmojiLibrary(),emojiLibraryRef=useRef(emojiLibrary);emojiLibraryRef.current=emojiLibrary;
+  const features = useFeatures();
+  const capitalize = useRef(false);
+  capitalize.current = !!features.capitalize && !study && !usesLiteralLines(node);
   const isDivider = node.blockStyle === 'divider';
   const host = useRef<HTMLDivElement>(null),
     editor = useRef<Editor | null>(null),
@@ -464,6 +468,18 @@ function MountedBulletEditor({
             const event = rawEvent as InputEvent;
             if (study || !event.cancelable || event.isComposing || view.composing) return false;
             const { from, to } = view.state.selection;
+            // A single typed letter in an empty bullet. Keep paste, composition,
+            // code, replacements and imported content on their normal paths.
+            if (capitalize.current && event.inputType === 'insertText' && event.data &&
+                /^\p{Ll}$/u.test(event.data) && from === 1 && to === 1 &&
+                view.state.doc.content.size === 2 && !view.state.storedMarks?.some(mark => mark.type.name === 'code')) {
+              const upper = event.data.toUpperCase();
+              if (upper !== event.data) {
+                event.preventDefault();
+                view.dispatch(view.state.tr.insertText(upper).scrollIntoView());
+                return true;
+              }
+            }
             // Android IMEs can send these edit intents without a usable keydown.
             const current = callbacks.current.node;
             const command = event.inputType === 'insertParagraph' && !usesLiteralLines(current)
@@ -628,6 +644,11 @@ function MountedBulletEditor({
       emojiKeys.current = null;
     };
   }, [node.id]);
+  useLayoutEffect(() => {
+    const dom = editor.current?.view.dom;
+    if (!dom || study) return;
+    dom.setAttribute('autocapitalize', capitalize.current ? 'sentences' : 'off');
+  }, [features.capitalize, node.id, node.codeLanguage, study]);
   useEffect(() => {
     const e = editor.current;
     if (!e) return;
@@ -676,10 +697,10 @@ function MountedBulletEditor({
       ) : (
         <div key="text-editor" ref={host} className="bullet-editor" />
       )}
-      {emojiEditor && !study && <SlashMenu pinned={hasTag(node.text,'pin')} editor={emojiEditor} enabled={!disabled && !node.codeLanguage && !unsupportedFormatting(node)} keyHandler={slashKeys} onChoose={id => onCommand(commandRoute(id), node.id, emojiEditor.state.selection.from-1, emojiEditor.state.selection.to-1)} />}
+      {emojiEditor && !study && features.slash !== false && <SlashMenu pinned={hasTag(node.text,'pin')} editor={emojiEditor} enabled={!disabled && !node.codeLanguage && !unsupportedFormatting(node)} keyHandler={slashKeys} onChoose={id => onCommand(commandRoute(id), node.id, emojiEditor.state.selection.from-1, emojiEditor.state.selection.to-1)} />}
       {emojiEditor && !study && <InlineConnections editor={emojiEditor} nodeId={node.id} enabled={!disabled&&!node.codeLanguage&&!unsupportedFormatting(node)} keyHandler={connectionKeys}/>}
-      {emojiEditor && !study && !node.codeLanguage && <TraitNameSuggest editor={emojiEditor} nodeId={node.id} keyHandler={traitKeys}/>}
-      {emojiEditor && <InlineEmojiLoader editor={emojiEditor} nodeId={node.id} enabled={!disabled && !node.codeLanguage && !unsupportedFormatting(node) && !/^(?:```|\$\$|\\\[)/.test(node.text)} keyHandler={emojiKeys} />}
+      {emojiEditor && !study && !node.codeLanguage && features.traits !== false && <TraitNameSuggest editor={emojiEditor} nodeId={node.id} keyHandler={traitKeys}/>}
+      {emojiEditor && features.emoji !== false && <InlineEmojiLoader editor={emojiEditor} nodeId={node.id} enabled={!disabled && !node.codeLanguage && !unsupportedFormatting(node) && !/^(?:```|\$\$|\\\[)/.test(node.text)} keyHandler={emojiKeys} />}
       {!node.codeLanguage && notationParts(node.text).length > 0 && <div className="notation-preview"><small>Preview · edit source above</small><RichRead node={node} /></div>}
       {unsupportedFormatting(node) && (
         <span className="unsupported-format">

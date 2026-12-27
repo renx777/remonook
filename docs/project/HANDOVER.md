@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-27 · Feature preferences
+
+[Settings → Features](changes/2026-12-27-feature-preferences.md) on feature/feature-preferences-dec27 builds on #275 at 089b3ef. Account-local switches control writing tools and navigation. Automatic capitalization is opt-in. TypeScript, ten test files and desktop and phone guest checks passed locally. Verify web staging before promotion.
+
 ## 2026-12-27 · Feeds reader text size fix
 
 [Reader text size and typeface](changes/2026-12-27-feed-reader-text-size.md) on claude/project-thread-d2ipg0, stacked on #274. A+ and A− now change article text and Serif no longer renders Inter in sans themes. The same PR carries the [review fixes](changes/2026-12-27-feed-review-fixes.md): read on open, the reader staying open under Unread, long and structured articles, parallel refresh and reading and list polish, and minimal reader controls. On [web staging 397](../ENVIRONMENTS.md#feed-review-fixes--27-december-2026) at c3dacc2. Dashboard entries pending.
