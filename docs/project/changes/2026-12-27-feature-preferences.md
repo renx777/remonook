@@ -14,8 +14,10 @@ Store preferences with accountLocalKey on this device. Re-read on workspace chan
 ## Verification
 TypeScript and ten focused test files passed. Local Chromium guest checks in scripts/e2e-feature-preferences.mjs passed on desktop and a touch-emulated phone, including navigation, persistence, slash suppression, uppercase É, multi-character input, reset and lowercase typing.
 
+[Staging 398](../../ENVIRONMENTS.md#feature-preferences--27-december-2026) served PR 276 at 44c7d2e. Both guest layouts passed with the live build, along with keyboard settings search, Space to toggle and Calendar visibility in Jump to. Locally verified hiding all shortcuts, access to Notes and Settings and changes across tabs.
+
 ## Follow-up
-Verify web staging. Physical mobile keyboards and signed-in account switching still need hands-on testing.
+Physical mobile keyboards and signed-in account switching still need hands-on testing.
 
 ## Dashboard
 Verified RemoNook Development → Change log · a963a864-2b47-413d-8e6b-9d9287f8e892.

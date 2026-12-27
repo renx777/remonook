@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Feature preferences · 27 December 2026
+
+[Web staging 398](https://github.com/renx777/remonook/actions/runs/52032503203) deployed [PR 276](https://github.com/renx777/remonook/pull/276) on `feature/feature-preferences-dec27` at `44c7d2ee43e20f6c7873879ac1d052b5ce014325`. The live staging marker matched branch, commit and release `2026-11-14.1`. CI 809, project memory and the complete staging workflow passed, including end-to-end sync. Guest tests on desktop and an emulated phone verified switches, persistence, typing and reset. Keyboard search and the Jump to filter passed separately. Local Chromium needed a guest-only certificate exception. No production, backend or native changes. To roll back, restage `c3dacc2103c791506e6edb34a7769750f01b992e` from staging 397.
+
 ### Native staging parity · 26 December 2026
 
 Android 0.1.61, Windows and macOS 0.1.49, and iPad 0.1.17 were published from [PR 273](https://github.com/renx777/remonook/pull/273) on `feature/native-staging-parity-dec26` at `f073adf4e4084dff3bff24b77c5e618db8ba03be`. Includes web staging 396 and the staging-only Feeds transport. [CI](https://github.com/renx777/remonook/actions/runs/51999969310) and all native build and publish jobs passed.

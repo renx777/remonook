@@ -4,6 +4,7 @@ Record each deployment once in [ENVIRONMENTS.md](../ENVIRONMENTS.md). Link the s
 
 | Observation | Evidence |
 | --- | --- |
+| Web staging 398 · 27 Dec 2026 | [Feature preferences](../ENVIRONMENTS.md#feature-preferences--27-december-2026) |
 | Native staging · 26 Dec 2026 | [Android, Windows, macOS and iPad](../ENVIRONMENTS.md#native-staging-parity--26-december-2026) |
 | Web staging 396 · 26 Dec 2026 | [Feed activity](../ENVIRONMENTS.md#feed-activity--26-december-2026) |
 | Web staging 395 · 26 Dec 2026 | [Feed AI](../ENVIRONMENTS.md#feed-ai--26-december-2026) |
