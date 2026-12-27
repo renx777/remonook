@@ -14,6 +14,13 @@ const sections: {name:string; panels:Panel[]}[] = [
       {label:'Animate emojis', terms:'animation motion emoji', selector:'.emoji-setting'},
       {label:'Suggest system tags', terms:'hashtag suggestions views moviesearch', selector:'.tag-settings-toggle'},
     ]},
+    {id:'features', label:'Features', icon:'sliders', terms:'navigation sidebar hide show views dashboard pinboard tasks inbox calendar study pages bookshelf bookmarks feeds mindmaps canvas starred tags now bar', topics:[
+      {label:'Automatic capitalization', terms:'auto capitalization capitalisation autocapitalization uppercase first letter typing', selector:'[data-feature="capitalize"]'},
+      {label:'Slash commands', terms:'quick actions menu', selector:'[data-feature="slash"]'},
+      {label:'Emoji suggestions', terms:'typing', selector:'[data-feature="emoji"]'},
+      {label:'Trait suggestions', terms:'typing', selector:'[data-feature="traits"]'},
+      {label:'Backlinks', terms:'connections', selector:'[data-feature="connections"]'},
+    ]},
     {id:'supertags', label:'Supertags', icon:'tags', terms:'traits fields inheritance templates child bullets'},
     {id:'study', label:'Study', icon:'study', terms:'flashcards reviews spaced repetition fsrs scheduling mcq retention'},
     {id:'desktop', label:'Desktop', icon:'desktop', terms:'device local folder sync'},

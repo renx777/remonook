@@ -77,6 +77,7 @@ import {MobileNav} from './MobileNav';
 import {ViewStats} from './ViewStats';
 import {SidebarFooter} from './SidebarFooter';
 import {sidebarActionCounts} from './sidebar-counts.mjs';
+import { FeatureProvider, FeatureSettings, useFeaturePreferences, visibleShortcut } from './FeatureSettings';
 import {NowBar} from './NowBar';
 import {About} from './About';
 import {CloudSyncNow,DeviceSyncNow} from './SyncNow';
@@ -341,6 +342,17 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
   const closeReader=React.useCallback(()=>{if(viewTimer.current)publishView(true);setReaderTarget(null);requestAnimationFrame(()=>{const element=readerOrigin.current?.isConnected?readerOrigin.current:document.querySelector<HTMLElement>('.topbar button');element?.focus();});},[]);
   const readerOpenHandler=useRef<(hash:string,unit?:number,id?:string,options?:{dailyOnly?:boolean})=>void>(()=>{});
   const openReader=React.useCallback((hash:string,unit?:number,id?:string,options?:{dailyOnly?:boolean})=>readerOpenHandler.current(hash,unit,id,options),[]);
+  const featureSettings = useFeaturePreferences();
+  const features = featureSettings.preferences;
+  const showShortcut = visibleShortcut(features);
+  const libraryShortcuts = [
+    ["pages", "Pages", "page"],
+    ["bookshelf", "Bookshelf", "bookshelf"],
+    ["bookmarks", "Bookmarks", "bookmarks"],
+    ...(showFeeds ? [["feeds", "Feeds", "feeds"]] : []),
+    ["mindmap", "Mindmaps", "mindmap"],
+    ...(canvasEnabled ? [["canvas", "Canvas", "canvas"]] : []),
+  ].filter(showShortcut);
   const views=useWorkspacePanes();
   const {scope,setScope,search,setSearch}=views;
   // Ctrl/Cmd-click or middle-click in the sidebar opens a note in a new background tab (docs/TABS.md).
@@ -2145,14 +2157,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               ["tasks", "Tasks", "tasks"],
               ["calendar", "Calendar", "calendar"],
               ["study", "Study Desk", "study"],
-              ["library"],
-              ["pages", "Pages", "page"],
-              ["bookshelf", "Bookshelf", "bookshelf"],
-              ["bookmarks", "Bookmarks", "bookmarks"],
-              ...(showFeeds ? [["feeds","Feeds","feeds"]] : []),
-              ["mindmap", "Mindmaps", "mindmap"],
-              ...(canvasEnabled ? [["canvas", "Canvas", "canvas"]] : []),
-            ] as string[][]).map(([id, label, icon]) => id === "library" ? <div key={id} className="nav-group-label">Library</div> : (
+              ...(libraryShortcuts.length ? [["library"], ...libraryShortcuts] : []),
+            ] as string[][]).filter(showShortcut).map(([id, label, icon]) => id === "library" ? <div key={id} className="nav-group-label">Library</div> : (
               <button
                 key={id}
                 className={tab === id ? "nav-active" : ""}
@@ -2174,13 +2180,13 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             ))}
           </nav>
           <OutlineSidebar pinboard={doc.web.pinboard} onPinboard={()=>{setEditing(null);setTab("pinboard");}} nodes={nodes} scope={scope} starred={starred} savedSearches={savedSearches} search={search} tagSettings={tagSettings} onEditTag={setTagEditor} disabled={disabled} onNavigate={navigateTo} onSearch={query => { navigateTo(null);  setSearch(query); }} onAdd={parent => { setTab("notes"); setScope(parent); setSearch(""); add(parent); }} />
-          {doc&&<NowBar placement="sidebar" doc={doc} disabled={disabled} onChange={update=>{const current=docRef.current!,next=update(current);if(next!==current)commit(next,undefined,false);}} onManage={()=>{setTab('calendar');setEditing(null);setSearch('');}} onOpen={(id,date)=>{setTab('calendar');setCalendarDate(date);setEditing(null);setSearch('');setReminderEditor({id,date});}}/>}
+          {features.now !== false && features.calendar !== false && doc&&<NowBar placement="sidebar" doc={doc} disabled={disabled} onChange={update=>{const current=docRef.current!,next=update(current);if(next!==current)commit(next,undefined,false);}} onManage={()=>{setTab('calendar');setEditing(null);setSearch('');}} onOpen={(id,date)=>{setTab('calendar');setCalendarDate(date);setEditing(null);setSearch('');setReminderEditor({id,date});}}/>}
           <SidebarFooter signal={cloud.signal} signedIn={!!cloudUser} failed={failed.current} trashCount={doc.tables.trash.length} onSync={()=>cloud.sync()} onTrash={()=>setDialog("trash")} onSettings={()=>setDialog("settings")} onHelp={()=>setDialog("help")} onShortcuts={()=>setDialog("shortcuts")} onHome={async()=>{await flush();if(failed.current){showError(Error('Save or export your changes before returning home.'));return;}window.location.hash='home';}}/>
         </div>
       </aside>
   );
   return (
-    <ViewMemoryContext.Provider value={viewMemory}><NoteMetadataContext.Provider value={{doc,disabled,save:saveTraits,saveAssets:saveTraitsAssets,getAssets:()=>assetsRef.current,scope:storageAccountKey(),studying:tab==='study',openNote:id=>navigateTo(id),trash:ids=>removeMultiple(ids),undo:()=>undo(),properties:id=>openPkm('properties',id),templates:id=>openPkm('templates',id)}}><GoogleTasksProvider key={cloudUser?.uid||'guest'} user={cloudUser} onSignIn={()=>accountAction()}><ReadingSources.Provider value={readingSourceValue}><MusicProvider assets={assets}><GalleryContext.Provider value={{doc,onPreviewDetails:disabled?undefined:async(id,url,details)=>{if(failed.current)throw Error('Saving needs attention. Your details remain in this form.');const next=saveCardDetails(docRef.current!,id,url,details);if(next!==docRef.current)commit(next);await flush();if(failed.current)throw Error('Could not save on this device. Your details remain in this form.');},onAdd:disabled?undefined:id=>{mediaTarget.current=id;imageInput.current?.click();}}}><TableContext.Provider value={disabled?null:(id,text)=>mutate(ns=>ns.map(n=>n.id===id?{...n,text}:n))}><SearchContext.Provider value={{times:doc.web.noteTimes||{}}}><VisualToolsContext.Provider value={disabled?{}:{diagram:openDiagram,drawing:openDrawing,ocr:extractImageText,crop:cropMedia}}>
+    <FeatureProvider value={features}><ViewMemoryContext.Provider value={viewMemory}><NoteMetadataContext.Provider value={{doc,disabled,save:saveTraits,saveAssets:saveTraitsAssets,getAssets:()=>assetsRef.current,scope:storageAccountKey(),studying:tab==='study',openNote:id=>navigateTo(id),trash:ids=>removeMultiple(ids),undo:()=>undo(),properties:id=>openPkm('properties',id),templates:id=>openPkm('templates',id)}}><GoogleTasksProvider key={cloudUser?.uid||'guest'} user={cloudUser} onSignIn={()=>accountAction()}><ReadingSources.Provider value={readingSourceValue}><MusicProvider assets={assets}><GalleryContext.Provider value={{doc,onPreviewDetails:disabled?undefined:async(id,url,details)=>{if(failed.current)throw Error('Saving needs attention. Your details remain in this form.');const next=saveCardDetails(docRef.current!,id,url,details);if(next!==docRef.current)commit(next);await flush();if(failed.current)throw Error('Could not save on this device. Your details remain in this form.');},onAdd:disabled?undefined:id=>{mediaTarget.current=id;imageInput.current?.click();}}}><TableContext.Provider value={disabled?null:(id,text)=>mutate(ns=>ns.map(n=>n.id===id?{...n,text}:n))}><SearchContext.Provider value={{times:doc.web.noteTimes||{}}}><VisualToolsContext.Provider value={disabled?{}:{diagram:openDiagram,drawing:openDrawing,ocr:extractImageText,crop:cropMedia}}>
     <TagSettingsContext.Provider value={tagSettings}><ConnectionContext.Provider value={{nodes,onOpenPane:openPane,onNavigate:id=>navigateTo(id),onTag:tag=>{navigateTo(null);setSearch(tag);},onMirror:mirrorHere,onPinTag:(key,pinned)=>saveTagSetting(key,{pinned:pinned||null})}}>
     <CommandAccess.Provider value={{signedIn:!!cloudUser,meeting:!!cloudUser||!!geminiKeyInUse(),pages:tab==='notes',aiReady:!!research.state}}>
     <EmojiProvider emojis={doc.tables.emojis} assets={assets} animate={doc.preferences.appearance.animateEmojis !== false} onInsert={async (item, id, start, end) => {
@@ -2470,7 +2476,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               onDeleteNodes={removeMultiple}
               setNotice={setNotice}
             />}
-              <ConnectionPanel id={pane.scope||(views.activePane===pane.id?editing:null)}/>
+              {features.connections !== false && <ConnectionPanel id={pane.scope||(views.activePane===pane.id?editing:null)}/>}
             </section>{tab==='notes'&&i<views.panes.length-1&&<PaneDivider onResize={delta=>views.resize(pane.id,views.panes[i+1].id,delta)}/>}</React.Fragment>;})}
             </div>}
             {selected&&<SelectionFormatting editor={activeEditor} disabled={disabled||unsupportedFormatting(selected)} blockStyle={selected.blockStyle||'paragraph'} onBlock={type=>command('block:'+type,selected.id,0,0)} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onDividerStyle={style=>command('dividerStyle:'+style,selected.id,0,0)} onDividerColor={color=>command('dividerColor:'+color,selected.id,0,0)}/>}
@@ -2689,8 +2695,8 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         )}
         </React.Suspense>
         <WorkspaceOverlaySurface store={overlayStore}>{({dialog: isolatedDialog}) => selected && (dedicatedOutline||(tab!=="pinboard" && tab!=="study" && tab!=="dashboard" && tab!=="bookshelf" && tab!=="bookmarks" && tab!=="mindmap" && tab!=="canvas")) && !dialog && !isolatedDialog && !mcqEditing && !bulkMcqEditing && <MobileEditToolbar editor={activeEditor} disabled={disabled} formattingDisabled={unsupportedFormatting(selected)||!!selected.codeLanguage} blockStyle={selected.blockStyle||'paragraph'} dividerStyle={selected.dividerStyle} dividerColor={selected.dividerColor} onCommand={action=>command(action,selected.id,0,0)} onDone={()=>{if(activeEditor&&!activeEditor.isDestroyed)activeEditor.commands.blur();command('stop',selected.id,0,0);}} onImages={files=>{void attachImages(selected.id,files);}}/>}</WorkspaceOverlaySurface>
-        {doc&&<NowBar placement="phone" doc={doc} disabled={disabled} onChange={update=>{const current=docRef.current!,next=update(current);if(next!==current)commit(next,undefined,false);}} onManage={()=>{setTab('calendar');setEditing(null);setSearch('');}} onOpen={(id,date)=>{setTab('calendar');setCalendarDate(date);setEditing(null);setSearch('');setReminderEditor({id,date});}}/>}
-        <MobileNav feeds={showFeeds} canvas={canvasEnabled} tab={tab} onTab={id=>{if(id==='mindmap')setMindmapTarget(null);if(id==='calendar'||id==='dashboard')startTransition(()=>{setTab(id);setEditing(null);});else{setTab(id);setEditing(null);}}}/>
+        {features.now !== false && features.calendar !== false && doc&&<NowBar placement="phone" doc={doc} disabled={disabled} onChange={update=>{const current=docRef.current!,next=update(current);if(next!==current)commit(next,undefined,false);}} onManage={()=>{setTab('calendar');setEditing(null);setSearch('');}} onOpen={(id,date)=>{setTab('calendar');setCalendarDate(date);setEditing(null);setSearch('');setReminderEditor({id,date});}}/>}
+        <MobileNav onPages={()=>setPagesOpen(true)} feeds={showFeeds} canvas={canvasEnabled} tab={tab} onTab={id=>{if(id==='mindmap')setMindmapTarget(null);if(id==='calendar'||id==='dashboard')startTransition(()=>{setTab(id);setEditing(null);});else{setTab(id);setEditing(null);}}}/>
       </main>
       {superEditor&&<Dialog title="Supertags" className="supertag-dialog" onClose={()=>setSuperEditor(null)}><React.Suspense fallback={<p role="status">Loading supertags…</p>}><SupertagConfig initialId={superEditor.id} initialKey={superEditor.key} sourceId={superEditor.source} onClose={()=>setSuperEditor(null)} onNavigate={tag=>{setSuperEditor(null);setDialog(null);navigateTo(null);setSearch(tag);}}/></React.Suspense></Dialog>}
       {tagEditor&&<Dialog title={`Tag settings · #${tagEditor}`} onClose={()=>setTagEditor(null)}><TagSettingsForm key={tagEditor} nodes={nodes} tag={tagEditor} settings={tagSettings} disabled={disabled} onSave={saveTagSetting} onRename={renameTag} onSupertag={superEnabled?()=>{const id=superRegistry(doc).byKey.get(tagKey(tagEditor))?.id;const key=tagKey(tagEditor);setTagEditor(null);setSuperEditor({id,key});}:undefined} onClose={()=>setTagEditor(null)}/></Dialog>}
@@ -2966,7 +2972,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       }} onChange={(update,undo=false)=>{if(failed.current)throw Error('Saving has stopped. Your existing notes are safe; reopen Account settings to retry.');const current=docRef.current!,next=update(current);if(next!==current){validateReading(next.web);commit(next.tables.bullets!==current.tables.bullets?withNodes(next,next.tables.bullets as Node[]):next,undefined,undo);}}}/></React.Suspense></ReaderBoundary>}
       <WorkspaceOverlaySurface store={overlayStore}>{({dialog,settingsPanel,settingsList})=><>
       {dialog === "jump" && <CommandPalette nodes={nodes} onClose={()=>setDialog(value=>value==='jump'?null:value)} onChoose={async id=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');navigateTo(id);}} actions={[
-        ...[['pinboard','Open Pinboard','pin'],['notes','Open notes','notes'],['inbox','Open Inbox','inbox'],['tasks','Open Tasks','tasks'],['dashboard','Open dashboard','dashboard'],['bookmarks','Open Bookmarks','bookmarks'],...(showFeeds?[['feeds','Open Feeds','feeds']]:[]),['bookshelf','Open bookshelf','bookshelf'],['study','Open Study Desk','study'],['calendar','Open calendar','calendar'],['mindmap','Open Mindmaps','mindmap']].map(([id,label,icon])=>({id,label,icon,keywords:id==='feeds'?['rss','atom','subscriptions']:id==='study'?['review','cards','learn']:id==='bookshelf'?['pdf','epub','reader','books']:[],run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');setEditing(null);if(id==='mindmap')setMindmapTarget(null);setTab(id);setSearch('');if(id==='notes')setScope(null);}})),
+        ...[['pinboard','Open Pinboard','pin'],['notes','Open notes','notes'],['inbox','Open Inbox','inbox'],['tasks','Open Tasks','tasks'],['dashboard','Open dashboard','dashboard'],['bookmarks','Open Bookmarks','bookmarks'],...(showFeeds?[['feeds','Open Feeds','feeds']]:[]),['bookshelf','Open bookshelf','bookshelf'],['study','Open Study Desk','study'],['calendar','Open calendar','calendar'],['mindmap','Open Mindmaps','mindmap']].filter(showShortcut).map(([id,label,icon])=>({id,label,icon,keywords:id==='feeds'?['rss','atom','subscriptions']:id==='study'?['review','cards','learn']:id==='bookshelf'?['pdf','epub','reader','books']:[],run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before changing views.');setEditing(null);if(id==='mindmap')setMindmapTarget(null);setTab(id);setSearch('');if(id==='notes')setScope(null);}})),
         {id:'meeting-notes',commandId:'meeting',disabledReason:!cloudUser&&!geminiKeyInUse()?'Sign in or connect Gemini':undefined,label:'Record a meeting',icon:'mic',keywords:['meeting','notes','record','transcribe','minutes','voice','summary'],disabled:disabled||(!cloudUser&&!geminiKeyInUse()),run:()=>setMeetingTarget({id:INBOX_ID,account:storageAccountKey()})},
         {id:'note-templates',commandId:'template',label:'New note from template',icon:'template',keywords:['template','meeting','project','daily review'],disabled,run:()=>openPkm('templates',null)},
         {id:'new-note',label:'Create a new note',icon:'plus',keywords:['add','bullet'],disabled,run:async()=>{await flush();if(failed.current)throw Error('Saving needs attention before adding a note.');setTab('notes');setScope(null);setSearch('');add(null);}},
@@ -2980,6 +2986,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
         <Dialog title="Settings" className="settings-dialog" onClose={() => setDialog(null)}>
           <SettingsLayout panel={settingsPanel} list={settingsList} onPanel={setSettingsPanel} onList={setSettingsList}
             native={isApp()} mobile={isMobileApp()} supertags={supertagsAvailable()} connectedProjects={connectedProjectsAvailable()}>
+          {settingsPanel==="features" && <FeatureSettings {...featureSettings} feeds={showFeeds} canvas={canvasEnabled}/>}
           {settingsPanel==="supertags"&&<React.Suspense fallback={<p role="status">Loading supertags…</p>}><SupertagConfig key={storageAccountKey()} onNavigate={tag=>{setDialog(null);navigateTo(null);setSearch(tag);}}/></React.Suspense>}
           {settingsPanel==="study" && <section aria-label="Study"><div className="settings-section-heading"><h3>Study</h3><p>How Study Desk schedules your flashcards and multiple-choice questions.</p></div><NativeStudyWidgetSettings widget={nativeWidget}/><FsrsPreferences open doc={doc} disabled={disabled} onChange={next=>commit(next,undefined,false)}/></section>}
           {settingsPanel==="shortcuts" && <section aria-label="Keyboard shortcuts"><KeyboardShortcuts/></section>}
@@ -3307,7 +3314,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     </div>
     </EmojiProvider></CommandAccess.Provider>
     </ConnectionContext.Provider></TagSettingsContext.Provider>
-    </VisualToolsContext.Provider></SearchContext.Provider></TableContext.Provider></GalleryContext.Provider></MusicProvider></ReadingSources.Provider></GoogleTasksProvider></NoteMetadataContext.Provider></ViewMemoryContext.Provider>
+    </VisualToolsContext.Provider></SearchContext.Provider></TableContext.Provider></GalleryContext.Provider></MusicProvider></ReadingSources.Provider></GoogleTasksProvider></NoteMetadataContext.Provider></ViewMemoryContext.Provider></FeatureProvider>
   );
 }
 export const appRoot = createRoot(document.getElementById("root")!);

@@ -1,3 +1,4 @@
+import { useFeatures } from './FeatureSettings';
 import {EmojiText} from './AnimatedEmoji';
 import {pinPresentation} from './pinboard.mjs';
 import * as Sheet from '@radix-ui/react-dialog';
@@ -105,20 +106,21 @@ export function OutlineSidebar({ nodes, scope, starred, savedSearches, search = 
   const [folded, setFolded] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem('remo-sidebar-folds') || '[]')); } catch { return new Set(); } });
   const fold = (key: string) => setFolded(previous => { const next = new Set(previous); if (next.has(key)) next.delete(key); else next.add(key); try { localStorage.setItem('remo-sidebar-folds', JSON.stringify([...next])); } catch { /* storage unavailable */ } return next; });
   const heading = (key: string, label: string, extra?: React.ReactNode) => <div className={`sidebar-section-heading${extra ? ' sidebar-tags-heading' : ''}`}><button type="button" className="sidebar-fold" aria-expanded={!folded.has(key)} onClick={() => fold(key)}><span>{label}</span><Icon name={folded.has(key) ? 'forward' : 'down'} size={11} /></button>{!folded.has(key) && extra}</div>;
+  const features = useFeatures();
   return <div className="root-nav outline-sidebar">
-    {heading('starred', 'Starred')}
-    {!folded.has('starred') && <>
+    {features.starred !== false && heading('starred', 'Starred')}
+    {features.starred !== false && !folded.has('starred') && <>
     {!starred.some(id => idx.byId.has(id)) && !savedSearches.length && <p className="sidebar-empty">Star a page or search for quick access.</p>}
     {starred.filter(id => idx.byId.has(id)).map(id => <button key={id} className={scope === id ? "root-active" : ""} onClick={() => onNavigate(id)}><Icon name="star" size={12} /><span><EmojiText text={navigationTitle(idx.byId.get(id).text)}/></span></button>)}
     {savedSearches.map(query => <button key={query} className={search.trim() === query ? "root-active" : ""} onClick={() => onSearch(query)}><Icon name="search" size={12} /><span><EmojiText text={query}/></span></button>)}
     </>}
-    {pinnedBullets.length > 0 && <>
+    {features.pinboard !== false && pinnedBullets.length > 0 && <>
       <div className="sidebar-section-heading"><span aria-hidden="true">📌</span><button type="button" onClick={onPinboard}>Pinned</button></div>
       {pinnedBullets.slice(0, 3).map(n => <button key={n.id} className={`sidebar-pinned ${scope === n.id ? "root-active" : ""}`} title={displayText(n.text)} onClick={() => onNavigate(n.id)}><span><EmojiText text={displayText(n.text).replace(/(^|\s)#pin(?:\/[\p{L}\p{N}_/-]+)?(?![\p{L}\p{N}_/-])/giu, "").trim() || "Untitled"}/></span></button>)}
       {pinnedBullets.length > 3 && <button type="button" className="sidebar-pinned sidebar-pinned-more" onClick={onPinboard}><span>All {pinnedBullets.length} on Pinboard</span></button>}
     </>}
-    {heading('tags', 'Tags', tags.size > 1 && <select className="sidebar-tag-sort" aria-label="Sort tags" value={sort} onChange={e => changeSort(e.target.value)}><option value="used">Most used</option><option value="recent">Recent</option><option value="az">A–Z</option></select>)}
-    {!folded.has('tags') && <>
+    {features.tags !== false && heading('tags', 'Tags', tags.size > 1 && <select className="sidebar-tag-sort" aria-label="Sort tags" value={sort} onChange={e => changeSort(e.target.value)}><option value="used">Most used</option><option value="recent">Recent</option><option value="az">A–Z</option></select>)}
+    {features.tags !== false && !folded.has('tags') && <>
     {!tags.size && <p className="sidebar-empty">Type #topic in any bullet to tag it. Tags appear here.</p>}
     <div role="tree" aria-label="Tags" className="sidebar-tags">
       {rows.map(({ tag, depth }) => {
@@ -136,6 +138,6 @@ export function OutlineSidebar({ nodes, scope, starred, savedSearches, search = 
       })}
     </div>
     </>}
-    {roots.length > 12 && <button className="sidebar-tags-more" onClick={() => setShowAll(v => !v)}>{showAll ? "Show fewer tags" : `Show ${roots.length - 12} more tags`}</button>}
+    {features.tags !== false && !folded.has('tags') && roots.length > 12 && <button className="sidebar-tags-more" onClick={() => setShowAll(v => !v)}>{showAll ? "Show fewer tags" : `Show ${roots.length - 12} more tags`}</button>}
   </div>;
 }
