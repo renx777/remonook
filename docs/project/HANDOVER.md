@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-27 · Feature preferences
 
-[Settings → Features](changes/2026-12-27-feature-preferences.md) on feature/feature-preferences-dec27 builds on #275 at 089b3ef. Account-local switches control writing tools and navigation. Automatic capitalization is opt-in. TypeScript, ten test files and desktop and phone guest checks passed locally. Verify web staging before promotion.
+[Settings → Features](changes/2026-12-27-feature-preferences.md) on feature/feature-preferences-dec27 builds on #275 at 089b3ef. Account-local switches control writing tools and navigation. Automatic capitalization is opt-in. TypeScript, ten test files and desktop and phone guest checks passed locally. PR 276 at 44c7d2e is on [web staging 398](../ENVIRONMENTS.md#feature-preferences--27-december-2026). Native and production unchanged.
 
 ## 2026-12-27 · Feeds reader text size fix
 
