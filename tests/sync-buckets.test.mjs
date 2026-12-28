@@ -95,3 +95,12 @@ test('repairDocument fixes only what the server checks refuse and records the or
  for(const n of fixed.doc.tables.bullets)checkRow('bullets',n);checkRoot(fixed.doc.web);
  assert.equal(fixed.recovered.length,1);assert.ok(fixed.doc.tables.bullets.some(n=>n.text==='Recovered from this device'));
 });
+
+test('a bucket the server accepts (6 to 8 MiB) opens on the device, and the limit names the size',async()=>{
+ const {pack,unpack}=await import('../src/sync-crdt.mjs');
+ const bytes=new Uint8Array(7*1024*1024).map((_,i)=>i*31&255);
+ assert.equal(unpack(pack(bytes)).length,bytes.length);
+ assert.throws(()=>unpack('A'.repeat(4*Math.ceil(8*1024*1024/3)+4)),/Sync update too large \(8\.0 MB\)/);
+ assert.throws(()=>unpack(undefined),/Invalid sync update \(missing\)/);
+ assert.throws(()=>unpack('***'),/Invalid sync update \(bad encoding\)/);
+});

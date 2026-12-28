@@ -8,7 +8,16 @@ import schema from './android-schema.json' with {type:'json'};
 export {Y};
 export const PROTOCOL=2;
 export const pack=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);};
-export const unpack=s=>{if(typeof s!=='string'||s.length>8*1024*1024||!/^[A-Za-z0-9+/]*={0,2}$/.test(s))throw Error('Invalid sync update');return Uint8Array.from(atob(s),c=>c.charCodeAt(0));};
+// Base64 of the server's largest bucket (8 MiB, cloud/sync-v3.mjs BUCKET_LIMIT). The old limit
+// counted base64 characters as bytes, so a bucket of 6 to 8 MiB that the server accepts could not
+// be opened on the device, and every save stopped there with "Invalid sync update".
+export const UPDATE_TEXT_LIMIT=4*Math.ceil(8*1024*1024/3);
+export const unpack=s=>{
+ if(typeof s!=='string')throw Error('Invalid sync update (missing)');
+ if(s.length>UPDATE_TEXT_LIMIT)throw Error(`Sync update too large (${(s.length*3/4/1048576).toFixed(1)} MB)`);
+ if(!/^[A-Za-z0-9+/]*={0,2}$/.test(s))throw Error('Invalid sync update (bad encoding)');
+ return Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+};
 export function openShared(state){const d=new Y.Doc();if(state)Y.applyUpdate(d,unpack(state));return d;}
 export const sharedState=d=>pack(Y.encodeStateAsUpdate(d));
 export const vector=d=>pack(Y.encodeStateVector(d));
