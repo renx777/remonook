@@ -18,3 +18,6 @@ Read the shown reason on the owner's browser and fix the underlying cause.
 
 ## Root cause (second commit)
 The shown reason was "Sync stopped on this device while preparing changes (stage): Invalid sync update". `unpack` in src/sync-crdt.mjs capped base64 text at 8 Mi characters, about 6 MiB of bytes. The server allows buckets up to 8 MiB of bytes. A local bucket above 6 MiB could not be opened, so every save stopped at staging. The limit is now the base64 length of 8 MiB, and the error says which check failed and the size. Pending device edits are untouched and resume on the next run. If a bucket is truly over 8 MiB, the server's "Your workspace is full" message now appears instead.
+
+## Dashboard
+Pending: the RemoNook development dashboard is not reachable from this cloud session. Next action: mirror this summary with the same ID from a session that can reach it.

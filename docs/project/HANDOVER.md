@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-28 · Staging sync stuck on pending
+
+[Sync local failures](changes/2026-12-28-sync-local-failure.md) on claude/project-thread-c9o0mq (#278) builds on feature/feature-preferences-dec27. Sync now names the step when it fails before any request. The root cause was a device-side limit of about 6 MiB per sync bucket against the server's 8 MiB. Web staging runs 169f2fc. Confirm the owner's pending edits synced.
+
 ## 2026-12-27 · Feature preferences
 
 [Settings → Features](changes/2026-12-27-feature-preferences.md) on feature/feature-preferences-dec27 builds on #275 at 089b3ef. Account-local switches control writing tools and navigation. Automatic capitalization is opt-in. TypeScript, ten test files and desktop and phone guest checks passed locally. Verify web staging before promotion.
