@@ -6,7 +6,7 @@ import { Icon } from './icons';
 import { useBackClose } from './back-stack';
 
 const MAIN: [string, string, string][] = [['dashboard', 'Dashboard', 'dashboard'], ['notes', 'Notes', 'notes'], ['calendar', 'Calendar', 'calendar'], ['study', 'Study Desk', 'study']];
-const MORE: [string, string, string][] = [['pinboard','Pinboard','pin'], ['tasks', 'Tasks', 'tasks'], ['inbox', 'Inbox', 'inbox'], ['bookshelf', 'Bookshelf', 'bookshelf'], ['bookmarks', 'Bookmarks', 'bookmarks'], ['mindmap', 'Mindmaps', 'mindmap']];
+const MORE: [string, string, string][] = [['habits','Habits','sprout'], ['pinboard','Pinboard','pin'], ['tasks', 'Tasks', 'tasks'], ['inbox', 'Inbox', 'inbox'], ['bookshelf', 'Bookshelf', 'bookshelf'], ['bookmarks', 'Bookmarks', 'bookmarks'], ['mindmap', 'Mindmaps', 'mindmap']];
 
 export function MobileNav({ tab, onTab, onPages, canvas=false, feeds=false }: { onPages?:()=>void; feeds?:boolean; canvas?:boolean; tab: string; onTab: (id: string) => void }) {
   const [more, setMore] = useState(false);

@@ -607,3 +607,7 @@
 .dashboard .dash-feed-open {display:grid;gap:5px;min-width:0;width:100%;text-align:left;padding:16px 42px 16px 16px;color:inherit;background:none;border:none;cursor:pointer}
 .dash-feed-open span {color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .dash-feed-open b {font-size:20px;font-weight:550}
+/* Choosing where a new Dashboard habit goes (Habits setting "Ask me each time"). */
+.dash-habit-choice{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0}
+.dash-habit-choice>span{font-size:13px;color:var(--muted);flex-basis:100%}
+.dash-habit-added{margin:4px 0;font-size:12.5px;color:var(--muted)}

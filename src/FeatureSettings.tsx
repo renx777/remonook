@@ -23,6 +23,7 @@ const groups = [
       ['inbox', 'Inbox'],
       ['tasks', 'Tasks'],
       ['calendar', 'Calendar'],
+      ['habits', 'Habits'],
       ['study', 'Study Desk'],
       ['pages', 'Pages'],
       ['bookshelf', 'Bookshelf'],
@@ -30,6 +31,12 @@ const groups = [
       ['feeds', 'Feeds'],
       ['mindmap', 'Mindmaps'],
       ['canvas', 'Canvas'],
+    ],
+  },
+  {
+    title: 'Dashboard',
+    items: [
+      ['habitsTab', 'Habits tab', 'Show your habits as a tab on the Dashboard.'],
     ],
   },
   {
