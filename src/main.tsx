@@ -1,3 +1,4 @@
+import {SharedTasks} from './SharedTasks';
 import {commandKeys} from './commands.mjs';
 import {CommandAccess} from './SlashMenu';
 import {remember} from './dashboard-history';
@@ -2196,6 +2197,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       await chooseEmoji(item, true);
     }}>
     <div className="app" data-theme={theme} data-mode={workspaceThemes.find(option=>option.id===theme)?.mode||"light"} data-area-colors={ap.areaColors==="off"?"off":"on"} data-density={ap.density==="compact"?"compact":"comfortable"} data-buttons={ap.buttons==="ink"?"ink":"accent"} data-headings={ap.headings==="sans"?"sans":"serif"} data-contrast={ap.contrast==="high"?"high":"standard"} data-page={tab} data-outline={dedicatedOutline} data-editing={!!selected && (tab==='notes'||tab==='calendar'||tab==='pinboard'||dedicatedOutline)} style={style}>
+      <SharedTasks key={storageAccountKey()} user={activeLocalWorkspace()?null:cloudUser} Dialog={Dialog}>
       {renderSidebar()}
       {pagesOpen&&<Dialog title="Pages" className="pages-dialog" onClose={()=>setPagesOpen(false)}>
         <PageDirectory doc={doc} disabled={disabled||failed.current}
@@ -3316,6 +3318,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
           {notice}
         </div>
       )}
+    </SharedTasks>
     </div>
     </EmojiProvider></CommandAccess.Provider>
     </ConnectionContext.Provider></TagSettingsContext.Provider>
