@@ -1,3 +1,4 @@
+import {sharedTasksRoute} from './shared-tasks.mjs';
 import {reserveAttachment,FILE_LIMIT,ACCOUNT_LIMIT} from './attachment-storage.mjs';
 export {FILE_LIMIT,ACCOUNT_LIMIT};
 import {reminderPushRoute} from './reminder-push.mjs';
@@ -68,6 +69,7 @@ export async function route(request, env, authenticate=(token)=>verifyUser(token
   // Browsers cannot set headers on a WebSocket, so the live sync connection sends its token in the query.
   const token=request.headers.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1]||(url.pathname==='/sync/v3/ws'?url.searchParams.get('access_token'):null);if(!token)fail('Sign in required.',401);
   let uid;try{uid=await authenticate(token);}catch{fail('Your session expired. Sign in again.',401);}
+  if(url.pathname==='/shared-tasks')return sharedTasksRoute(request,env,uid,readLimited);
   if(url.pathname==='/reminders')return reminderPushRoute(request,env,uid,readLimited);
   if(url.pathname.startsWith('/ai/'))return aiRoute(request,env,uid,{readLimited,waitUntil:ctx?p=>ctx.waitUntil(p):undefined});
   if(url.pathname==='/storage'||url.pathname==='/books'||url.pathname.startsWith('/books/'))return booksRoute(request,env,uid,{readLimited});

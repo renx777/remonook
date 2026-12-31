@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-31 · Shared tasks
+
+[Shared tasks](changes/2026-12-31-shared-tasks.md) on feature/shared-tasks-dec31 from staging 11b02ea. Local two-user simulation and 39 focused tests passed. Pending approval for staging D1 and Worker, then frontend and real account checks. No live changes.
+
 ## 2026-12-31 · Tabs top bar on web staging
 [Integration](changes/2026-12-31-tabs-top-bar-staging.md) `integration/tabs-top-bar-dec31` = Habits staging branch 1303370 plus tabs 20180d3. Roll back by redeploying claude/project-thread-7i8lcg.
 

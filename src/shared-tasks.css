@@ -1,0 +1,128 @@
+.image-dialog.shared-dialog {
+  box-sizing: border-box;
+  width: min(570px, calc(100vw - 24px));
+  max-height: 86dvh;
+  padding: 0 20px 20px;
+  overflow: auto;
+}
+.shared-body {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.shared-board {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.shared-body nav,
+.shared-row,
+.shared-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.shared-row {
+  justify-content: space-between;
+  margin: 10px 0;
+  align-items: end;
+}
+.shared-body nav {
+  margin: 16px 0;
+}
+.shared-body button,
+.shared-alert button {
+  font-size: 14px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 9px;
+}
+.shared-body button:not(.primary),
+.shared-alert button {
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+}
+.shared-body nav button {
+  border: 0;
+  flex: auto;
+}
+.shared-body button[aria-pressed='true'],
+.shared-body button:hover,
+.shared-alert button:hover {
+  background: color-mix(in srgb, var(--accent) 13%, var(--bg));
+  color: var(--text);
+}
+.shared-body small,
+.shared-body p,
+.shared-body label {
+  color: var(--muted);
+  font-size: 13px;
+}
+.shared-body label {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.shared-row label {
+  flex: 1 1 140px;
+  margin: 0;
+}
+.shared-row label:last-of-type {
+  flex-basis: 210px;
+}
+.shared-body input,
+.shared-body select {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 16px;
+}
+.shared-board article {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+.shared-board article button {
+  margin: 4px 6px 4px 0;
+}
+.shared-board article strong,
+.shared-board code {
+  display: block;
+  font-size: 17px;
+  margin: 6px 0;
+}
+.shared-board code {
+  user-select: all;
+}
+.shared-board summary {
+  color: var(--muted);
+  cursor: pointer;
+  padding: 6px 0;
+}
+.shared-alert {
+  position: fixed;
+  z-index: 105;
+  right: 16px;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  padding: 8px;
+  max-width: min(390px, 90vw);
+  box-sizing: border-box;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 6px 26px #0002;
+}
+.shared-alert button:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
