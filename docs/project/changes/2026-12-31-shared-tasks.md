@@ -1,7 +1,7 @@
 # 2026-12-31-shared-tasks
 
 ## Scope
-Tasks → Shared tasks for signed-in cloud accounts on feature/shared-tasks-dec31. Based on integration/tabs-top-bar-dec31 at 11b02ea7e4955f2a845ddb288227632c3cf91ec0, the verified staging source including Habits and the top bar. No release yet.
+Tasks → Shared tasks for signed-in cloud accounts on feature/shared-tasks-dec31. Based on integration/tabs-top-bar-dec31 at 11b02ea7e4955f2a845ddb288227632c3cf91ec0, the verified staging source including Habits and the top bar. Released on [web staging 405](../../ENVIRONMENTS.md#shared-tasks--31-december-2026) only.
 
 ## Cases
 - Two people exchange a single-use 15-minute code privately. The issuer verifies the self-chosen name directly and confirms. Both can then assign new tasks.
@@ -12,10 +12,10 @@ Tasks → Shared tasks for signed-in cloud accounts on feature/shared-tasks-dec3
 Firebase session identity and membership checks on each Worker request. Separate D1 tables avoid copying workspace contents or changing sync formats. Mutations are online with version checks. Times are absolute and shown locally. Visible windows refresh every 10 seconds in the dialog and every 30 seconds when connected outside it. In-app reminders may be late after sleep and can repeat after a reload. No background push, personal calendar insertion or offline writes. Up to 20 links and 50 open tasks per sender per link at creation.
 
 ## Verification
-TypeScript and 39 focused tests passed across eight files including authorization, expired and repeated code use, stale writes, task transitions, private task regressions and reminders. CHROMIUM_PATH=/usr/bin/chromium node scripts/e2e-shared-tasks.mjs passed using two isolated Chromium contexts, synthetic sessions, the component and handler with SQLite, and simulated time. Phone-width overflow was corrected. No physical device or live account checks.
+TypeScript and 39 focused tests passed across eight files including authorization, expired and repeated code use, stale writes, task transitions, private task regressions and reminders. CHROMIUM_PATH=/usr/bin/chromium node scripts/e2e-shared-tasks.mjs passed using two isolated Chromium contexts, synthetic sessions, the component and handler with SQLite, and simulated time. Phone-width overflow was corrected. Subsequently verified the deployed staging API with two temporary Firebase accounts including rejection of unauthorized completion, then the deployed UI with two new temporary accounts in isolated Chromium sessions at 1200 and 390 pixels. Connected, assigned, accepted, started, advanced the recipient clock, opened the reminder and checked completion and activity on the sender. Removed test links, tasks and identities. Local Chromium used an isolated certificate exception. No physical device check.
 
 ## Follow-up
-Obtain separate approval for the staging Worker and D1 update. Apply cloud/shared-tasks.sql to remo-sync-staging only, deploy and verify the staging Worker then stage the matching frontend. Check real accounts, disconnect and device time zones. Roll back frontend first then Worker, retaining the additive tables. Review data retention and rate limits before wider release.
+Staging approval received and applied. Verify physical phone delivery and different time zones. Roll back frontend first then Worker, retaining the additive tables. Review data retention and rate limits before wider release.
 
 ## Dashboard
 Verified RemoNook Development → Change log · b4cb1248-18e4-4042-b168-8862fa7902f9.

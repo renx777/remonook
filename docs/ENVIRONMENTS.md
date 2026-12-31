@@ -2,6 +2,12 @@
 
 ## Current state
 
+### Shared tasks · 31 December 2026
+
+[PR 280](https://github.com/renx777/remonook/pull/280), branch `feature/shared-tasks-dec31`, commit `b53a63cea8d621e8f8f4620397fc023ff0ab24eb`. Owner approved staging only. Verified the staging DB binding, applied cloud/shared-tasks.sql to remo-sync-staging and checked both tables, three indexes and the cascade. [CI 822](https://github.com/renx777/remonook/actions/runs/53044573662) deployed staging Worker version `a2ac4b03-a405-4544-908c-d5acdeea2915`. [Web staging 405](https://github.com/renx777/remonook/actions/runs/53045219376) served the matching commit and release `2026-11-14.1`. The full staging workflow passed. Authenticated API checks and a two-account desktop and phone-width browser walkthrough passed. No native or production changes.
+
+Rollback order is web staging 404 (`11b02ea7e4955f2a845ddb288227632c3cf91ec0`), then the prior staging Worker version `fbf1271b-77f5-43e5-871e-25e8322d226f` if needed. Retain the additive tables and their data.
+
 ### Native staging parity · 26 December 2026
 
 Android 0.1.61, Windows and macOS 0.1.49, and iPad 0.1.17 were published from [PR 273](https://github.com/renx777/remonook/pull/273) on `feature/native-staging-parity-dec26` at `f073adf4e4084dff3bff24b77c5e618db8ba03be`. Includes web staging 396 and the staging-only Feeds transport. [CI](https://github.com/renx777/remonook/actions/runs/51999969310) and all native build and publish jobs passed.
