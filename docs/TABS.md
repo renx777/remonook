@@ -6,8 +6,11 @@ panes (Alt+R): scope, search, back and forward history, widths and collapsed bra
 
 ## Behaviour
 
-- **One strip, Notes only for now.** It appears above the top bar in Notes. Other views (Calendar, Tasks…) are not tabs
-  yet. Phones (760 px and narrower) show no strip; a tab sheet comes in a later slice.
+- **In the top bar, Notes only for now.** Tabs never take a row of their own (option A of the "Slimmer tabs row" board,
+  chosen 31 December 2026). With one tab the top bar shows its breadcrumbs and a small + for a new tab. With two or more,
+  the tabs stand in for the breadcrumbs as soft pills, and the tab in front is filled; its full path shows on hover
+  and Go to parent still works. Other views (Calendar, Tasks…) are not tabs yet. Phones (760 px and narrower) show the
+  breadcrumbs and no tabs; a tab sheet comes in a later slice.
 - **Opening:** a sidebar or Jump to choice opens in the current tab. Ctrl-click, Cmd-click or middle-click a starred or
   pinned note in the sidebar opens it in a new background tab. A note that is already open in another tab jumps to that
   tab; an untouched new tab is dropped when that happens. A pinned tab never navigates away: choosing another note from
@@ -24,9 +27,9 @@ panes (Alt+R): scope, search, back and forward history, widths and collapsed bra
 - **Pinning:** pinned tabs show only their icon and sit first.
 - **Reorder** by dragging a tab within its group (pinned or not); a line shows where it will land, and dropping on the
   empty end of the strip moves it last. From the keyboard, Alt+Shift+Left or Right moves the focused tab.
-- **Many tabs:** tabs shrink to 96 px, then the strip scrolls sideways (the mouse wheel scrolls it too) and fades the
-  edge that hides more tabs. Narrow tabs show × only on the tab in front and the hovered tab.
-- **Find a tab** (Alt+Shift+A or the "N tabs" button) filters open tabs by title and place. Up and Down pick a result,
+- **Many tabs:** tabs shrink from 190 px to 96 px, then scroll sideways (the mouse wheel scrolls them too); the edge that
+  hides more tabs fades and an "N tabs" button appears for Find a tab. Narrow tabs show × only on the tab in front and the hovered tab.
+- **Find a tab** (Alt+Shift+A, or the "N tabs" button when tabs overflow) filters open tabs by title and place. Up and Down pick a result,
   Enter opens it, and each unpinned result has its own ×.
 - **Keys:** Alt+T, Alt+Shift+W, Alt+] and Alt+[, Alt+1–8 and Alt+9 for the last tab, Alt+Shift+T, Alt+Shift+A. Mac also
   accepts Control in place of Alt. Browsers reserve Ctrl+T and Ctrl+W, so the web app does not use them. In the strip,

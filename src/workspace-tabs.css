@@ -1,19 +1,24 @@
-/* Tabs across the top of Notes (docs/TABS.md). Phones get a tab sheet in a later slice. */
-.workspace-tabs {
-  height: 40px;
-  flex-shrink: 0;
+/* Tabs in the Notes top bar (docs/TABS.md): soft pills where the breadcrumbs sit, so tabs never
+   take a row of their own. With one tab the breadcrumbs stay and only + shows. Phones get a tab
+   sheet in a later slice. */
+.topbar:has(> .workspace-tabs.is-single) .breadcrumbs { flex: 0 1 auto; }
+.workspace-tabs.is-single { flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+.workspace-tabs.is-single .workspace-tabs-new { opacity: .7; }
+.workspace-tabs.is-single .workspace-tabs-new:hover, .workspace-tabs.is-single .workspace-tabs-new:focus-visible { opacity: 1; }
+@media (min-width: 761px) { .topbar.has-tabs .breadcrumbs { display: none; } }
+.workspace-tabs:not(.is-single) {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 2px;
-  padding: 0 10px;
-  background: color-mix(in srgb, var(--sidebar) 70%, var(--bg));
-  border-bottom: 1px solid var(--line);
+  margin-right: 8px;
 }
 .workspace-tabs-list {
-  flex: 1;
   min-width: 0;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -21,29 +26,22 @@
 .workspace-tabs-list::-webkit-scrollbar { display: none; }
 .workspace-tab {
   position: relative;
-  flex: 0 1 200px;
+  flex: 0 1 auto;
+  width: 190px;
   min-width: 96px;
-  height: 33px;
+  height: 30px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 2px;
   padding: 0 4px 0 0;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: 10px 10px 0 0;
+  border-radius: 15px;
   color: var(--muted);
   transition: background-color 120ms, color 120ms;
 }
-.workspace-tab.is-pinned { flex: none; min-width: 0; width: 42px; padding: 0; }
-.workspace-tab:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
-.workspace-tab.is-active {
-  background: var(--bg);
-  border-color: var(--line);
-  color: var(--text);
-  margin-bottom: -1px;
-  height: 34px;
-}
+.workspace-tab.is-pinned { flex: none; min-width: 0; width: 34px; padding: 0; }
+.workspace-tab:hover { background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); }
+.workspace-tab.is-active { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
 .workspace-tab.is-dragging { opacity: .45; }
 /* Where a dragged tab will land. */
 .workspace-tab.drop-before::before, .workspace-tab.drop-after::after {
@@ -85,13 +83,15 @@
 }
 .workspace-tab.is-pinned > [role="tab"] { justify-content: center; padding: 0; }
 .workspace-tab.is-active > [role="tab"] { font-weight: 500; }
+.workspace-tab > [role="tab"] { padding-left: 11px; border-radius: 15px; }
 .workspace-tab > [role="tab"] svg { flex: none; }
 .workspace-tab > [role="tab"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 8px; }
 .workspace-tab-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .workspace-tab-close {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   border: 0;
@@ -104,11 +104,10 @@
 .workspace-tab.is-active .workspace-tab-close,
 .workspace-tab-close:focus-visible { opacity: 1; }
 .workspace-tab-close:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
-.workspace-tabs-new { flex: none; margin-bottom: 4px; }
+.workspace-tabs-new { flex: none; }
 .workspace-tabs-count {
   flex: none;
   height: 30px;
-  margin-bottom: 4px;
   padding: 0 8px;
   display: flex;
   align-items: center;
@@ -126,8 +125,8 @@
 .tabs-finder-scrim { position: fixed; inset: 0; z-index: 70; }
 .tabs-finder {
   position: fixed;
-  top: 46px;
-  right: 16px;
+  top: 50px;
+  left: 16px;
   z-index: 71;
   width: min(360px, calc(100vw - 32px));
   display: flex;
@@ -210,9 +209,10 @@
   box-shadow: var(--toast-shadow);
 }
 @media (max-width: 760px) {
-  .workspace-tabs, .tabs-finder, .tabs-finder-scrim { display: none; }
+  .topbar .workspace-tabs, .tabs-finder, .tabs-finder-scrim { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .workspace-tab { transition: none; } }
 .workspace-tab > [role="tab"], .workspace-tab-close { margin: 0; align-self: center; }
 .workspace-tab > [role="tab"]:hover, .workspace-tab > [role="tab"]:active { background: none; }
 .workspace-tab-close svg { display: block; }
+.topbar .workspace-tab-close { padding: 0; min-width: 0; min-height: 0; margin: 0 2px 0 0; }

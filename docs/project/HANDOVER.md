@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-31 · Tabs in the top bar
+[Tabs in the top bar](changes/2026-12-31-tabs-in-top-bar.md) on claude/project-thread-znywlo: owner chose option A; tabs no longer take their own row. Same review as slice 1. No production change.
+
 ## 2026-12-21 · Tabs refinements
 [Tabs refinements](changes/2026-12-21-tabs-refinements.md) on claude/project-thread-znywlo: reopen in place, Duplicate, Close tabs to the right, keyboard menu, finder and reorder, drop line, overflow fades. Tests passed. Same review as slice 1. No deployment.
 
