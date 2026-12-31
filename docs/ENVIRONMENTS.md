@@ -2,6 +2,10 @@
 
 ## Current state
 
+### Bullet banners · 31 December 2026
+
+[Web staging 406](https://github.com/renx777/remonook/actions/runs/53048655280) published [PR 282](https://github.com/renx777/remonook/pull/282) on `feature/bullet-banners` at `5bbcb3c253164284d87c2f55d7369ba4dc275ffc`. Live marker verified with release `2026-11-14.1`. CI 824, project memory and the full staging workflow passed. Guest staging tests at 1280 and 390 px covered applying, reloading, inspecting original GIF bytes, zooming and removing. Desktop also covered slash entry and custom color editing. Local Chromium used an isolated certificate exception. No Worker, native or production release. Roll back to web staging 405 at `b53a63cea8d621e8f8f4620397fc023ff0ab24eb`.
+
 ### Shared tasks · 31 December 2026
 
 [PR 280](https://github.com/renx777/remonook/pull/280), branch `feature/shared-tasks-dec31`, commit `b53a63cea8d621e8f8f4620397fc023ff0ab24eb`. Owner approved staging only. Verified the staging DB binding, applied cloud/shared-tasks.sql to remo-sync-staging and checked both tables, three indexes and the cascade. [CI 822](https://github.com/renx777/remonook/actions/runs/53044573662) deployed staging Worker version `a2ac4b03-a405-4544-908c-d5acdeea2915`. [Web staging 405](https://github.com/renx777/remonook/actions/runs/53045219376) served the matching commit and release `2026-11-14.1`. The full staging workflow passed. Authenticated API checks and a two-account desktop and phone-width browser walkthrough passed. No native or production changes.

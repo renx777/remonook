@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-31 · Bullet banners
 
-[Banner picker](changes/2026-12-31-bullet-banners.md) on feature/bullet-banners from 05f1dd8. Reversible banner style, custom colors and animated GIFs. Full backup and guest browser tests passed. Verify web staging before promotion.
+[Banner picker](changes/2026-12-31-bullet-banners.md) on feature/bullet-banners from 05f1dd8. Reversible banner style, custom colors and animated GIFs. Full backup and guest browser tests passed. [Web staging 406](../ENVIRONMENTS.md#bullet-banners--31-december-2026) serves PR 282 at 5bbcb3c.
 
 ## 2026-12-31 · Shared tasks
 
