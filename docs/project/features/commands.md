@@ -12,3 +12,7 @@ Included in web staging. Verify keyboard navigation and Escape, disabled actions
 ## Features
 
 [Settings → Features](../changes/2026-12-27-feature-preferences.md) controls writing suggestions, automatic capitalization, backlinks, sidebar sections and view shortcuts on this device. Disabling slash suggestions leaves the bullet menu available. Hiding a destination keeps its content and direct links intact. Choose Restore feature defaults to undo these preferences.
+
+## Bullet banners
+
+Choose [Turn into banner](../changes/2026-12-31-bullet-banners.md) in Bullet actions or type /banner. Preview a background and apply it. Edit banner allows replacement or removal. Use a full backup to preserve presentation and attachments.

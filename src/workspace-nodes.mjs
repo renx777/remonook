@@ -15,7 +15,7 @@ export function withNodes(doc, nodes) {
   const oldNodes=new Map(original.tables.bullets.map(n=>[n.id,n]));
   doc=advanceRecurringTasks(doc,nodes,oldNodes);nodes=doc.tables.bullets;
   const noteTimes={...doc.web.noteTimes},now=Date.now();
-  for(const n of nodes){const before=oldNodes.get(n.id);if(!before||[...TASK_FIELDS,'text','formatting','parentId','position','taskState','dueDate','kind','blockStyle','codeLanguage','dividerStyle','dividerColor','bulletColor'].some(k=>before[k]!==n[k]))noteTimes[n.id]={...noteTimes[n.id],...(!before?{createdAt:now}:{}),updatedAt:now};}
+  for(const n of nodes){const before=oldNodes.get(n.id);if(!before||[...TASK_FIELDS,'text','formatting','parentId','position','taskState','dueDate','kind','blockStyle','codeLanguage','dividerStyle','dividerColor','bulletColor','banner'].some(k=>before[k]!==n[k]))noteTimes[n.id]={...noteTimes[n.id],...(!before?{createdAt:now}:{}),updatedAt:now};}
   doc={...doc,web:{...doc.web,noteTimes}};
   const detached=nodes.filter(n=>!n.mirrorSourceId&&oldNodes.get(n.id)?.mirrorSourceId);
   const detachedMedia=detached.flatMap(n=>doc.tables.media.filter(m=>m.bulletId===oldNodes.get(n.id).mirrorSourceId).map(m=>({...m,id:uuid(),bulletId:n.id})));
@@ -31,8 +31,8 @@ export function withNodes(doc, nodes) {
   return {
     ...doc,
     columns: { ...doc.columns,
-      media: media.some(item=>item.displayWidth!==undefined) && !doc.columns.media.includes("displayWidth") ? [...doc.columns.media,"displayWidth"] : doc.columns.media,
-      bullets: [...new Set([...doc.columns.bullets.filter(field=>nodes.some(n=>n.mirrorSourceId)||!['mirrorSourceId','mirrorRootId'].includes(field)), ...nodes.flatMap(node => node.mirrorSourceId ? ['mirrorSourceId','mirrorRootId'] : []), ...(nodes.some(node=>node.mindmap)?['mindmap']:[]), ...(nodes.some(node=>node.blockStyle&&node.blockStyle!=='paragraph')?['blockStyle']:[]), ...(nodes.some(node=>node.dividerStyle)?['dividerStyle']:[]), ...(nodes.some(node=>node.dividerColor)?['dividerColor']:[]), ...TASK_FIELDS.filter(key=>nodes.some(n=>n[key]!=null)), ...['supertagSeed','supertagApplied','traitFieldId','traitsBlock','pageRole','pageCardSource'].filter(key=>nodes.some(n=>n[key]!=null))])],
+      media: [...new Set([...doc.columns.media, ...['displayWidth','bannerImage'].filter(key=>media.some(item=>item[key]!=null))])],
+      bullets: [...new Set([...doc.columns.bullets.filter(field=>nodes.some(n=>n.mirrorSourceId)||!['mirrorSourceId','mirrorRootId'].includes(field)), ...nodes.flatMap(node => node.mirrorSourceId ? ['mirrorSourceId','mirrorRootId'] : []), ...(nodes.some(node=>node.mindmap)?['mindmap']:[]), ...(nodes.some(node=>node.blockStyle&&node.blockStyle!=='paragraph')?['blockStyle']:[]), ...(nodes.some(node=>node.dividerStyle)?['dividerStyle']:[]), ...(nodes.some(node=>node.dividerColor)?['dividerColor']:[]), ...TASK_FIELDS.filter(key=>nodes.some(n=>n[key]!=null)), ...['supertagSeed','supertagApplied','traitFieldId','traitsBlock','pageRole','pageCardSource','banner'].filter(key=>nodes.some(n=>n[key]!=null))])],
       decks: doc.tables.decks.some(deck => deck.layout) && !doc.columns.decks.includes('layout') ? [...doc.columns.decks, 'layout'] : doc.columns.decks,
     },
     tables: {

@@ -46,6 +46,7 @@ export const blockCommands = [
   {id:'reminder',label:'Add reminder',detail:'Create a calendar reminder',keys:'',terms:'reminder remind alert notification',icon:'calendar'},
   {id:'template',label:'Use note template',detail:'Insert a saved template',keys:'',terms:'template snippet',icon:'template'},
   {id:'pin',label:'Pin to Pinboard',detail:'Toggle this note on Pinboard',keys:'',terms:'pin pinboard unpin',icon:'pin'},
+  {id:'banner',label:'Banner',detail:'Set a background for this bullet',keys:'',terms:'banner cover image gif background solid',icon:'image'},
   {id:'color',label:'Bullet color',detail:'Choose a bullet color',keys:'',terms:'color colour swatch palette',icon:'appearance'},
 ];
 
@@ -53,7 +54,7 @@ const registry=new Map(blockCommands.map(item=>[item.id,item]));
 // Browsing order is independent of search relevance.
 const sections = [
   ['Quick actions', 'task date image page pin reminder'],
-  ['Format & type', 'paragraph h1 h2 h3 bulleted numbered quote code divider plain color'],
+  ['Format & type', 'paragraph h1 h2 h3 bulleted numbered quote code divider plain color banner'],
   ['Insert', 'table emoji media template gallery music drawing diagram'],
   ['Connections', 'link mirror backlinks'],
   ['Organize branch', 'complete pane mindmap countdown'],
