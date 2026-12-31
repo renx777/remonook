@@ -3,7 +3,7 @@
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
 ## 2026-12-30 · Habits
-[Habits release 1](changes/2026-12-30-habits.md) on claude/project-thread-7i8lcg, stacked on claude/project-thread-c9o0mq. Habits screen and Dashboard tab on top of Calendar trackers. Live on web staging at 72fbbad (run 52808134483). Rollback: restage claude/project-thread-c9o0mq at 07ef295.
+[Habits release 1](changes/2026-12-30-habits.md) on claude/project-thread-7i8lcg, stacked on claude/project-thread-c9o0mq. Habits screen and Dashboard tab on top of Calendar trackers. Live on web staging at 922808a (run 52947405745). Rollback: restage claude/project-thread-c9o0mq at 07ef295.
 
 ## 2026-12-28 · Staging sync stuck on pending
 
