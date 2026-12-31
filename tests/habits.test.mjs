@@ -32,8 +32,10 @@ test('notes on a habit day are written, listed newest first, cleared and validat
 });
 
 test('habit settings default to free days on and asking each time, and reject unknown values',()=>{
- let doc=run();assert.deepEqual(habitSettings(doc),{freeDays:true,dashboardHabits:'ask'});
- doc=setHabitSettings(doc,{freeDays:false,dashboardHabits:'auto'});assert.deepEqual(habitSettings(doc),{freeDays:false,dashboardHabits:'auto'});
+ let doc=run();assert.deepEqual(habitSettings(doc),{freeDays:true,dashboardHabits:'ask',look:'glass'});
+ doc=setHabitSettings(doc,{freeDays:false,dashboardHabits:'auto'});assert.deepEqual(habitSettings(doc),{freeDays:false,dashboardHabits:'auto',look:'glass'});
+ doc=setHabitSettings(doc,{look:'tonal'});assert.equal(habitSettings(doc).look,'tonal');
+ assert.throws(()=>setHabitSettings(doc,{look:'neon'}),/Invalid habit setting/);
  assert.throws(()=>setHabitSettings(doc,{dashboardHabits:'sometimes'}),/Invalid habit setting/);
  assert.throws(()=>setHabitSettings(doc,{freeDays:'yes'}),/Invalid habit setting/);
 });

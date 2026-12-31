@@ -180,6 +180,9 @@ function HabitSettings({doc,disabled,onChange,onClose}:{doc:Workspace;disabled:b
  const [notice,setNotice]=useState(''),[error,setError]=useState('');
  const move=(auto?:boolean)=>{try{let moved=0;onChange(d=>{const out=moveDashboardHabits(auto?setHabitSettings(d,{dashboardHabits:'auto'}):d);moved=out.moved;return out.doc;});setNotice(moved?`Moved ${moved} Dashboard ${moved===1?'habit':'habits'} with their history.`:'');setError('');}catch(e){setError((e as Error).message);}};
  return <LibraryDialog title="Habit settings" onClose={onClose}><form className="hb-settings" onSubmit={e=>{e.preventDefault();onClose();}}>
+  <fieldset><legend>Look</legend><div className="hb-looks">
+   {([['glass','Quiet glass','Calm cards, colour only on done days, and a frosted bar that floats over the list.'],['tonal','Soft tonal','Each habit gets a soft wash of its colour, with round day pills.']] as const).map(([id,name,help])=><label key={id} className={'hb-look-pick hb-pick-'+id}><input type="radio" name="hb-look" checked={s.look===id} disabled={disabled} onChange={()=>onChange(d=>setHabitSettings(d,{look:id}))}/><span className="hb-look-swatch" aria-hidden="true"><i/><i/><i/></span><span>{name}<small>{help}</small></span></label>)}
+  </div></fieldset>
   <label className="hb-switch"><span>Leave and holidays keep streaks<small>{workdaysOn?'Public holidays and full days of leave in Workdays don’t break a daily streak.':'Turn on Workdays in Calendar to mark leave and holidays.'}</small></span><input type="checkbox" role="switch" checked={s.freeDays} disabled={disabled} onChange={e=>onChange(d=>setHabitSettings(d,{freeDays:e.target.checked}))}/></label>
   <fieldset><legend>Habits added on the Dashboard</legend>
    <label><input type="radio" name="hb-dash" checked={s.dashboardHabits==='ask'} disabled={disabled} onChange={()=>onChange(d=>setHabitSettings(d,{dashboardHabits:'ask'}))}/><span>Ask me each time<small>Choose a full habit (grid, notes, streaks) or a simple Dashboard check when you add one.</small></span></label>
@@ -200,13 +203,13 @@ export function HabitsView({doc,disabled,weekStart,onChange,embedded=false}:Prop
  const trackers=useMemo(()=>allTrackers(doc).filter((t:any)=>t.enabled),[doc]);
  const archived=Object.values(trackersData(doc).definitions).filter((d:any)=>d.archived) as any[];
  const freeOn=habitSettings(doc).freeDays,free=useMemo(()=>freeOn?freeDates(doc,addDaysIso(today,-800),addDaysIso(today,60),today):new Set<string>(),[doc,today,freeOn]);
- const open=trackers.find((t:any)=>t.id===openId),done=trackers.filter((t:any)=>doneOn(doc,t,today)&&counts(t,today)).length,due=trackers.filter((t:any)=>counts(t,today)).length;
- return <section className={'habits'+(embedded?' is-embedded':'')} aria-label="Habits">
+ const look=habitSettings(doc).look,open=trackers.find((t:any)=>t.id===openId),done=trackers.filter((t:any)=>doneOn(doc,t,today)&&counts(t,today)).length,due=trackers.filter((t:any)=>counts(t,today)).length;
+ return <section className={'habits hb-look-'+look+(embedded?' is-embedded':'')} aria-label="Habits">
   {open?<HabitPage key={open.id+(openDay||'')} initialDay={openDay} doc={doc} t={open} today={today} weekStart={weekStart} disabled={disabled} free={free} onChange={change} onBack={()=>setOpenId(null)} onEdit={open.source==='custom'?()=>setEditor(open.id):undefined}/>:<>
-   <header className="hb-head"><div>{!embedded&&<h1 className="rn-display">Habits</h1>}<p className="hb-muted" aria-live="polite">{trackers.length?`${done} of ${due} done today`:'Small things, every day.'}</p>{due>0&&<span className="hb-progress" aria-hidden="true"><b style={{width:Math.round(100*done/due)+'%'}}/></span>}</div>
+   <div className="hb-bar"><header className="hb-head"><div>{!embedded&&<h1 className="rn-display">Habits</h1>}<p className="hb-muted" aria-live="polite">{trackers.length?`${done} of ${due} done today`:'Small things, every day.'}</p>{due>0&&<span className="hb-progress" aria-hidden="true"><b style={{width:Math.round(100*done/due)+'%'}}/></span>}</div>
     <div className="hb-head-actions"><button type="button" className="hb-icon-button" aria-label="Habit settings" onClick={()=>setSettings(true)}><Icon name="settings" size={16}/></button><button type="button" className="hb-primary" disabled={disabled} onClick={()=>setEditor('new')}><Icon name="plus" size={15}/>New habit</button></div></header>
+   {trackers.length>0&&<RangeSwitch range={range} onRange={setRange}/>}</div>
    {error&&<p role="alert" className="hb-error">{error}</p>}
-   {trackers.length>0&&<RangeSwitch range={range} onRange={setRange}/>}
    {trackers.length?<div className={'hb-list hb-list-'+range}>{trackers.map((t:any)=><HabitCard key={t.id} doc={doc} t={t} today={today} weekStart={weekStart} disabled={disabled} free={free} range={range} onChange={change} onOpen={d=>{setOpenDay(d);setOpenId(t.id);}}/>)}</div>
     :<div className="hb-empty"><span aria-hidden="true"><Icon name="sprout" size={30}/></span><h2>Start with one small habit</h2><p>Each day you show up fills a square. Habits use the same trackers as Calendar.</p><button type="button" className="hb-primary" disabled={disabled} onClick={()=>setEditor('new')}><Icon name="plus" size={15}/>New habit</button></div>}
    {archived.length>0&&<details className="hb-archived"><summary>Archived habits ({archived.length})</summary>{archived.map(d=><div key={d.id}><span>{d.label}</span><button type="button" className="hb-text" disabled={disabled} onClick={()=>change(x=>archiveTracker(x,d.id,false))}>Restore</button></div>)}</details>}

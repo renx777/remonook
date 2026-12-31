@@ -17,7 +17,7 @@ const empty=()=>({version:1,definitions:{},entries:{},views:{},notes:{},settings
 export const NOTE_LIMIT=500,WHY_LIMIT=80,ICON_LIMIT=16;
 /** Habits screen choices, synced with the trackers. freeDays: Workdays leave and holidays keep streaks (on unless
  * turned off). dashboardHabits: what adding a Dashboard habit does: 'ask' (default) or 'auto' (make it a tracker). */
-export const HABIT_SETTINGS={freeDays:'boolean',dashboardHabits:['ask','auto']};
+export const HABIT_SETTINGS={freeDays:'boolean',dashboardHabits:['ask','auto'],look:['glass','tonal']};
 export const trackersData=doc=>{const t=doc?.web?.trackers;return t?{...empty(),...t}:empty();};
 
 function checkGoal(goal){
@@ -215,7 +215,7 @@ export function setTrackerNote(doc,date,id,text){
  const notes={...value.notes};if(Object.keys(day).length)notes[date]=day;else delete notes[date];
  return write(doc,{...value,notes});
 }
-export function habitSettings(doc){const s=trackersData(doc).settings||{};return {freeDays:s.freeDays!==false,dashboardHabits:s.dashboardHabits==='auto'?'auto':'ask'};}
+export function habitSettings(doc){const s=trackersData(doc).settings||{};return {freeDays:s.freeDays!==false,dashboardHabits:s.dashboardHabits==='auto'?'auto':'ask',look:s.look==='tonal'?'tonal':'glass'};}
 export function setHabitSettings(doc,patch){
  const value=trackersData(doc);return write(doc,{...value,settings:{...value.settings,...patch}});
 }
