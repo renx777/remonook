@@ -42,10 +42,12 @@ test('tabs keep separate places, switch with keys, close with Undo, pin, persist
  const saved=()=>JSON.parse(localStorage.getItem('remo-tabs-v1'));
  try{
  await act(async()=>{app=await import('./.build/app.mjs');});await wait(()=>document.querySelector('[data-node-id="alpha"]'));
- assert.deepEqual(titles(),['Notes'],'an upgrade starts with one Notes tab');
- await click('[data-node-id="alpha"] .bullet-dot-btn');assert.deepEqual(titles(),['Alpha']);
+ assert.deepEqual(titles(),[],'one tab shows no tab pills');assert.ok(document.querySelector('.topbar > .workspace-tabs.is-single [aria-label="New tab"]'),'only a + sits in the top bar');
+ assert.equal(document.querySelector('.topbar').classList.contains('has-tabs'),false,'the breadcrumbs stay');
+ await click('[data-node-id="alpha"] .bullet-dot-btn');assert.equal(saved().tabs.length,1);
  await keydown({key:'t',code:'KeyT',altKey:true});
  assert.deepEqual(titles(),['Alpha','Notes']);assert.equal(activeTitle(),'Notes');
+ assert.ok(document.querySelector('.topbar.has-tabs > .workspace-tabs [role="tablist"]'),'two tabs show as pills inside the top bar');
  assert.ok(document.querySelector('[data-command-palette]'),'a new tab opens Jump to');
  await keydown({key:'Escape',code:'Escape'});await act(async()=>document.querySelector('[data-command-palette] input')?.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
  await click(starred('Beta'));assert.deepEqual(titles(),['Alpha','Beta']);assert.ok(document.querySelector('[data-node-id="b1"]'));

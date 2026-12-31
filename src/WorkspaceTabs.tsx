@@ -1,4 +1,4 @@
-// Tabs across the top of Notes (docs/TABS.md). Each tab keeps its own panes; only the tab in
+// Tabs in the Notes top bar (docs/TABS.md). Each tab keeps its own panes; only the tab in
 // front is mounted, so a page is never edited from two tabs at once.
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {tinykeys} from 'tinykeys';
@@ -39,10 +39,13 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
   const [finder, setFinder] = useState(false);
   const [query, setQuery] = useState('');
   const [pick, setPick] = useState(0);
+  const [finderLeft, setFinderLeft] = useState<number | null>(null);
   const [drag, setDrag] = useState<string | null>(null);
   const [drop, setDrop] = useState<{id: string; after: boolean} | null>(null);
   const [edges, setEdges] = useState({left: false, right: false});
   const strip = useRef<HTMLDivElement>(null);
+  // One tab: the top bar keeps its breadcrumbs and shows only a small + for a new tab.
+  const single = tabs.list.length < 2;
   const menuRef = useRef<HTMLDivElement>(null);
   // Set when a tab closes from the keyboard, so focus lands on the tab that takes its place.
   const refocus = useRef(false);
@@ -64,7 +67,7 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
   };
   const openFinder = () => {
     const {list, active} = api.current.tabs;
-    setMenu(null); setQuery(''); setPick(Math.max(0, list.findIndex(t => t.id === active))); setFinder(true);
+    setMenu(null); setQuery(''); setPick(Math.max(0, list.findIndex(t => t.id === active))); setFinderLeft(strip.current?.getBoundingClientRect().left ?? null); setFinder(true);
   };
   useEffect(() => {
     if (!visible) { setFinder(false); setMenu(null); }
@@ -122,8 +125,8 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
     });
     watch?.observe(el);
     return () => { watch?.disconnect(); el.removeEventListener('wheel', wheel); };
-  }, [visible]);
-  useEffect(measure, [order, visible, tabs.active]);
+  }, [visible, single]);
+  useEffect(measure, [order, visible, tabs.active, single]);
   useEffect(() => {
     if (!menu) return;
     const close = (e: Event) => { if (!(e.target as HTMLElement)?.closest?.('.tabs-menu')) setMenu(null); };
@@ -169,7 +172,10 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
   const endDrag = () => { setDrag(null); setDrop(null); };
 
   return <>
-    {visible && <div className="workspace-tabs" onDragEnd={endDrag}>
+    {visible && single && <div className="workspace-tabs is-single">
+      <button type="button" className="icon-button workspace-tabs-new" aria-label="New tab" title="New tab · Alt+T" onClick={newTab}><Icon name="plus" size={15}/></button>
+    </div>}
+    {visible && !single && <div className="workspace-tabs" onDragEnd={endDrag}>
       <div className={`workspace-tabs-list${edges.left ? ' fade-left' : ''}${edges.right ? ' fade-right' : ''}`} role="tablist" aria-label="Open tabs" ref={strip}
         onScroll={measure}
         onDoubleClick={e => { if (e.target === e.currentTarget) newTab(); }}
@@ -202,12 +208,12 @@ export function WorkspaceTabs({tabs, label, visible, beforeSwitch, onShowNotes, 
         })}
       </div>
       <button type="button" className="icon-button workspace-tabs-new" aria-label="New tab" title="New tab · Alt+T" onClick={newTab}><Icon name="plus" size={16}/></button>
-      <button ref={finderButton} type="button" className="workspace-tabs-count" aria-haspopup="dialog" aria-expanded={finder} title="Find a tab · Alt+Shift+A" onClick={() => finder ? setFinder(false) : openFinder()}>
-        {tabs.list.length} {tabs.list.length === 1 ? 'tab' : 'tabs'}<Icon name="chevron" size={12}/>
-      </button>
+      {(edges.left || edges.right || finder) && <button ref={finderButton} type="button" className="workspace-tabs-count" aria-haspopup="dialog" aria-expanded={finder} title="Find a tab · Alt+Shift+A" onClick={() => finder ? setFinder(false) : openFinder()}>
+        {tabs.list.length} tabs<Icon name="chevron" size={12}/>
+      </button>}
     </div>}
 
-    {finder && visible && <div className="tabs-finder" role="dialog" aria-label="Find a tab" onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.stopPropagation(); setFinder(false); finderButton.current?.focus(); } }}>
+    {finder && visible && <div className="tabs-finder" role="dialog" aria-label="Find a tab" style={finderLeft == null ? undefined : {left: Math.max(16, Math.min(finderLeft, window.innerWidth - 376))}} onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.stopPropagation(); setFinder(false); finderButton.current?.focus(); } }}>
       <input autoFocus type="search" role="combobox" aria-label="Find a tab" placeholder="Find a tab" value={query}
         aria-controls="tabs-finder-list" aria-expanded aria-activedescendant={found[picked] ? `tabs-finder-${found[picked].id}` : undefined}
         onChange={e => { setQuery(e.target.value); setPick(0); }}

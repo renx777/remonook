@@ -2,6 +2,12 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-31 · Tabs top bar on web staging
+[Integration](changes/2026-12-31-tabs-top-bar-staging.md) `integration/tabs-top-bar-dec31` = Habits staging branch 1303370 plus tabs 20180d3. Roll back by redeploying claude/project-thread-7i8lcg.
+
+## 2026-12-31 · Tabs in the top bar
+[Tabs in the top bar](changes/2026-12-31-tabs-in-top-bar.md) on claude/project-thread-znywlo: owner chose option A; tabs no longer take their own row. Same review as slice 1. No production change.
+
 ## 2026-12-30 · Habits
 [Habits release 1](changes/2026-12-30-habits.md) on claude/project-thread-7i8lcg, stacked on claude/project-thread-c9o0mq. Habits screen and Dashboard tab on top of Calendar trackers. Live on web staging at 922808a (run 52947405745). Rollback: restage claude/project-thread-c9o0mq at 07ef295.
 

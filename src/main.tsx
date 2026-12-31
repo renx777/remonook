@@ -2209,9 +2209,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       {doc&&<BreakOverlay doc={doc} storageKey={storageAccountKey()} disabled={disabled} onChange={update=>{const current=docRef.current!,next=update(current);if(next!==current)commit(next,undefined,false);}}/>}
       {isApp()&&<LocalSyncPairing/>}
       <main ref={sidebarMotion.mainRef}>
-        <WorkspaceTabs tabs={views.tabs} label={tabLabel} visible={tab==='notes'} beforeSwitch={tabSwitch} notice={tabNotice}
-          onShowNotes={()=>{setTab('notes');setMenu(null);setDialog(null);}} onNewTab={()=>setDialog('jump')}/>
-        <header className={`topbar${scope ? " has-scope" : ""}`}>
+        <header className={`topbar${scope ? " has-scope" : ""}${tab==='notes'&&views.tabs.list.length>1 ? " has-tabs" : ""}`}>
 <button className="icon-button mobile-sidebar-trigger" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={mobileSidebar} onClick={()=>{setEditing(null);setMobileSidebar(true);}}><Icon name="sidebar" size={18}/></button>
           <button
             className={`icon-button sidebar-toggle-btn topbar-sidebar-toggle ${sidebarShown ? "is-open" : "is-collapsed"}`}
@@ -2282,6 +2280,9 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
               </>
             )}
           </div>
+          {/* Tabs sit in the top bar (docs/TABS.md); with two or more they stand in for the breadcrumbs. */}
+          <WorkspaceTabs tabs={views.tabs} label={tabLabel} visible={tab==='notes'} beforeSwitch={tabSwitch} notice={tabNotice}
+            onShowNotes={()=>{setTab('notes');setMenu(null);setDialog(null);}} onNewTab={()=>setDialog('jump')}/>
           <div className="topbar-right">
             <BackgroundReminders key={'push:'+storageAccountKey()} signedIn={!!cloudUser&&!activeLocalWorkspace()} controls={tab==='calendar'}/><ReminderDelivery key={storageAccountKey()} doc={doc} controls={tab==='calendar'}/><FocusPill doc={doc} disabled={disabled} onChange={update=>{const current=docRef.current!,next=update(current);if(next!==current)commit(next,undefined,false);}} onOpen={()=>{setTab('dashboard');setEditing(null);}}/>
             {(dedicatedOutline||(tab !== "feeds" && tab !== "bookmarks" && tab !== "canvas" && tab !== "tasks" && tab !== "pinboard")) && <SearchBox value={search} onChange={q=>{setSearch(q);setEditing(null);}} nodes={nodes} renderExtra={draft=><><button className="library-search-launch" onClick={()=>{setEditing(null);setLibrarySearch(true);}}>Search local library</button><MeaningSearch meaning={meaning} query={draft} onOpen={revealBullet}/></>} global={views.active.global} onGlobal={all=>{views.update(views.activePane,{global:all});if(all)setTab('notes');}}/>}

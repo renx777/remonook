@@ -1,0 +1,25 @@
+# 2026-12-31-tabs-top-bar-staging
+
+## Scope
+Web staging only. `integration/tabs-top-bar-dec31` = the Habits staging branch `claude/project-thread-7i8lcg` at
+`1303370` (PR 279 and everything below it) plus `claude/project-thread-znywlo` at `20180d3` (tabs in the top bar).
+No main, production or backend change.
+
+## Cases
+The owner chose option A (tabs inside the top bar) and wants to try it on staging without losing the Habits work that
+staging was serving.
+
+## Decision
+Merged the tabs branch on top of the Habits branch. Conflicts in `src/WorkspaceTabs.tsx` and `src/workspace-tabs.css`
+kept the staging stack's emoji labels, pinned-tab titles, wheel handling and finder focus, with the top-bar layout from
+the tabs branch. Rollback: redeploy `claude/project-thread-7i8lcg` with the staging workflow.
+
+## Verification
+Recorded in the commit that follows the deploy.
+
+## Follow-up
+PR 241 still needs independent review; the same layout change reaches main through it.
+
+## Dashboard
+Pending: the confirmed test account could not be verified from this session, so the RemoNook Development mirror was not
+written. Next action: mirror this summary with the same ID after confirming the account.
