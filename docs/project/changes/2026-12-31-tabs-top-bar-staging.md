@@ -24,3 +24,7 @@ PR 241 still needs independent review; the same layout change reaches main throu
 ## Dashboard
 Pending: the confirmed test account could not be verified from this session, so the RemoNook Development mirror was not
 written. Next action: mirror this summary with the same ID after confirming the account.
+
+## Update: Habits looks
+Same day, the Habits branch at `215f3cd` (Quiet glass and Soft tonal looks) merged cleanly into this branch and was
+redeployed with the same workflow. `npm run build` and `npm test` (1,217 of 1,217) passed. Rollback: redeploy `273f26a`.
