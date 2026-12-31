@@ -40,10 +40,17 @@ try{for(const mobile of [false,true]){
  await days.nth(n-1).click();
  await pageRegion.getByLabel('Note',{exact:true}).fill('Easy 5 km in the park');await pageRegion.getByRole('button',{name:'Save note',exact:true}).click();
  await pageRegion.locator('.hb-notes li').filter({hasText:'Easy 5 km in the park'}).waitFor();
- assert.match(await pageRegion.locator('.hb-chips').innerText(),/\d+ days? streak/);
+ assert.match(await pageRegion.locator('.hb-chips').innerText(),/Streak \d+ days?/);
  await noOverflow('habit page');assert.equal(await page.evaluate(()=>[...document.querySelectorAll('*')].filter(e=>e.scrollLeft>0).length),0,'Nothing scrolled sideways on the habit page');await shot('habit-page');
  await pageRegion.getByRole('button',{name:'Back to habits',exact:true}).click();
  await noOverflow('habits list');await shot('list');
+
+ // Week and Month views on the cards, remembered on this device.
+ await habits.getByRole('group',{name:'Show'}).getByRole('button',{name:'Week',exact:true}).click();
+ await habits.getByRole('group',{name:'Morning run, this week'}).waitFor();await shot('week');
+ await habits.getByRole('group',{name:'Show'}).getByRole('button',{name:'Month',exact:true}).click();
+ await habits.locator('.hb-days-month').first().waitFor();await noOverflow('month view');await shot('month');
+ await habits.getByRole('group',{name:'Show'}).getByRole('button',{name:'Year',exact:true}).click();
 
  // Settings: leave and holidays keep streaks, and the Dashboard habits choice.
  await habits.getByRole('button',{name:'Habit settings',exact:true}).click();const settings=page.getByRole('dialog',{name:'Habit settings'});await settings.waitFor();
@@ -52,6 +59,10 @@ try{for(const mobile of [false,true]){
  await settings.getByRole('radio',{name:/Move them here automatically/}).check();await settings.getByRole('status').filter({hasText:/Moved 2 Dashboard habits/}).waitFor();
  await settings.getByRole('button',{name:'Done',exact:true}).click();
  await habits.getByRole('button',{name:'Open Read for 10 minutes',exact:true}).waitFor();
+ // With five habits the page is taller than a phone: it scrolls, and the navigation stays on screen.
+ const scrolled=await page.evaluate(()=>{const el=document.querySelector('.habits:not(.is-embedded)');el.scrollTop=10000;return {top:el.scrollTop,tall:el.scrollHeight>el.clientHeight};});
+ if(mobile){assert.ok(scrolled.tall&&scrolled.top>0,'Habits scrolls on a phone');await page.locator('.habits .hb-card').last().scrollIntoViewIfNeeded();
+  const nav=await page.getByRole('navigation',{name:'Mobile navigation'}).boundingBox();assert.ok(nav&&nav.y+nav.height<=844+1,'Phone navigation stays on screen');await shot('scrolled');}
 
  // The Dashboard shows the same habits in its Habits tab.
  if(mobile)await page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('button',{name:'Dashboard',exact:true}).click();else await page.locator('.sidebar-nav').getByRole('button',{name:/^Dashboard\b/}).click();

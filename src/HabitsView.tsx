@@ -13,6 +13,7 @@ import {setDailyTracker} from './daily-trackers.mjs';
 import {allTrackers,trackersData,valueOn,setTrackerValue,archiveTracker,fmtValue,fmtMinutes,fmtGoal,noteOn,notesFor,setTrackerNote,habitSettings,setHabitSettings,moveDashboardHabits,NOTE_LIMIT} from './trackers.mjs';
 import {addDaysIso,periodBounds,monthCells,weekdayLetters,amountOf,meets,goalProgress,streak,intensity,freeDates,counts,shiftPeriod} from './tracker-stats.mjs';
 import {workdaysV2} from './workdays-v2.mjs';
+import {accountLocalKey} from './data';
 import {dashboard as dashboardData} from './dashboard.mjs';
 import './habits.css';
 
@@ -50,8 +51,37 @@ function cellLook(doc:Workspace,t:any,date:string,today:string,free:Set<string>)
 
 function DotGrid({doc,t,today,weekStart,weeks,free,onDay,label}:{doc:Workspace;t:any;today:string;weekStart:0|1;weeks:number;free:Set<string>;onDay?:(d:string)=>void;label:string}){
  const cols=useMemo(()=>weekColumns(today,weeks,weekStart),[today,weeks,weekStart]);
- return <div className="hb-grid" role="group" aria-label={label}>{cols.map(col=><div className="hb-col" key={col[0]}>{col.map(date=>{const look=cellLook(doc,t,date,today,free),title=`${shortDate(date)}: ${look.label}`;
-  return onDay?<button key={date} type="button" className={'hb-dot'+look.cls+(date===today?' is-today':'')} style={look.style} title={title} aria-label={title} disabled={date>today} onClick={()=>onDay(date)}/>:<span key={date} className={'hb-dot'+look.cls+(date===today?' is-today':'')} style={look.style} title={title}/>;})}</div>)}</div>;
+ return <div className="hb-grid" role="group" aria-label={label}>{cols.map((col,i)=>{const first=col.find(d=>d.slice(8)==='01'),month=first&&i>0?longDate(first,{month:'short'}):'';return <div className="hb-col" key={col[0]}><span className="hb-col-label" aria-hidden="true">{month}</span>{col.map(date=>{const look=cellLook(doc,t,date,today,free),title=`${shortDate(date)}: ${look.label}`;
+  return onDay?<button key={date} type="button" className={'hb-dot'+look.cls+(date===today?' is-today':'')} style={look.style} title={title} aria-label={title} disabled={date>today} onClick={()=>onDay(date)}/>:<span key={date} className={'hb-dot'+look.cls+(date===today?' is-today':'')} style={look.style} title={title}/>;})}</div>;})}</div>;
+}
+export type Range='week'|'month'|'year';
+const RANGES:[Range,string][]=[['week','Week'],['month','Month'],['year','Year']];
+/** The chosen range for cards, kept on this device. */
+function useRange():[Range,(r:Range)=>void]{
+ const key=accountLocalKey('habits-range'),[range,setRange]=useState<Range>(()=>{try{const v=localStorage.getItem(key);return v==='week'||v==='month'?v:'year';}catch{return 'year';}});
+ return [range,r=>{setRange(r);try{localStorage.setItem(key,r);}catch{/* the choice lasts for this visit */}}];
+}
+function RangeSwitch({range,onRange}:{range:Range;onRange:(r:Range)=>void}){
+ return <div className="hb-range" role="group" aria-label="Show">{RANGES.map(([id,name])=><button type="button" key={id} aria-pressed={range===id} onClick={()=>onRange(id)}>{name}</button>)}</div>;
+}
+/** One button per day, in the habit's hue: the week as large circles, the month as a calendar of small squares. */
+function DayButtons({doc,t,today,dates,inRange,free,variant,onDay,label}:{doc:Workspace;t:any;today:string;dates:string[];inRange?:(d:string)=>boolean;free:Set<string>;variant:'week'|'month';onDay:(d:string)=>void;label:string}){
+ return <div className={'hb-days hb-days-'+variant} role="group" aria-label={label}>{dates.map(date=>{const look=cellLook(doc,t,date,today,free),done=doneOn(doc,t,date),out=inRange&&!inRange(date),title=`${shortDate(date)}: ${look.label}`;
+  return <button type="button" key={date} className={'hb-daybtn'+look.cls+(done?' is-done':'')+(out?' is-out':'')+(date===today?' is-today':'')} style={look.style} disabled={date>today} aria-label={title} title={title} onClick={()=>onDay(date)}>
+   {variant==='week'&&<small>{longDate(date,{weekday:'narrow'})}</small>}<span>{+date.slice(8)}</span></button>;})}</div>;
+}
+function RangeView({range,...p}:{range:Range;doc:Workspace;t:any;today:string;weekStart:0|1;free:Set<string>;onDay:(d:string)=>void;anchor?:string}){
+ const anchor=p.anchor||p.today;
+ if(range==='week'){const {start}=periodBounds(anchor,'week',p.weekStart);return <DayButtons {...p} variant="week" dates={Array.from({length:7},(_,i)=>addDaysIso(start,i))} label={`${p.t.label}, this week`}/>;}
+ if(range==='month'){const cells=monthCells(anchor,p.weekStart);return <><div className="hb-days-head" aria-hidden="true">{weekdayLetters(p.weekStart).map((l:string,i:number)=><span key={i}>{l}</span>)}</div><DayButtons {...p} variant="month" dates={cells.map((c:any)=>c.date)} inRange={d=>d.slice(0,7)===anchor.slice(0,7)} label={`${p.t.label}, ${longDate(anchor.slice(0,7)+'-01',{month:'long'})}`}/></>;}
+ return <DotGrid {...p} weeks={30} label={`${p.t.label}, last 30 weeks`}/>;
+}
+/** Done days so far in this week, month and year, against the days that count. */
+function periodStats(doc:Workspace,t:any,today:string,weekStart:0|1){
+ // Count from when the habit started: its creation, or an earlier day logged in the past.
+ let born=typeof t.createdAt==='string'?t.createdAt.slice(0,10):'';
+ for(const [date,values] of Object.entries(trackersData(doc).entries as Record<string,Record<string,unknown>>))if(values?.[t.id]!=null&&(!born||date<born))born=date;
+ return (['week','month','year'] as const).map(per=>{const b=periodBounds(today,per,weekStart).start,start=born>b&&born<=today?born:b;let done=0,due=0;for(let d=start;d<=today;d=addDaysIso(d,1)){if(counts(t,d))due++;if(doneOn(doc,t,d))done++;}return {per,done,due};});
 }
 
 /** Logs one day of any habit: Yes/No, an answer, an amount or a time. */
@@ -94,16 +124,23 @@ function QuickCheck({doc,t,today,disabled,onChange}:{doc:Workspace;t:any;today:s
   {open&&<div className="hb-popover"><DayEditor t={t} doc={doc} date={today} disabled={disabled} onChange={u=>{onChange(u);if(t.type==='choice')setOpen(false);}}/></div>}</div>;
 }
 
-function HabitCard({doc,t,today,weekStart,disabled,free,onChange,onOpen}:{doc:Workspace;t:any;today:string;weekStart:0|1;disabled:boolean;free:Set<string>;onChange:Change;onOpen:()=>void}){
- const s=streak(doc,t,today,weekStart,free);
- return <article className={'hb-card '+hue(t)} aria-label={t.label}>
-  <header><button type="button" className="hb-card-open" onClick={onOpen} aria-label={`Open ${t.label}`}><span className="hb-icon" aria-hidden="true">{initial(t)}</span><span className="hb-card-title"><strong>{t.label}</strong><small>{t.why||[fmtGoal(t),s.current?`${s.current} ${s.per==='day'?'day':s.per} streak`:''].filter(Boolean).join(' · ')||'Tap the grid to see more'}</small></span></button><QuickCheck doc={doc} t={t} today={today} disabled={disabled} onChange={onChange}/></header>
-  <button type="button" className="hb-grid-open" tabIndex={-1} aria-hidden="true" onClick={onOpen}><DotGrid doc={doc} t={t} today={today} weekStart={weekStart} weeks={30} free={free} label={`${t.label}, last 30 weeks`}/></button>
+function HabitCard({doc,t,today,weekStart,disabled,free,range,onChange,onOpen}:{doc:Workspace;t:any;today:string;weekStart:0|1;disabled:boolean;free:Set<string>;range:Range;onChange:Change;onOpen:(day?:string)=>void}){
+ const s=streak(doc,t,today,weekStart,free),done=doneOn(doc,t,today);
+ // A Yes/No day toggles in place; other kinds open the habit page on that day.
+ const onDay=(d:string)=>{if(d>today)return;if(t.type==='yesno')onChange(setValue(t,d,doneOn(doc,t,d)?null:true));else onOpen(d);};
+ return <article className={'hb-card '+hue(t)+(done?' is-done':'')} aria-label={t.label}>
+  <header><button type="button" className="hb-card-open" onClick={()=>onOpen()} aria-label={`Open ${t.label}`}><span className="hb-icon" aria-hidden="true">{initial(t)}</span><span className="hb-card-title"><strong>{t.label}</strong><small>{t.why||fmtGoal(t)||'Open for notes and history'}</small></span></button>
+   {s.current>0&&<span className="hb-streak" title={`${s.current} ${s.per==='day'?'day':s.per} streak`} aria-label={`${s.current} ${s.per==='day'?'day':s.per} streak`}><Icon name="sprout" size={13}/>{s.current}</span>}
+   <QuickCheck doc={doc} t={t} today={today} disabled={disabled} onChange={onChange}/></header>
+  {range==='year'?<button type="button" className="hb-grid-open" tabIndex={-1} aria-hidden="true" onClick={()=>onOpen()}><DotGrid doc={doc} t={t} today={today} weekStart={weekStart} weeks={30} free={free} label={`${t.label}, last 30 weeks`}/></button>
+   :<RangeView range={range} doc={doc} t={t} today={today} weekStart={weekStart} free={free} onDay={onDay}/>}
  </article>;
 }
 
-function HabitPage({doc,t,today,weekStart,disabled,free,onChange,onBack,onEdit}:{doc:Workspace;t:any;today:string;weekStart:0|1;disabled:boolean;free:Set<string>;onChange:Change;onBack:()=>void;onEdit?:()=>void}){
- const [day,setDay]=useState(today),[month,setMonth]=useState(today),[note,setNote]=useState(noteOn(doc,t.id,today)),[error,setError]=useState('');
+function HabitPage({doc,t,today,weekStart,disabled,free,initialDay,onChange,onBack,onEdit}:{doc:Workspace;t:any;today:string;weekStart:0|1;disabled:boolean;free:Set<string>;initialDay?:string;onChange:Change;onBack:()=>void;onEdit?:()=>void}){
+ const start=initialDay&&initialDay<=today?initialDay:today;
+ const [day,setDay]=useState(start),[month,setMonth]=useState(start),[note,setNote]=useState(noteOn(doc,t.id,start)),[error,setError]=useState(''),[view,setView]=useState<Range>('year');
+ const stats=periodStats(doc,t,today,weekStart);
  useEffect(()=>setNote(noteOn(doc,t.id,day)),[day,t.id]);// not on every save, so typing is never reset
  const stored=noteOn(doc,t.id,day);
  const s=streak(doc,t,today,weekStart,free),notes=notesFor(doc,t.id),cells=monthCells(month,weekStart),g=t.goal?goalProgress(doc,t,today,today,weekStart):null;
@@ -113,9 +150,11 @@ function HabitPage({doc,t,today,weekStart,disabled,free,onChange,onBack,onEdit}:
  return <section className={'hb-page '+hue(t)} aria-label={t.label}>
   <div className="hb-page-bar"><button type="button" className="hb-icon-button" onClick={()=>{saveNote();onBack();}} aria-label="Back to habits"><Icon name="back" size={18}/></button>{onEdit&&<button type="button" className="hb-icon-button" disabled={disabled} onClick={onEdit} aria-label={`Edit ${t.label}`}><Icon name="edit" size={16}/></button>}</div>
   <header className="hb-page-head"><span className="hb-icon hb-icon-large" aria-hidden="true">{initial(t)}</span><div><h2>{t.label}</h2>{t.why&&<p>{t.why}</p>}</div></header>
-  <div className="hb-panel"><DotGrid doc={doc} t={t} today={today} weekStart={weekStart} weeks={53} free={free} onDay={pick} label={`${t.label}, the last year`}/></div>
+  <div className="hb-panel hb-overview"><div className="hb-overview-head"><strong>{view==='week'?'This week':view==='month'?longDate(today.slice(0,7)+'-01',{month:'long',year:'numeric'}):'Last 12 months'}</strong><RangeSwitch range={view} onRange={setView}/></div>
+   {view==='year'?<DotGrid doc={doc} t={t} today={today} weekStart={weekStart} weeks={53} free={free} onDay={pick} label={`${t.label}, the last year`}/>:<RangeView range={view} doc={doc} t={t} today={today} weekStart={weekStart} free={free} onDay={pick}/>}</div>
+  <dl className="hb-stats">{stats.map(x=><div key={x.per}><dt>{x.per==='week'?'This week':x.per==='month'?'This month':'This year'}</dt><dd><strong>{x.done}</strong><span>/ {x.due} {x.due===1?'day':'days'}</span></dd><i aria-hidden="true"><b style={{width:(x.due?Math.round(100*x.done/x.due):0)+'%'}}/></i></div>)}</dl>
   <ul className="hb-chips" aria-label="Summary">
-   <li><Icon name="sprout" size={14}/>{s.current} {s.per==='day'?(s.current===1?'day':'days'):s.per==='week'?(s.current===1?'week':'weeks'):(s.current===1?'month':'months')} streak</li>
+   <li><Icon name="sprout" size={14}/>Streak {s.current} {s.per==='day'?(s.current===1?'day':'days'):s.per==='week'?(s.current===1?'week':'weeks'):(s.current===1?'month':'months')}</li>
    <li>Best {s.best}</li><li>{fmtGoal(t)||schedule}</li>
    {g&&<li>{g.per==='day'?'Today':g.per==='week'?'This week':'This month'}: {t.type==='duration'?fmtMinutes(g.amount??0):t.type==='yesno'?`${g.amount??0}×`:g.amount??0} of {t.type==='duration'?fmtMinutes(g.target):g.target}</li>}
   </ul>
@@ -153,6 +192,7 @@ function HabitSettings({doc,disabled,onChange,onClose}:{doc:Workspace;disabled:b
 }
 
 export function HabitsView({doc,disabled,weekStart,onChange,embedded=false}:Props){
+ const [range,setRange]=useRange(),[openDay,setOpenDay]=useState<string|undefined>();
  const [openId,setOpenId]=useState<string|null>(null),[editor,setEditor]=useState<string|null>(null),[settings,setSettings]=useState(false),[error,setError]=useState('');
  const [today,setToday]=useState(localDate());
  useEffect(()=>{const id=setInterval(()=>setToday(localDate()),60000);return()=>clearInterval(id);},[]);
@@ -162,11 +202,12 @@ export function HabitsView({doc,disabled,weekStart,onChange,embedded=false}:Prop
  const freeOn=habitSettings(doc).freeDays,free=useMemo(()=>freeOn?freeDates(doc,addDaysIso(today,-800),addDaysIso(today,60),today):new Set<string>(),[doc,today,freeOn]);
  const open=trackers.find((t:any)=>t.id===openId),done=trackers.filter((t:any)=>doneOn(doc,t,today)&&counts(t,today)).length,due=trackers.filter((t:any)=>counts(t,today)).length;
  return <section className={'habits'+(embedded?' is-embedded':'')} aria-label="Habits">
-  {open?<HabitPage doc={doc} t={open} today={today} weekStart={weekStart} disabled={disabled} free={free} onChange={change} onBack={()=>setOpenId(null)} onEdit={open.source==='custom'?()=>setEditor(open.id):undefined}/>:<>
-   <header className="hb-head"><div>{!embedded&&<h1 className="rn-display">Habits</h1>}<p className="hb-muted" aria-live="polite">{trackers.length?`${done} of ${due} done today`:'Small things, every day.'}</p></div>
+  {open?<HabitPage key={open.id+(openDay||'')} initialDay={openDay} doc={doc} t={open} today={today} weekStart={weekStart} disabled={disabled} free={free} onChange={change} onBack={()=>setOpenId(null)} onEdit={open.source==='custom'?()=>setEditor(open.id):undefined}/>:<>
+   <header className="hb-head"><div>{!embedded&&<h1 className="rn-display">Habits</h1>}<p className="hb-muted" aria-live="polite">{trackers.length?`${done} of ${due} done today`:'Small things, every day.'}</p>{due>0&&<span className="hb-progress" aria-hidden="true"><b style={{width:Math.round(100*done/due)+'%'}}/></span>}</div>
     <div className="hb-head-actions"><button type="button" className="hb-icon-button" aria-label="Habit settings" onClick={()=>setSettings(true)}><Icon name="settings" size={16}/></button><button type="button" className="hb-primary" disabled={disabled} onClick={()=>setEditor('new')}><Icon name="plus" size={15}/>New habit</button></div></header>
    {error&&<p role="alert" className="hb-error">{error}</p>}
-   {trackers.length?<div className="hb-list">{trackers.map((t:any)=><HabitCard key={t.id} doc={doc} t={t} today={today} weekStart={weekStart} disabled={disabled} free={free} onChange={change} onOpen={()=>setOpenId(t.id)}/>)}</div>
+   {trackers.length>0&&<RangeSwitch range={range} onRange={setRange}/>}
+   {trackers.length?<div className={'hb-list hb-list-'+range}>{trackers.map((t:any)=><HabitCard key={t.id} doc={doc} t={t} today={today} weekStart={weekStart} disabled={disabled} free={free} range={range} onChange={change} onOpen={d=>{setOpenDay(d);setOpenId(t.id);}}/>)}</div>
     :<div className="hb-empty"><span aria-hidden="true"><Icon name="sprout" size={30}/></span><h2>Start with one small habit</h2><p>Each day you show up fills a square. Habits use the same trackers as Calendar.</p><button type="button" className="hb-primary" disabled={disabled} onClick={()=>setEditor('new')}><Icon name="plus" size={15}/>New habit</button></div>}
    {archived.length>0&&<details className="hb-archived"><summary>Archived habits ({archived.length})</summary>{archived.map(d=><div key={d.id}><span>{d.label}</span><button type="button" className="hb-text" disabled={disabled} onClick={()=>change(x=>archiveTracker(x,d.id,false))}>Restore</button></div>)}</details>}
   </>}

@@ -7,6 +7,9 @@ and Habits always show the same history.
 
 ## Where it appears
 
+The Habits page is its own scroll area, like Dashboard and Calendar, so it scrolls and the phone navigation stays on
+screen.
+
 - **Habits** in the sidebar, phone **More** sheet and Jump to. Turn it off in **Settings → Features → Navigation → Habits**.
 - **Habits** tab on the Dashboard, after your own tabs. Turn it off in **Settings → Features → Dashboard → Habits tab**.
   The tab is built in: it is not stored in the Dashboard's tab list and holds no widgets.
@@ -14,6 +17,11 @@ and Habits always show the same history.
 Both switches are device-local feature preferences, like the other Features switches.
 
 ## Cards
+
+- **Week · Month · Year** above the cards picks what each card shows: this week as seven large days, this month as a
+  small calendar, or the last 30 weeks as a dot grid. The choice is kept on this device. In Week and Month, tapping a
+  day ticks a Yes/No habit for that day; other kinds open the habit page on it.
+- A streak chip sits beside the check once a streak has started, and a progress bar under "N of M done today".
 
 - Icon (an emoji, or the first letter of the name), name, and the "why it matters" line, or the goal and streak.
 - **Check:** Yes/No habits tick with one tap and untick with another. Number habits show a ring with **+**: each tap adds
@@ -24,7 +32,8 @@ Both switches are device-local feature preferences, like the other Features swit
 
 ## Habit page
 
-Opening a card shows the last year as a grid (each day selectable), the current and best streak, the goal or schedule,
+Opening a card shows a Week · Month · Year overview (the year grid has month labels), tiles for done days this week,
+month and year (counted from when the habit started), the last year as a grid (each day selectable), the current and best streak, the goal or schedule,
 progress in the current goal period, a month calendar, the selected day's editor and note, and a list of notes, newest
 first. **Edit** opens the tracker editor, which now also has **Icon** (with suggestions) and **Why it matters**.
 
