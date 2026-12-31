@@ -7,9 +7,10 @@ import {Icon} from './icons';
 import {TEMPLATES,TRACKER_TYPES,TYPE_NAMES,COLORS,VIEW_NAMES,viewsFor,addTracker,updateTracker,archiveTracker,trackersData,fmtMinutes,fmtGoal} from './trackers.mjs';
 import {weekdayLetters} from './tracker-stats.mjs';
 
-type Draft={label:string;type:string;options:string;unit:string;step:string;per:string;comparison:string;goal:string;days:number[];color:string;view:string;remind:string};
+type Draft={icon:string;why:string;label:string;type:string;options:string;unit:string;step:string;per:string;comparison:string;goal:string;days:number[];color:string;view:string;remind:string};
 const ALL=[0,1,2,3,4,5,6];
-const fromDef=(d:any):Draft=>({label:d.label||'',type:d.type||'yesno',options:Array.isArray(d.options)?d.options.join(', '):Object.values(d.options||{}).join(', '),unit:d.unit||'',step:d.step?String(d.step):'',per:d.goal?.per||'',comparison:d.goal?.comparison||'atLeast',goal:d.goal?String(d.goal.value):'',days:d.days||ALL,color:d.color||'',view:d.view||'',remind:d.remind||''});
+const ICONS=['🏃','💧','📖','🧘','💪','😴','🥗','💊','✍️','🎸','🧹','🚭'];
+const fromDef=(d:any):Draft=>({icon:d.icon||'',why:d.why||'',label:d.label||'',type:d.type||'yesno',options:Array.isArray(d.options)?d.options.join(', '):Object.values(d.options||{}).join(', '),unit:d.unit||'',step:d.step?String(d.step):'',per:d.goal?.per||'',comparison:d.goal?.comparison||'atLeast',goal:d.goal?String(d.goal.value):'',days:d.days||ALL,color:d.color||'',view:d.view||'',remind:d.remind||''});
 
 export function TrackerEditor({doc,id,disabled,weekStart,onChange,onClose}:{doc:Workspace;id?:string|null;disabled:boolean;weekStart:0|1;onChange:(update:(d:Workspace)=>Workspace)=>void;onClose:()=>void}){
  const existing=id?trackersData(doc).definitions[id]:null;
@@ -19,7 +20,7 @@ export function TrackerEditor({doc,id,disabled,weekStart,onChange,onClose}:{doc:
  const views=viewsFor({type:draft.type,goal:draft.per?{}:undefined});
  const save=()=>{
   try{
-   const payload={label:draft.label,type:draft.type,options:draft.options.split(','),unit:draft.unit,step:draft.step?Number(draft.step):undefined,
+   const payload={icon:draft.icon,why:draft.why,label:draft.label,type:draft.type,options:draft.options.split(','),unit:draft.unit,step:draft.step?Number(draft.step):undefined,
     goal:draft.per&&draft.goal!==''?{per:draft.per,comparison:draft.comparison,value:Number(draft.goal)}:undefined,days:draft.days,color:draft.color||undefined,view:views.includes(draft.view)?draft.view:undefined,remind:draft.remind||undefined};
    if(draft.per&&(draft.goal===''||!(Number(draft.goal)>=0)))throw Error('Enter the goal as a number.');
    onChange(d=>existing?updateTracker(d,existing.id,payload):addTracker(d,payload));onClose();
@@ -38,6 +39,8 @@ export function TrackerEditor({doc,id,disabled,weekStart,onChange,onClose}:{doc:
    </>:<form className="trk-form" onSubmit={e=>{e.preventDefault();save();}}>
     <p id="trk-editor-help" className="cal3-muted">{existing?"The type can't change; history is kept.":'Days you don’t log stay as gaps.'}</p>
     <label>Name<input aria-label="Tracker name" required maxLength={40} value={draft.label} onChange={e=>set({label:e.target.value})} placeholder="e.g. Gym"/></label>
+    <div className="trk-row trk-icon-row"><label>Icon<input aria-label="Tracker icon" maxLength={16} value={draft.icon} onChange={e=>set({icon:e.target.value})} placeholder="🏃"/></label><div className="trk-icon-picks" role="group" aria-label="Suggested icons">{ICONS.map(i=><button type="button" key={i} aria-pressed={draft.icon===i} aria-label={'Use '+i} onClick={()=>set({icon:draft.icon===i?'':i})}>{i}</button>)}</div></div>
+    <label>Why it matters <small className="cal3-muted">optional</small><input aria-label="Why it matters" maxLength={80} value={draft.why} onChange={e=>set({why:e.target.value})} placeholder="e.g. Start the day with energy"/></label>
     <fieldset className="trk-segment"><legend>Type</legend>{TRACKER_TYPES.map(type=><label key={type} className={draft.type===type?'selected':''}><input type="radio" name="trk-type" disabled={!!existing} checked={draft.type===type} onChange={()=>set({type,view:''})}/>{TYPE_NAMES[type as keyof typeof TYPE_NAMES]}</label>)}</fieldset>
     {draft.type==='choice'&&<label>Options, separated by commas<input aria-label="Tracker options" required value={draft.options} onChange={e=>set({options:e.target.value})} placeholder="Great, Okay, Low"/><small className="cal3-muted">2–8 options. Each day has one answer.</small></label>}
     {draft.type==='number'&&<div className="trk-row"><label>Unit<input aria-label="Tracker unit" maxLength={12} value={draft.unit} onChange={e=>set({unit:e.target.value})} placeholder="glasses, km, pages"/></label><label>Step<input aria-label="Tracker step" type="number" min="0.01" step="any" value={draft.step} onChange={e=>set({step:e.target.value})} placeholder="1"/></label></div>}

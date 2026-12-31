@@ -85,8 +85,13 @@ test('dashboard widgets customize, save habits, survive timer suspension, captur
   Date.now=realNow;await act(async()=>window.dispatchEvent(new window.Event('focus')));
   const today=localDate();await click(`[aria-label="Read for 10 minutes on ${today}"]`);
   assert.equal((await stored()).web.dashboard.checks['habit-read:'+today],true);
+  // Adding a habit asks where it goes (Habits setting "Ask me each time"): a simple check here, or a full habit.
   await input('[aria-label="New habit"]','Practice recall');await act(async()=>document.querySelector('.dash-habit-add').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
+  await click(textButton('.dash-habit-choice button','A simple check here'));
   assert.ok(Object.values((await stored()).web.dashboard.habits).some(h=>h.title==='Practice recall'));
+  await input('[aria-label="New habit"]','Stretch');await act(async()=>document.querySelector('.dash-habit-add').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
+  await click(textButton('.dash-habit-choice button','A habit with a grid and notes'));
+  assert.ok(Object.values((await stored()).web.trackers.definitions).some(d=>d.label==='Stretch'&&d.type==='yesno'));
   await input('[aria-label="Quick capture note"]','An idea captured from my dashboard');await click('[aria-label="Add capture to notes"]');
   state=await stored();assert.ok(state.tables.bullets.some(n=>n.text==='An idea captured from my dashboard'));
   await input('[aria-label="Quick capture note"]','A draft for later');
@@ -116,7 +121,7 @@ test('dashboard widgets customize, save habits, survive timer suspension, captur
   assert.ok(state.web.calendarEvents.some(event=>event.title==='Workshop'));
   await click(textButton('.dash-page-actions button','Edit'));assert.ok(document.querySelector('.dash-widget-drag'));await click(textButton('.dash-page-actions button','Done editing'));assert.equal(document.querySelector('.dash-widget-drag'),null);
   containerWidth=360;await click([...document.querySelectorAll('.sidebar nav button')].find(button=>button.textContent.trim().startsWith('Notes')));await openDashboard();await wait(()=>document.querySelector('.dash-mobile-stack'));
-  for(const name of ['Walk outside','Stretch','Drink water']){await input('[aria-label="New habit"]',name);await act(async()=>document.querySelector('.dash-habit-add').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));}
+  for(const name of ['Walk outside','Stretch','Drink water']){await input('[aria-label="New habit"]',name);await act(async()=>document.querySelector('.dash-habit-add').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));await click(textButton('.dash-habit-choice button','A simple check here'));}
   assert.equal(document.querySelectorAll('.dash-habit-today-row').length,4);
   await click(textButton('.dash-habits button','Show all 6 habits'));assert.equal(document.querySelectorAll('.dash-habit-today-row').length,6);
   await click('[aria-label="Options for Habits"]');await click(textButton('.dash-size-buttons button','Expanded'));

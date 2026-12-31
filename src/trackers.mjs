@@ -4,6 +4,7 @@
 // choice is kept here (views). Definitions are archived, never deleted, so synced entries always have a home.
 import {validEventDate,saveCalendarEvent,removeCalendarEvent,calendarEvents,localDate,eventOnDate,occurrenceComplete,completeCalendarEvent} from './calendar-events.mjs';
 import {dailyTrackers} from './daily-trackers.mjs';
+import {dashboard as dashboardData} from './dashboard.mjs';
 
 export const TRACKER_TYPES=['yesno','choice','number','duration'];
 export const TYPE_NAMES={yesno:'Yes / No',choice:'Choice',number:'Number',duration:'Duration'};
@@ -12,7 +13,11 @@ export const VIEWS=['heatmap','month','streak','ring','bars','trend','breakdown'
 export const VIEW_NAMES={heatmap:'Heatmap',month:'Month calendar',streak:'Streak',ring:'Goal ring',bars:'Bars',trend:'Trend',breakdown:'Breakdown'};
 const LIMIT=40,ID=/^[a-zA-Z0-9-]{1,80}$/;
 const plain=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
-const empty=()=>({version:1,definitions:{},entries:{},views:{}});
+const empty=()=>({version:1,definitions:{},entries:{},views:{},notes:{},settings:{}});
+export const NOTE_LIMIT=500,WHY_LIMIT=80,ICON_LIMIT=16;
+/** Habits screen choices, synced with the trackers. freeDays: Workdays leave and holidays keep streaks (on unless
+ * turned off). dashboardHabits: what adding a Dashboard habit does: 'ask' (default) or 'auto' (make it a tracker). */
+export const HABIT_SETTINGS={freeDays:'boolean',dashboardHabits:['ask','auto'],look:['glass','tonal']};
 export const trackersData=doc=>{const t=doc?.web?.trackers;return t?{...empty(),...t}:empty();};
 
 function checkGoal(goal){
@@ -39,6 +44,8 @@ function checkDefinition(id,d){
  checkGoal(d.goal);
  if(d.days!==undefined&&(!Array.isArray(d.days)||!d.days.length||d.days.some(n=>!Number.isInteger(n)||n<0||n>6)||new Set(d.days).size!==d.days.length))throw Error('Choose at least one day.');
  if(d.color!==undefined&&!COLORS.includes(d.color))throw Error('Invalid colour.');
+ if(d.icon!==undefined&&(typeof d.icon!=='string'||!d.icon.trim()||[...d.icon].length>ICON_LIMIT))throw Error('Choose a shorter icon.');
+ if(d.why!==undefined&&(typeof d.why!=='string'||d.why.length>WHY_LIMIT))throw Error(`Keep the reason to ${WHY_LIMIT} characters.`);
  if(d.view!==undefined&&!VIEWS.includes(d.view))throw Error('Invalid view.');
  if(d.archived!==undefined&&typeof d.archived!=='boolean')throw Error('Invalid tracker.');
  if(d.remind!==undefined&&(typeof d.remind!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.remind)))throw Error('Choose a reminder time.');
@@ -55,6 +62,11 @@ export function validateTrackers(value){
   for(const [id,v] of Object.entries(values)){const def=value.definitions[id];if(def)checkValue(def,v);}
  }
  for(const [id,view] of Object.entries(value.views||{}))if(!ID.test(id)||!VIEWS.includes(view))throw Error('Invalid tracker view.');
+ if(value.notes!==undefined){if(!plain(value.notes))throw Error('Invalid habit notes.');
+  for(const [date,notes] of Object.entries(value.notes)){if(!validEventDate(date)||!plain(notes))throw Error('Invalid habit note date.');
+   for(const [id,text] of Object.entries(notes))if(!ID.test(id)||typeof text!=='string'||text.length>NOTE_LIMIT)throw Error(`Keep a habit note to ${NOTE_LIMIT} characters.`);}}
+ if(value.settings!==undefined){if(!plain(value.settings))throw Error('Invalid habit settings.');
+  for(const [key,v] of Object.entries(value.settings)){const rule=HABIT_SETTINGS[key];if(rule&&(rule==='boolean'?typeof v!=='boolean':!rule.includes(v)))throw Error('Invalid habit setting.');}}
 }
 function write(doc,value){validateTrackers(value);return {...doc,web:{...doc.web,trackers:value}};}
 
@@ -66,6 +78,8 @@ const clean=(draft,type)=>{
  if(draft.goal&&draft.goal.value!==''&&draft.goal.value!=null)out.goal={per:draft.goal.per||'day',comparison:draft.goal.comparison||'atLeast',value:Number(draft.goal.value)};
  if(Array.isArray(draft.days)&&draft.days.length&&draft.days.length<7)out.days=[...draft.days].sort((a,b)=>a-b);
  if(draft.color)out.color=draft.color;
+ if(typeof draft.icon==='string'&&draft.icon.trim())out.icon=draft.icon.trim();
+ if(typeof draft.why==='string'&&draft.why.trim())out.why=draft.why.trim();
  if(draft.view)out.view=draft.view;
  if(draft.remind)out.remind=draft.remind;
  return out;
@@ -183,4 +197,61 @@ export function fmtGoal(t){
  if(!t.goal)return '';const g=t.goal,per={day:'a day',week:'a week',month:'a month'}[g.per],cmp=g.comparison==='atMost'?'at most ':'';
  const amount=t.type==='duration'?fmtMinutes(g.value):t.type==='yesno'?(g.per==='day'?'':`${g.value}×`):`${g.value}${t.unit?' '+t.unit:''}`;
  return (t.type==='yesno'&&g.per==='day')?'Every day':`${cmp}${amount} ${per}`;
+}
+
+// ── Habits screen (docs/HABITS.md): notes on a habit's day, its settings, and moving Dashboard habits. ──
+/** The note written for one habit on one day, or ''. */
+export const noteOn=(doc,id,date)=>trackersData(doc).notes?.[date]?.[id]||'';
+/** Every note of one habit, newest first. */
+export function notesFor(doc,id){
+ return Object.entries(trackersData(doc).notes||{}).filter(([,n])=>n?.[id]).map(([date,n])=>({date,text:n[id]})).sort((a,b)=>b.date.localeCompare(a.date));
+}
+/** Writes or clears (empty text) a habit's note for a day. */
+export function setTrackerNote(doc,date,id,text){
+ if(!validEventDate(date))throw Error('Invalid date.');
+ const value=trackersData(doc);if(!value.definitions[id]&&!dailyTrackers(doc).definitions[id])throw Error('Habit not found.');
+ const body=String(text??'').trim();if(body.length>NOTE_LIMIT)throw Error(`Keep a habit note to ${NOTE_LIMIT} characters.`);
+ const day={...value.notes[date]};if(body)day[id]=body;else delete day[id];
+ const notes={...value.notes};if(Object.keys(day).length)notes[date]=day;else delete notes[date];
+ return write(doc,{...value,notes});
+}
+export function habitSettings(doc){const s=trackersData(doc).settings||{};return {freeDays:s.freeDays!==false,dashboardHabits:s.dashboardHabits==='auto'?'auto':'ask',look:s.look==='tonal'?'tonal':'glass'};}
+export function setHabitSettings(doc,patch){
+ const value=trackersData(doc);return write(doc,{...value,settings:{...value.settings,...patch}});
+}
+/** Tracker id for a Dashboard habit. Fixed, so two devices moving the same habit make one tracker. */
+export const dashboardHabitTrackerId=habitId=>('dash-'+String(habitId).replace(/[^a-zA-Z0-9-]/g,'-')).slice(0,80);
+function freeLabel(doc,label,id){
+ const taken=new Set([...Object.values(trackersData(doc).definitions).filter(d=>!d.archived&&d.id!==id).map(d=>d.label.toLowerCase()),...Object.values(dailyTrackers(doc).definitions).map(d=>d.label.toLowerCase())]);
+ const base=label.trim().slice(0,40);if(!taken.has(base.toLowerCase()))return base;
+ for(let n=2;n<100;n++){const next=`${base.slice(0,36)} (${n})`;if(!taken.has(next.toLowerCase()))return next;}
+ throw Error('A tracker with this name already exists.');
+}
+/** A new Yes/No habit from a name (the Dashboard "Add a small habit" box). */
+export function addYesNoHabit(doc,title,id=crypto.randomUUID(),now=new Date().toISOString()){
+ const label=String(title||'').trim().slice(0,40);if(!label)throw Error('Give your habit a name.');
+ return addTracker(doc,{type:'yesno',label:freeLabel(doc,label)},id,now);
+}
+/**
+ * Moves Dashboard habits (web.dashboard.habits and checks) into Yes/No trackers with their history, then archives
+ * them on the Dashboard so the history is never shown twice. Nothing is deleted: Restore on the Dashboard brings a
+ * habit back. Safe to run again or on two devices: each habit maps to one fixed tracker id.
+ */
+export function moveDashboardHabits(doc,now=new Date().toISOString()){
+ const dash=dashboardData(doc);if(!dash?.habits)return {doc,moved:0};
+ let next=doc,moved=0;const value0=trackersData(doc);
+ const active=Object.values(dash.habits).filter(h=>!h.archived).sort((a,b)=>a.order-b.order);
+ if(Object.keys(value0.definitions).length+active.filter(h=>!value0.definitions[dashboardHabitTrackerId(h.id)]).length>LIMIT)throw Error(`Use up to ${LIMIT} trackers.`);
+ for(const h of active){
+  const id=dashboardHabitTrackerId(h.id);
+  if(!trackersData(next).definitions[id])next=addTracker(next,{type:'yesno',label:freeLabel(next,h.title)},id,now);
+  const value=trackersData(next),entries={...value.entries};
+  for(const [key,checked] of Object.entries(dash.checks||{})){
+   const at=key.lastIndexOf(':');if(key.slice(0,at)!==h.id||!checked)continue;const date=key.slice(at+1);
+   if(validEventDate(date)&&entries[date]?.[id]==null)entries[date]={...entries[date],[id]:true};
+  }
+  next=write(next,{...value,entries});moved++;
+ }
+ if(moved){const d=dashboardData(next);next={...next,web:{...next.web,dashboard:{...d,habits:Object.fromEntries(Object.entries(d.habits).map(([k,h])=>[k,active.some(a=>a.id===k)?{...h,archived:true}:h]))}}};}
+ return {doc:next,moved};
 }
