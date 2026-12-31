@@ -4,7 +4,7 @@ Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) firs
 
 ## 2026-12-31 · Shared tasks
 
-[Shared tasks](changes/2026-12-31-shared-tasks.md) on feature/shared-tasks-dec31 from staging 11b02ea. Local two-user simulation and 39 focused tests passed. Pending approval for staging D1 and Worker, then frontend and real account checks. No live changes.
+[Shared tasks](changes/2026-12-31-shared-tasks.md) on feature/shared-tasks-dec31 from staging 11b02ea. Local two-user simulation and 39 focused tests passed. Owner approved staging. [Web staging 405, Worker and D1](../ENVIRONMENTS.md#shared-tasks--31-december-2026) at PR 280 b53a63c passed the two-account browser and API checks. In-app reminders only. Physical devices remain unverified.
 
 ## 2026-12-31 · Tabs top bar on web staging
 [Integration](changes/2026-12-31-tabs-top-bar-staging.md) `integration/tabs-top-bar-dec31` = Habits staging branch 1303370 plus tabs 20180d3. Roll back by redeploying claude/project-thread-7i8lcg.
