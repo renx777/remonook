@@ -2,6 +2,10 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2026-12-31 · Bullet banners
+
+[Banner picker](changes/2026-12-31-bullet-banners.md) on feature/bullet-banners from 05f1dd8. Reversible banner style, custom colors and animated GIFs. Full backup and guest browser tests passed. Verify web staging before promotion.
+
 ## 2026-12-31 · Shared tasks
 
 [Shared tasks](changes/2026-12-31-shared-tasks.md) on feature/shared-tasks-dec31 from staging 11b02ea. Local two-user simulation and 39 focused tests passed. Owner approved staging. [Web staging 405, Worker and D1](../ENVIRONMENTS.md#shared-tasks--31-december-2026) at PR 280 b53a63c passed the two-account browser and API checks. In-app reminders only. Physical devices remain unverified.

@@ -1,3 +1,4 @@
+import {BannerPicker} from './BulletBanner';
 import {SharedTasks} from './SharedTasks';
 import {commandKeys} from './commands.mjs';
 import {CommandAccess} from './SlashMenu';
@@ -369,6 +370,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     assetsRef = useRef(new Map<string, Blob>()),
     pendingAssets = useRef(new Map<string, Blob>()),
     imageInput = useRef<HTMLInputElement>(null),
+    bannerTarget = useRef<string | null>(null),
     colorTarget = useRef<string | null>(null),
     mediaTarget = useRef<string | null>(null),
     emojiTarget = useRef<{ id: string; start: number; end: number } | null>(null),
@@ -1064,7 +1066,14 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     if(failed.current||target.account!==storageAccountKey())throw Error('Could not confirm saving. The extracted text is still here.');
     setNotice('Text added as a child bullet.');
   };
-  const attachImages = async (id: string, input: File[] | string) => {
+  function applyBanner(id:string, value:string, image?:Workspace['tables']['media'][number]) {
+    const current=docRef.current!;
+    const media=current.tables.media.filter(item=>item.bulletId!==id || !item.bannerImage || item.fileName===value);
+    if(image) media.push(image);
+    const next=current.tables.bullets.map(node=>node.id===id?{...node,banner:value}:node);
+    commit(withNodes({...current,tables:{...current.tables,media}},next as Node[]));
+  }
+  const attachImages = async (id: string, input: File[] | string, banner=false) => {
     id=sourceId(docRef.current!.tables.bullets,id);
     if (working || failed.current || imageAttachmentBusy.current || !input.length) return;
     const account=storageAccountKey();
@@ -1094,6 +1103,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
       for (const item of added) pendingAssets.current.set("media/" + item.fileName, nextAssets.get("media/" + item.fileName)!);
       assetsRef.current = nextAssets;
       setAssets(nextAssets);
+      if(banner){
+        applyBanner(id,added[0].fileName,{...added[0],bannerImage:true});
+        return;
+      }
       commit(withNodes({ ...current, tables: { ...current.tables, media: [...current.tables.media, ...added] } }, current.tables.bullets as Node[]));
       setMenu(null);
       setNotice(`${added.length} media file${added.length === 1 ? "" : "s"} added`);
@@ -1494,6 +1507,10 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
     if(action==='action:reminder'){
       const node=docRef.current!.tables.bullets.find(n=>n.id===id);
       setMenu(null);setReminderEditor({date:node?.dueDate||getLocalDateString(),kind:'other',title:node?.text.slice(0,160)||''});return;
+    }
+    if(action==='action:banner'){
+      bannerTarget.current=sourceId(docRef.current!.tables.bullets,id);
+      setMenu(null);setDialog('banner');return;
     }
     if(action==='action:color'){colorTarget.current=id;setDialog('bullet-color');return;}
     if(action==='action:pin'){
@@ -2766,6 +2783,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             {menuSelection.current.length>1&&<button disabled={disabled} onClick={()=>void openBulletAi('answers',[...menuSelection.current])}><Icon name="study" size={16}/><span>Answer selected bullets…</span></button>}
             {menuNode.blockStyle!=='divider'&&<button data-command="ai-image" disabled={disabled} onClick={()=>void openBulletAi('image',[menuNode.id])}><Icon name="image" size={16}/><span>Generate image…</span>{!cloudUser&&<kbd>Sign in to generate</kbd>}</button>}
             <button data-command="mindmap" disabled={disabled} onClick={()=>command('action:mindmap',menuNode.id,0,0)}><Icon name="mindmap" size={16}/><span>{menuNode.mindmap?'Remove mindmap':'Mindmap'}</span></button>
+            {menuNode.blockStyle!=='divider'&&!menuNode.codeLanguage&&<button data-command="banner" disabled={disabled} onClick={()=>command('action:banner',menuNode.id,0,0)}><Icon name="image" size={16}/><span>{menuNode.banner?'Edit banner':'Turn into banner'}</span></button>}
             <button data-command="date" disabled={disabled} onClick={()=>command('action:date',menuNode.id,0,0)}><Icon name="calendar" size={16}/><span>Add date…</span></button>
             {(idx.children.get(menuNode.id) || []).length > 0 && <button disabled={disabled} onClick={() => { command("toggleCollapse", menuNode.id, 0, 0); setMenu(null); }}><Icon name={menuNode.collapsed ? "expand" : "collapse"} size={16} /><span>{menuNode.collapsed ? "Expand" : "Collapse"}</span><kbd>{modLabel()} Space</kbd></button>}
 </div>{menuNode.blockStyle !== 'divider' && <BulletColorPicker data-command="color" value={menuNode.bulletColor} disabled={disabled} onChange={color => mutate(ns => ns.map(n => n.id === menuNode.id ? { ...n, bulletColor: color } : n))}/>}<details data-tour="format-category" className="bullet-action-section"><summary><Icon name="format" size={16}/><span>Format & type</span><Icon name="chevron" size={13}/></summary><div className="bullet-section-content">            <label className="field-label">Text style<select aria-label="Bullet text style" disabled={disabled} value={['h1','h2','h3','quote','divider'].includes(menuNode.blockStyle) ? menuNode.blockStyle : 'paragraph'} onChange={event => command('block:' + event.target.value, menuNode.id, 0, 0)}><option value="paragraph">Paragraph</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="quote">Quote</option><option value="divider">Divider</option></select></label>
@@ -2926,6 +2944,17 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
 </div>        </OutlinePopover>
       )}
       <input ref={imageInput} type="file" className="media-file-input" aria-label="Choose images for bullet" accept="image/*,audio/*,video/mp4,video/webm,video/ogg,.heic,.heif,.tif,.tiff,.jxl,.psd,.raw" multiple onChange={event => { const files = [...(event.target.files || [])]; event.target.value = ""; if (mediaTarget.current) void attachImages(mediaTarget.current, files); }} />
+      {dialog==='banner'&&<Dialog title="Banner" className="image-dialog banner-dialog" onClose={()=>setDialog(null)}>
+        <BannerPicker title={idx.byId.get(bannerTarget.current||'')?.text||''}
+          value={idx.byId.get(bannerTarget.current||'')?.banner} assets={assets} disabled={disabled}
+          save={(value,file)=>{
+            const id=bannerTarget.current;
+            setDialog(null);
+            if(!id||!idx.byId.has(id))return;
+            if(file)void attachImages(id,[file],true);
+            else applyBanner(id,value);
+          }}/>
+      </Dialog>}
       {dialog==='bullet-color'&&<Dialog title="Bullet color" onClose={()=>setDialog(null)}>
        <BulletColorPicker value={idx.byId.get(colorTarget.current||'')?.bulletColor} disabled={disabled} onChange={color=>{
         const target=colorTarget.current;
