@@ -143,3 +143,73 @@
 .habits.is-embedded .hb-list-week,.habits.is-embedded .hb-list-month{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .habits:not(.is-embedded) .hb-list-week,.habits:not(.is-embedded) .hb-list-month{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
 .hb-card:has(.hb-ring) header{padding-bottom:12px}
+
+/* Looks (docs/HABITS.md). Habit settings choose one; both are calmer than the release 1 cards.
+   Quiet glass: neutral surfaces, the habit colour only on done days, and a frosted bar for the controls,
+   following Apple's rule that glass belongs to controls, not content.
+   Soft tonal: borderless cards with a light wash of the habit colour and round day pills. */
+.hb-bar{display:flex;flex-direction:column;gap:14px}
+.habits[class*=hb-look-] .hb-head h1{font-size:24px;line-height:1.15;letter-spacing:-.01em}
+.habits[class*=hb-look-] .hb-card:hover{box-shadow:none}
+
+/* Quiet glass */
+.hb-look-glass .hb-card,.hb-look-glass .hb-card.is-done{background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.hb-look-glass .hb-icon{width:34px;height:34px;border-radius:10px;font-size:17px;background:var(--soft)}
+.hb-look-glass .hb-check{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);background:transparent;color:var(--muted)}
+.hb-look-glass .hb-check.is-done{background:var(--trk);border-color:var(--trk);color:#fff}
+.hb-look-glass .hb-streak{padding:0;background:none;color:var(--muted);font-weight:500}
+.hb-look-glass .hb-progress{display:none}
+.hb-look-glass .hb-dot,.hb-look-glass .hb-daybtn{background-color:var(--soft)}
+.hb-look-glass .hb-days{gap:5px}
+.hb-look-glass .hb-days-week .hb-daybtn{height:34px;border-radius:9px}
+.hb-look-glass .hb-days-week .hb-daybtn small{display:none}
+.hb-look-glass .hb-days-week .hb-daybtn span{font-size:12px;font-weight:600}
+.hb-look-glass .hb-days-month .hb-daybtn{height:24px;border-radius:6px;font-size:10.5px}
+.hb-look-glass .hb-range{background:color-mix(in srgb,var(--text) 6%,transparent);border-color:transparent}
+.hb-look-glass .hb-panel,.hb-look-glass .hb-stats>div{border-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.hb-look-glass .hb-chips li{background:var(--soft);color:var(--text);font-weight:500}
+.hb-look-glass .hb-stats i b{background:color-mix(in srgb,var(--trk) 80%,var(--text))}
+.hb-look-glass .hb-month-day.is-done{background:var(--trk);color:#fff}
+.hb-look-glass .hb-month-day.is-logged{background:color-mix(in srgb,var(--trk) 35%,var(--soft))}
+.habits.hb-look-glass:not(.is-embedded) .hb-bar{position:sticky;top:8px;z-index:8;margin:-10px -12px 0;padding:12px 14px;border-radius:22px;
+ background:color-mix(in srgb,var(--panel) 62%,transparent);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);
+ border:1px solid color-mix(in srgb,var(--text) 10%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent),0 10px 30px rgba(0,0,0,.14)}
+.habits.hb-look-glass:not(.is-embedded) .hb-head .hb-icon-button{background:color-mix(in srgb,var(--text) 6%,transparent);border-color:color-mix(in srgb,var(--text) 10%,transparent)}
+@media (prefers-reduced-transparency:reduce){.habits.hb-look-glass:not(.is-embedded) .hb-bar{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-contrast:more){.habits.hb-look-glass:not(.is-embedded) .hb-bar{background:var(--panel);border-color:var(--text)}}
+
+/* Soft tonal */
+.hb-look-tonal .hb-card,.hb-look-tonal .hb-card.is-done{border:0;border-radius:24px;padding:16px;background:color-mix(in srgb,var(--trk) 11%,var(--panel))}
+.hb-look-tonal .hb-icon{border-radius:14px;background:var(--panel)}
+.hb-look-tonal .hb-check{border:0;border-radius:50%;background:var(--panel);color:var(--muted)}
+.hb-look-tonal .hb-check.is-done{background:var(--trk);color:#fff}
+.hb-look-tonal .hb-streak{background:var(--panel)}
+.hb-look-tonal .hb-progress{height:8px;background:color-mix(in srgb,var(--accent) 12%,var(--soft))}
+.hb-look-tonal .hb-dot{background-color:color-mix(in srgb,var(--panel) 75%,transparent)}
+.hb-look-tonal .hb-daybtn{background-color:var(--panel);border-radius:999px}
+.hb-look-tonal .hb-days-week .hb-daybtn{height:40px;border-radius:999px}
+.hb-look-tonal .hb-days-month .hb-daybtn{height:28px}
+.hb-look-tonal .hb-range{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-self:stretch;max-width:420px;padding:4px;border:0;border-radius:20px;background:color-mix(in srgb,var(--text) 7%,var(--soft))}
+.hb-look-tonal .hb-range button{padding:8px 14px;border-radius:16px}
+.hb-look-tonal .hb-panel{border:0;border-radius:22px;background:color-mix(in srgb,var(--trk) 7%,var(--panel))}
+.hb-look-tonal .hb-stats>div{border:0;border-radius:18px;background:color-mix(in srgb,var(--trk) 10%,var(--panel))}
+.hb-look-tonal .hb-month-day{border-radius:999px;background:var(--panel)}
+.hb-look-tonal .hb-month-day.is-done{background:var(--trk);color:#fff}
+.hb-look-tonal .hb-primary{border-radius:16px;padding:10px 16px}
+.hb-look-tonal .hb-icon-button{width:40px;height:40px;border-radius:14px;border:0;background:color-mix(in srgb,var(--text) 7%,var(--soft))}
+
+/* Look picker in Habit settings */
+.hb-looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.hb-settings .hb-look-pick{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:14px;cursor:pointer}
+.hb-settings .hb-look-pick:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.hb-look-swatch{grid-column:1/-1;display:flex;gap:4px;height:22px}
+.hb-look-swatch i{flex:1;border-radius:6px}
+.hb-look-pick.hb-pick-glass .hb-look-swatch i{background:var(--soft);border:1px solid var(--line)}
+.hb-look-pick.hb-pick-glass .hb-look-swatch i:first-child{background:#5ec8d8;border-color:#5ec8d8}
+.hb-look-pick.hb-pick-tonal .hb-look-swatch i{border-radius:999px;background:#e1f1f3}
+.hb-look-pick.hb-pick-tonal .hb-look-swatch i:nth-child(2){background:#e6edfa}.hb-look-pick.hb-pick-tonal .hb-look-swatch i:nth-child(3){background:#f8ece2}
+@media (max-width:640px){.habits.hb-look-glass:not(.is-embedded) .hb-bar{margin:-6px -6px 0;padding:12px}}
+.hb-settings .hb-look-pick{grid-template-areas:"sw sw" "in tx"}
+.hb-settings .hb-look-pick>input{grid-area:in;margin:2px 0 0;width:auto}
+.hb-settings .hb-look-pick>span:last-child{grid-area:tx}
+.hb-settings .hb-look-pick .hb-look-swatch{grid-area:sw;display:flex}

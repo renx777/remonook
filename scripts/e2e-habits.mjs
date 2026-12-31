@@ -59,6 +59,16 @@ try{for(const mobile of [false,true]){
  await settings.getByRole('radio',{name:/Move them here automatically/}).check();await settings.getByRole('status').filter({hasText:/Moved 2 Dashboard habits/}).waitFor();
  await settings.getByRole('button',{name:'Done',exact:true}).click();
  await habits.getByRole('button',{name:'Open Read for 10 minutes',exact:true}).waitFor();
+ // Looks: Quiet glass by default (frosted sticky bar on the page), Soft tonal on request.
+ assert.match(await habits.getAttribute('class'),/hb-look-glass/);
+ if(!(await habits.getAttribute('class')).includes('is-embedded'))assert.equal(await habits.locator('.hb-bar').evaluate(e=>getComputedStyle(e).position),'sticky','The glass bar floats over the list');
+ await habits.getByRole('group',{name:'Show'}).getByRole('button',{name:'Week',exact:true}).click();await noOverflow('glass week');await shot('glass-week');
+ await habits.getByRole('button',{name:'Habit settings',exact:true}).click();await settings.waitFor();
+ await settings.getByRole('radio',{name:/Soft tonal/}).check();await shot('settings-look');await settings.getByRole('button',{name:'Done',exact:true}).click();
+ assert.match(await habits.getAttribute('class'),/hb-look-tonal/);await noOverflow('tonal week');await shot('tonal-week');
+ await habits.getByRole('group',{name:'Show'}).getByRole('button',{name:'Month',exact:true}).click();await shot('tonal-month');
+ await habits.getByRole('button',{name:'Habit settings',exact:true}).click();await settings.waitFor();await settings.getByRole('radio',{name:/Quiet glass/}).check();await settings.getByRole('button',{name:'Done',exact:true}).click();
+ await habits.getByRole('group',{name:'Show'}).getByRole('button',{name:'Year',exact:true}).click();
  // With five habits the page is taller than a phone: it scrolls, and the navigation stays on screen.
  const scrolled=await page.evaluate(()=>{const el=document.querySelector('.habits:not(.is-embedded)');el.scrollTop=10000;return {top:el.scrollTop,tall:el.scrollHeight>el.clientHeight};});
  if(mobile){assert.ok(scrolled.tall&&scrolled.top>0,'Habits scrolls on a phone');await page.locator('.habits .hb-card').last().scrollIntoViewIfNeeded();

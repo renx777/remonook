@@ -30,6 +30,21 @@ Both switches are device-local feature preferences, like the other Features swit
   the daily goal. Hatched squares are days off from Workdays (see below). Days that don't count are faded.
 - The header shows "N of M done today", counting habits whose day counts today.
 
+## Looks
+
+Habit settings → **Look** picks one of two styles. It is saved with the habits (`settings.look`), so it follows you to
+other devices.
+
+- **Quiet glass** (default): neutral cards with a hairline border, the habit colour only on done days and the check,
+  a plain streak count, no progress bar. The header and Week · Month · Year switch sit in a frosted bar that floats over
+  the list as it scrolls. Glass is for controls only, as Apple's Liquid Glass guidance asks. With Reduce transparency or
+  Increase contrast the bar is solid.
+- **Soft tonal**: borderless cards with a light wash of the habit colour, round day pills, a round check and softer
+  panels on the habit page, in the style of Material 3.
+
+Both use theme colours (`--panel`, `--soft`, `--line`, `--text`, the habit's `--trk`), so they work in every theme.
+Design study: "A calmer look for Habits" (Claude Doc, 2026-12-31).
+
 ## Habit page
 
 Opening a card shows a Week · Month · Year overview (the year grid has month labels), tiles for done days this week,
