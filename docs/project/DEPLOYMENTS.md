@@ -4,6 +4,7 @@ Record each deployment once in [ENVIRONMENTS.md](../ENVIRONMENTS.md). Link the s
 
 | Observation | Evidence |
 | --- | --- |
+| Web staging 406 · 31 Dec 2026 | [Bullet banners](../ENVIRONMENTS.md#bullet-banners--31-december-2026) |
 | Web staging 405 and sync 822 · 31 Dec 2026 | [Shared tasks](../ENVIRONMENTS.md#shared-tasks--31-december-2026) |
 | Native staging · 26 Dec 2026 | [Android, Windows, macOS and iPad](../ENVIRONMENTS.md#native-staging-parity--26-december-2026) |
 | Web staging 396 · 26 Dec 2026 | [Feed activity](../ENVIRONMENTS.md#feed-activity--26-december-2026) |
