@@ -15,7 +15,8 @@ kept the staging stack's emoji labels, pinned-tab titles, wheel handling and fin
 the tabs branch. Rollback: redeploy `claude/project-thread-7i8lcg` with the staging workflow.
 
 ## Verification
-Recorded in the commit that follows the deploy.
+`npx tsc --noEmit`, `npm run build` and `npm test` (1,217 of 1,217) passed on the merge. Staging run 52950731876 passed; live
+marker shows `273f26a`. Guest checks on staging at 1440 px light and dark, 1024 px and iPhone 13: top bar 48 px, no errors.
 
 ## Follow-up
 PR 241 still needs independent review; the same layout change reaches main through it.
