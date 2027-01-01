@@ -97,7 +97,7 @@ import {ReleaseUpdate} from './ReleaseUpdate';
 import {CloudDeviceSaveIndicator,CloudAccountStatus} from './SaveIndicator';
 import {FlowNumber} from './FlowNumber';
 import {useEntranceMotion} from './useEntranceMotion';
-import {AuthGate,openAccountSignIn,AccountSecurity,googleSignOut,setAccountTransitionHandler,type User,authenticatedUid} from './CloudAccount';
+import {AuthGate,openAccountSignIn,AccountSecurity,googleSignOut,setAccountTransitionHandler,type User,authenticatedUid,ownerMethods,ownerEmail,confirmAccountOwner} from './CloudAccount';
 import {useCloudSync} from './useCloudSync';
 import './cloud.css';
 import './youtube-client';
@@ -2524,7 +2524,7 @@ export function App({cloudUser=null}: {cloudUser?:User|null} = {}) {
             remove(id);
           }}/></React.Suspense>
         ) : tab === "pinboard" ? (
-          <React.Suspense fallback={<section role="status">Opening Pinboard…</section>}><Pinboard key={storageAccountKey()} doc={doc} assets={assets} saveError={failed.current?error||"Saving needs attention.":undefined} disabled={disabled||failed.current}
+          <React.Suspense fallback={<section role="status">Opening Pinboard…</section>}><Pinboard key={storageAccountKey()} doc={doc} assets={assets} owner={{methods:ownerMethods(),email:ownerEmail(),confirm:confirmAccountOwner}} saveError={failed.current?error||"Saving needs attention.":undefined} disabled={disabled||failed.current}
             onChange={update=>{if(failed.current)throw Error('Saving needs attention. Your note is kept.');const next=update(docRef.current!);if(next!==docRef.current)commit(next);}}
             onOpen={id=>navigateTo(id)} onEditEnd={()=>setEditing(null)}
             onToggle={id=>commit(togglePinCheck(docRef.current!,id))}

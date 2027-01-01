@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2027-01-01 · Pinboard password masks
+[Mask pinned notes with a password](changes/2027-01-01-pinboard-password-mask.md) on claude/project-thread-u49bhr (PR 284 into feature/bullet-banners). A privacy screen, not encryption; reset needs an account re-sign-in. Live on web staging at 07718ff (run 53093171907). Rollback: restage feature/bullet-banners 5bbcb3c. Dashboard mirror pending.
+
 ## 2026-12-31 · Bullet banners
 
 [Banner picker](changes/2026-12-31-bullet-banners.md) on feature/bullet-banners from 05f1dd8. Reversible banner style, custom colors and animated GIFs. Full backup and guest browser tests passed. Verify web staging before promotion.

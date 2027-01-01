@@ -2,9 +2,10 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode,type CS
 import {DndContext,closestCenter,PointerSensor,KeyboardSensor,useSensor,useSensors} from '@dnd-kit/core';
 import {SortableContext,useSortable,rectSortingStrategy,sortableKeyboardCoordinates} from '@dnd-kit/sortable';
 import {CSS} from '@dnd-kit/utilities';
-import {Pin,Archive,ArchiveRestore,GripVertical,Palette,Plus,Search,ExternalLink,X,Check,ImagePlus,Copy,SquareCheck,Type,Bold,Italic,Underline,Undo2,Redo2,MoreVertical,CalendarDays,Code,Brush,HelpCircle,ArrowLeft,ListChecks,Tags,Bell,LayoutGrid,Rows3,Mic} from 'lucide-react';
+import {Pin,Archive,ArchiveRestore,GripVertical,Palette,Plus,Search,ExternalLink,X,Check,ImagePlus,Copy,SquareCheck,Type,Bold,Italic,Underline,Undo2,Redo2,MoreVertical,CalendarDays,Code,Brush,HelpCircle,ArrowLeft,ListChecks,Tags,Bell,LayoutGrid,Rows3,Mic,Lock,LockOpen} from 'lucide-react';
 import {isPinned,pinnedNotes,pinPresentation,pinBranch,pinTitle,patchPin,setPinned,reorderPin,editPinDraft,formatPinDraft,PINBOARD_COLORS,cardLabels,cardTagKeys,cardBoard,pinBoards,setBoard,dateChip,foldChecked,moveToEdge,bulkPins,cardPosition,duplicatePin,setChecklist,hasChecklist,uncheckAll,checkedItems,cardReminder,setPinReminder,clearPinReminder,reminderChoices,cardTypes} from './pinboard.mjs';
 import {RichRead} from './editor';
+import {pinLock,isMaskedPin,createPinLock,verifyPinLock,setPinLock,removePinLock,checkNewPinPassword,maskedCount,PIN_PASSWORD_MIN,PIN_UNLOCK_TRIES,PIN_UNLOCK_WAIT_MS} from './pin-mask.mjs';
 import {marks,encode} from './domain.mjs';
 import {readTable} from './table.mjs';
 import {EmojiText} from './AnimatedEmoji';
@@ -23,7 +24,8 @@ import './pinboard.css';
 
 export type PinDraft={id:string;title:string;body:string;checklist:boolean;bodyFormatting?:string;pinned?:boolean;color?:string};
 type Draft=PinDraft;
-type Props={onDelete?:(ids:string[])=>void;onVoice?:()=>void;canUndo?:boolean;canRedo?:boolean;onUndo?:(redo?:boolean)=>void;onImages?:(id:string,files:File[])=>void;onDrawing?:(id:string)=>void;onSchedule?:(id:string)=>void;onFocusBody?:(id:string)=>void;renderFormat?:()=>ReactNode;saveError?:string;doc:Workspace;assets:Map<string,Blob>;disabled:boolean;onChange:(update:(doc:Workspace)=>Workspace)=>void;onOpen:(id:string)=>void;onEditEnd:()=>void;renderEditor:(id:string)=>ReactNode;onCreate:(draft:Draft,files:File[])=>Promise<string>;onToggle:(id:string)=>void};
+export type PinOwner={methods:('google'|'password')[];email:string;confirm:(method:'google'|'password',password?:string)=>Promise<void>};
+type Props={owner?:PinOwner;onDelete?:(ids:string[])=>void;onVoice?:()=>void;canUndo?:boolean;canRedo?:boolean;onUndo?:(redo?:boolean)=>void;onImages?:(id:string,files:File[])=>void;onDrawing?:(id:string)=>void;onSchedule?:(id:string)=>void;onFocusBody?:(id:string)=>void;renderFormat?:()=>ReactNode;saveError?:string;doc:Workspace;assets:Map<string,Blob>;disabled:boolean;onChange:(update:(doc:Workspace)=>Workspace)=>void;onOpen:(id:string)=>void;onEditEnd:()=>void;renderEditor:(id:string)=>ReactNode;onCreate:(draft:Draft,files:File[])=>Promise<string>;onToggle:(id:string)=>void};
 const emptyDraft=():Draft=>({id:crypto.randomUUID(),title:'',body:'',checklist:false,pinned:true});
 function PinDialog({title,children,onClose,color}:{title:string;children:ReactNode;onClose:()=>void;color?:string}){
  const ref=useRef<HTMLDialogElement>(null),latest=useRef(onClose);latest.current=onClose;
@@ -51,7 +53,69 @@ function NoteMore({children}:{children:ReactNode}){
  const details=useRef<HTMLDetailsElement>(null),panel=useRef<HTMLDivElement>(null),[open,setOpen]=useState(false);usePalettePosition(open,details,panel);
  return <details ref={details} className="pin-more-menu format-palette" onToggle={e=>setOpen(e.currentTarget.open)}><summary aria-label="More note options" title="More"><MoreVertical size={19}/></summary><div ref={panel} className="palette-popover" onClick={e=>{if((e.target as HTMLElement).closest('button')&&details.current)details.current.open=false;}}>{children}</div></details>;
 }
-type CardActions={notify:(message:string,undo?:boolean)=>void;onDelete?:(ids:string[])=>void;onSchedule?:(id:string)=>void;boards:{key:string;label:string}[];selecting:boolean;selected:boolean;onSelect:(id:string)=>void;onStartSelect:(id:string)=>void};
+type LockMode='set'|'unlock'|'change'|'forgot';
+export type LockRequest={mode:LockMode;reason?:string;done:()=>void};
+// Wrong tries are counted per page load so reopening the dialog does not reset the wait.
+const unlockTries={count:0,until:0};
+function PinLockDialog({request,lock,doc,owner,onClose,onSaveLock,onForget}:{request:LockRequest;lock:string|null;doc:Workspace;owner?:PinOwner;onClose:()=>void;onSaveLock:(lock:string)=>void;onForget:()=>void}){
+ const ref=useRef<HTMLDialogElement>(null),latest=useRef(onClose);latest.current=onClose;
+ const [mode,setMode]=useState<LockMode>(request.mode),[current,setCurrent]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[account,setAccount]=useState('');
+ useBackClose(true,()=>latest.current());
+ useEffect(()=>{const el=ref.current!;if(el.showModal)el.showModal();else el.setAttribute('open','');return()=>{if(el.open&&el.close)el.close();};},[]);
+ useEffect(()=>{requestAnimationFrame(()=>ref.current?.querySelector<HTMLInputElement>('input')?.focus());},[mode]);
+ const wait=Math.max(0,Math.ceil((unlockTries.until-now)/1000));
+ useEffect(()=>{if(!wait)return;const t=setTimeout(()=>setNow(Date.now()),1000);return()=>clearTimeout(t);},[wait,now]);
+ const checkCurrent=async(value:string)=>{
+  if(unlockTries.until>Date.now()){setNow(Date.now());return false;}
+  if(await verifyPinLock(lock,value)){unlockTries.count=0;return true;}
+  unlockTries.count++;if(unlockTries.count>=PIN_UNLOCK_TRIES){unlockTries.count=0;unlockTries.until=Date.now()+PIN_UNLOCK_WAIT_MS;setNow(Date.now());}
+  setError('That password is not right.');return false;
+ };
+ const submit=async()=>{
+  if(busy)return;setError('');setBusy(true);
+  try{
+   if(mode==='unlock'){if(await checkCurrent(current))request.done();return;}
+   if(mode==='change'&&!(await checkCurrent(current)))return;
+   const problem=checkNewPinPassword(password,confirm);if(problem){setError(problem);return;}
+   onSaveLock(await createPinLock(password));request.done();
+  }catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+ };
+ // Resetting proves the account owner is present by signing in to the RemoNook account again.
+ const reset=async(method:'google'|'password')=>{if(busy||!owner)return;setError('');setBusy(true);try{await owner.confirm(method,account);onForget();latest.current();}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
+ const methods=owner?.methods||[];
+ const title=mode==='set'?'Set a Pinboard password':mode==='change'?'Change Pinboard password':mode==='forgot'?'Forgot the password?':'Enter Pinboard password';
+ const count=maskedCount(doc);
+ return <dialog ref={ref} className="pin-lock-dialog" aria-label={title} onCancel={e=>{e.preventDefault();e.stopPropagation();latest.current();}}>
+  <form onSubmit={e=>{e.preventDefault();void submit();}}>
+   <h2><Lock size={18}/>{title}</h2>
+   {mode==='forgot'?<>
+    {methods.length?<>
+     <p>The password cannot be recovered. To remove it, sign in to your RemoNook account again{owner?.email?<> ({owner.email})</>:null}. This shows {count===1?'your 1 masked note':`all ${count} masked notes`} again. Nothing in the notes is deleted.</p>
+     {methods.includes('password')&&<label>Account password<input type="password" autoComplete="current-password" aria-label="RemoNook account password" value={account} disabled={busy} onChange={e=>setAccount(e.target.value)}/></label>}
+    </>:<p>The password cannot be recovered. Removing it needs you to sign in to your RemoNook account again, and this device is not signed in. Sign in from Settings, then try again. Your notes are safe.</p>}
+    {error&&<p role="alert" className="pin-error">{error}</p>}
+    <div className="pin-lock-actions"><button type="button" disabled={busy} onClick={()=>{setError('');setMode(request.mode);}}>Back</button>
+     {methods.includes('password')&&<button type="button" className="pin-lock-submit" disabled={busy||!account} onClick={()=>void reset('password')}>{busy?'Checking…':'Confirm and remove password'}</button>}
+     {methods.includes('google')&&<button type="button" className={methods.includes('password')?'':'pin-lock-submit'} disabled={busy} onClick={()=>void reset('google')}>{busy&&!methods.includes('password')?'Checking…':'Sign in with Google to remove'}</button>}
+    </div>
+   </>:<>
+    {mode==='set'&&<p>{request.reason||'Masked notes stay hidden on this Pinboard until this password is entered.'} This password works on all your devices. It hides notes on screen; it does not encrypt them.</p>}
+    {mode==='unlock'&&request.reason&&<p>{request.reason}</p>}
+    {(mode==='unlock'||mode==='change')&&<label>{mode==='change'?'Current password':'Password'}<input type="password" autoComplete="current-password" aria-label={mode==='change'?'Current password':'Pinboard password'} value={current} disabled={busy||!!wait} onChange={e=>setCurrent(e.target.value)}/></label>}
+    {(mode==='set'||mode==='change')&&<><label>{mode==='change'?'New password':'Password'}<input type="password" autoComplete="new-password" minLength={PIN_PASSWORD_MIN} aria-label={mode==='change'?'New password':'New Pinboard password'} value={password} disabled={busy} onChange={e=>setPassword(e.target.value)}/></label>
+     <label>Type it again<input type="password" autoComplete="new-password" aria-label="Confirm Pinboard password" value={confirm} disabled={busy} onChange={e=>setConfirm(e.target.value)}/></label></>}
+    {wait>0&&<p role="status" className="pin-lock-wait">Too many tries. Try again in {wait} s.</p>}
+    {error&&!wait&&<p role="alert" className="pin-error">{error}</p>}
+    <div className="pin-lock-actions">
+     {(mode==='unlock'||mode==='change')&&<button type="button" className="pin-lock-forgot" onClick={()=>{setError('');setMode('forgot');}}>Forgot password?</button>}
+     <button type="button" onClick={()=>latest.current()}>Cancel</button>
+     <button type="submit" className="pin-lock-submit" disabled={busy||!!wait}>{busy?'Checking…':mode==='unlock'?'Unlock':'Save password'}</button>
+    </div>
+   </>}
+  </form>
+ </dialog>;
+}
+type CardActions={notify:(message:string,undo?:boolean)=>void;onDelete?:(ids:string[])=>void;onSchedule?:(id:string)=>void;boards:{key:string;label:string}[];selecting:boolean;selected:boolean;onSelect:(id:string)=>void;onStartSelect:(id:string)=>void;masked:boolean;hidden:boolean;onMask:(id:string)=>void;onUnmask:(id:string)=>void;onUnlock:(id:string,open:boolean)=>void;onRelock:(id:string)=>void;onChangePassword:()=>void};
 function CardMenu({children,label}:{children:ReactNode;label:string}){
  const details=useRef<HTMLDetailsElement>(null),panel=useRef<HTMLDivElement>(null),[open,setOpen]=useState(false);usePalettePosition(open,details,panel);
  return <details ref={details} className="pin-move format-palette" onToggle={e=>setOpen(e.currentTarget.open)}><summary aria-label={label} title={label}><MoreVertical size={18}/></summary><div ref={panel} className="palette-popover" onClick={e=>{if((e.target as HTMLElement).closest('button:not([data-keep-open])')&&details.current)details.current.open=false;}}>{children}</div></details>;
@@ -73,13 +137,14 @@ function Card({node,doc,assets,disabled,onChange,onOpen,onToggle,index,total,fil
  const remind=(r:{date:string;time:string;label:string})=>change(d=>setPinReminder(d,node.id,r),`Reminder set: ${r.label.toLowerCase()} at ${r.time}`);
  useLayoutEffect(()=>{const el=body.current;if(!el)return;let frame=0;const update=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>setSpan(Math.max(1,Math.ceil((el.getBoundingClientRect().height+20)/4))));};update();const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(update);observer?.observe(el);return()=>{observer?.disconnect();cancelAnimationFrame(frame);};},[]);
  const change=(update:(d:Workspace)=>Workspace,message?:string)=>{if(disabled)return;onChange(update);if(message)actions.notify(message,true);};
- const open=()=>{if(actions.selecting)actions.onSelect(node.id);else onOpen();};
+ const open=()=>{if(actions.selecting)actions.onSelect(node.id);else if(actions.hidden)actions.onUnlock(node.id,true);else onOpen();};
  const archive=()=>change(d=>patchPin(d,node.id,{archived:!presentation.archived}),presentation.archived?'Card restored':'Card archived');
  const newBoard=()=>{const value=window.prompt('Board name (for example Work or Home)');if(value&&value.trim())change(d=>setBoard(d,node.id,value),'Moved to '+value.trim());};
  return <article ref={sortable.setNodeRef} className={'pin-card-wrap'+(sortable.isDragging?' is-dragging':'')+(actions.selected?' is-selected':'')} data-pin-id={node.id} style={{gridRowEnd:'span '+span,transform:CSS.Transform.toString(sortable.transform),transition:sortable.transition,zIndex:sortable.isDragging?4:undefined}}>
  <div ref={body} className={"pin-card "+(bulletTagStyle(node.text)?.classes||'')+(dx?' is-swiping':'')} data-bullet-color={presentation.color||undefined} style={dx?{transform:`translateX(${dx}px)`,opacity:Math.max(.35,1-Math.abs(dx)/260)}:undefined} onPointerDown={swipeStart} onPointerMove={swipeMove} onPointerUp={swipeEnd} onPointerCancel={()=>{swipe.current=null;setDx(0);}}>
-  {actions.selecting?<label className="pin-select"><input type="checkbox" checked={actions.selected} aria-label={'Select '+name} onChange={()=>actions.onSelect(node.id)}/></label>
+  {actions.selecting?<label className="pin-select"><input type="checkbox" checked={actions.selected} aria-label={'Select '+(actions.hidden?'masked note':name)} onChange={()=>actions.onSelect(node.id)}/></label>
    :<button type="button" className="pin-card-pin" aria-label="Unpin note" title="Unpin from Pinboard" disabled={disabled} onClick={()=>change(d=>setPinned(d,node.id,false),'Unpinned. The note stays in your notes.')}><Pin size={18}/></button>}
+  {actions.hidden?<div className="pin-card-content pin-masked" onClick={e=>{if(!(e.target as HTMLElement).closest('button,input,label,a'))open();}}><button className="pin-heading pin-masked-heading" type="button" onClick={open} aria-label={actions.selecting?'Select masked note':'Unlock masked note'}><Lock size={22}/><span>Masked note</span><small>Enter the password to see it</small></button></div>:<>
   {url&&<button type="button" className="pin-cover" onClick={open} aria-label={'Open images in '+name}><img src={url} alt={image.credit||'Note image'} loading="lazy"/>{media.length>1&&<span>+{media.length-1}</span>}</button>}
   <div className="pin-card-content" onClick={e=>{if(!(e.target as HTMLElement).closest('button,input,label,a'))open();}}><button className="pin-heading" type="button" onClick={open} aria-label={(actions.selecting?'Select ':'Edit ')+name}><PinPreview node={{...node,...displayTitle}}/>{!title.text.trim()&&<span>Untitled note</span>}</button>
    <div className="pin-preview">{preview.map(({node:child,depth})=><div className={"pin-preview-row "+(bulletTagStyle(child.text)?.classes||'')} key={child.id} style={{paddingInlineStart:depth*14}}>
@@ -94,11 +159,16 @@ function Card({node,doc,assets,disabled,onChange,onOpen,onToggle,index,total,fil
     {board&&<span className="pin-board-chip">{actions.boards.find(b=>b.key===board)?.label||board}</span>}
     {labels.map(tag=><span key={tag.start}>{tag.raw}</span>)}
    </div>}
-  </div>
-  <footer><span className="pin-source" title={notePath(doc.tables.bullets,node.parentId,idx)}><EmojiText text={idx.byId.get(node.parentId)?.text||'Notes'}/></span>{!actions.selecting&&<div className="pin-card-actions">
+  </div></>}
+  <footer>{actions.hidden?<span className="pin-source"/>:<span className="pin-source" title={notePath(doc.tables.bullets,node.parentId,idx)}><EmojiText text={idx.byId.get(node.parentId)?.text||'Notes'}/></span>}{!actions.selecting&&<div className="pin-card-actions">
+   {actions.masked&&!actions.hidden&&<button type="button" className="pin-relock" aria-label="Lock note again" title="Lock again" onClick={()=>actions.onRelock(node.id)}><LockOpen size={17}/></button>}
    <span className="pin-wide-only"><ColourPicker disabled={disabled} value={presentation.color} onChange={color=>change(d=>patchPin(d,node.id,{color}),color?'Colour changed':'Colour removed')}/></span>
    <button type="button" className="pin-wide-only" aria-label={presentation.archived?'Restore card':'Archive card'} title={presentation.archived?'Restore card':'Archive card'} disabled={disabled} onClick={archive}>{presentation.archived?<ArchiveRestore size={17}/>:<Archive size={17}/>}</button>
-   <CardMenu label="Card options">
+   <CardMenu label="Card options">{actions.hidden?<>
+    <button type="button" onClick={()=>actions.onUnlock(node.id,true)}>Unlock and open</button>
+    <button type="button" onClick={()=>actions.onUnlock(node.id,false)}>Unlock on board</button>
+    <button type="button" disabled={disabled} onClick={archive}>{presentation.archived?'Restore card':'Archive'}</button>
+   </>:<>
     <button type="button" onClick={onOpen}>Edit note</button>
     <p className="pin-menu-heading">Remind me</p>
     {reminderChoices().map(r=><button key={r.label} type="button" disabled={disabled} onClick={()=>remind(r)}>{r.label} <small>{r.time}</small></button>)}
@@ -124,9 +194,15 @@ function Card({node,doc,assets,disabled,onChange,onOpen,onToggle,index,total,fil
      <button type="button" onClick={()=>actions.onStartSelect(node.id)}>Select cards</button>
     </>}
     <button type="button" disabled={disabled} onClick={()=>change(d=>setPinned(d,node.id,false),'Unpinned. The note stays in your notes.')}>Unpin</button>
+    <p className="pin-menu-heading">Privacy</p>
+    {actions.masked?<>
+     <button type="button" onClick={()=>actions.onRelock(node.id)}>Lock again</button>
+     <button type="button" disabled={disabled} onClick={()=>actions.onUnmask(node.id)}>Remove mask</button>
+     <button type="button" disabled={disabled} onClick={actions.onChangePassword}>Change password…</button>
+    </>:<button type="button" disabled={disabled} onClick={()=>actions.onMask(node.id)}>Mask with password</button>}
     {actions.onDelete&&<button type="button" className="pin-menu-danger" disabled={disabled} onClick={()=>actions.onDelete?.([node.id])}>Delete note</button>}
-   </CardMenu>
-   {!presentation.archived&&<button type="button" className="pin-drag pin-wide-only" ref={sortable.setActivatorNodeRef} {...sortable.attributes} {...sortable.listeners} disabled={disabled||filtered} aria-label={'Reorder '+title.text.trim()} title="Space to pick up, arrows to move, Space to drop"><GripVertical size={16}/></button>}
+   </>}</CardMenu>
+   {!presentation.archived&&<button type="button" className="pin-drag pin-wide-only" ref={sortable.setActivatorNodeRef} {...sortable.attributes} {...sortable.listeners} disabled={disabled||filtered} aria-label={'Reorder '+(actions.hidden?'masked note':title.text.trim())} title="Space to pick up, arrows to move, Space to drop"><GripVertical size={16}/></button>}
   </div>}</footer>
  </div></article>;
 }
@@ -191,10 +267,14 @@ export function Pinboard(p:Props){
  const [selecting,setSelecting]=useState(false),[picked,setPicked]=useState<Set<string>>(new Set()),[toast,setToast]=useState<{message:string;undo?:boolean;open?:string}|null>(null);
  const tags=Array.isArray(rememberedTags)?rememberedTags.filter(t=>typeof t==='string'):[],tag=tags.join(',');
  const [target,setTarget]=useState<string|null>(null),[compose,setCompose]=useState(false),[files,setFiles]=useState<File[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[help,setHelp]=useState(false),[format,setFormat]=useState(false),[limit,setLimit]=useState(24),[announcement,setAnnouncement]=useState('');
+ const [unlocked,setUnlocked]=useState<Set<string>>(()=>new Set()),[lockRequest,setLockRequest]=useState<LockRequest|null>(null),lock=pinLock(p.doc);
+ const hiddenPin=(id:string)=>isMaskedPin(p.doc,id)&&!unlocked.has(id);
+ // Leaving the app or this Pinboard locks every masked note again.
+ useEffect(()=>{const hide=()=>{if(document.visibilityState==='hidden'){setUnlocked(new Set());setTarget(t=>t&&isMaskedPin(p.doc,t)?null:t);}};document.addEventListener('visibilitychange',hide);return()=>document.removeEventListener('visibilitychange',hide);},[p.doc]);
  const composer=useRef<HTMLDivElement>(null),imageInput=useRef<HTMLInputElement>(null),saving=useRef(false),lastBranch=useRef(''),scroll=useRememberedScroll('pinboard:scroll:'+archive+':'+query+':'+tag);
  const all=useMemo<Node[]>(()=>pinnedNotes(p.doc),[p.doc.tables.bullets,p.doc.web.pinboard,p.doc.web.noteTimes]),idx=useMemo(()=>snapshotIndex(p.doc.tables.bullets),[p.doc.tables.bullets]);
  const branchRows=useMemo(()=>new Map(all.map(n=>[n.id,pinBranch(p.doc,n.id)])),[all,p.doc.tables.bullets]);
- const labels=useMemo<string[]>(()=>[...new Set(all.flatMap(n=>cardTagKeys(n,branchRows.get(n.id)||[])))].sort(),[all,branchRows]);
+ const labels=useMemo<string[]>(()=>[...new Set(all.filter(n=>!hiddenPin(n.id)).flatMap(n=>cardTagKeys(n,branchRows.get(n.id)||[])))].sort(),[all,branchRows,unlocked,p.doc.web.pinboard]);
  const pinnedCount=useMemo(()=>all.filter(n=>!pinPresentation(p.doc,n.id).archived).length,[all,p.doc.web.pinboard]);
  const archivedCount=all.length-pinnedCount;
  // Filters: tags (any of), types (all of), colours (any of).
@@ -206,7 +286,7 @@ export function Pinboard(p:Props){
   return true;};
  const [layout,setLayout]=useRememberedState<'grid'|'list'>('pinboard:layout','grid');
  const boards=useMemo(()=>pinBoards(p.doc),[all,p.doc.web.pinboard]);
- const matches=useMemo<Node[]>(()=>{const q=query.trim().toLocaleLowerCase();return all.filter(n=>pinPresentation(p.doc,n.id).archived===archive&&(!board||cardBoard(n)===board)&&cardFilter(n)&&(!q||[n,...(branchRows.get(n.id)||[]).map(r=>r.node)].some(row=>row.text.toLocaleLowerCase().includes(q))));},[all,branchRows,p.doc.web.pinboard,archive,query,tag,board,p.doc.tables.bullets,p.doc.web.calendarEvents,p.doc.tables.media]);
+ const matches=useMemo<Node[]>(()=>{const q=query.trim().toLocaleLowerCase();return all.filter(n=>pinPresentation(p.doc,n.id).archived===archive&&(!hiddenPin(n.id)||!q&&!tags.length)&&(!board||cardBoard(n)===board)&&cardFilter(n)&&(!q||[n,...(branchRows.get(n.id)||[]).map(r=>r.node)].some(row=>row.text.toLocaleLowerCase().includes(q))));},[all,branchRows,p.doc.web.pinboard,archive,query,tag,board,p.doc.tables.bullets,p.doc.web.calendarEvents,p.doc.tables.media,unlocked]);
  const filtered=archive||!!query.trim()||!!tags.length,shown=matches.slice(0,limit),sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:8}}),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates}));
  const more=useInfiniteLimit(matches.length>limit,limit,()=>setLimit(n=>Math.min(matches.length,n+24)),400);
  const change=(update:(d:Workspace)=>Workspace)=>{setError('');try{p.onChange(update);}catch(e){setError(e instanceof Error?e.message:String(e));}};
@@ -233,7 +313,15 @@ export function Pinboard(p:Props){
  const endSelect=()=>{setSelecting(false);setPicked(new Set());};
  const bulk=(action:any,message:string)=>{const ids=[...picked];if(!ids.length)return;change(d=>bulkPins(d,ids,action));notify(`${message} ${ids.length} card${ids.length===1?'':'s'}`,true);endSelect();};
  const remove=p.onDelete?(ids:string[])=>{p.onDelete!(ids);notify(ids.length===1?'Moved to Trash':`Moved ${ids.length} items to Trash`,true);}:undefined;
- const actions=(node:Node)=>({notify,onDelete:remove,onSchedule:p.onSchedule,boards,selecting,selected:picked.has(node.id),onSelect:togglePick,onStartSelect:(id:string)=>{setSelecting(true);setPicked(new Set([id]));}});
+ const unlock=(id:string)=>setUnlocked(prev=>new Set(prev).add(id));
+ const relock=(id:string)=>{setUnlocked(prev=>{const next=new Set(prev);next.delete(id);return next;});if(target===id)close();setAnnouncement('Note locked');};
+ const mask=(id:string)=>{const apply=()=>{change(d=>patchPin(d,id,{masked:true}));relock(id);notify('Note masked. Enter the password to see it.');};if(lock)apply();else setLockRequest({mode:'set',reason:'Choose a password for masked notes.',done:()=>{setLockRequest(null);apply();}});};
+ const saveLock=(value:string)=>change(d=>setPinLock(d,value));
+ const actions=(node:Node)=>({notify,onDelete:remove,onSchedule:p.onSchedule,boards,selecting,selected:picked.has(node.id),onSelect:togglePick,onStartSelect:(id:string)=>{setSelecting(true);setPicked(new Set([id]));},
+  masked:isMaskedPin(p.doc,node.id),hidden:hiddenPin(node.id),onMask:mask,onRelock:relock,
+  onUnmask:(id:string)=>{change(d=>patchPin(d,id,{masked:false}));notify('Mask removed',true);},
+  onUnlock:(id:string,openIt:boolean)=>setLockRequest({mode:'unlock',done:()=>{setLockRequest(null);unlock(id);if(openIt){p.onEditEnd();setTarget(id);}}}),
+  onChangePassword:()=>setLockRequest({mode:'change',done:()=>{setLockRequest(null);notify('Password changed');}})});
  useBackClose(compose,()=>{if(!busy)void create();});
  useEffect(()=>{if(!compose)return;const outside=(e:PointerEvent)=>{if(!saving.current&&!composer.current?.contains(e.target as globalThis.Node)&&!(e.target as HTMLElement).closest('dialog[open]'))void create();};document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);});
  const openComposer=(checklist=false)=>{setArchive(false);setDraft({...draft,checklist:checklist||draft.checklist});setCompose(true);setError('');};
@@ -289,7 +377,8 @@ export function Pinboard(p:Props){
    {remove&&<button type="button" aria-label="Delete selected cards" disabled={p.disabled||!picked.size} onClick={()=>{const ids=[...picked];endSelect();remove(ids);}}><X size={17}/><span>Delete</span></button>}
    <button type="button" className="pin-select-done" onClick={endSelect}>Done</button></div>}
   {toast&&<div className="pin-toast" role="status"><span>{toast.message}</span>{toast.undo&&p.onUndo&&p.canUndo&&<button type="button" onClick={()=>{p.onUndo?.();setToast(null);setAnnouncement('Undone');}}>Undo</button>}{toast.open&&<button type="button" onClick={()=>{const id=toast.open!;setToast(null);p.onOpen(id);}}>Open</button>}<button type="button" aria-label="Dismiss" onClick={()=>setToast(null)}><X size={15}/></button></div>}
-  {target&&<PinDialog title="Pinned note" color={selected?pinPresentation(p.doc,target).color:undefined} onClose={close}>{selected?<>
+  {lockRequest&&<PinLockDialog request={lockRequest} lock={lock} doc={p.doc} owner={p.owner} onClose={()=>setLockRequest(null)} onSaveLock={saveLock} onForget={()=>{change(d=>removePinLock(d));setUnlocked(new Set());notify('Password removed. Masked notes are shown again.');}}/>}
+  {target&&!hiddenPin(target)&&<PinDialog title="Pinned note" color={selected?pinPresentation(p.doc,target).color:undefined} onClose={close}>{selected?<>
    <button type="button" className="pin-editor-back" aria-label="Back to Pinboard" onClick={close}><ArrowLeft size={20}/></button>
    <button type="button" className="pin-editor-pin" aria-pressed={isPinned(selected)} aria-label={isPinned(selected)?'Unpin note':'Pin note'} title="Pin or unpin this note" disabled={p.disabled} onClick={()=>change(d=>setPinned(d,target,!isPinned(snapshotIndex(d.tables.bullets).byId.get(target))))}><Pin size={21} fill={isPinned(selected)?'currentColor':'none'}/></button>
    {error&&<p role="alert" className="pin-error pin-save-error">{error}</p>}
@@ -304,7 +393,7 @@ export function Pinboard(p:Props){
     {p.onDrawing&&<button type="button" aria-label="Add drawing" title="Drawing" disabled={p.disabled} onClick={()=>{const id=target;close();p.onDrawing?.(id);}}><Brush size={18}/></button>}
     {p.onImages&&<label className="pin-image-action" title="Add images"><ImagePlus size={19}/><input type="file" aria-label="Add images" accept="image/*" multiple disabled={p.disabled} onChange={e=>{p.onImages?.(target,Array.from(e.target.files||[]));e.target.value='';}}/></label>}
     <button type="button" aria-label={pinPresentation(p.doc,target).archived?'Restore card':'Archive card'} title="Archive" disabled={p.disabled} onClick={()=>{const was=pinPresentation(p.doc,target).archived;change(d=>patchPin(d,target,{archived:!was}));close();notify(was?'Card restored':'Card archived',true);}}><Archive size={19}/></button>
-    <NoteMore><button type="button" onClick={()=>{close();p.onOpen(target);}}>Open original</button><button type="button" onClick={()=>{void copyText();}}>Copy text</button><p>{notePath(p.doc.tables.bullets,selected.parentId,idx)}</p></NoteMore>
+    <NoteMore><button type="button" onClick={()=>{close();p.onOpen(target);}}>Open original</button>{isMaskedPin(p.doc,target)?<button type="button" onClick={()=>relock(target)}>Lock again</button>:<button type="button" disabled={p.disabled} onClick={()=>{const id=target;close();mask(id);}}>Mask with password</button>}<button type="button" onClick={()=>{void copyText();}}>Copy text</button><p>{notePath(p.doc.tables.bullets,selected.parentId,idx)}</p></NoteMore>
     {p.onUndo&&<><button type="button" aria-label="Undo note edit" title="Undo" disabled={p.disabled||!p.canUndo} onMouseDown={e=>e.preventDefault()} onClick={()=>p.onUndo?.()}><Undo2 size={19}/></button><button type="button" aria-label="Redo note edit" title="Redo" disabled={p.disabled||!p.canRedo} onMouseDown={e=>e.preventDefault()} onClick={()=>p.onUndo?.(true)}><Redo2 size={19}/></button></>}
    </div><button type="button" className="pin-close-action" aria-label="Close note" onClick={close}>Close</button></footer>
   </>:<div className="pin-missing">{error&&<p role="alert" className="pin-error">{error}</p>}<h2>The source note is unavailable</h2><p>It may have moved to Trash. Your last available text is kept here for copying.</p><textarea aria-label="Recovered note text" readOnly value={lastBranch.current}/><button type="button" onClick={()=>{void copyText();}}><Copy size={16}/>Copy text</button><button type="button" onClick={close}>Close</button></div>}</PinDialog>}

@@ -1,6 +1,7 @@
 import { useFeatures } from './FeatureSettings';
 import {EmojiText} from './AnimatedEmoji';
 import {pinPresentation} from './pinboard.mjs';
+import {isMaskedPin} from './pin-mask.mjs';
 import * as Sheet from '@radix-ui/react-dialog';
 import * as Popover from '@radix-ui/react-popover';
 import {snapshotIndex} from './outline-snapshot.mjs';
@@ -116,7 +117,7 @@ export function OutlineSidebar({ nodes, scope, starred, savedSearches, search = 
     </>}
     {features.pinboard !== false && pinnedBullets.length > 0 && <>
       <div className="sidebar-section-heading"><span aria-hidden="true">📌</span><button type="button" onClick={onPinboard}>Pinned</button></div>
-      {pinnedBullets.slice(0, 3).map(n => <button key={n.id} className={`sidebar-pinned ${scope === n.id ? "root-active" : ""}`} title={displayText(n.text)} onClick={() => onNavigate(n.id)}><span><EmojiText text={displayText(n.text).replace(/(^|\s)#pin(?:\/[\p{L}\p{N}_/-]+)?(?![\p{L}\p{N}_/-])/giu, "").trim() || "Untitled"}/></span></button>)}
+      {pinnedBullets.slice(0, 3).map(n => isMaskedPin({web:{pinboard}},n.id)?<button key={n.id} className="sidebar-pinned" title="Masked note" onClick={onPinboard}><span>🔒 Masked note</span></button>:<button key={n.id} className={`sidebar-pinned ${scope === n.id ? "root-active" : ""}`} title={displayText(n.text)} onClick={() => onNavigate(n.id)}><span><EmojiText text={displayText(n.text).replace(/(^|\s)#pin(?:\/[\p{L}\p{N}_/-]+)?(?![\p{L}\p{N}_/-])/giu, "").trim() || "Untitled"}/></span></button>)}
       {pinnedBullets.length > 3 && <button type="button" className="sidebar-pinned sidebar-pinned-more" onClick={onPinboard}><span>All {pinnedBullets.length} on Pinboard</span></button>}
     </>}
     {features.tags !== false && heading('tags', 'Tags', tags.size > 1 && <select className="sidebar-tag-sort" aria-label="Sort tags" value={sort} onChange={e => changeSort(e.target.value)}><option value="used">Most used</option><option value="recent">Recent</option><option value="az">A–Z</option></select>)}

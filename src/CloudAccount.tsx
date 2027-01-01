@@ -13,7 +13,7 @@ export type {User};
 let prepareTransition:()=>Promise<void>=async()=>{};
 export function setAccountTransitionHandler(handler:()=>Promise<void>){prepareTransition=handler;return ()=>{if(prepareTransition===handler)prepareTransition=async()=>{};};}
 export {googleSignIn,googleSignOut};
-export {authenticatedUid} from './auth-service';
+export {authenticatedUid,ownerMethods,ownerEmail,confirmAccountOwner,type OwnerMethod} from './auth-service';
 export {AccountSecurity} from './AccountAccess';
 /** Saves pending edits, then reopens the app in another workspace. */
 export async function switchWorkspace(target:{local:string}|'main'){await prepareTransition();chooseWorkspace(target);window.location.hash='app';location.reload();}

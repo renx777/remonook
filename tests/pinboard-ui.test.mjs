@@ -41,3 +41,38 @@ test('checklist capture splits at the caret, pastes multiple items, and removes 
  await click(button('Close'));assert.equal(received.body,'Tea\nMilk\n[x] Fruit');
  }finally{await act(()=>root.unmount());}
 });
+test('a masked card hides its text until the Pinboard password is entered',async()=>{
+ const {createPinLock,setPinLock,isMaskedPin}=await import('../src/pin-mask.mjs');const {setPinned,patchPin}=await import('../src/pinboard.mjs');
+ const root=createRoot(document.querySelector('#root'));let d=setPinned(withNodes(empty(),[bullet('a',{text:'Locker code'}),bullet('b',{parentId:'a',text:'Secret 4821'})]),'a',true),opened=null;
+ const render=()=>act(async()=>root.render(React.createElement(Pinboard,{...props(d),onChange:u=>{d=u(d);},renderEditor:id=>{opened=id;return React.createElement('div',{'data-test-editor':id});}})));
+ const waitFor=async check=>{for(let i=0;i<200&&!check();i++)await act(async()=>new Promise(r=>setTimeout(r,20)));assert(check());};
+ try{await render();
+  await click(button('Mask with password'));await waitFor(()=>document.querySelector('.pin-lock-dialog'));
+  await input('New Pinboard password','abcd');await input('Confirm Pinboard password','abce');await click(button('Save password'));await waitFor(()=>/do not match/.test(document.querySelector('.pin-lock-dialog').textContent));
+  await input('Confirm Pinboard password','abcd');await click(button('Save password'));await waitFor(()=>!document.querySelector('.pin-lock-dialog'));await render();
+  assert.equal(isMaskedPin(d,'a'),true);assert.doesNotMatch(document.querySelector('.pinboard').textContent,/Locker code|Secret 4821/);assert(button('Unlock masked note')||document.querySelector('[aria-label="Unlock masked note"]'));
+  await input('Search pinned notes','Secret');assert.equal(document.querySelector('[aria-label="Unlock masked note"]'),null,'search never matches a hidden note');await input('Search pinned notes','');
+  await click(document.querySelector('[aria-label="Unlock masked note"]'));await waitFor(()=>document.querySelector('.pin-lock-dialog'));
+  await input('Pinboard password','wrong');await click(button('Unlock'));await waitFor(()=>/not right/.test(document.querySelector('.pin-lock-dialog').textContent));assert.equal(opened,null);
+  await input('Pinboard password','abcd');await click(button('Unlock'));await waitFor(()=>opened==='a');assert.match(document.querySelector('.pinboard').textContent,/Secret 4821/);
+  await click(document.querySelector('[aria-label="Back to Pinboard"]'));await click(document.querySelector('[aria-label="Lock note again"]'));assert.doesNotMatch(document.querySelector('.pinboard').textContent,/Secret 4821/);
+ }finally{await act(()=>root.unmount());}
+});
+test('forgetting the mask password needs the account owner to sign in again',async()=>{
+ const {createPinLock,setPinLock,isMaskedPin,pinLock}=await import('../src/pin-mask.mjs');const {setPinned,patchPin}=await import('../src/pinboard.mjs');
+ let d=setPinLock(patchPin(setPinned(withNodes(empty(),[bullet('a',{text:'Locker code'})]),'a',true),'a',{masked:true}),await createPinLock('abcd',100000));
+ const root=createRoot(document.querySelector('#root')),calls=[];let owner;
+ const render=()=>act(async()=>root.render(React.createElement(Pinboard,{...props(d),owner,onChange:u=>{d=u(d);}})));
+ const waitFor=async check=>{for(let i=0;i<200&&!check();i++)await act(async()=>new Promise(r=>setTimeout(r,20)));assert(check());};
+ try{await render();await click(document.querySelector('[aria-label="Unlock masked note"]'));await waitFor(()=>document.querySelector('.pin-lock-dialog'));await click(button('Forgot password?'));
+  assert.match(document.querySelector('.pin-lock-dialog').textContent,/not signed in/);assert.equal([...document.querySelectorAll('.pin-lock-dialog button')].some(b=>/remove/i.test(b.textContent)),false,'no reset without an account');
+  await click(button('Cancel')||button('Back'));await act(async()=>root.unmount());
+  owner={methods:['password'],email:'owner@example.com',confirm:async(method,password)=>{calls.push([method,password]);if(password!=='account-pass')throw Error('That account password is not right.');}};
+  const again=createRoot(document.querySelector('#root'));await act(async()=>again.render(React.createElement(Pinboard,{...props(d),owner,onChange:u=>{d=u(d);}})));
+  await click(document.querySelector('[aria-label="Unlock masked note"]'));await waitFor(()=>document.querySelector('.pin-lock-dialog'));await click(button('Forgot password?'));
+  await input('RemoNook account password','guess');await click(button('Confirm and remove password'));await waitFor(()=>/not right/.test(document.querySelector('.pin-lock-dialog').textContent));assert(pinLock(d),'a failed sign-in keeps the password');
+  await input('RemoNook account password','account-pass');await click(button('Confirm and remove password'));await waitFor(()=>!pinLock(d));
+  assert.deepEqual(calls,[['password','guess'],['password','account-pass']]);assert.equal(isMaskedPin(d,'a'),false);assert.equal(d.tables.bullets[0].text.includes('Locker code'),true);
+  await act(async()=>again.unmount());
+ }catch(e){try{await act(()=>root.unmount());}catch{}throw e;}
+});

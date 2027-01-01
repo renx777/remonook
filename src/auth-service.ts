@@ -1,5 +1,5 @@
 import {initializeApp} from 'firebase/app';
-import {getAuth,initializeAuth,browserLocalPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithCredential,signOut} from 'firebase/auth';
+import {getAuth,initializeAuth,browserLocalPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithCredential,signOut,reauthenticateWithPopup,reauthenticateWithCredential} from 'firebase/auth';
 import {CLOUD_ENABLED,firebaseConfig,APP_ENV} from './cloud-config';
 import {isApp,desktopGoogleToken} from './desktop';
 const firebaseApp=CLOUD_ENABLED?initializeApp(firebaseConfig):null;
@@ -10,6 +10,19 @@ export const authenticatedUid=()=>auth?.currentUser?.uid;
 /** Desktop: Google sign-in happens in the system browser, which returns a Google ID token. */
 export async function desktopGoogleSignIn(onLink?:(url:string)=>void){if(!auth)throw Error('Cloud sign-in is disabled in local development.');const idToken=await desktopGoogleToken(APP_ENV,onLink);try{await signInWithCredential(auth,GoogleAuthProvider.credential(idToken));}catch(e:any){throw Object.assign(Error('Google sign-in could not be completed. Try again.'),{cause:e});}}
 export async function googleSignIn(){if(isApp())return desktopGoogleSignIn();if(!auth)throw Error('Cloud sign-in is disabled in local development. Configure staging to test sync.');const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);}
+export type OwnerMethod='google'|'password';
+/** How the signed-in person can prove they own this account again, best first. Empty when nobody is signed in. */
+export const ownerMethods=():OwnerMethod[]=>{const ids=auth?.currentUser?.providerData.map(p=>p.providerId)||[];return [...(ids.includes('google.com')?['google' as const]:[]),...(ids.includes('password')?['password' as const]:[])];};
+export const ownerEmail=()=>auth?.currentUser?.email||'';
+/** Signs the current account in again. Firebase refuses a different account, so this proves the owner is present. */
+export async function confirmAccountOwner(method:OwnerMethod,password=''){
+ const user=auth?.currentUser;if(!user)throw Error('Sign in to your RemoNook account first.');
+ try{
+  if(method==='password'){if(!user.email)throw Error('This account has no email password.');await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,password));}
+  else if(isApp())await reauthenticateWithCredential(user,GoogleAuthProvider.credential(await desktopGoogleToken(APP_ENV)));
+  else{const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account',...(user.email?{login_hint:user.email}:{})});await reauthenticateWithPopup(user,provider);}
+ }catch(e:any){const code=String(e?.code||'');throw Object.assign(Error(code.includes('user-mismatch')?'That is a different account. Sign in with the account this Pinboard belongs to.':code.includes('wrong-password')||code.includes('invalid-credential')?'That account password is not right.':code.includes('popup-closed')||code.includes('cancelled')?'Sign-in was cancelled.':code.includes('too-many-requests')?'Too many tries. Wait a few minutes and try again.':'Sign-in could not be completed. Try again.'),{cause:e});}
+}
 export const googleSignOut=async()=>{if(!auth)return;const {disableBackgroundReminders}=await import('./background-reminders');await disableBackgroundReminders();await signOut(auth);};
 
 import {createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,EmailAuthProvider,linkWithCredential,reload} from 'firebase/auth';
