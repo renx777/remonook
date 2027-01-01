@@ -24,7 +24,8 @@ import './pinboard.css';
 
 export type PinDraft={id:string;title:string;body:string;checklist:boolean;bodyFormatting?:string;pinned?:boolean;color?:string};
 type Draft=PinDraft;
-type Props={onDelete?:(ids:string[])=>void;onVoice?:()=>void;canUndo?:boolean;canRedo?:boolean;onUndo?:(redo?:boolean)=>void;onImages?:(id:string,files:File[])=>void;onDrawing?:(id:string)=>void;onSchedule?:(id:string)=>void;onFocusBody?:(id:string)=>void;renderFormat?:()=>ReactNode;saveError?:string;doc:Workspace;assets:Map<string,Blob>;disabled:boolean;onChange:(update:(doc:Workspace)=>Workspace)=>void;onOpen:(id:string)=>void;onEditEnd:()=>void;renderEditor:(id:string)=>ReactNode;onCreate:(draft:Draft,files:File[])=>Promise<string>;onToggle:(id:string)=>void};
+export type PinOwner={methods:('google'|'password')[];email:string;confirm:(method:'google'|'password',password?:string)=>Promise<void>};
+type Props={owner?:PinOwner;onDelete?:(ids:string[])=>void;onVoice?:()=>void;canUndo?:boolean;canRedo?:boolean;onUndo?:(redo?:boolean)=>void;onImages?:(id:string,files:File[])=>void;onDrawing?:(id:string)=>void;onSchedule?:(id:string)=>void;onFocusBody?:(id:string)=>void;renderFormat?:()=>ReactNode;saveError?:string;doc:Workspace;assets:Map<string,Blob>;disabled:boolean;onChange:(update:(doc:Workspace)=>Workspace)=>void;onOpen:(id:string)=>void;onEditEnd:()=>void;renderEditor:(id:string)=>ReactNode;onCreate:(draft:Draft,files:File[])=>Promise<string>;onToggle:(id:string)=>void};
 const emptyDraft=():Draft=>({id:crypto.randomUUID(),title:'',body:'',checklist:false,pinned:true});
 function PinDialog({title,children,onClose,color}:{title:string;children:ReactNode;onClose:()=>void;color?:string}){
  const ref=useRef<HTMLDialogElement>(null),latest=useRef(onClose);latest.current=onClose;
@@ -56,9 +57,9 @@ type LockMode='set'|'unlock'|'change'|'forgot';
 export type LockRequest={mode:LockMode;reason?:string;done:()=>void};
 // Wrong tries are counted per page load so reopening the dialog does not reset the wait.
 const unlockTries={count:0,until:0};
-function PinLockDialog({request,lock,doc,onClose,onSaveLock,onForget}:{request:LockRequest;lock:string|null;doc:Workspace;onClose:()=>void;onSaveLock:(lock:string)=>void;onForget:()=>void}){
+function PinLockDialog({request,lock,doc,owner,onClose,onSaveLock,onForget}:{request:LockRequest;lock:string|null;doc:Workspace;owner?:PinOwner;onClose:()=>void;onSaveLock:(lock:string)=>void;onForget:()=>void}){
  const ref=useRef<HTMLDialogElement>(null),latest=useRef(onClose);latest.current=onClose;
- const [mode,setMode]=useState<LockMode>(request.mode),[current,setCurrent]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now());
+ const [mode,setMode]=useState<LockMode>(request.mode),[current,setCurrent]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[account,setAccount]=useState('');
  useBackClose(true,()=>latest.current());
  useEffect(()=>{const el=ref.current!;if(el.showModal)el.showModal();else el.setAttribute('open','');return()=>{if(el.open&&el.close)el.close();};},[]);
  useEffect(()=>{requestAnimationFrame(()=>ref.current?.querySelector<HTMLInputElement>('input')?.focus());},[mode]);
@@ -79,14 +80,24 @@ function PinLockDialog({request,lock,doc,onClose,onSaveLock,onForget}:{request:L
    onSaveLock(await createPinLock(password));request.done();
   }catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  };
+ // Resetting proves the account owner is present by signing in to the RemoNook account again.
+ const reset=async(method:'google'|'password')=>{if(busy||!owner)return;setError('');setBusy(true);try{await owner.confirm(method,account);onForget();latest.current();}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
+ const methods=owner?.methods||[];
  const title=mode==='set'?'Set a Pinboard password':mode==='change'?'Change Pinboard password':mode==='forgot'?'Forgot the password?':'Enter Pinboard password';
  const count=maskedCount(doc);
  return <dialog ref={ref} className="pin-lock-dialog" aria-label={title} onCancel={e=>{e.preventDefault();e.stopPropagation();latest.current();}}>
   <form onSubmit={e=>{e.preventDefault();void submit();}}>
    <h2><Lock size={18}/>{title}</h2>
    {mode==='forgot'?<>
-    <p>The password cannot be recovered. You can remove it, which shows {count===1?'your 1 masked note':`all ${count} masked notes`} again. Nothing in the notes is deleted.</p>
-    <div className="pin-lock-actions"><button type="button" onClick={()=>setMode(request.mode)}>Back</button><button type="button" className="pin-menu-danger" onClick={()=>{onForget();latest.current();}}>Remove password and show notes</button></div>
+    {methods.length?<>
+     <p>The password cannot be recovered. To remove it, sign in to your RemoNook account again{owner?.email?<> ({owner.email})</>:null}. This shows {count===1?'your 1 masked note':`all ${count} masked notes`} again. Nothing in the notes is deleted.</p>
+     {methods.includes('password')&&<label>Account password<input type="password" autoComplete="current-password" aria-label="RemoNook account password" value={account} disabled={busy} onChange={e=>setAccount(e.target.value)}/></label>}
+    </>:<p>The password cannot be recovered. Removing it needs you to sign in to your RemoNook account again, and this device is not signed in. Sign in from Settings, then try again. Your notes are safe.</p>}
+    {error&&<p role="alert" className="pin-error">{error}</p>}
+    <div className="pin-lock-actions"><button type="button" disabled={busy} onClick={()=>{setError('');setMode(request.mode);}}>Back</button>
+     {methods.includes('password')&&<button type="button" className="pin-lock-submit" disabled={busy||!account} onClick={()=>void reset('password')}>{busy?'Checking…':'Confirm and remove password'}</button>}
+     {methods.includes('google')&&<button type="button" className={methods.includes('password')?'':'pin-lock-submit'} disabled={busy} onClick={()=>void reset('google')}>{busy&&!methods.includes('password')?'Checking…':'Sign in with Google to remove'}</button>}
+    </div>
    </>:<>
     {mode==='set'&&<p>{request.reason||'Masked notes stay hidden on this Pinboard until this password is entered.'} This password works on all your devices. It hides notes on screen; it does not encrypt them.</p>}
     {mode==='unlock'&&request.reason&&<p>{request.reason}</p>}
@@ -362,7 +373,7 @@ export function Pinboard(p:Props){
    {remove&&<button type="button" aria-label="Delete selected cards" disabled={p.disabled||!picked.size} onClick={()=>{const ids=[...picked];endSelect();remove(ids);}}><X size={17}/><span>Delete</span></button>}
    <button type="button" className="pin-select-done" onClick={endSelect}>Done</button></div>}
   {toast&&<div className="pin-toast" role="status"><span>{toast.message}</span>{toast.undo&&p.onUndo&&p.canUndo&&<button type="button" onClick={()=>{p.onUndo?.();setToast(null);setAnnouncement('Undone');}}>Undo</button>}{toast.open&&<button type="button" onClick={()=>{const id=toast.open!;setToast(null);p.onOpen(id);}}>Open</button>}<button type="button" aria-label="Dismiss" onClick={()=>setToast(null)}><X size={15}/></button></div>}
-  {lockRequest&&<PinLockDialog request={lockRequest} lock={lock} doc={p.doc} onClose={()=>setLockRequest(null)} onSaveLock={saveLock} onForget={()=>{change(d=>removePinLock(d));setUnlocked(new Set());notify('Password removed. Masked notes are shown again.');}}/>}
+  {lockRequest&&<PinLockDialog request={lockRequest} lock={lock} doc={p.doc} owner={p.owner} onClose={()=>setLockRequest(null)} onSaveLock={saveLock} onForget={()=>{change(d=>removePinLock(d));setUnlocked(new Set());notify('Password removed. Masked notes are shown again.');}}/>}
   {target&&!hiddenPin(target)&&<PinDialog title="Pinned note" color={selected?pinPresentation(p.doc,target).color:undefined} onClose={close}>{selected?<>
    <button type="button" className="pin-editor-back" aria-label="Back to Pinboard" onClick={close}><ArrowLeft size={20}/></button>
    <button type="button" className="pin-editor-pin" aria-pressed={isPinned(selected)} aria-label={isPinned(selected)?'Unpin note':'Pin note'} title="Pin or unpin this note" disabled={p.disabled} onClick={()=>change(d=>setPinned(d,target,!isPinned(snapshotIndex(d.tables.bullets).byId.get(target))))}><Pin size={21} fill={isPinned(selected)?'currentColor':'none'}/></button>

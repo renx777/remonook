@@ -43,7 +43,9 @@ try{for(const mobile of [false,true]){
  // Forgot password removes it and shows the note again, with nothing deleted.
  await card('bank').getByRole('button',{name:'Unlock masked note'}).click();await lock.waitFor();await lock.getByRole('button',{name:'Forgot password?'}).click();
  if(shots)await page.screenshot({path:`${shots}/${mobile?'phone':'desktop'}-forgot.png`});
- await lock.getByRole('button',{name:'Remove password and show notes'}).click();await card('bank').getByText('Debit card PIN 4821').waitFor();
- assert.deepEqual(errors,[]);console.log(`Pin mask ${mobile?'phone dark':'desktop light'}: set password, mismatch, hidden text/title/search/sidebar, wrong and right password, lock again, reload, forgot password passed`);
+ await lock.getByText('this device is not signed in').waitFor();assert.equal(await lock.getByRole('button',{name:/remove/i}).count(),0,'a guest cannot reset the password without an account sign-in');
+ await lock.getByRole('button',{name:'Back',exact:true}).click();await lock.getByLabel('Pinboard password').fill('tulip42');await lock.getByRole('button',{name:'Unlock'}).click();await dialog.waitFor();await dialog.getByRole('button',{name:mobile?'Back to Pinboard':'Close note',exact:true}).click();
+ await card('bank').getByLabel('Card options',{exact:true}).click();await card('bank').locator('.pin-move').getByRole('button',{name:'Remove mask',exact:true}).click();await card('bank').getByText('Debit card PIN 4821').waitFor();
+ assert.deepEqual(errors,[]);console.log(`Pin mask ${mobile?'phone dark':'desktop light'}: set password, mismatch, hidden text/title/search/sidebar, wrong and right password, lock again, reload, guest cannot reset, remove mask passed`);
  await context.close();
 }}finally{await browser.close();}

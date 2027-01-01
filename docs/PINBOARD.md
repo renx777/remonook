@@ -53,7 +53,7 @@ A card's menu has **Mask with password**. The first mask asks for a Pinboard pas
 
 - A masked card shows a lock and "Masked note" on the Pinboard, the Dashboard pins widget and the sidebar shortcut. Its title, children, image, tags, reminder and source are hidden, search and filters skip it, and its text is not in the page.
 - Entering the password opens the note. It stays visible until **Lock again**, leaving Pinboard or the app going to the background. Five wrong tries wait 30 seconds.
-- **Remove mask** shows the card always. **Change password…** needs the current password. **Forgot password?** removes the password and every mask; no note text changes.
+- **Remove mask** shows the card always. **Change password…** needs the current password. **Forgot password?** removes the password and every mask only after the person signs in to their RemoNook account again (Firebase reauthentication with Google or the account password; a different account is refused). A device that is not signed in cannot reset it. No note text changes.
 - The mask is a privacy screen, not encryption. The note stays readable in the notes outline, in app search, in backups, through MCP and in sync. A card is only masked while a password exists.
 - Check: `node --test tests/pin-mask.test.mjs tests/pinboard-ui.test.mjs`, and `node scripts/e2e-pin-mask.mjs` against a local build (guest only).
 
