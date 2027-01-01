@@ -1,0 +1,21 @@
+# 2027-01-01-pinboard-password-mask
+
+## Scope
+Pinboard password masks, branch claude/project-thread-u49bhr from origin/main c498a59. Pull request to follow. Not on staging: staging serves feature/bullet-banners (PR 282), which must not be replaced without asking.
+
+## Cases
+The owner asked for a mask on pinned notes that can be removed only after entering a password. A masked card must not show its title, text, image, tags or reminder on the Pinboard, the Dashboard pins widget or the sidebar shortcut. Search must not reveal it. The password must work on every device. A forgotten password must not lose notes. Two devices setting a password at once must not produce a password that matches neither.
+
+## Decision
+One Pinboard password per account, stored in `web.pinboard.lock` as a single `pbkdf2-sha256:iterations:salt:hash` string (310,000 iterations, 16-byte random salt) so sync replaces it whole. The `masked` flag joins colour and archive in `web.pinboard.cards[id]`, and copies keep it. Unlocks live in memory only and end on Lock again, leaving Pinboard or the app going to the background. Five wrong tries wait 30 seconds on that page. Forgot password removes the lock and all masks and never touches note text.
+
+This is a privacy screen, not encryption. The note stays readable in the outline, in app search, in backups, through MCP and in sync. End-to-end encryption would break search, CRDT merging, MCP and previews, and would turn a forgotten password into lost notes; it needs an owner decision and an ADR-level design. Rollback: revert the branch; stored `masked` flags and the lock are ignored by older builds.
+
+## Verification
+`npx tsc --noEmit` passed. `npm test`: 1,129 of 1,135 passed; the 6 failures needed `dist`, and all passed after `npm run build`. New tests/pin-mask.test.mjs (hash, masking rules, forgot password, two-device merge and snapshot validation) and a UI test in tests/pinboard-ui.test.mjs passed. `scripts/e2e-pin-mask.mjs` passed on a local build at 1440 px light and 390 px phone dark: set password with mismatch, hidden text, title, search and sidebar, wrong and right password, Lock again, reload, Forgot password. Existing `scripts/e2e-pinboard.mjs` still passed. Not tested on native apps or a signed-in account.
+
+## Follow-up
+Owner review. Decide whether masked notes should also be hidden in the notes outline and app search, or whether real encryption is wanted. Stage only with the owner's go-ahead, on top of the branch that is live.
+
+## Dashboard
+Pending: not mirrored to RemoNook Development from this cloud session because the confirmed test account was not verified here. Next agent with the test account should add this ID under Change log.

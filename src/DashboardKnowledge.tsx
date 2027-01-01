@@ -6,6 +6,7 @@ import {snapshotIndex} from './outline-snapshot.mjs';
 import {noteTrait} from './traits-block.mjs';
 import {bulletTagStyle} from './tags.mjs';
 import {pinPresentation,pinnedNotes,pinTitle,togglePinCheck} from './pinboard.mjs';
+import {isMaskedPin} from './pin-mask.mjs';
 import {cleanTitle,memories,pendingReview} from './dashboard-knowledge.mjs';
 import {clearVisits,visits} from './dashboard-history';
 import {booksIn} from './reading.mjs';
@@ -63,6 +64,7 @@ function Pins({doc,open,disabled,change}:Props){
  return <>
   {!pins.length&&<p className="dk-empty">Pin a bullet to show it here.</p>}
   {pins.slice(0,all?pins.length:4).map((n:Node)=>{
+   if(isMaskedPin(doc,n.id))return <div className="dk-pin" key={n.id} data-bullet-color={pinPresentation(doc,n.id).color||undefined}><button className="dk-title" onClick={()=>open('pinboard','')}>🔒 Masked note</button></div>;
    const children=idx.children.get(n.id)||[];
    return <div className="dk-pin" key={n.id} data-bullet-color={pinPresentation(doc,n.id).color||undefined}>
     <button className="dk-title" onClick={()=>open('note',n.id)}><EmojiText text={pinTitle(n).text.trim()||'Untitled note'}/></button>

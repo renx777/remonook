@@ -47,6 +47,16 @@ The same pins remain available in the sidebar.
   appear under Tags. Pinned tags are now called **Favourite tags**.
 - **Inbox:** a new note saved unpinned shows "Saved to Inbox · Open".
 
+## Password masks (January 2027)
+
+A card's menu has **Mask with password**. The first mask asks for a Pinboard password (at least 4 characters), which is stored once per account as a salted PBKDF2-SHA256 hash string in `web.pinboard.lock` and syncs to every device. The card's `masked` flag lives in `web.pinboard.cards[id]` beside colour and archive.
+
+- A masked card shows a lock and "Masked note" on the Pinboard, the Dashboard pins widget and the sidebar shortcut. Its title, children, image, tags, reminder and source are hidden, search and filters skip it, and its text is not in the page.
+- Entering the password opens the note. It stays visible until **Lock again**, leaving Pinboard or the app going to the background. Five wrong tries wait 30 seconds.
+- **Remove mask** shows the card always. **Change password…** needs the current password. **Forgot password?** removes the password and every mask; no note text changes.
+- The mask is a privacy screen, not encryption. The note stays readable in the notes outline, in app search, in backups, through MCP and in sync. A card is only masked while a password exists.
+- Check: `node --test tests/pin-mask.test.mjs tests/pinboard-ui.test.mjs`, and `node scripts/e2e-pin-mask.mjs` against a local build (guest only).
+
 ## Google Keep comparison (December 2026)
 
 Keep is the reference. What RemoNook now matches, and what it leaves out on purpose:

@@ -2,6 +2,9 @@
 
 Read [the logging procedure](PROJECT.md) and [agent rules](../../AGENTS.md) first. This is a dated snapshot. Check GitHub and staging again before changing code.
 
+## 2027-01-01 · Pinboard password masks
+[Mask pinned notes with a password](changes/2027-01-01-pinboard-password-mask.md) on claude/project-thread-u49bhr from c498a59. A privacy screen, not encryption. Tests and guest browser checks passed. Not staged; awaiting owner review. Dashboard mirror pending.
+
 ## 2026-12-20 · Consolidated staging
 [Web and native staging](changes/2026-12-20-staging-local-sync.md) combines staging 368 with local sync phases 1–4. Verify the release marker and updater manifests before reporting availability.
 

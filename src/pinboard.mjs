@@ -11,7 +11,7 @@ const pinTag=t=>t.key==='pin'||t.key.startsWith('pin/');
 export const isPinned=node=>!!node&&!node.codeLanguage&&hasTag(node.text,'pin');
 export const pinPresentation=(doc,id)=>{
  const p=doc.web.pinboard?.cards?.[id]||{};
- return {color:PINBOARD_COLORS.includes(p.color)?p.color:'',archived:p.archived===true,rank:Number.isFinite(p.rank)&&Math.abs(p.rank)<1e15?p.rank:null};
+ return {color:PINBOARD_COLORS.includes(p.color)?p.color:'',archived:p.archived===true,masked:p.masked===true,rank:Number.isFinite(p.rank)&&Math.abs(p.rank)<1e15?p.rank:null};
 };
 const compareIds=(a,b)=>a<b?-1:a>b?1:0;
 export function pinnedNotes(doc){
@@ -27,6 +27,7 @@ export function patchPin(doc,id,patch){
  const value={...cards[source]};
  if(Object.hasOwn(patch,'color')){if(patch.color&&!PINBOARD_COLORS.includes(patch.color))throw Error('Choose a supported card colour.');value.color=patch.color||'';}
  if(Object.hasOwn(patch,'archived'))value.archived=patch.archived===true;
+ if(Object.hasOwn(patch,'masked'))value.masked=patch.masked===true;
  if(Object.hasOwn(patch,'rank')){if(!Number.isFinite(patch.rank)||Math.abs(patch.rank)>=1e15)throw Error('This position could not be saved.');value.rank=patch.rank;}
  return {...doc,web:{...doc.web,pinboard:{...prior,version:1,cards:{...cards,[source]:value}}}};
 }
@@ -176,7 +177,7 @@ export function duplicatePin(doc,id,make=()=>crypto.randomUUID()){
  const nodes=doc.tables.bullets.map(n=>after.some(a=>a.id===n.id)?{...n,position:n.position+1}:n);
  const out=[copy(root,root.parentId,root.position+1)];
  for(const row of pinBranch(doc,source))out.push(copy(row.node,fresh(row.node.parentId),row.node.position));
- const newId=ids.get(source),p=pinPresentation(doc,source),copied=patchPin(withNodes(doc,[...nodes,...out]),newId,{color:p.color,rank:rankOf(doc,root),archived:false});
+ const newId=ids.get(source),p=pinPresentation(doc,source),copied=patchPin(withNodes(doc,[...nodes,...out]),newId,{color:p.color,rank:rankOf(doc,root),archived:false,masked:p.masked});
  return {doc:pinPresentation(doc,source).archived?copied:reorderPin(copied,newId,source,true),id:newId};
 }
 /** Show checkboxes on the card's direct children (or hide them). Deeper rows are left alone. */
