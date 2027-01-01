@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { AnimationItem } from 'lottie-web';
 import type { RecordData } from './data';
 import { decodeAnimation, emojiMatcher, emojiParts } from './emoji.mjs';
-import {isCatalogEmoji, isStaticEmoji, isFluentEmoji, catalogPosterPath, catalogFallback} from './emoji-kind.mjs';
+import {isCatalogEmoji, isStaticEmoji, isFluentEmoji, catalogPosterPath, catalogFallback, catalogTokensAsText} from './emoji-kind.mjs';
 
 
 const cache = new WeakMap<Blob, Promise<any>>();
@@ -161,7 +161,8 @@ function LottieEmoji({ item, blob, data, preview = false, playRequest = 0 }: Emo
     <span className="emoji-fallback" aria-hidden="true">{item.fallback || '◈'}</span><span ref={host} className="emoji-animation" aria-hidden="true" />
   </span>;
 }
-export function EmojiText({ text }: { text: string }) {
+export function EmojiText({ text, catalogFallback = false }: { text: string; catalogFallback?: boolean }) {
   const { matcher, emojis, assets } = useContext(EmojiContext);
-  return <>{emojiParts(text, matcher).map((part, i) => part.token ? <AnimatedEmoji key={i} item={emojis.get(part.token)!} blob={assets.get('emoji/' + emojis.get(part.token)!.fileName)} /> : part.text)}</>;
+  // Navigation can opt into Unicode before sync. Document selections rely on source offsets.
+  return <>{emojiParts(text, matcher).map((part, i) => part.token ? <AnimatedEmoji key={i} item={emojis.get(part.token)!} blob={assets.get('emoji/' + emojis.get(part.token)!.fileName)} /> : catalogFallback ? catalogTokensAsText(part.text) : part.text)}</>;
 }

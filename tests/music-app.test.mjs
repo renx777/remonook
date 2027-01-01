@@ -30,9 +30,10 @@ test('collapsed media hides previews; music survives navigation and fullscreen',
  const click=async selector=>act(async()=>document.querySelector(selector).click());
  const text=async label=>act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===label).click());
  try{await act(async()=>{app=await import('./.build/app.mjs');});await wait(()=>document.querySelector('[data-node-id="album"]'));await click('[data-node-id="test-page"] [aria-label="Zoom into bullet"]');
- assert.equal(document.querySelector('[data-node-id="album"] .bullet-gallery'),null);assert.ok(document.querySelector('[data-node-id="album"] [aria-label="Images in this branch"]'));
+ assert.equal(document.querySelector('[data-node-id="album"] .bullet-gallery'),null);assert.equal(document.querySelector('[aria-label="Images in this branch"]'),null);
  await click('[data-node-id="album"] [aria-label="Expand branch"]');assert.ok(document.querySelector('[data-node-id="album"] .bullet-gallery'));await click('[data-node-id="album"] [aria-label="Collapse branch"]');assert.equal(document.querySelector('[data-node-id="album"] .bullet-gallery'),null);
- assert.ok(document.querySelector('[data-node-id="music"] .text-button .bullet-inline-media [aria-label="YouTube in this branch"]'));assert.equal(document.querySelector('[data-node-id="music"] .row-end [aria-label="YouTube in this branch"]'),null);await click('[aria-label="Play music in Focus music"]');const frame=document.querySelector('.music-floating iframe');assert.ok(frame);assert.match(frame.src,/autoplay=1/);
+ assert.equal(document.querySelector('.bullet-media-indicator,.bullet-collection-open,.bullet-music-play'),null);
+ await click('[data-node-id="music"] .music-gallery [aria-label="Play music track 1"]');const frame=document.querySelector('.music-floating iframe');assert.ok(frame);assert.match(frame.src,/autoplay=1/);
  await click('[data-node-id="music"] [aria-label="Collapse branch"]');assert.equal(document.querySelector('.music-floating iframe'),frame);
  await text('Study Desk');assert.equal(document.querySelector('.music-floating iframe'),frame);await text('Cram');await click('[aria-label="Open All flashcards notebook"]');
  let fullscreen=null;Object.defineProperty(document,'fullscreenElement',{configurable:true,get:()=>fullscreen});HTMLElement.prototype.requestFullscreen=async function(){fullscreen=this;document.dispatchEvent(new window.Event('fullscreenchange'));};document.exitFullscreen=async()=>{fullscreen=null;document.dispatchEvent(new window.Event('fullscreenchange'));};

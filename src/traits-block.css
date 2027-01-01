@@ -84,25 +84,57 @@
 @media (max-width:600px){.collection-tab-button{max-width:130px}.collection-panel-left{width:calc(100vw - 32px)}}
 .collection-hint{color:var(--muted);font-size:13px;line-height:1.6;padding:24px 0}
 .collection-hint code{background:color-mix(in srgb,var(--muted) 12%,transparent);padding:1px 5px;border-radius:4px}
-/* Board */
-.trait-board{display:flex;gap:12px;overflow-x:auto;padding-bottom:12px;align-items:flex-start}
-.board-column{flex:0 0 272px;max-width:85vw;display:flex;flex-direction:column;gap:8px;background:color-mix(in srgb,var(--muted) 6%,var(--bg));border:1px solid var(--line);border-radius:10px;padding:10px;min-height:120px}
-.board-column.is-over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
-.board-column header{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text);padding:2px 4px}
-.board-column header small{font-weight:400;color:var(--muted)}
-.board-column header button{margin-left:auto}
+/* Kanban board */
+.trait-board{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 14px;align-items:flex-start;scrollbar-width:thin}
+.board-column{flex:0 0 280px;max-width:85vw;display:flex;flex-direction:column;gap:8px;background:color-mix(in srgb,var(--muted) 6%,var(--bg));border:1px solid var(--line);border-radius:11px;padding:10px;min-height:110px;transition:border-color .15s,background .15s}
+.board-column.is-over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--bg));box-shadow:0 0 0 1px var(--accent) inset}
+.board-column header{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--text);padding:2px 4px;min-height:28px}
+.board-col-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--muted);opacity:.65}
+.board-col-dot[data-tone=active]{background:var(--accent);opacity:1}
+.board-col-dot[data-tone=done]{background:#2da44e;opacity:1}
+.board-col-dot[data-tone=review]{background:#d29922;opacity:1}
+.board-col-dot[data-tone=blocked]{background:#e05252;opacity:1}
+.board-col-dot[data-tone=none]{background:transparent;border:1.5px solid var(--muted)}
+.board-col-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-column header small{font-weight:500;font-size:11.5px;color:var(--muted);background:color-mix(in srgb,var(--muted) 12%,transparent);border-radius:999px;padding:1px 7px;flex-shrink:0}
+.board-col-actions{margin-left:auto;display:flex;align-items:center;gap:2px;opacity:.65}
+.board-column:hover .board-col-actions,.board-column:focus-within .board-col-actions{opacity:1}
+.board-col-rename{flex:1;min-width:0}
+.board-col-rename input{width:100%;font:inherit;font-size:13px;font-weight:600;color:var(--text);background:var(--panel);border:1px solid var(--accent);border-radius:6px;padding:2px 6px}
 .board-cards{display:flex;flex-direction:column;gap:8px}
-.board-card{display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;cursor:grab}
+.board-card{display:flex;flex-direction:column;gap:5px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 11px;cursor:grab;transition:border-color .15s,box-shadow .15s,opacity .15s}
+.board-card:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 2px 8px rgba(0,0,0,.07)}
 .board-card:active{cursor:grabbing}
+.board-card.is-dragging{opacity:.45;border-style:dashed}
 .board-card-image{padding:0;border:0;background:none;border-radius:6px;overflow:hidden;aspect-ratio:16/10;cursor:pointer;margin:-2px -2px 4px}
 .board-card-image img{width:100%;height:100%;object-fit:cover;display:block}
-.board-move{display:flex;margin-top:4px}
-.board-move select{font:inherit;font-size:11.5px;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:6px;padding:3px 6px;min-height:28px;max-width:100%}
-.board-empty{font-size:12px;color:var(--muted);text-align:center;padding:16px 4px;margin:0;border:1px dashed var(--line);border-radius:8px}
+.board-card-footer{display:flex;align-items:center;gap:6px;margin-top:4px}
+.board-move{display:flex;min-width:0;flex:1}
+.board-move select{font:inherit;font-size:11.5px;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:6px;padding:3px 6px;min-height:26px;max-width:100%;cursor:pointer}
+.board-card-meta{font-size:11px;color:var(--muted);background:var(--soft);padding:1px 6px;border-radius:999px}
+.board-card .card-trash{position:static;opacity:.0;width:26px;height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--muted);border-radius:6px;cursor:pointer;transition:opacity .12s,color .12s}
+.board-card:hover .card-trash,.board-card:focus-within .card-trash{opacity:.85}
+.board-card .card-trash:hover{color:#e05252;background:color-mix(in srgb,#e05252 10%,transparent)}
+@media(hover:none){.board-card .card-trash{opacity:.75}}
+.board-empty{font-size:12px;color:var(--muted);text-align:center;padding:18px 6px;margin:0;border:1px dashed var(--line);border-radius:8px}
+.board-add-card-btn{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;padding:6px 8px;border-radius:7px;cursor:pointer;text-align:left}
+.board-add-card-btn:hover{background:var(--soft);color:var(--text)}
+.board-add-card-form{display:flex;flex-direction:column;gap:6px}
+.board-add-card-form input{width:100%;box-sizing:border-box;font:inherit;font-size:13px;color:var(--text);background:var(--panel);border:1px solid var(--accent);border-radius:7px;padding:7px 9px}
+.board-add-card-form>div{display:flex;gap:6px}
+.board-add-card-form button{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);padding:4px 10px;cursor:pointer}
+.board-add-card-form button[type=submit]{background:var(--accent);border-color:var(--accent);color:var(--action-text,#fff);font-weight:600}
+.board-add-card-form button:disabled{opacity:.5;cursor:default}
 .board-add{background:none;border-style:dashed;min-height:0}
 .board-add form{display:flex;gap:6px}
 .board-add input{flex:1;min-width:0;font:inherit;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:34px}
 .board-add button{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;min-width:34px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.board-starter{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:36px 20px;border:1px dashed var(--line);border-radius:12px;background:color-mix(in srgb,var(--muted) 4%,var(--bg));color:var(--muted)}
+.board-starter h3{margin:2px 0 0;font-size:16px;font-weight:600;color:var(--text)}
+.board-starter p{margin:0;font-size:13px;line-height:1.5;max-width:400px}
+.board-starter code{background:color-mix(in srgb,var(--muted) 12%,transparent);padding:1px 5px;border-radius:4px;color:var(--text)}
+.board-starter-btn{margin-top:6px;border:1px solid var(--accent);background:var(--accent);color:var(--action-text,#fff);font:inherit;font-size:13px;font-weight:600;padding:8px 16px;border-radius:8px;cursor:pointer}
+.board-starter-btn:disabled{opacity:.5;cursor:default}
 /* Calendar */
 .trait-calendar header{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .trait-calendar header h3{margin:0 4px;font-size:16px;font-weight:600;min-width:140px;text-align:center}

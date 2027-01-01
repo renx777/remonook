@@ -89,6 +89,8 @@ notes, with **Open day**. Double-clicking a day opens it directly.
 
 ## Trackers
 
+Trackers also appear as habits on the Habits screen ([HABITS.md](HABITS.md)), with notes on their days.
+
 **Kinds:** Yes / No, Choice, Number (with a unit and step) and Duration (minutes). Each can have an optional goal:
 
 - per day, week or month, "at least" or "at most" an amount. Yes/No goals count Yes days.

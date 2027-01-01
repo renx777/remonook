@@ -107,3 +107,54 @@ export function useViewSwipe(tab: string, allowed: () => boolean, go: (view: Swi
     };
   }, []);
 }
+
+/** One finger opens navigation from the left margin. Inside the drawer,
+ * swipe back to dismiss. Leave OS back, text selection and pans alone. */
+export function useNavigationSwipe(open: boolean, change: (show: boolean) => void) {
+  const callback = useRef(change);
+  callback.current = change;
+  useEffect(() => {
+    let start: {x:number; y:number; id:number} | null = null;
+    function clear() {
+      start = null;
+      window.removeEventListener('touchmove', move, true);
+    }
+    function begin(e: TouchEvent) {
+      clear();
+      if (e.touches.length !== 1 || !window.matchMedia('(max-width:760px)').matches ||
+          (window.visualViewport?.scale ?? 1) > 1.01 || !(e.target instanceof Element)) return;
+      const t = e.touches[0];
+      if (open) {
+        if (!e.target.closest('.mobile-sidebar-dialog')) return;
+      } else {
+        if (t.clientX < 8 || t.clientX > 40 || document.querySelector('dialog[open],[aria-modal=true]') ||
+            ownsSideways(e.target)) return;
+      }
+      if (e.target.closest('input,textarea,select,[contenteditable=true],[draggable=true],canvas,video,[role=slider],[role=separator],.canvas-stage,.tier-row')) return;
+      start = {x:t.clientX,y:t.clientY,id:t.identifier};
+      window.addEventListener('touchmove', move, {capture:true, passive:false});
+    }
+    function move(e: TouchEvent) {
+      if (!start || e.touches.length !== 1) return clear();
+      const t = e.touches[0], dx = (t.clientX-start.x)*(open?-1:1), dy = Math.abs(t.clientY-start.y);
+      if (dx < -6 || (dy > 9 && dy*1.7 > dx)) return clear();
+      if (dx > 9 && e.cancelable) e.preventDefault();
+    }
+    function finish(e: TouchEvent) {
+      const t = e.changedTouches[0], origin = start;
+      clear();
+      if (!origin || !t || t.identifier !== origin.id || e.touches.length) return;
+      const dx = (t.clientX-origin.x)*(open?-1:1);
+      if (dx >= 56 && dx > Math.abs(t.clientY-origin.y)*1.7) callback.current(!open);
+    }
+    window.addEventListener('touchstart', begin, {capture:true, passive:true});
+    window.addEventListener('touchend', finish, true);
+    window.addEventListener('touchcancel', clear, true);
+    return () => {
+      clear();
+      window.removeEventListener('touchstart', begin, true);
+      window.removeEventListener('touchend', finish, true);
+      window.removeEventListener('touchcancel', clear, true);
+    };
+  }, [open]);
+}

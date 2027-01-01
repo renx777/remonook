@@ -179,7 +179,7 @@ test("production bundle: interaction smoke test", async context => {
   assert.equal(stored.tables.trash.length, 1);
   assert.ok(!stored.tables.bullets.some((n) => n.id === next));
   await click(
-    document.querySelector('.sidebar-footer [aria-label="Trash, 1 items"]'),
+    document.querySelector('.sidebar-footer [aria-label="Trash, 1 item"]'),
   );
   await click(
     [...document.querySelectorAll("dialog button")].find(

@@ -1,3 +1,4 @@
+import {Banner} from './BulletBanner';
 import {isPage,isPageBody} from './pages.mjs';
 import {YoutubeLesson,YoutubeLessonPlayer} from './YoutubeLesson';
 import {youtubeLessonNeighbors} from './youtube-course.mjs';
@@ -14,12 +15,10 @@ import {MovieSearch} from './MovieSearch';
 import {isTraitsBlock,parseTraitRow,noteTrait,traitBulletIds,traitTextByNote} from './traits-block.mjs';
 import {droppedImage,mayDropImage} from './image-drop';
 import {BulletCollection,BulletViewSwitch} from './BulletCollection';
-import {bulletView,childCollectionView} from './bullet-views.mjs';
+import {childCollectionView} from './bullet-views.mjs';
 import {LiveTitleInput} from './LiveTitleInput';
 import {ReadingCitation} from './ReadingSources';
 import {snapshotIndex} from './outline-snapshot.mjs';
-import {branchMedia,musicItems} from './music.mjs';
-import {useMusic} from './Music';
 import {GalleryContext} from './Gallery';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { outlineClipboardHtml, type ClipboardInput } from "./clipboard";
@@ -107,9 +106,8 @@ function OutlineCanvas(p:Props){
 
   const {times}=useContext(SearchContext);
   const tagSettings=useContext(TagSettingsContext);
-  const music=useMusic(),galleryContext=useContext(GalleryContext);
+  const galleryContext=useContext(GalleryContext);
   const hiddenSuperTraits=useHiddenSuperTraits(p.nodes);
-  const badges=useMemo(()=>branchMedia(p.nodes,p.media),[p.nodes,p.media]);
   const mindmapBadges=useMemo(()=>{
     const parents=new Map(p.nodes.map(n=>[n.id,n.parentId])),result=new Map<string,[string,number]>();
     for(const root of p.nodes.filter(n=>n.mindmap)){
@@ -265,6 +263,7 @@ function OutlineCanvas(p:Props){
   const mediaByNode = useMemo(() => {
     const groups = new Map<string, any[]>();
     for (const m of p.media) {
+      if (m.bannerImage) continue;
       const group = groups.get(m.bulletId) || [];
       group.push(m);
       groups.set(m.bulletId, group);
@@ -290,7 +289,7 @@ function OutlineCanvas(p:Props){
         else{
           const lines=r.bullet.text.split('\n').reduce((sum:number,line:string)=>sum+Math.max(1,Math.ceil(line.length*readingSize*.5/available)),0);
           const hasMedia=attached||mediaLinks(r.bullet.text).some(item=>item?.kind!=='link');
-          height=Math.max(rowHeight,lines*readingSize*1.5+4+(hasMedia?180:0));
+          height=Math.max(r.bullet.banner ? 150 : rowHeight,lines*readingSize*1.5+4+(hasMedia?180:0));
           estimates.current.set(r.bullet,{available,size:readingSize,attached,height});
         }
       }
@@ -735,7 +734,7 @@ function OutlineCanvas(p:Props){
   }, [selectedIds, layout, p.onDeleteNodes, p.onCommand, p.disabled, collectionActive]);
 
   if(collectionActive&&scopedNode&&galleryContext)return <section ref={scroller} className="outline-scroll collection-page" aria-label={scopedNode.text+' collection'}>
-    <div className="zoomed-header" ref={headingElement}><div className={videoTitle?"nook-heading video-heading":"nook-heading"}><LiveTitleInput wrap={videoTitle} key={scopedNode.id} className="zoomed-title zoomed-title-input" hideTags value={scopedNode.text} readCurrent={()=>p.readCurrentNode?.(scopedNode.id)?.text??scopedNode.text} onBlur={()=>p.onCommand('action:traits-tag',scopedNode.id,0,0)} aria-label="Zoomed node title" placeholder="Untitled" disabled={p.disabled||!!scopedNode.formatting} onValue={text=>(p.onEditorChange||p.onChange)(scopedNode.id,{text,formatting:scopedNode.formatting||''})}/><SuperEye id={scopedNode.id}/></div><SuperFields id={scopedNode.id}/></div>
+    <div className="zoomed-header" ref={headingElement}><div className={videoTitle?"nook-heading video-heading":"nook-heading"}><Banner value={scopedNode.banner} assets={p.assets}><LiveTitleInput wrap={videoTitle||!!scopedNode.banner} key={scopedNode.id} className="zoomed-title zoomed-title-input" hideTags value={scopedNode.text} readCurrent={()=>p.readCurrentNode?.(scopedNode.id)?.text??scopedNode.text} onBlur={()=>p.onCommand('action:traits-tag',scopedNode.id,0,0)} aria-label="Zoomed node title" placeholder="Untitled" disabled={p.disabled||!!scopedNode.formatting} onValue={text=>(p.onEditorChange||p.onChange)(scopedNode.id,{text,formatting:scopedNode.formatting||''})}/></Banner><SuperEye id={scopedNode.id}/></div><SuperFields id={scopedNode.id}/></div>
     <BulletCollection parentId={scopedNode.id} doc={galleryContext.doc} nodes={rs.filter(row=>row.bullet.parentId===p.scope).map(row=>row.bullet)} mode={viewMode} assets={p.assets} onOpen={p.onZoom} onAdd={p.disabled||!p.onAdd?undefined:()=>p.onAdd?.(p.scope)} extras={<>{collectionEnabled&&<BulletViewSwitch compact value={viewMode} showTier={tierAvailable} disabled={p.disabled} onChange={view=>p.onCommand('view:'+view,scopedNode.id,0,0)}/>}<MovieSearch key={scopedNode.id} id={scopedNode.id} compact/></>}/>
     <div className="note-corner-tools is-collection"><CitationTools compact key={"sources-"+scopedNode.id} id={scopedNode.id}/><NoteHistory compact key={"history-"+scopedNode.id} id={scopedNode.id}/></div>
   </section>;
@@ -793,7 +792,7 @@ function OutlineCanvas(p:Props){
       >
         {!p.hideTitle && (scopedNode ? (
           <div className="zoomed-header" ref={headingElement}>
-            <div className={videoTitle?"nook-heading video-heading":"nook-heading"}><LiveTitleInput wrap={videoTitle} key={scopedNode.id}
+            <div className={videoTitle?"nook-heading video-heading":"nook-heading"}><Banner value={scopedNode.banner} assets={p.assets}><LiveTitleInput wrap={videoTitle||!!scopedNode.banner} key={scopedNode.id}
               readCurrent={()=>p.readCurrentNode?.(scopedNode.id)?.text??scopedNode.text} onBlur={()=>p.onCommand('action:traits-tag',scopedNode.id,0,0)}
               className="zoomed-title zoomed-title-input"
               hideTags
@@ -820,7 +819,7 @@ function OutlineCanvas(p:Props){
                 }
               }}
             />
-            <SuperEye id={scopedNode.id}/>
+            </Banner><SuperEye id={scopedNode.id}/>
             </div>
             <SuperFields id={scopedNode.id}/>
             {lessonHref&&scopeId&&<YoutubeLesson id={scopeId} neighbors={neighbors} onOpen={p.onZoom} playerOpen={playerOpen} onTogglePlayer={()=>setPlayerOpen(!playerOpen)} showTraits={showTraits} hasTraits={lessonTraits.size>0} onToggleTraits={()=>{if(p.editing&&lessonTraits.has(p.editing))p.onEdit(null);setShowLessonTraits(!showTraits);}}/>}
@@ -992,7 +991,7 @@ function OutlineCanvas(p:Props){
                   });
                 }}
               >
-                {isPage(n)||isPageBody(n)?<Icon name="notes" size={14}/> : n.listType === "ORDERED" ? <span className="list-marker">{`${ordinals.get(n.id)}. `}</span> : ts?.question ? <span className={`tag-glyph tag-glyph-question ${ts.question === "answered" ? "is-answered" : ""}`} aria-hidden="true">{ts.question === "answered" ? "✓" : "?"}</span> : ts?.icon ? <span className="tag-glyph" aria-hidden="true">{ts.icon}</span> : <svg className="bullet-glyph" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                {isPage(n)||isPageBody(n)?<Icon name="page" size={14}/> : n.listType === "ORDERED" ? <span className="list-marker">{`${ordinals.get(n.id)}. `}</span> : ts?.question ? <span className={`tag-glyph tag-glyph-question ${ts.question === "answered" ? "is-answered" : ""}`} aria-hidden="true">{ts.question === "answered" ? "✓" : "?"}</span> : ts?.icon ? <span className="tag-glyph" aria-hidden="true">{ts.icon}</span> : <svg className="bullet-glyph" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
                   <circle className="bullet-outer-circle" cx="10" cy="10" r="7.5" fill="none" />
                   <circle className="bullet-inner-dot" cx="10" cy="10" r="3" />
                 </svg>}
@@ -1038,6 +1037,7 @@ function OutlineCanvas(p:Props){
                 }
               >
                 
+                <Banner value={n.banner} assets={p.assets}>
                 {selected ? (
                   <BulletEditor
                     node={n}
@@ -1065,7 +1065,7 @@ function OutlineCanvas(p:Props){
                         p.onCommand(e.key === 'ArrowUp' ? 'previous' : 'next', n.id, 0, 0);
                         return;
                       }
-                      if (!p.disabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setReaderRange(n.blockStyle === 'divider' ? {id:n.id,anchor:n.text.length,head:n.text.length} : null); p.onEdit(n.id); }
+                      if (!p.disabled && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if(isPage(n)||isPageBody(n)){p.onZoom(n.id);return;} setReaderRange(n.blockStyle === 'divider' ? {id:n.id,anchor:n.text.length,head:n.text.length} : null); p.onEdit(n.id); }
                     }}
                     onClick={(e) => {
                       if (p.disabled || didDragSelect.current) return;
@@ -1093,6 +1093,7 @@ function OutlineCanvas(p:Props){
                       if (selectedIds.size > 0) {
                         setSelectedIds(new Set());
                       }
+                      if (isPage(n)||isPageBody(n)) {p.onZoom(n.id);return;}
                       selectionAnchor.current = n.id;
                       const source = e.currentTarget.querySelector<HTMLElement>('.bullet-read-source');
                       setReaderRange(n.blockStyle === 'divider' ? {id:n.id,anchor:n.text.length,head:n.text.length} : e.detail && source ? { id: n.id, ...readerSelection(source, e.clientX, e.clientY, n.text.length) } : null);
@@ -1101,13 +1102,7 @@ function OutlineCanvas(p:Props){
                   >
                     {n.text || n.blockStyle === 'divider' ? (
                       <>
-                        <span className="bullet-read-source"><RichRead node={n} search={p.search} /></span><span className="bullet-inline-media" onKeyDown={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>                {badges.get(n.id)?.has('image')&&<span className="bullet-media-indicator" title="Images in this branch" aria-label="Images in this branch"><Icon name="image" size={14}/></span>}
-                {badges.get(n.id)?.has('youtube')&&<span className="bullet-media-indicator youtube-indicator" title="YouTube in this branch" aria-label="YouTube in this branch"><Icon name="youtube" size={15}/></span>}
-                {badges.get(n.id)?.has('video')&&<span className="bullet-media-indicator" title="Videos in this branch" aria-label="Videos in this branch"><Icon name="play" size={14}/></span>}
-                {mindmapBadges.get(n.id)&&<button className="bullet-mindmap-open" aria-label="Open mindmap" title="Open mindmap" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();p.onMindmap?.(mindmapBadges.get(n.id)![0]);}}><Icon name="mindmap" size={14}/></button>}
-                {galleryContext&&bulletView(galleryContext.doc,n.id)!=='outline'&&<button type="button" className="bullet-collection-open" aria-label={'Open '+bulletView(galleryContext.doc,n.id)+' view for '+n.text} onClick={()=>p.onZoom(n.id)}><Icon name={bulletView(galleryContext.doc,n.id)==='table'?'table':'notes'} size={12}/></button>}
-                {galleryContext?.doc.web.musicNodes?.[n.mirrorSourceId||n.id]&&<button className="bullet-music-play" aria-label={`Play music in ${n.text}`} title="Play music gallery" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();music?.play(musicItems(galleryContext.doc,n.mirrorSourceId||n.id));}}><Icon name="play" size={14}/></button>}
-</span>
+                        <span className="bullet-read-source"><RichRead node={n} search={p.search} /></span>{mindmapBadges.get(n.id)&&<button className="bullet-mindmap-open" aria-label="Open mindmap" title="Open mindmap" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();p.onMindmap?.(mindmapBadges.get(n.id)![0]);}}><Icon name="mindmap" size={14}/></button>}
                         {n.taskRepeat&&n.taskRepeat!=='NONE'&&<span className="due-badge">{String(n.taskRepeat).toLowerCase()} · {String(n.scheduledDate||'')}</span>}
                         {n.dueDate && (
                           <span className="row-date-badge">
@@ -1121,6 +1116,7 @@ function OutlineCanvas(p:Props){
                   </div>
                 )}
                 
+                </Banner>
                 {lessonHref&&lessonVideoId&&n.parentId===scopeId&&/^Video timestamp · (?:\d+:){1,2}[0-5]\d$/.test(n.text)&&
                   <a className="youtube-note-timestamp" data-lesson-timestamp target="_blank" rel="noopener noreferrer"
                     href={videoLink(lessonVideoId,n.text.slice('Video timestamp · '.length)
@@ -1177,7 +1173,7 @@ function OutlineCanvas(p:Props){
               <span className="zoomed-plus-icon">+</span>{lessonHref&&!rs.length&&<span>Add a note</span>}
             </button>
             {p.onCreatePage&&!p.disabled&&!p.search&&!lessonHref&&<button type="button" className="outline-new-page"
-              onClick={event=>{event.stopPropagation();p.onCreatePage?.(p.scope);}}><Icon name="notes" size={14}/>New page</button>}
+              onClick={event=>{event.stopPropagation();p.onCreatePage?.(p.scope);}}><Icon name="page" size={14}/>New page</button>}
             {scopedNode&&<div className="note-corner-tools"><CitationTools compact key={"sources-"+scopedNode.id} id={scopedNode.id}/><NoteHistory compact key={"history-"+scopedNode.id} id={scopedNode.id}/></div>}
           </div>
         )}

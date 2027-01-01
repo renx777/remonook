@@ -97,15 +97,18 @@ function firstLogged(doc,t){
  for(const [date,values] of Object.entries(entries))if(values?.[t.id]!==undefined&&values[t.id]!==null&&(!first||date<first))first=date;
  return first;
 }
-/** Runs of goal periods met. The period in progress counts once met and never breaks a run; skipped weekdays don't either. */
-export function streak(doc,t,today,weekStart=1){
+/** Runs of goal periods met. The period in progress counts once met and never breaks a run; skipped weekdays don't either.
+ * `free` (a Set of dates, see freeDates) holds days off: for daily goals a free day that was not met is skipped, not broken.
+ * @param {Set<string>|null} [free] */
+export function streak(doc,t,today,weekStart=1,free=null){
  const goal=effectiveGoal(t),first=firstLogged(doc,t);if(!goal||!first)return {current:0,best:0,per:goal?.per||'day'};
  const periods=[];let at=goalBounds(goal,first,weekStart).start;
  for(let i=0;at<=today&&i<4000;i++){const b=goalBounds(goal,at,weekStart);periods.push(b);at=addDaysIso(b.end,1);}
  const values=new Map(series(doc,t,periods[0].start,today,today).map(d=>[d.date,d]));
  let run=0,best=0,current=0;
  periods.forEach(b=>{
-  const days=datesIn(b.start,b.end<today?b.end:today).map(d=>values.get(d)).filter(d=>d&&d.counts);
+  let days=datesIn(b.start,b.end<today?b.end:today).map(d=>values.get(d)).filter(d=>d&&d.counts);
+  if(free&&goal.per==='day')days=days.filter(d=>!free.has(d.date)||meets(goal,d.amount));
   const live=b.end>=today,logged=days.filter(d=>d.amount!==null);
   if(!days.length)return; // nothing counts in this period (for example a weekend for a weekday tracker)
   const amount=logged.length?logged.reduce((s,d)=>s+d.amount,0):null;
@@ -180,4 +183,13 @@ export function compareTrackers(doc,a,b,today,days=COMPARE_DAYS){
 export function comparisonsFor(doc,a,trackers,today,days=COMPARE_DAYS){
  const others=[...trackers.filter(t=>t.id!==a.id&&t.enabled),{kind:'workdays',id:'workdays',label:'Workdays'}];
  return others.map(b=>compareTrackers(doc,a,b,today,days)).filter(Boolean).sort((x,y)=>y.gap-x.gap);
+}
+
+/** Days off from Workdays between start and end: public holidays and full days of leave (recorded or planned).
+ * Empty when Workdays is off. Used by the Habits screen so leave and holidays keep a streak. */
+export function freeDates(doc,start,end,today){
+ const w=workdaysV2(doc,today),out=new Set();if(!w.enabled)return out;
+ for(const [date,name] of Object.entries(w.holidays||{}))if(date>=start&&date<=end&&name)out.add(date);
+ for(const [date,e] of Object.entries(w.entries||{})){if(date<start||date>end)continue;const slots=(date<=today&&e?.actual)||e?.plan;if(slots?.am?.mode==='Leave'&&slots?.pm?.mode==='Leave')out.add(date);}
+ return out;
 }

@@ -185,3 +185,18 @@ test('ordinary attachment deletion automatically releases server quota after its
 test('switching workspace while acquiring a token sends neither the old batch nor its quota recovery to the new account',async()=>{
  const f=await fixture();try{await f.sync();await f.attach();const before=f.fetches;f.beforeToken=()=>setStorageAccount('another-workspace');await f.sync();assert.equal(f.fetches,before);assert.notEqual(f.result.status,'Synced');assert.equal(f.result.error,'');}finally{await f.close();}
 });
+
+test('a failure before any request is shown after it repeats, and clears once sync succeeds',async()=>{
+ const f=await fixture();try{
+  await f.sync();await until(()=>f.result.status==='Synced');
+  await f.edit(d=>d.tables.bullets[0].text='Edit while sign-in refresh fails');
+  const fail=()=>{const e=Object.assign(Error('refresh failed'),{code:'auth/network-request-failed'});throw e;};
+  const before=f.fetches;
+  f.beforeToken=fail;await f.sync();
+  assert.equal(f.result.status,'Saved on device · sync pending');assert.equal(f.result.error,'','one failure stays quiet');
+  f.beforeToken=fail;await f.sync();
+  assert.match(f.result.error,/Could not refresh your sign-in \(auth\/network-request-failed\)/);
+  assert.equal(f.fetches,before,'nothing reached the server');
+  await f.sync();await until(()=>f.result.status==='Synced');assert.equal(f.result.error,'');
+ }finally{await f.close();}
+});

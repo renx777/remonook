@@ -1,0 +1,315 @@
+/* Dashboard Phase 5 widgets: Countdowns, Inbox triage, Live query, Mini calendar.
+   Uses only design-token and theme variables so all 15 themes stay cohesive. */
+
+.dp5-countdowns, .dp5-inbox, .dp5-query, .dp5-month {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp5-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 14px 8px;
+  color: var(--muted);
+  flex: 1;
+}
+.dp5-empty p { margin: 0; font-size: 12.5px; line-height: 1.45; max-width: 240px; }
+.dp5-empty strong { color: var(--text); font-size: 14px; font-weight: 600; }
+.dp5-zero-badge {
+  width: 36px; height: 36px; border-radius: 99px;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--done) 16%, var(--panel));
+  color: var(--done);
+}
+
+.dp5-error { color: var(--deadline-ink, #c4473f); font-size: 11.5px; }
+.dp5-status { color: var(--done); font-size: 11.5px; font-weight: 500; }
+.dp5-count-pill {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border-radius: 99px;
+  background: var(--soft); color: var(--accent);
+  font-size: 11px; font-weight: 600;
+}
+.dashboard .dp5-chip-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 99px;
+  border: 1px solid var(--line); background: transparent;
+  color: var(--text); font-size: 11.5px; font-weight: 500; cursor: pointer;
+}
+.dashboard .dp5-chip-btn:hover:not(:disabled) { background: var(--hover); }
+
+.dp5-presets { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.dp5-query-empty .dp5-presets { justify-content: flex-start; }
+.dashboard .dp5-presets button {
+  padding: 4px 9px; border-radius: 99px;
+  border: 1px solid var(--line); background: var(--bg);
+  color: var(--text); font-size: 11.5px; cursor: pointer;
+}
+.dashboard .dp5-presets button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.dp5-sublabel { display: block; color: var(--muted); font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; margin: 10px 0 4px; }
+
+/* ── Dashboard base-button resets scoped to Phase 5 ── */
+.dashboard :is(.dp5-cd-title, .dp5-cd-row, .dp5-triage-text, .dp5-queue-row, .dp5-query-row, .dp5-dest-list button) {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 0;
+}
+.dashboard :is(.dp5-cd-form, .dp5-subpanel, .dp5-query-form) .dash-primary {
+  background: var(--action-bg);
+  border: 1px solid var(--action-bg);
+  color: var(--action-ink);
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 6px 12px;
+  min-height: 30px;
+  justify-content: center;
+}
+.dashboard :is(.dp5-cd-form, .dp5-subpanel, .dp5-query-form) .dash-primary:hover:not(:disabled) { opacity: .9; }
+.dashboard :is(.dp5-cd-hero, .dp5-query-list) .dash-task-check {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  min-width: 19px;
+  min-height: 19px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1.5px solid var(--line);
+  background: var(--panel);
+  color: transparent;
+  display: inline-grid;
+  place-items: center;
+}
+.dashboard :is(.dp5-cd-hero, .dp5-query-list) .dash-task-check:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.dashboard .dp5-query-list .dash-task-check.is-done {
+  background: var(--done);
+  border-color: var(--done);
+  color: var(--bg);
+}
+
+/* ── Countdowns ── */
+.dp5-cd-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dp5-cd-bar small { color: var(--muted); font-size: 11.5px; }
+.dp5-cd-form, .dp5-subpanel {
+  display: grid; gap: 7px; padding: 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+}
+.dp5-cd-form :is(input, select), .dp5-subpanel :is(input, select) {
+  width: 100%; min-width: 0; box-sizing: border-box;
+  padding: 6px 8px; border-radius: 7px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  font: inherit; font-size: 12.5px;
+}
+.dp5-cd-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+.dp5-cd-hero {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border-radius: 12px;
+  background: var(--bg); border: 1px solid var(--line);
+}
+.dp5-cd-hero.is-overdue { background: var(--deadline-soft); border-color: var(--deadline-line); }
+.dp5-cd-hero.is-today { background: var(--soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.dashboard .dp5-cd-ring-btn {
+  position: relative; flex: none; width: 62px; height: 62px;
+  padding: 0; border: 0; background: transparent; cursor: pointer;
+  display: grid; place-items: center;
+}
+.dp5-cd-ring { width: 62px; height: 62px; transform: rotate(-90deg); }
+.dp5-cd-track { fill: none; stroke: var(--line); stroke-width: 4.5; }
+.dp5-cd-arc { fill: none; stroke: var(--accent); stroke-width: 4.5; stroke-linecap: round; transition: stroke-dashoffset .3s var(--ease-out); }
+.dp5-cd-hero.is-overdue .dp5-cd-arc, .dp5-cd-hero.is-soon .dp5-cd-arc { stroke: var(--deadline); }
+.dp5-cd-num {
+  position: absolute; font-size: 20px; font-weight: 650; letter-spacing: -.03em; color: var(--text);
+}
+.dp5-cd-hero-copy { min-width: 0; flex: 1; display: grid; gap: 2px; justify-items: start; }
+.dp5-cd-meta { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
+.dashboard .dp5-cd-title {
+  width: 100%; padding: 0; border: 0; background: transparent; text-align: left;
+  color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dp5-cd-hero-copy small { color: var(--muted); font-size: 11.5px; }
+.dp5-cd-hero.is-overdue .dp5-cd-hero-copy small { color: var(--deadline-ink); font-weight: 600; }
+
+.dp5-cd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.dp5-cd-list li { display: grid; gap: 4px; }
+.dashboard .dp5-cd-row {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 3px 0; border: 0; background: transparent; text-align: left; color: var(--text); cursor: pointer;
+}
+.dp5-cd-icon {
+  flex: none; width: 24px; height: 24px; border-radius: 7px;
+  display: grid; place-items: center; background: var(--soft); color: var(--accent);
+}
+.dp5-cd-list li.is-overdue .dp5-cd-icon, .dp5-cd-list li.is-soon .dp5-cd-icon { background: var(--deadline-soft); color: var(--deadline-ink); }
+.dp5-cd-info { flex: 1; min-width: 0; display: grid; }
+.dp5-cd-info strong { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp5-cd-info small { font-size: 11px; color: var(--muted); }
+.dp5-cd-pill {
+  flex: none; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px;
+  background: var(--hover); color: var(--text);
+}
+.dp5-cd-list li.is-overdue .dp5-cd-pill { background: var(--deadline-soft); color: var(--deadline-ink); }
+.dp5-cd-bar-track { display: block; height: 2.5px; border-radius: 99px; background: var(--line); overflow: hidden; margin-left: 32px; }
+.dp5-cd-bar-track b { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.dp5-cd-list li.is-overdue .dp5-cd-bar-track b, .dp5-cd-list li.is-soon .dp5-cd-bar-track b { background: var(--deadline); }
+
+/* ── Inbox triage ── */
+.dp5-inbox:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: 8px; }
+.dp5-inbox-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dp5-triage-card {
+  display: grid; gap: 9px; padding: 11px 12px;
+  border-radius: 11px; border: 1px solid var(--line); background: var(--bg);
+}
+.dashboard .dp5-triage-text {
+  padding: 0; border: 0; background: transparent; text-align: left;
+  color: var(--text); font: 500 13.5px/1.45 var(--reading-font, inherit);
+  cursor: pointer; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.dp5-triage-badges { display: flex; gap: 5px; flex-wrap: wrap; }
+.dp5-triage-badges span {
+  font-size: 10.5px; padding: 1px 6px; border-radius: 5px;
+  background: var(--hover); color: var(--muted); font-weight: 500;
+}
+.dp5-triage-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.dashboard .dp5-triage-actions button {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 8px; border-radius: 7px;
+  border: 1px solid var(--line); background: var(--panel);
+  color: var(--text); font-size: 11.5px; font-weight: 500; cursor: pointer;
+}
+.dashboard .dp5-triage-actions button:hover:not(:disabled),
+.dashboard .dp5-triage-actions button.is-on { border-color: var(--accent); background: var(--soft); color: var(--accent); }
+.dashboard .dp5-triage-actions button:disabled { opacity: .45; cursor: default; }
+
+.dp5-quick-dates { display: flex; gap: 5px; flex-wrap: wrap; }
+.dashboard .dp5-quick-dates button {
+  padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--muted); font-size: 11px; cursor: pointer;
+}
+.dashboard .dp5-quick-dates button:hover { color: var(--accent); border-color: var(--accent); }
+.dp5-dest-list { display: grid; gap: 2px; max-height: 150px; overflow: auto; }
+.dashboard .dp5-dest-list button {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  padding: 5px 7px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--text); text-align: left; font-size: 12px; cursor: pointer;
+}
+.dashboard .dp5-dest-list button:hover { background: var(--hover); }
+.dp5-dest-list button span { min-width: 0; display: grid; }
+.dp5-dest-list strong { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp5-dest-list small { color: var(--muted); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.dp5-queue { display: grid; gap: 2px; }
+.dashboard .dp5-queue-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 5px 6px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--text); font-size: 12.5px; text-align: left; cursor: pointer;
+}
+.dashboard .dp5-queue-row:hover { background: var(--hover); }
+.dp5-queue-row span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp5-queue-row small { flex: none; font-size: 10.5px; color: var(--muted); }
+.dp5-inbox .dash-widget-footer-link { margin-top: auto; }
+
+/* ── Live query ── */
+.dp5-query-form { display: flex; gap: 6px; align-items: center; }
+.dp5-query-input {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px;
+  padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+}
+.dp5-query-input input {
+  flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text);
+  font: 12.5px ui-monospace, "JetBrains Mono Variable", monospace; outline: none;
+}
+.dp5-query-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dashboard .dp5-query-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%;
+  padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+  color: var(--muted); cursor: pointer;
+}
+.dashboard .dp5-query-chip:hover { border-color: var(--accent); color: var(--text); }
+.dp5-query-chip code { font-size: 11.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp5-query-empty p { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.dp5-query-empty code { font-size: 11.5px; background: var(--hover); padding: 1px 4px; border-radius: 4px; }
+.dp5-query-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; overflow: auto; }
+.dp5-query-list li { display: flex; align-items: flex-start; gap: 8px; padding: 5px 6px; border-radius: 7px; }
+.dp5-query-list li:hover { background: var(--hover); }
+.dp5-query-list .dash-task-check { margin-top: 1px; }
+.dashboard .dp5-query-row {
+  flex: 1; min-width: 0; padding: 0; border: 0; background: transparent;
+  text-align: left; color: var(--text); cursor: pointer; display: grid; gap: 2px;
+  justify-items: start;
+}
+.dp5-query-row strong { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.dp5-query-row.is-done strong { text-decoration: line-through; color: var(--muted); }
+.dp5-query-row small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp5-more-hint { margin-top: auto; color: var(--muted); font-size: 11px; }
+
+/* ── Mini calendar ── */
+.dp5-month { gap: 6px; }
+.dp5-month-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dp5-month-head strong { font-family: var(--title-font); font-size: 15.5px; font-weight: 600; }
+.dp5-month-nav { display: flex; align-items: center; gap: 2px; }
+.dashboard .dp5-month-nav button {
+  min-width: 24px; height: 24px; min-height: 24px; padding: 0 4px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--muted); cursor: pointer; display: inline-grid; place-items: center;
+}
+.dashboard .dp5-month-nav button:hover { background: var(--hover); color: var(--text); }
+.dashboard .dp5-month-nav .dp5-today-btn { padding: 0 7px; font-size: 11px; font-weight: 600; color: var(--accent); }
+
+.dp5-month-weekdays {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  text-align: center; font-size: 10px; font-weight: 600; color: var(--muted);
+}
+.dp5-month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dashboard .dp5-day {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; height: 27px; min-height: 27px; padding: 0; border: 1px solid transparent; border-radius: 7px;
+  background: transparent; color: var(--text); font-size: 11.5px; cursor: pointer;
+}
+.dashboard .dp5-day:hover { background: var(--hover); }
+.dashboard .dp5-day.is-out { color: var(--muted); opacity: .45; }
+.dashboard .dp5-day.is-today { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent); font-weight: 700; }
+.dashboard .dp5-day.is-selected { background: var(--action-bg); color: var(--action-ink); font-weight: 600; }
+.dashboard .dp5-day.is-selected .dp5-dots b { background: currentColor !important; opacity: .85; }
+
+.dp5-dots { display: flex; gap: 2px; height: 4px; align-items: center; }
+.dp5-dots b, .dp5-legend b { display: block; width: 4px; height: 4px; border-radius: 99px; }
+.dp5-dots b.is-plan, .dp5-legend b.is-plan { background: var(--planning); }
+.dp5-dots b.is-deadline, .dp5-legend b.is-deadline { background: var(--deadline); }
+.dp5-dots b.is-done, .dp5-legend b.is-done { background: var(--done); }
+.dp5-dots b.is-journal, .dp5-legend b.is-journal { background: var(--recall); }
+
+.dp5-legend {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 10px; color: var(--muted); padding: 1px 0;
+}
+.dp5-legend span { display: inline-flex; align-items: center; gap: 3px; }
+.dp5-legend small { margin-left: auto; font-size: 10.5px; }
+
+.dp5-glance {
+  margin-top: auto; padding: 7px 10px; border-radius: 10px;
+  background: var(--bg); border: 1px solid var(--line); display: grid; gap: 3px;
+}
+.dp5-glance-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.dp5-glance-head strong { font-size: 12px; font-weight: 600; }
+.dp5-glance-head small { color: var(--muted); font-size: 10.5px; }
+.dp5-glance-stats { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: var(--muted); }
+.dp5-glance-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dashboard .dp5-glance-actions .dash-widget-footer-link { width: auto; border: 0; padding: 1px 0; min-height: 0; font-size: 11.5px; }
+
+/* Add-widget library miniature previews */
+.dash-library-month .dash-preview { display: grid; grid-template-columns: repeat(7, 5px); gap: 3px; align-content: center; justify-content: center; }
+.dash-library-month .dash-preview i { width: 5px; height: 5px; border-radius: 2px; background: var(--line); }
+.dash-library-month .dash-preview i.on { background: var(--widget-accent); }
+.dash-library-countdowns .dash-preview b { font-size: 22px; font-weight: 600; color: var(--widget-accent); letter-spacing: -.04em; }

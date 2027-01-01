@@ -10,7 +10,7 @@ export function usePalettePosition(open:boolean, details:RefObject<HTMLDetailsEl
     let alive=true, generation=0;
     const place=async()=>{
       const current=++generation;
-      const result=await computePosition(anchor,box,{strategy:'fixed',placement:'bottom-start',middleware:[offset(10),flip({padding:8}),shift({padding:8}),size({padding:8,apply({availableHeight}){if(alive)Object.assign(box.style,{maxHeight:`${Math.max(0,availableHeight)}px`,overflowY:'auto'});}})]});
+      const result=await computePosition(anchor,box,{strategy:'fixed',placement:'bottom-start',middleware:[offset(10),flip({padding:12}),shift({padding:12}),size({padding:12,apply({availableHeight}){if(alive)Object.assign(box.style,{boxSizing:'border-box',maxHeight:`${Math.max(120,availableHeight)}px`,overflowY:'auto'});}})]});
       if(alive&&current===generation)Object.assign(box.style,{position:result.strategy,inset:'auto',left:`${result.x}px`,top:`${result.y}px`});
     };
     const cleanup=autoUpdate(anchor,box,()=>{void place();},{elementResize:typeof ResizeObserver!=='undefined',layoutShift:typeof IntersectionObserver!=='undefined'});

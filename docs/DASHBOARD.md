@@ -240,9 +240,9 @@ staging acceptance are documented in [GOOGLE-TASKS.md](GOOGLE-TASKS.md).
 | Tab | Widgets |
 | --- | --- |
 | Blank | Choose widgets individually |
-| Work | Today, Workdays, Focus timer, Quick capture, Quick access, Pinboard |
+| Work | Today, Inbox triage, Countdowns, Workdays, Focus timer, Quick capture, Quick access, Pinboard |
 | Learning | Continue, Study snapshot, Daily reading, Rediscover, Quick capture |
-| Weekly review | Weekly activity, Habits, On this day, Study snapshot, Today |
+| Weekly review | Weekly activity, Mini calendar, Live query, Habits, On this day, Study snapshot, Today |
 
 ### Verification
 
@@ -254,3 +254,26 @@ staging acceptance are documented in [GOOGLE-TASKS.md](GOOGLE-TASKS.md).
 - Exercise a running timer move, a full destination, Sunday and Monday week
   starts, a year boundary and records from future days. Check the chart
   for overflow at 320, 390, 1024 and 1440 px.
+
+## Phase 5 — Countdowns, Inbox triage, Live query and Mini calendar
+
+All four widgets are opt-in and stored as backward-compatible `agenda` variants
+(`settings.variant`) so older clients remain readable and `defaultDashboard()`
+stays unchanged:
+
+1. **Countdowns** (`countdowns`): radial progress ring hero for the nearest
+   upcoming `countdown: true` reminder, overdue highlighting, milestone bars,
+   completion toggle for actionable kinds, and inline **New** form with quick
+   presets synced through `saveCalendarEvent`.
+2. **Inbox triage** (`inbox`): live unread count, focused capture card with
+   **Task**, **Schedule** (quick dates + time), **File** (destination search),
+   and **Open**, keyboard shortcuts (`J`/`K`/`T`/`S`/`F`/`O`) when focused,
+   queue preview, and Inbox zero state.
+3. **Live query** (`query`): multiple independent instances per tab, reusing
+   `#query` / `search.mjs` syntax (`is:todo`, `date:today`, `#tag`, `OR`, `-term`),
+   inline editing + Customize (`query`, `queryLimit`), preset and `#tag` chips,
+   and live task checkboxes.
+4. **Mini calendar** (`month`): compact month grid honoring `weekStart`
+   (Sunday or Monday), multi-signal dots (plan, due/countdown, active
+   habits/focus, journal), active-day count, and an interactive Day Glance
+   panel linking straight to Calendar Day and Journal.

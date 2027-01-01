@@ -1,5 +1,6 @@
 import {memo} from 'react';
 import {
+  Rss,
   Inbox as InboxIcon,
   Shapes,
   Bold,
@@ -135,6 +136,7 @@ const lucideIcons: Record<string, LucideIcon> = {
   study: GraduationCap,
   bookshelf: LibraryBig,
   reading: BookOpen,
+  feeds: Rss,
   bookmarks: Bookmark,
   more: Ellipsis,
   settings: Settings,

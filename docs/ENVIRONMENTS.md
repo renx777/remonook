@@ -2,6 +2,88 @@
 
 ## Current state
 
+### Shared tasks · 31 December 2026
+
+[PR 280](https://github.com/renx777/remonook/pull/280), branch `feature/shared-tasks-dec31`, commit `b53a63cea8d621e8f8f4620397fc023ff0ab24eb`. Owner approved staging only. Verified the staging DB binding, applied cloud/shared-tasks.sql to remo-sync-staging and checked both tables, three indexes and the cascade. [CI 822](https://github.com/renx777/remonook/actions/runs/53044573662) deployed staging Worker version `a2ac4b03-a405-4544-908c-d5acdeea2915`. [Web staging 405](https://github.com/renx777/remonook/actions/runs/53045219376) served the matching commit and release `2026-11-14.1`. The full staging workflow passed. Authenticated API checks and a two-account desktop and phone-width browser walkthrough passed. No native or production changes.
+
+Rollback order is web staging 404 (`11b02ea7e4955f2a845ddb288227632c3cf91ec0`), then the prior staging Worker version `fbf1271b-77f5-43e5-871e-25e8322d226f` if needed. Retain the additive tables and their data.
+
+### Native staging parity · 26 December 2026
+
+Android 0.1.61, Windows and macOS 0.1.49, and iPad 0.1.17 were published from [PR 273](https://github.com/renx777/remonook/pull/273) on `feature/native-staging-parity-dec26` at `f073adf4e4084dff3bff24b77c5e618db8ba03be`. Includes web staging 396 and the staging-only Feeds transport. [CI](https://github.com/renx777/remonook/actions/runs/51999969310) and all native build and publish jobs passed.
+
+| Platform | Run | Staging update manifest |
+| --- | --- | --- |
+| Android 0.1.61 | [61](https://github.com/renx777/remonook/actions/runs/51999963385) | [android.json](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/android.json) |
+| Windows and macOS 0.1.49 | [49](https://github.com/renx777/remonook/actions/runs/51999966209) | [latest.json](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/latest.json) |
+| iPad 0.1.17 | [17](https://github.com/renx777/remonook/actions/runs/51999969041) | [ipad.json](https://remo-sync-staging.remo-978fb.workers.dev/desktop/staging/ipad.json) |
+
+Verified versions in public manifests and HTTP 200 for all four installers. The Android APK and iPad IPA have staging identifiers and contain the Feeds command and staging endpoint. Physical-device testing is pending. The first CI run exposed a missing optional Vite environment lookup in the Node harness. The corrected commit passed CI and replaced all three initial runs. Previous native versions are Android 0.1.59, desktop 0.1.47 and iPad 0.1.15. For rollback, rebuild the previous native source with the staging workflows to publish higher version numbers.
+
+### Feed review fixes · 27 December 2026
+
+[Web staging 397](https://github.com/renx777/remonook/actions/runs/52022460440) deployed [PR 275](https://github.com/renx777/remonook/pull/275) on `claude/project-thread-d2ipg0` at `c3dacc2103c791506e6edb34a7769750f01b992e`, release `2026-11-14.1`, on owner request. All staging checks passed, including signed-in sync. Verified the live marker. Six guest Feeds suites passed on desktop and phone emulation against staging. A live BBC Science feed and article returned 11 passages through the updated endpoint. Physical devices untested. No backend, production or native rollout. Roll back by restaging `feature/feed-activity-dec26` at `a110f797f3b7fcfcf0164e771400668a4d964416`. Older readers ignore the new optional article fields. No data migration required.
+
+### Feed activity · 26 December 2026
+
+[Web staging 396](https://github.com/renx777/remonook/actions/runs/51995562625) deployed [PR 271](https://github.com/renx777/remonook/pull/271) on `feature/feed-activity-dec26` at `a110f797f3b7fcfcf0164e771400668a4d964416`, release `2026-11-14.1`. Verified live marker, build, project memory and all staging checks including signed-in sync. Six guest Feeds suites passed on desktop and phone emulation. Voice events and Gemini responses were simulated. Physical device audio and touch remain unverified. No backend, production or native rollout. Roll back by restaging `feature/feed-ai-dec26` at `b53ab3f912ba3b1bfcaec878e59090c093442709`. Earlier readers ignore device widget preferences. No data migration required.
+
+### Feed AI · 26 December 2026
+
+[Web staging 395](https://github.com/renx777/remonook/actions/runs/51992309340) deployed [PR 269](https://github.com/renx777/remonook/pull/269) on `feature/feed-ai-dec26` at `b53ab3f912ba3b1bfcaec878e59090c093442709`, release `2026-11-14.1`. Verified live marker, build, project memory and all staging checks including signed-in sync. Five guest Feeds suites passed on desktop and phone emulation. The AI suite intercepted Gemini requests and checked source selection, language and interests. No live provider quality assessment or physical device testing. No backend, production or native rollout. Roll back by restaging `feature/feed-sources-dec26` at `9655cbc383e56196a7bbdd8924a62ecb966bbb94`. No data migration required.
+
+### Feed sources · 26 December 2026
+
+[Web staging 394](https://github.com/renx777/remonook/actions/runs/51988519957) deployed [PR 267](https://github.com/renx777/remonook/pull/267) on `feature/feed-sources-dec26` at `9655cbc383e56196a7bbdd8924a62ecb966bbb94`, release `2026-11-14.1`. All staging checks passed, including signed-in sync. Verified the live marker and PR checks. Four guest Feeds suites passed on desktop and emulated phone, including private import isolation. Five live endpoints returned articles. The first browser attempt timed out adding GitHub CLI. A fresh run added JSON Feed, GitHub CLI releases, Astral Codex Ten and Medium, retaining all four after reload. Physical devices untested. No production, backend or native deployment. Rollback by restaging `feature/feed-intelligence-dec26` at `87469bc50d29f14d0a917cdb2869fb5f2ffb4c8f`. The older reader cannot display private imports or refresh JSON feeds.
+
+### Feed intelligence · 26 December 2026
+
+[Web staging 393](https://github.com/renx777/remonook/actions/runs/51981351814) deployed [PR 265](https://github.com/renx777/remonook/pull/265) on `feature/feed-intelligence-dec26` at `87469bc50d29f14d0a917cdb2869fb5f2ffb4c8f`, release `2026-11-14.1`. All staging checks passed. Verified the marker, PR checks and all three guest Feeds suites on desktop and emulated phone. The signed-in staging check covered an offline queue addition alongside a simultaneous subscription rename in another browser. Physical devices untested. No production, backend or native release. Rollback by restaging `feature/feed-learning-dec26` at `dbb197246a1cc1c3bc3e2da7adafa69755a46455`.
+
+### Feed learning · 26 December 2026
+
+[Web staging 392](https://github.com/renx777/remonook/actions/runs/51978067282) deployed [PR 263](https://github.com/renx777/remonook/pull/263) on `feature/feed-learning-dec26` at `dbb197246a1cc1c3bc3e2da7adafa69755a46455`, release `2026-11-14.1`. All staging checks passed. Verified the live marker, PR checks, signed-in sync and both guest feed suites on Chromium desktop and phone emulation. The real BBC Science test initially timed out opening the lazy Page editor offline from a fresh uncontrolled tab. After the shell was ready and a reload gave the service worker control, offline highlight, saved passage card, pin and Page opening passed. Video navigation used a fixture and blocked playback. Physical devices untested. Production and native apps unchanged. Rollback by restaging `feature/feed-sync-dec26` at `27e37793167f16dbcaf62aeed972d29f998676cc`.
+
+### Feed sync · 26 December 2026
+
+[Web staging 391](https://github.com/renx777/remonook/actions/runs/51952311409) deployed [PR 261](https://github.com/renx777/remonook/pull/261) on `feature/feed-sync-dec26` at `27e37793167f16dbcaf62aeed972d29f998676cc`, release `2026-11-14.1`. All staging checks passed. Verified the live marker and signed-in sync in two independent browser contexts with a fixture publisher. Tested a live BBC Science import with two folders and a disconnected reload with all 14 paragraphs retained. The initial guest highlight click and first BBC navigation timed out. Both passed on fresh runs, including phone emulation and simulated rate limiting. Physical devices unverified. No production, native or backend release. For rollback restage the previous frontend at `1919ca573033a67351083158b6c41dbd090fd6ef`. That version only displays local feed state.
+
+### Subscription management · 26 December 2026
+
+[Web staging 390](https://github.com/renx777/remonook/actions/runs/51930115420) passed on `feature/feed-management-dec26` at `1919ca573033a67351083158b6c41dbd090fd6ef`, release `2026-11-14.1`. Verified the live marker after completion. [PR 259](https://github.com/renx777/remonook/pull/259) and [test evidence](project/changes/2026-12-26-feed-management.md). Rollback target is staging 389. Native and production unchanged.
+
+### Offline feeds · 26 December 2026
+
+[Web staging 389](https://github.com/renx777/remonook/actions/runs/51925075471) passed on retry on `feature/feed-offline-dec26` at `89a3219f3ade70fb08f4409122ca5ffb8a52c36e`, release `2026-11-14.1`. First sync check stopped on the public landing page before login. Reran the same commit and verified the marker after completion. [PR 256](https://github.com/renx777/remonook/pull/256) and [test evidence](project/changes/2026-12-26-feed-offline.md). Rollback target is staging 388. Production and native unchanged.
+
+### Feed notes · 26 December 2026
+
+[Web staging 388](https://github.com/renx777/remonook/actions/runs/51922608221) passed on `feature/feed-notes-dec26` at `dbad548b7655811bc51649dd8e272c4f544811bb`, release `2026-11-14.1`. Verified the marker after completion. [PR 254](https://github.com/renx777/remonook/pull/254) and [test evidence](project/changes/2026-12-26-feed-notes.md). Rollback target is staging 387. Production and native unchanged.
+
+### Feed organization · 26 December 2026
+
+[Web staging 387](https://github.com/renx777/remonook/actions/runs/51919030317) passed on `feature/feed-organize-dec26` at `d671c1ff9511bab0f533c7ae8958cb8303da7dd2`, release `2026-11-14.1`. Verified the marker after completion. [PR 252](https://github.com/renx777/remonook/pull/252) and [test evidence](project/changes/2026-12-26-feed-organization.md). Rollback target is Kanban staging b2ed9e6. Production and native unchanged.
+
+### Feeds · 24 December 2026
+
+[Web staging 384](https://github.com/renx777/remonook/actions/runs/51568838945) passed on `feature/feeds-dec24` at `f607ae1ec43f8f27ae6b3d6c014e9509f8c5eb48`, release `2026-11-14.1`. Verified the marker, subscribing to BBC Science, OPML export and reimport, bookmark retention and fixture-based guest desktop and mobile checks. No production or native deployment.
+
+[Web staging 383](https://github.com/renx777/remonook/actions/runs/51565987846) passed on `feature/feeds-dec24` at `0ab226c73d52d2a0973634b7d2a33f40550c3a7f`, release `2026-11-14.1`. The marker, Hacker News, OPML round trip and retained bookmark passed on the live site. No production or native change. [PR 248](https://github.com/renx777/remonook/pull/248).
+
+### Pages and mobile navigation · 20 December 2026
+
+[Web staging 370](https://github.com/renx777/remonook/actions/runs/50618871876) passed for feature/pages-navigation-dec20 at `979dbc3e2dfc7d47b750381bafe8badf4bcaa7ca`. The live marker confirmed release 2026-11-14.1. [PR 235](https://github.com/renx777/remonook/pull/235) and [browser verification](project/changes/2026-12-20-pages-navigation.md). Previous staging main c498a59 remains the web rollback target. Native and production unchanged.
+
+### Consolidated local sync staging · 20 December 2026
+
+[PR 234](https://github.com/renx777/remonook/pull/234) brought web staging 368 and all four Wi-Fi sync phases into main at `c498a59cbad70ffed3ebedb874df162bb537998d`. The tested PR head `45b1c98bd68ea9a03a85d752393753bb8a39a491` has the same tree. [CI 757](https://github.com/renx777/remonook/actions/runs/50560385971) and [web staging 369](https://github.com/renx777/remonook/actions/runs/50560385981) passed including deployed browser sync. The live staging-source marker matched main and release 2026-11-14.1. The combined checkout passed TypeScript and 20 local sync tests.
+
+[Android 0.1.59](https://github.com/renx777/remonook/actions/runs/50560391592) and [iPad 0.1.15](https://github.com/renx777/remonook/actions/runs/50560394641) published to staging. Verified both mobile manifests, downloaded archives, ZIP integrity and the matching staging entry asset index-BdibMWkF.js. The IPA is unsigned. Mobile uses the staging web configuration and mobile manifests. The desktop updater URL in the mobile binary is inactive because the updater plugin is desktop-only.
+
+[Desktop 0.1.47](https://github.com/renx777/remonook/actions/runs/50560388509) published Windows x64 and universal macOS. The live staging feed listed 0.1.47 and both package URLs returned HTTP 200.
+
+No production changes. Physical installs, credential migration, mixed versions, sleep and roaming remain unverified. For a web regression the prior staging source was c60235d. Native recovery must keep vault support and ship with higher build numbers. Do not downgrade migrated identities to desktop 0.1.46, Android 0.1.58 or iPad 0.1.14.
+
 ### Web staging icons · 19 December 2026
 
 [Staging run 368](https://github.com/renx777/remonook/actions/runs/50526926220) passed on `feature/staging-icon-review`, commit `c60235d5b3a87b87900766eb34a53bd5db274f9e`, release `2026-11-14.1`. The live marker matched. [PR 232](https://github.com/renx777/remonook/pull/232) includes deployed Covers PR 231. [CI](https://github.com/renx777/remonook/actions/runs/50526963939), project log and deployed checks passed, including signed-in sync. Guest Chromium verified desktop navigation and Settings, phone More and Bookmarks. Physical devices remain unverified. [Review and rollback](project/changes/2026-12-19-web-icons.md). Web staging only.
